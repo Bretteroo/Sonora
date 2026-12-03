@@ -149,6 +149,7 @@ export const api = {
   streamRebuild: (body) => request('/api/stream/rebuild', { method: 'POST', body }),
   streamSave: (session, body) => request(`/api/stream/${encodeURIComponent(session)}/save`, { method: 'POST', body }),
   // What a radio stream says is on now (its ICY StreamTitle), read by Sonora.
+  streamFormat: (url, duration = 0) => request(`/api/stream/format?url=${encodeURIComponent(url)}&duration=${encodeURIComponent(duration || 0)}`),
   streamTitle: (url, station = '') => request(`/api/stream/title?url=${encodeURIComponent(url)}&station=${encodeURIComponent(station)}`),
 
   volume: (uuid, level, group = false) =>

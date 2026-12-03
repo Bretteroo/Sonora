@@ -5,6 +5,11 @@
 // this theme.
 
 const enUS = {
+  'sv.audio.format': 'Audio format',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits}-bit · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Group',
   'sv.emotionalResponse': 'Emotional Response',
   'sv.temper.woe': 'Woe',
@@ -150,6 +155,11 @@ const enUS = {
 }
 
 const esES = {
+  'sv.audio.format': 'Formato de audio',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} bits · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Grupo',
   'sv.emotionalResponse': 'Respuesta emocional',
   'sv.temper.woe': 'Pesar',
@@ -295,6 +305,11 @@ const esES = {
 }
 
 const huHU = {
+  'sv.audio.format': 'Hangformátum',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} bit · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Csoport',
   'sv.emotionalResponse': 'Érzelmi reakció',
   'sv.temper.woe': 'Bánat',
@@ -440,6 +455,11 @@ const huHU = {
 }
 
 const frFR = {
+  'sv.audio.format': 'Format audio',
+  'sv.audio.kbps': '{rate} kbit/s',
+  'sv.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'sv.audio.resolution': '{bits} bits · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Groupe',
   'sv.emotionalResponse': 'Réponse émotionnelle',
   'sv.temper.woe': 'Malheur',
@@ -585,6 +605,11 @@ const frFR = {
 }
 
 const deDE = {
+  'sv.audio.format': 'Audioformat',
+  'sv.audio.kbps': '{rate} kbit/s',
+  'sv.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'sv.audio.resolution': '{bits} Bit · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Gruppe',
   'sv.emotionalResponse': 'Emotionale Reaktion',
   'sv.temper.woe': 'Kummer',
@@ -730,6 +755,11 @@ const deDE = {
 }
 
 const itIT = {
+  'sv.audio.format': 'Formato audio',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} bit · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Gruppo',
   'sv.emotionalResponse': 'Risposta emotiva',
   'sv.temper.woe': 'Dolore',
@@ -875,6 +905,11 @@ const itIT = {
 }
 
 const ptBR = {
+  'sv.audio.format': 'Formato de áudio',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} bits · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Grupo',
   'sv.emotionalResponse': 'Resposta emocional',
   'sv.temper.woe': 'Aflição',
@@ -1020,6 +1055,11 @@ const ptBR = {
 }
 
 const nlNL = {
+  'sv.audio.format': 'Audioformaat',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits}-bits · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Groep',
   'sv.emotionalResponse': 'Emotionele reactie',
   'sv.temper.woe': 'Wee',
@@ -1165,6 +1205,11 @@ const nlNL = {
 }
 
 const ukUA = {
+  'sv.audio.format': 'Формат аудіо',
+  'sv.audio.kbps': '{rate} кбіт/с',
+  'sv.audio.kbpsVariable': '{rate} кбіт/с VBR',
+  'sv.audio.resolution': '{bits} біт · {rate} кГц',
+  'sv.audio.rate': '{rate} кГц',
   'sv.mixerGroup': 'Група',
   'sv.emotionalResponse': 'Емоційна реакція',
   'sv.temper.woe': 'Горе',
@@ -1310,6 +1355,11 @@ const ukUA = {
 }
 
 const jaJP = {
+  'sv.audio.format': 'オーディオ形式',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits}ビット · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'グループ',
   'sv.emotionalResponse': '感情反応',
   'sv.temper.woe': '悲哀',
@@ -1455,6 +1505,11 @@ const jaJP = {
 }
 
 const koKR = {
+  'sv.audio.format': '오디오 형식',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits}비트 · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': '그룹',
   'sv.emotionalResponse': '감정 반응',
   'sv.temper.woe': '비애',
@@ -1600,6 +1655,11 @@ const koKR = {
 }
 
 const zhCN = {
+  'sv.audio.format': '音频格式',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} 位 · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': '组',
   'sv.emotionalResponse': '情绪反应',
   'sv.temper.woe': '悲伤',
@@ -1745,6 +1805,11 @@ const zhCN = {
 }
 
 const zhTW = {
+  'sv.audio.format': '音訊格式',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} 位元 · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': '群組',
   'sv.emotionalResponse': '情緒反應',
   'sv.temper.woe': '悲傷',
@@ -1890,6 +1955,11 @@ const zhTW = {
 }
 
 const csCZ = {
+  'sv.audio.format': 'Formát zvuku',
+  'sv.audio.kbps': '{rate} kb/s',
+  'sv.audio.kbpsVariable': '{rate} kb/s VBR',
+  'sv.audio.resolution': '{bits} bitů · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Skupina',
   'sv.emotionalResponse': 'Emoční reakce',
   'sv.temper.woe': 'Žal',
@@ -2035,6 +2105,11 @@ const csCZ = {
 }
 
 const daDK = {
+  'sv.audio.format': 'Lydformat',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} bit · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Gruppe',
   'sv.emotionalResponse': 'Følelsesmæssig reaktion',
   'sv.temper.woe': 'Ve',
@@ -2180,6 +2255,11 @@ const daDK = {
 }
 
 const fiFI = {
+  'sv.audio.format': 'Äänimuoto',
+  'sv.audio.kbps': '{rate} kbit/s',
+  'sv.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'sv.audio.resolution': '{bits} bittiä · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Ryhmä',
   'sv.emotionalResponse': 'Tunnereaktio',
   'sv.temper.woe': 'Suru',
@@ -2325,6 +2405,11 @@ const fiFI = {
 }
 
 const nbNO = {
+  'sv.audio.format': 'Lydformat',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits}-bit · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Gruppe',
   'sv.emotionalResponse': 'Følelsesmessig reaksjon',
   'sv.temper.woe': 'Ve',
@@ -2470,6 +2555,11 @@ const nbNO = {
 }
 
 const plPL = {
+  'sv.audio.format': 'Format dźwięku',
+  'sv.audio.kbps': '{rate} kb/s',
+  'sv.audio.kbpsVariable': '{rate} kb/s VBR',
+  'sv.audio.resolution': '{bits} bitów · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Grupa',
   'sv.emotionalResponse': 'Reakcja emocjonalna',
   'sv.temper.woe': 'Żal',
@@ -2615,6 +2705,11 @@ const plPL = {
 }
 
 const ptPT = {
+  'sv.audio.format': 'Formato de áudio',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} bits · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Grupo',
   'sv.emotionalResponse': 'Resposta emocional',
   'sv.temper.woe': 'Aflição',
@@ -2760,6 +2855,11 @@ const ptPT = {
 }
 
 const svSE = {
+  'sv.audio.format': 'Ljudformat',
+  'sv.audio.kbps': '{rate} kbps',
+  'sv.audio.kbpsVariable': '{rate} kbps VBR',
+  'sv.audio.resolution': '{bits} bitar · {rate} kHz',
+  'sv.audio.rate': '{rate} kHz',
   'sv.mixerGroup': 'Grupp',
   'sv.emotionalResponse': 'Känslomässig reaktion',
   'sv.temper.woe': 'Ve',

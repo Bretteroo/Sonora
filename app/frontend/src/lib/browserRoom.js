@@ -188,6 +188,16 @@ export function browserTransport(out) {
     // (a service's station hands back a song at a time); otherwise the
     // title, which for a plain broadcast is the station.
     container_title: out.station ?? out.title,
+    // What the service said the audio is, as a speaker's report carries it.
+    audio_mime: out.url ? (out.audioMime || '') : '',
+    audio_bitrate: out.url && out.audioBitrate ? out.audioBitrate : null,
+    // And what Sonora read from the stream itself, once it has.
+    audio_pending: Boolean(out.url && out.audioPending),
+    audio_codec: out.url ? (out.audioCodec || '') : '',
+    audio_variable: out.url ? (out.audioVariable ?? null) : null,
+    audio_sample_rate: out.url && out.audioSampleRate ? out.audioSampleRate : null,
+    audio_bit_depth: out.url && out.audioBitDepth ? out.audioBitDepth : null,
+    audio_lossless: out.url ? (out.audioLossless ?? null) : null,
     // The show on air, which is what the Station pane's second line reads.
     stream_show: out.sub,
     // What is on now: the stream's own title where Sonora could read one, as

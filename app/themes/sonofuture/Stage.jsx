@@ -1,16 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art, { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
+import { useFirstPicture } from '../../frontend/src/lib/crossfade.js'
 import * as I from './icons.jsx'
 import { Sheet, IconButton, Slider } from './ui.jsx'
 import { TransportControls, SeekBar, ModeToggles } from './NowBar.jsx'
 import { QueueList } from './QueueDrawer.jsx'
 import { nowLines, isLoaded, useProviderMetadata, groupTitle } from './house.js'
 import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.js'
+import { useRatingsSlot } from '../../frontend/src/lib/ratingsSlot.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { lyricsSong, useLyricsOpen } from '../../frontend/src/lib/lyrics.js'
 import Lyrics from './Lyrics.jsx'
+import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
 
 // The stage: the room in view filling the window. The artwork, blurred,
 // lights the whole surface; the lines are captioned the way the source calls
@@ -29,6 +32,7 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
   const loaded = isLoaded(tr)
   const art = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr) : []
   const artUrl = Array.isArray(art) ? art[0] : art
+  const backdropUrl = useFirstPicture(art)
   const members = (group?.members || []).map((u) => zones[u]).filter(Boolean)
   // A Spotify Connect session plays Spotify's own queue, which no controller
   // can list: the room's queue is not what plays, and the coming track is the
@@ -68,12 +72,65 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
   }
   // A toggle is drawn pressed at the press (lib/optimisticRatings.js).
   const { ratings: shownRatings, press: pressRating } = useOptimisticRatings(serviceRatings, `${zone?.uuid}|${tr.track_uri || ''}`)
+  // Room is made for the buttons in a slide, and they then fade in (lib/ratingsSlot.js).
+  const ratingSlot = useRatingsSlot(serviceRatings, !provider && Boolean(tr.service_id))
+  const formatParts = useFormatParts(tr, loaded && ['PLAYING', 'TRANSITIONING', 'PAUSED_PLAYBACK'].includes(tr.state), 'sf')
+
+  // The stage opens out of the bar: its cover starts as the bar's own, where
+  // the bar shows one, and grows to its place, and so do the lyrics when they
+  // stand there (the rest is in rail-shell.css).
+  const artRef = useRef(null)
+  useLayoutEffect(() => {
+    const cover = artRef.current
+    const small = document.querySelector('.sf-nowbar .sf-now-art')
+    const from = small?.getBoundingClientRect()
+    if (!cover || !from?.width || typeof cover.animate !== 'function') return undefined
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    const to = cover.getBoundingClientRect()
+    if (!to.width || !to.height) return undefined
+    // The lyrics, where they stand in the cover's place, are not square.
+    const scale = from.width / to.width
+    const tall = from.height / to.height
+    const corner = parseFloat(getComputedStyle(small).borderTopLeftRadius) || 0
+    const grow = cover.animate([
+      { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale}, ${tall})`, borderRadius: `${corner / scale}px` },
+      { transformOrigin: '0 0', transform: 'none', borderRadius: getComputedStyle(cover).borderTopLeftRadius },
+    ], { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
+    return () => grow.cancel()
+  }, [])
+  // Closing is the same in reverse: the stage stays for the length of it,
+  // and the page under it is drawn again from the start (rail-shell.css).
+  const [leaving, setLeaving] = useState(false)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  const close = () => {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) onClose?.()
+    else setLeaving(true)
+  }
+  useEffect(() => {
+    if (!leaving) return undefined
+    const cover = artRef.current
+    const small = document.querySelector('.sf-nowbar .sf-now-art')
+    const to = small?.getBoundingClientRect()
+    const from = cover?.getBoundingClientRect()
+    if (to?.width && from?.width && from.height && typeof cover.animate === 'function') {
+      const scale = to.width / from.width
+      const tall = to.height / from.height
+      const corner = parseFloat(getComputedStyle(small).borderTopLeftRadius) || 0
+      cover.animate([
+        { transformOrigin: '0 0', transform: 'none', borderRadius: getComputedStyle(cover).borderTopLeftRadius },
+        { transformOrigin: '0 0', transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${scale}, ${tall})`, borderRadius: `${corner / scale}px` },
+      ], { duration: 320, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' })
+    }
+    const done = setTimeout(() => closeRef.current?.(), 320)
+    return () => clearTimeout(done)
+  }, [leaving])
 
   return (
-    <Sheet kind="full" title={t('desk.now.title')} onClose={onClose} className="sf-stage">
-      <StageBackdrop url={artUrl} />
+    <Sheet kind="full" title={t('desk.now.title')} onClose={close} className={leaving ? 'sf-stage sf-stage-leaving' : 'sf-stage'}>
+      <StageBackdrop url={backdropUrl} />
       <header className="sf-stage-head">
-        <IconButton label={t('common.close')} onClick={onClose}><I.ChevronDown /></IconButton>
+        <IconButton label={t('common.close')} onClick={close}><I.ChevronDown /></IconButton>
         <button type="button" className="sf-room-chip" onClick={onRooms}>
           <I.Speaker /><span>{groupTitle(group, zones, t)}</span>
         </button>
@@ -82,9 +139,9 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
       </header>
       <div className="sf-stage-body" data-queue={showQueue || undefined}>
         <section className="sf-stage-main" data-lyrics={showLyrics || undefined}>
-          <div className="sf-stage-art" data-lyrics={showLyrics || undefined}>
+          <div className="sf-stage-art" ref={artRef} data-lyrics={showLyrics || undefined}>
             {showLyrics ? <Lyrics transport={tr} />
-              : tr.source === 'tv' ? <I.Tv /> : <Art src={art} size={420} fallback="note" />}
+              : tr.source === 'tv' ? <I.Tv /> : <Art src={art} size={420} fallback="note" fade />}
           </div>
           <div className="sf-stage-lines">
             {loaded ? lines.map(([caption, value], index) => (
@@ -103,9 +160,10 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
                 <span className="sf-value">{[nextTrack.title, nextTrack.artist].filter(Boolean).join(' · ')}</span>
               </p>
             )}
-            {loaded && serviceRatings.length > 0 && (
-              <div className="sf-ratings">
-                {shownRatings.map((button) => (
+            {/* Always there, and shut while there are no buttons, so their coming is a slide. */}
+            <div className="sf-ratings-slot" data-open={(loaded && ratingSlot.open) || undefined}>
+              <div className="sf-ratings" data-shown={(loaded && ratingSlot.shown) || undefined}>
+                {(ratingSlot.shown ? shownRatings : ratingSlot.buttons).map((button) => (
                   <button key={button.id} type="button" className="sf-rating" aria-disabled={button.inert || undefined}
                           title={button.inert ? t('rating.cannotUndo', { service: tr.service_name || '' }) : (button.label || '')} onClick={() => pressRating(button, rateById)}>
                     {/* Through Sonora, like every other picture the page draws. */}
@@ -113,10 +171,18 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
                   </button>
                 ))}
               </div>
-            )}
-            {loaded && (tr.source === 'queue' || tr.service_id) && (
-              <button type="button" className="sf-link" onClick={onInfo}><I.Info />{t('desk.now.infoOptions')}</button>
-            )}
+            </div>
+            {/* The encoding and bitrate share the link's row, so they cost the stage no height. */}
+            <div className="sf-stage-meta">
+              {loaded && (tr.source === 'queue' || tr.service_id) && (
+                <button type="button" className="sf-link" onClick={onInfo}><I.Info />{t('desk.now.infoOptions')}</button>
+              )}
+              {formatParts.length > 0 && (
+                <p className="sf-format" role="group" aria-label={t('sf.audio.format')}>
+                  {formatParts.map((part, i) => <span className="sf-format-badge" data-kind={i === 0 ? 'lead' : undefined} key={`${i} ${tr.track_uri}`}>{part}</span>)}
+                </p>
+              )}
+            </div>
           </div>
           <div className="sf-stage-controls">
             <SeekBar zone={zone} remaining={false} />
@@ -161,6 +227,21 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
       </div>
     </Sheet>
   )
+}
+
+// What the playing audio is, in the words of the room's own report: the
+// encoding, the bitrate (marked VBR where it is the average of one that
+// varies), and a lossless track's bit depth and sample rate. Nothing where
+// the report states none of it, or while a track is stopped.
+function useFormatParts(transport, show, prefix) {
+  const { t, language } = useI18n()
+  const format = show ? audioFormat(transport) : null
+  if (!format) return []
+  const number = (value) => value.toLocaleString(language, { maximumFractionDigits: 1 })
+  const rate = format.kbps ? t(format.variable ? `${prefix}.audio.kbpsVariable` : `${prefix}.audio.kbps`, { rate: number(format.kbps) }) : ''
+  const sample = format.bits && format.khz ? t(`${prefix}.audio.resolution`, { bits: number(format.bits), rate: number(format.khz) })
+    : format.khz ? t(`${prefix}.audio.rate`, { rate: number(format.khz) }) : ''
+  return [format.codec, rate, sample].filter(Boolean)
 }
 
 // The blurred artwork behind the stage. A picture is shown only once it has

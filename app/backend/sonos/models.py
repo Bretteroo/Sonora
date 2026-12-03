@@ -216,6 +216,25 @@ class TransportState:
     #: Windows app draws an 11px badge beside the title when this is true
     #: (nowplaying/metadatacontrol.xaml), and the web client draws its own.
     explicit: bool | None = None
+    #: What the playing audio is, as far as anything states it (see
+    #: audiofacts.py): the MIME type of its encoding, a bitrate in kbps, and
+    #: the bit depth, sample rate in Hz, and lossless flag. Each is empty or
+    #: None until something says, and for good where nothing does.
+    audio_mime: str = ""
+    #: The encoding as Sonora read it from the audio's own header
+    #: (audioheader.py): "flac", "aac", "alac"... It settles what a type
+    #: leaves open, as an MP4 file's does.
+    audio_codec: str = ""
+    audio_bitrate: int | None = None
+    audio_bit_depth: int | None = None
+    audio_sample_rate: int | None = None
+    audio_lossless: bool | None = None
+    #: Whether a lossy file's bitrate varies (the figure is then its
+    #: average); None where its header does not say.
+    audio_variable: bool | None = None
+    #: True from a track's start until its audio has been read (or found
+    #: unreadable), so a page can hold what it shows until all of it is in.
+    audio_pending: bool = False
     #: The kind of item playing, from the DIDL class the speaker reports:
     #: "track", "podcast", "audiobook", "station"... Now Playing switches its
     #: labels on it (Chapter / Author / Narrator for an audiobook).

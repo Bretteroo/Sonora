@@ -754,7 +754,26 @@
 
 /* --- Stage ------------------------------------------------------------------------------------- */
 :where(:root[data-theme='liquidglass']) .sf-stage { position: relative; }
-:where(:root[data-theme='liquidglass']) .sf-root[data-covered] { visibility: hidden; }
+/* The stage opens out of the bar. The page under it stays drawn until the
+   stage has covered it, the cover grows out of the bar's own (Stage.jsx),
+   and the rest rises in under it. */
+:where(:root[data-theme='liquidglass']) .sf-root[data-covered] { visibility: hidden; transition: visibility 0s 440ms; }
+:where(:root[data-theme='liquidglass']) .sf-layer-full:has(> .sf-stage) { animation-duration: 240ms; }
+:where(:root[data-theme='liquidglass']) .sf-stage-head, :where(:root[data-theme='liquidglass']) .sf-stage-lines, :where(:root[data-theme='liquidglass']) .sf-stage-controls, :where(:root[data-theme='liquidglass']) .sf-stage-volumes { animation: sf-stage-rise--liquidglass 380ms var(--sf-ease) backwards; }
+:where(:root[data-theme='liquidglass']) .sf-stage-controls { animation-delay: 60ms; }
+:where(:root[data-theme='liquidglass']) .sf-stage-volumes { animation-delay: 110ms; }
+@keyframes sf-stage-rise--liquidglass { from { opacity: 0; transform: translateY(22px); } }
+/* And closes back into it: the page is drawn again at once, the cover
+   shrinks to the bar's, and the stage fades off it. */
+:where(:root[data-theme='liquidglass']:has(.sf-stage-leaving)) .sf-root[data-covered] { visibility: visible; transition: none; }
+:where(:root[data-theme='liquidglass']) .sf-layer-full:has(> .sf-stage-leaving) { pointer-events: none; animation: sf-stage-out--liquidglass 200ms ease-in 120ms forwards; }
+:where(:root[data-theme='liquidglass']) .sf-stage-leaving :is(.sf-stage-head, .sf-stage-lines, .sf-stage-controls, .sf-stage-volumes) { animation: sf-stage-sink--liquidglass 180ms ease-in forwards; }
+@keyframes sf-stage-out--liquidglass { to { opacity: 0; } }
+@keyframes sf-stage-sink--liquidglass { to { opacity: 0; transform: translateY(22px); } }
+@media (prefers-reduced-motion: reduce) {
+  :where(:root[data-theme='liquidglass']) .sf-root[data-covered] { transition: none; }
+  :where(:root[data-theme='liquidglass']) .sf-stage-head, :where(:root[data-theme='liquidglass']) .sf-stage-lines, :where(:root[data-theme='liquidglass']) .sf-stage-controls, :where(:root[data-theme='liquidglass']) .sf-stage-volumes { animation: none; }
+}
 /* Its own layer, so the 60px blur is drawn once and reused while the controls
    above it repaint. */
 :where(:root[data-theme='liquidglass']) .sf-stage-bg { will-change: transform; }
@@ -776,7 +795,24 @@
 :where(:root[data-theme='liquidglass']) .sf-stage-title .sf-value { font-size: clamp(22px, 3vw, 38px); font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
 :where(:root[data-theme='liquidglass']) .sf-stage-line .sf-value { font-size: 17px; color: var(--t-fg); }
 :where(:root[data-theme='liquidglass']) .sf-stage-next .sf-value { color: var(--t-fg-muted); }
-:where(:root[data-theme='liquidglass']) .sf-ratings { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+/* The link to the track's information, and what the audio is beside it. */
+:where(:root[data-theme='liquidglass']) .sf-stage-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+:where(:root[data-theme='liquidglass']) .sf-stage-meta:empty { display: none; }
+:where(:root[data-theme='liquidglass']) .sf-format { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 0 0 auto; min-width: 0; }
+:where(:root[data-theme='liquidglass']) .sf-format-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-fg) 34%, transparent); color: var(--t-fg); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; animation: sf-format-in--liquidglass 400ms ease both; }
+:where(:root[data-theme='liquidglass']) .sf-format-badge[data-kind='lead'] { box-shadow: none; background: color-mix(in srgb, var(--t-fg) 16%, transparent); letter-spacing: 0.08em; }
+@keyframes sf-format-in--liquidglass { from { opacity: 0; } }
+/* Set closer on a phone, where three of them share the row with the link. */
+@media (max-width: 720px) { :where(:root[data-theme='liquidglass']) .sf-format { gap: 4px; } :where(:root[data-theme='liquidglass']) .sf-format-badge, :where(:root[data-theme='liquidglass']) .sf-format-badge[data-kind='lead'] { padding: 0 5px; letter-spacing: 0; } }
+@media (prefers-reduced-motion: reduce) { :where(:root[data-theme='liquidglass']) .sf-format-badge { animation: none; } }
+/* The reaction buttons' place is always there and shut until a service has some: the stage
+   slides open for them and they then fade in. Shut, it also takes back the lines' gap
+   and the row's own padding, which a shut row still keeps. */
+:where(:root[data-theme='liquidglass']) .sf-ratings-slot { display: grid; grid-template-rows: 0fr; margin-top: -18px; transition: grid-template-rows 300ms ease, margin-top 300ms ease; }
+:where(:root[data-theme='liquidglass']) .sf-ratings-slot[data-open] { grid-template-rows: 1fr; margin-top: 0; }
+:where(:root[data-theme='liquidglass']) .sf-ratings { display: flex; align-items: center; gap: 8px; padding-top: 6px; min-height: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity 150ms linear, visibility 0s 150ms; }
+:where(:root[data-theme='liquidglass']) .sf-ratings[data-shown] { opacity: 1; visibility: visible; transition: opacity 300ms linear 300ms, visibility 0s 300ms; }
+@media (prefers-reduced-motion: reduce) { :where(:root[data-theme='liquidglass']) .sf-ratings-slot, :where(:root[data-theme='liquidglass']) .sf-ratings, :where(:root[data-theme='liquidglass']) .sf-ratings[data-shown] { transition: none; } }
 :where(:root[data-theme='liquidglass']) .sf-rating { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--t-border-strong); border-radius: 50%; background: rgba(148, 163, 184, 0.08); cursor: pointer; }
 /* A service's icon is 40 by 32 with its glyph, 16 square, in the middle: drawn at that shape and
    half again as large, the glyph fills about half the circle, and the empty margin is cut off. */
@@ -1212,6 +1248,19 @@
 /* At its own size, so the words are not stretched as the box resizes. */
 :root[data-theme='liquidglass']::view-transition-old(sf-stage-lines),
 :root[data-theme='liquidglass']::view-transition-new(sf-stage-lines) { inline-size: auto; block-size: auto; }
+/* The panel's shadow is not in the pictures taken of it, so that nothing
+   dark lies beside the panel in them. For the length of the swap the box
+   that moves and resizes casts it. */
+:root[data-theme='liquidglass'][data-view-swap] .sf-stage-art { box-shadow: none !important; }
+:root[data-theme='liquidglass']::view-transition-group(sf-stage-art) { border-radius: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+/* The box that moves clips the pictures in it, and they are drawn a hair
+   large so their outermost pixels fall outside it: a phone drew a dark line
+   along the top and left of a picture while it was resized (Firefox for
+   Android, 2026-11-27), and trimming the pictures instead left a light ring
+   between them and the shadow. */
+:root[data-theme='liquidglass']::view-transition-group(sf-stage-art) { overflow: clip; }
+:root[data-theme='liquidglass']::view-transition-old(sf-stage-art),
+:root[data-theme='liquidglass']::view-transition-new(sf-stage-art) { transform: scale(1.012); }
 :root[data-theme='liquidglass']::view-transition-group(*) {
   animation-duration: 440ms;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);

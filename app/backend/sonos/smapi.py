@@ -251,6 +251,9 @@ class SmapiItem:
     #: the radio services say nothing at all. Nothing sends SMAPI's documented
     #: ``TAG_EXPLICIT`` string.
     explicit: bool | None = None
+    #: A station's bitrate in kbps, from ``<streamMetadata><bitrate>``; 0
+    #: where the service does not say.
+    bitrate: int = 0
     #: Where the row came from: "smapi" for getMetadata, "browse" for a row
     #: of the service's browse-endpoint home.
     origin: str = "smapi"
@@ -1270,6 +1273,7 @@ class SmapiClient:
         # without this every row came back with no art.
         stream = node.find("./{*}streamMetadata")
         stream_show = ""
+        bitrate = 0
         if stream is not None:
             def smeta(tag: str) -> str:
                 found = stream.find(f"./{{*}}{tag}")
@@ -1277,6 +1281,8 @@ class SmapiClient:
             if not art:
                 art = smeta("logo")
             stream_show = smeta("currentShow") or smeta("currentHost")
+            said = smeta("bitrate")
+            bitrate = int(said) if said.isdigit() and len(said) < 6 else 0
         if track is not None:
             def tmeta(tag: str) -> str:
                 found = track.find(f"./{{*}}{tag}")
@@ -1353,6 +1359,7 @@ class SmapiClient:
             can_add_to_favorites=can_favorite,
             display_type=text("displayType"),
             explicit=explicit,
+            bitrate=bitrate,
             properties=properties,
             # Spotify says it as attributes of the mediaCollection --
             # readOnly="false" on a playlist its user may add to, "true" on

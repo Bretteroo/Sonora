@@ -7,6 +7,11 @@
 // the chosen theme.
 
 const enUS = {
+  'hifi.audio.format': 'Audio format',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits}-bit · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Peak",
   'hifi.meter.balance': "Balance",
   'hifi.meter.phase': "Phase",
@@ -124,6 +129,11 @@ const enUS = {
 }
 
 const esES = {
+  'hifi.audio.format': 'Formato de audio',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} bits · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Pico",
   'hifi.meter.balance': "Balance",
   'hifi.meter.phase': "Fase",
@@ -241,6 +251,11 @@ const esES = {
 }
 
 const huHU = {
+  'hifi.audio.format': 'Hangformátum',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} bit · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Csúcs",
   'hifi.meter.balance': "Balansz",
   'hifi.meter.phase': "Fázis",
@@ -358,6 +373,11 @@ const huHU = {
 }
 
 const frFR = {
+  'hifi.audio.format': 'Format audio',
+  'hifi.audio.kbps': '{rate} kbit/s',
+  'hifi.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'hifi.audio.resolution': '{bits} bits · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Pic",
   'hifi.meter.balance': "Balance",
   'hifi.meter.phase': "Phase",
@@ -475,6 +495,11 @@ const frFR = {
 }
 
 const deDE = {
+  'hifi.audio.format': 'Audioformat',
+  'hifi.audio.kbps': '{rate} kbit/s',
+  'hifi.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'hifi.audio.resolution': '{bits} Bit · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Spitze",
   'hifi.meter.balance': "Balance",
   'hifi.meter.phase': "Phase",
@@ -592,6 +617,11 @@ const deDE = {
 }
 
 const itIT = {
+  'hifi.audio.format': 'Formato audio',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} bit · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Picco",
   'hifi.meter.balance': "Bilanciamento",
   'hifi.meter.phase': "Fase",
@@ -709,6 +739,11 @@ const itIT = {
 }
 
 const ptBR = {
+  'hifi.audio.format': 'Formato de áudio',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} bits · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Pico",
   'hifi.meter.balance': "Balanço",
   'hifi.meter.phase': "Fase",
@@ -826,6 +861,11 @@ const ptBR = {
 }
 
 const nlNL = {
+  'hifi.audio.format': 'Audioformaat',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits}-bits · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Piek",
   'hifi.meter.balance': "Balans",
   'hifi.meter.phase': "Fase",
@@ -943,6 +983,11 @@ const nlNL = {
 }
 
 const ukUA = {
+  'hifi.audio.format': 'Формат аудіо',
+  'hifi.audio.kbps': '{rate} кбіт/с',
+  'hifi.audio.kbpsVariable': '{rate} кбіт/с VBR',
+  'hifi.audio.resolution': '{bits} біт · {rate} кГц',
+  'hifi.audio.rate': '{rate} кГц',
   'hifi.meter.peak': "Пік",
   'hifi.meter.balance': "Баланс",
   'hifi.meter.phase': "Фаза",
@@ -1060,6 +1105,11 @@ const ukUA = {
 }
 
 const jaJP = {
+  'hifi.audio.format': 'オーディオ形式',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits}ビット · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "ピーク",
   'hifi.meter.balance': "バランス",
   'hifi.meter.phase': "位相",
@@ -1177,6 +1227,11 @@ const jaJP = {
 }
 
 const koKR = {
+  'hifi.audio.format': '오디오 형식',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits}비트 · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "피크",
   'hifi.meter.balance': "밸런스",
   'hifi.meter.phase': "위상",
@@ -1294,6 +1349,11 @@ const koKR = {
 }
 
 const zhCN = {
+  'hifi.audio.format': '音频格式',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} 位 · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "峰值",
   'hifi.meter.balance': "平衡",
   'hifi.meter.phase': "相位",
@@ -1411,6 +1471,11 @@ const zhCN = {
 }
 
 const zhTW = {
+  'hifi.audio.format': '音訊格式',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} 位元 · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "峰值",
   'hifi.meter.balance': "平衡",
   'hifi.meter.phase': "相位",
@@ -1528,6 +1593,11 @@ const zhTW = {
 }
 
 const csCZ = {
+  'hifi.audio.format': 'Formát zvuku',
+  'hifi.audio.kbps': '{rate} kb/s',
+  'hifi.audio.kbpsVariable': '{rate} kb/s VBR',
+  'hifi.audio.resolution': '{bits} bitů · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Špička",
   'hifi.meter.balance': "Vyvážení",
   'hifi.meter.phase': "Fáze",
@@ -1645,6 +1715,11 @@ const csCZ = {
 }
 
 const daDK = {
+  'hifi.audio.format': 'Lydformat',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} bit · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Top",
   'hifi.meter.balance': "Balance",
   'hifi.meter.phase': "Fase",
@@ -1762,6 +1837,11 @@ const daDK = {
 }
 
 const fiFI = {
+  'hifi.audio.format': 'Äänimuoto',
+  'hifi.audio.kbps': '{rate} kbit/s',
+  'hifi.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'hifi.audio.resolution': '{bits} bittiä · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Huippu",
   'hifi.meter.balance': "Tasapaino",
   'hifi.meter.phase': "Vaihe",
@@ -1879,6 +1959,11 @@ const fiFI = {
 }
 
 const nbNO = {
+  'hifi.audio.format': 'Lydformat',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits}-bit · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Topp",
   'hifi.meter.balance': "Balanse",
   'hifi.meter.phase': "Fase",
@@ -1996,6 +2081,11 @@ const nbNO = {
 }
 
 const plPL = {
+  'hifi.audio.format': 'Format dźwięku',
+  'hifi.audio.kbps': '{rate} kb/s',
+  'hifi.audio.kbpsVariable': '{rate} kb/s VBR',
+  'hifi.audio.resolution': '{bits} bitów · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Szczyt",
   'hifi.meter.balance': "Balans",
   'hifi.meter.phase': "Faza",
@@ -2113,6 +2203,11 @@ const plPL = {
 }
 
 const ptPT = {
+  'hifi.audio.format': 'Formato de áudio',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} bits · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Pico",
   'hifi.meter.balance': "Balanço",
   'hifi.meter.phase': "Fase",
@@ -2230,6 +2325,11 @@ const ptPT = {
 }
 
 const svSE = {
+  'hifi.audio.format': 'Ljudformat',
+  'hifi.audio.kbps': '{rate} kbps',
+  'hifi.audio.kbpsVariable': '{rate} kbps VBR',
+  'hifi.audio.resolution': '{bits} bitar · {rate} kHz',
+  'hifi.audio.rate': '{rate} kHz',
   'hifi.meter.peak': "Topp",
   'hifi.meter.balance': "Balans",
   'hifi.meter.phase': "Fas",

@@ -624,6 +624,7 @@
 :root[data-theme='liquidglass'][data-variant='dark'] .sf-stage-bg::after { background: linear-gradient(180deg, rgba(11, 13, 18, 0.32), rgba(11, 13, 18, 0.78)); }
 
 :root[data-theme='liquidglass'] .sf-stage-art { border-radius: 26px; box-shadow: 0 40px 90px rgba(16, 24, 40, 0.42); }
+:root[data-theme='liquidglass']::view-transition-group(sf-stage-art) { border-radius: 26px; box-shadow: 0 40px 90px rgba(16, 24, 40, 0.42); }
 :root[data-theme='liquidglass'] .sf-stage-queue { border-left: 1px solid var(--lg-hairline); }
 /* On a phone the queue slides in over the player (rail-shell.css), so it is a
    sheet of glass: the strong fill and the blur over the player behind it, and

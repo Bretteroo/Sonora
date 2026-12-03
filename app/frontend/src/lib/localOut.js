@@ -81,6 +81,32 @@ function watchTitle(url, station, isHls) {
   }
   titleTimer = setTimeout(ask, 3000)
 }
+// What the audio is, read by the backend from the stream's own opening as it
+// reads a speaker's: the encoding, the bitrate and whether it varies, and
+// the sample format. It replaces what the service stated, which is less and
+// sometimes wrong. Asked once per stream, after the audio has been started.
+function readFormat(url, seconds, others = []) {
+  if (!url) return
+  // The room's badges wait for this, so they arrive together; it ends
+  // whether or not anything could be read.
+  const done = (read) => {
+    if (current.url !== url) return
+    const found = read && (read.codec || read.bitrate)
+    current = found
+      ? { ...current, audioPending: false, audioCodec: read.codec || '', audioBitrate: read.bitrate || current.audioBitrate,
+          audioVariable: read.variable ?? null, audioSampleRate: read.sample_rate || 0,
+          audioBitDepth: read.bit_depth || 0, audioLossless: read.lossless ?? null }
+      : { ...current, audioPending: false }
+    emit()
+  }
+  // A station's list may open with a second of silence ahead of the stream,
+  // which says nothing; the entries after it are asked in turn.
+  const ask = (address, later) => api.streamFormat(address, seconds).then((read) => {
+    if (read && (read.codec || read.bitrate)) return read
+    return later.length && current.url === url ? ask(later[0], later.slice(1)) : null
+  })
+  ask(url, others.filter((other) => other && other !== url).slice(0, 2)).then(done, () => done(null))
+}
 // What the room last played, kept across a reload (browserRecall.js puts it
 // back): shown stopped, and started again on Play by asking the backend for a
 // fresh stream, since the resolved stream URL does not outlive its session.
@@ -518,7 +544,7 @@ export const localOut = {
   async load({ url, urls = null, title = '', sub = '', artist = '', album = '', art = '',
                service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
-               serviceId = 0, itemId = '', fromZone = '', duration = 0 }) {
+               serviceId = 0, itemId = '', fromZone = '', duration = 0, audioMime = '', audioBitrate = 0 }) {
     const able = typeof window !== 'undefined' && readable(url, isHls)
     if (!able && element && element === graphElement) retire()
     const el = audio()
@@ -544,16 +570,18 @@ export const localOut = {
     // The list is not kept here: Play after Stop keeps whatever list the
     // room holds by then, which an edit may have changed.
     lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, hls: isHls, next,
-                 serviceId, itemId, fromZone, duration: stated }
+                 serviceId, itemId, fromZone, duration: stated, audioMime, audioBitrate }
     nextTrack = next
     replay = null
     current = { ...current, url, title, sub, artist, album, art, service, mediaUri, station, serviceId, itemId, fromZone,
-                restored: false, readable: able,
+                audioMime, audioBitrate, audioPending: Boolean(url), audioCodec: '', audioVariable: null, audioSampleRate: 0, audioBitDepth: 0,
+                audioLossless: null, restored: false, readable: able,
                 position: 0, duration: stated, hasNext: Boolean(next), streamText: '',
                 queue: list || null, queueIndex: within ? queueIndex : -1, inList: within, session: held,
                 error: '', state: 'TRANSITIONING' }
     emit()
     watchTitle(url, title, isHls)
+    readFormat(url, stated, urls || [])
     detachHls()
     rest = (urls || []).slice(1)
     if (isHls && !el.canPlayType('application/vnd.apple.mpegurl')) {

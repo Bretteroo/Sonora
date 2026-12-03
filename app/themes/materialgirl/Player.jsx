@@ -18,6 +18,7 @@ import { useRatingsSlot } from '../../frontend/src/lib/ratingsSlot.js'
 import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { lyricsSong, useLyricsOpen } from '../../frontend/src/lib/lyrics.js'
+import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
 import Lyrics from './Lyrics.jsx'
 
 // The music in the room in view, twice over: a floating toolbar at the foot
@@ -76,6 +77,33 @@ function useGlyphBox(url) {
     return () => { live = false }
   }, [url])
   return box
+}
+
+// What the playing audio is, as two small badges under the track's lines: the
+// encoding on a filled one, and the bitrate (marked VBR where it is the
+// average of one that varies; or, where there is none, the sample format)
+// on an outlined one beside it. Both arrive together, once the track has
+// been read, and fade in. Drawn only while
+// a track is loaded and playing or paused, and only with what the room's report states: a badge
+// nothing vouches for is not drawn.
+function FormatBadges({ transport, show }) {
+  const { t, language } = useI18n()
+  const format = show ? audioFormat(transport) : null
+  const number = (value) => value.toLocaleString(language, { maximumFractionDigits: 1 })
+  const rate = format?.kbps ? t(format.variable ? 'mg.audio.kbpsVariable' : 'mg.audio.kbps', { rate: number(format.kbps) }) : ''
+  const sample = !format ? ''
+    : format.bits && format.khz ? t('mg.audio.resolution', { bits: number(format.bits), rate: number(format.khz) })
+      : format.khz ? t('mg.audio.rate', { rate: number(format.khz) }) : ''
+  // The row is always there, at the badges' height, so their arrival moves
+  // nothing else in the player.
+  if (!format) return <p className="mg-player-format" aria-hidden="true" />
+  return (
+    <p className="mg-player-format" role="group" aria-label={t('mg.audio.format')}>
+      {format.codec && <span className="mg-format-badge" data-kind="codec" key={`c ${transport.track_uri}`}>{format.codec}</span>}
+      {rate && <span className="mg-format-badge" key={`r ${transport.track_uri}`}>{rate}</span>}
+      {sample && <span className="mg-format-badge" key={`s ${transport.track_uri}`}>{sample}</span>}
+    </p>
+  )
 }
 
 function RatingGlyph({ icon, size = 22 }) {
@@ -499,6 +527,14 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
       </div>
     </section>
   )
+  // The format badges go where they cost no height: beside the source in the
+  // bar of the wide player, whose column is a fixed stack that a short window
+  // already scrolls, and under the track's lines in the narrow one, where
+  // the cover gives up the room. Shown for a loaded track that is playing or
+  // paused; a stopped or empty room has none. Their place is kept either
+  // way (the row under a loaded track, the stretch of the bar before the
+  // source), so nothing moves when they arrive.
+  const formatBadges = <FormatBadges transport={tr} show={loaded && (playing || tr.state === 'PAUSED_PLAYBACK')} />
   return createPortal(
     <div className={cx('mg-player', wide && 'mg-player-wide')} role="dialog" aria-modal="true" aria-label={t('desk.now.title')}
          style={from || undefined} data-transform={from ? (closing ? 'out' : 'in') : undefined}
@@ -524,6 +560,7 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
             ))}
           </Menu>
         )}
+        {wide && formatBadges}
         <span className="mg-player-source">{tr.service_name || (tr.source ? t(`source.${tr.source}`) : '')}</span>
         <IconButton label={t('desk.browse.sleepTimer')} variant="toggle" selected={sleepOn} onClick={onSleep}><I.Moon /></IconButton>
         {wide && <IconButton label={t('mg.upNextAndRooms')} variant="toggle" selected={sideShown} onClick={toggleSide}><I.Queue /></IconButton>}
@@ -551,6 +588,7 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
             {rest.map(([caption, value]) => (
               <p key={caption} className="mg-player-line"><span>{caption}</span>{value}</p>
             ))}
+            {!wide && loaded && tr.source !== 'tv' && formatBadges}
             {nextTrack && (
               <p className="mg-player-line mg-player-next"><span>{t('desk.now.next')}</span>{[nextTrack.title, nextTrack.artist].filter(Boolean).join(' · ')}</p>
             )}

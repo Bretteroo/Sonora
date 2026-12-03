@@ -24,12 +24,12 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from time import monotonic, time
 from typing import Awaitable, Callable
-from urllib.parse import unquote
+from urllib.parse import quote, unquote, urljoin
 
 import aiohttp
 from defusedxml import ElementTree as DET
 
-from . import accounts, const
+from . import accounts, audiofacts, audioheader, const, fetchguard
 from .battery import lowest, parse_battery
 from .content import ContentBrowser
 from .credentials import seal
@@ -424,6 +424,14 @@ class SonosController:
         # One provider-art lookup per zone at a time, and the service
         # directory each household answered with (see ``service_directory``).
         self._art_tasks: dict[str, asyncio.Task] = {}
+        #: Per room: the lookup of what the playing audio is (audiofacts.py).
+        self._audio_tasks: dict[str, asyncio.Task] = {}
+        #: What was read from each track's header, by track URI, so a track
+        #: is read once however many rooms or restarts of a queue play it.
+        self._audio_read: dict[str, audioheader.AudioFacts] = {}
+        #: Services that would not hand Sonora a track's address, and until
+        #: when each is left unasked.
+        self._audio_refused: dict[int, float] = {}
         #: Per room: the reading that settles a track's position once it plays.
         self._settling: dict[str, asyncio.Task] = {}
         #: Stations (or single tracks) whose service faulted on the art
@@ -1046,6 +1054,8 @@ class SonosController:
         transport.track_duration = position.get("TrackDuration", "")
         prev_track = transport.track_uri
         transport.track_uri = position.get("TrackURI", "")
+        if transport.track_uri != prev_track:
+            transport.audio_mime = ""
         self._name_service(transport)
         transport.rel_time = position.get("RelTime", "")
         transport.position_read_at = monotonic()
@@ -1063,6 +1073,8 @@ class SonosController:
             transport.explicit = None
         if transport.track_uri != prev_track or not transport.provider_art_uri:
             self._track_changed(state)
+        if transport.track_uri != prev_track:
+            self._audio_changed(state)
 
     def _track_changed(self, state: ZoneState) -> None:
         """A new track: drop the old provider art and go and ask for the new."""
@@ -1092,6 +1104,304 @@ class SonosController:
                 self._art_tasks[state.uuid] = asyncio.create_task(
                     self._resolve_provider_art(state, transport.track_uri,
                                                _station_id(transport.media_uri or "")))
+
+    @staticmethod
+    def _note_service_audio(transport: TransportState, item) -> None:
+        """Keep what a service's answer says about the audio: a station's
+        type and bitrate. A track's type is the speaker's to say."""
+        if transport.source not in _RADIO_SOURCES:
+            return
+        mime = audiofacts.clean_mime(getattr(item, "mime_type", ""))
+        if mime and not transport.audio_mime:
+            transport.audio_mime = mime
+        if getattr(item, "bitrate", 0):
+            transport.audio_bitrate = audiofacts.kbps(item.bitrate) or transport.audio_bitrate
+
+    def _audio_changed(self, state: ZoneState) -> None:
+        """A new track: what was known of the last one's bitrate and sample
+        format goes, and the new one's is asked for."""
+        transport = state.transport
+        transport.audio_codec = ""
+        transport.audio_bitrate = None
+        transport.audio_bit_depth = None
+        transport.audio_sample_rate = None
+        transport.audio_lossless = None
+        transport.audio_variable = None
+        transport.audio_pending = False
+        old = self._audio_tasks.pop(state.uuid, None)
+        if old is not None and not old.done():
+            old.cancel()
+        if not transport.track_uri or not state.is_coordinator:
+            return
+        if transport.source in ("tv", "line_in", "grouped", "idle"):
+            return
+        transport.audio_pending = True
+        # A station the art lookup is already asking its service about gets
+        # its audio from that same answer.
+        art = self._art_tasks.get(state.uuid)
+        asked = art is not None and not art.done()
+        self._audio_tasks[state.uuid] = asyncio.create_task(
+            self._resolve_audio(state, transport.track_uri, station_asked=asked))
+
+    async def _resolve_audio(self, state: ZoneState, track_uri: str, station_asked: bool) -> None:
+        """Work out what the playing audio is.
+
+        Sonora reads the opening of the audio itself (audioheader.py), which
+        answers the same way for an S1 player and an S2 one. Where that is
+        not to be had, whoever else states a fact fills it: an S2 player's
+        quality block, or a service's word on its station. One reading per
+        track, and none where nobody would answer."""
+        transport = state.transport
+        try:
+            household = self.household_of(state.uuid)
+            found = await self._measure_audio(state, household, track_uri)
+            if transport.track_uri != track_uri:
+                return
+            if (household is not None and household.generation == "S2"
+                    and not transport.audio_sample_rate):
+                found = await self._read_quality(state, household, track_uri) or found
+            if (not transport.audio_bitrate and not station_asked
+                    and transport.source in ("service_stream", "service_hls")):
+                found = await self._read_station_audio(state, household, track_uri) or found
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.info("no audio facts for %s: %s", state.name, exc)
+        # Published whether or not anything was found: the page has been
+        # holding its badges for this.
+        if transport.track_uri == track_uri:
+            transport.audio_pending = False
+            await self._publish_zone(state)
+
+    async def _measure_audio(self, state: ZoneState, household, track_uri: str) -> bool:
+        """Read the playing audio's own header and keep what it states."""
+        transport = state.transport
+        facts = self._audio_read.get(track_uri)
+        if facts is None:
+            url, headers = await self._audio_address(state, household, track_uri)
+            if not url:
+                return False
+            facts = await self._read_header(url, headers, float(_seconds(transport.track_duration or "")))
+            # A live stream is read afresh each time it starts; a track's
+            # file does not change.
+            if facts and transport.source not in _RADIO_SOURCES:
+                if len(self._audio_read) > 512:
+                    self._audio_read.clear()
+                self._audio_read[track_uri] = facts
+        if not facts or transport.track_uri != track_uri:
+            return False
+        transport.audio_codec = facts.codec
+        transport.audio_bitrate = facts.bitrate or transport.audio_bitrate
+        transport.audio_sample_rate = facts.sample_rate or None
+        transport.audio_bit_depth = facts.bit_depth or None
+        transport.audio_lossless = facts.lossless
+        transport.audio_variable = facts.variable
+        return True
+
+    async def _audio_address(self, state: ZoneState, household, track_uri: str) -> tuple[str, dict]:
+        """Where the playing audio is fetched from, and the headers its
+        service wants sent: a plain station's own address, or the one a
+        service gives for its track or station, asked for as a player asks.
+        ("", {}) for what has no address Sonora may read: a library file,
+        which is on a share only the players hold the login for, and a
+        service that keeps its audio to its own player."""
+        transport = state.transport
+        # An address the players themselves fetch as it stands: a plain
+        # station's, or a service's track handed over as a bare web address.
+        direct = audiofacts.stream_url(track_uri)
+        if direct or transport.source == "radio":
+            return direct, {}
+        sid = transport.service_id
+        # A track names its item; a station's stream is its own URI.
+        item_id = smapi_item_id(track_uri) or _station_id(track_uri)
+        if not sid or not item_id or household is None:
+            return "", {}
+        if self._audio_refused.get(sid, 0) > monotonic():
+            return "", {}
+        service = await self._service_by_id(household, sid)
+        if service is None:
+            return "", {}
+        creds = self.credentials_for(household.id, sid, "", single_account=True) or {}
+        if service.auth != "Anonymous" and not creds.get("token"):
+            return "", {}
+        try:
+            answer = await self.smapi.get_media_uri(
+                endpoint=service.endpoint, service_name=service.name,
+                item_id=item_id, household_id=household.id,
+                token=creds.get("token", ""), key=creds.get("key", ""),
+                device_id=await self.device_serial(household))
+        except SmapiError as exc:
+            if exc.refresh is None:
+                self._audio_refused[sid] = monotonic() + ART_FAULT_QUIET_S
+            return "", {}
+        url = str(answer.get("url") or "")
+        if not re.match(r"https?://", url, re.I):
+            # The service's own scheme, for its own player (Spotify's): it
+            # will answer the same for every track, so it is not asked again.
+            self._audio_refused[sid] = monotonic() + ART_FAULT_QUIET_S
+            return "", {}
+        return url, dict(answer.get("headers") or {})
+
+    async def audio_header(self, url: str, headers: dict | None = None, duration: float = 0.0) -> dict:
+        """What the audio at ``url`` is, read from its opening, as the facts
+        a room's transport carries. For the room that plays in the page,
+        whose audio Sonora resolved and can read as it reads a speaker's."""
+        facts = await self._read_header(url, dict(headers or {}), max(0.0, float(duration or 0.0)))
+        return {"codec": facts.codec, "bitrate": facts.bitrate or None, "variable": facts.variable,
+                "sample_rate": facts.sample_rate or None, "bit_depth": facts.bit_depth or None,
+                "lossless": facts.lossless}
+
+    #: How long the opening of a stream is waited for, in all.
+    HEADER_WAIT = 8.0
+
+    async def _read_header(self, url: str, headers: dict, duration: float, depth: int = 0) -> audioheader.AudioFacts:
+        """Fetch the first bytes at ``url`` and read them. A playlist is
+        followed to the audio it names."""
+        if not await asyncio.to_thread(fetchguard.safe_to_fetch, url):
+            return audioheader.AudioFacts()
+        asked = {**headers, "Range": f"bytes=0-{audioheader.HEAD_BYTES - 1}"}
+        head = b""
+        async with self._outward.get(url, headers=asked,
+                                     timeout=aiohttp.ClientTimeout(total=self.HEADER_WAIT)) as resp:
+            if resp.status >= 400:
+                return audioheader.AudioFacts()
+            total = 0
+            ranged = resp.headers.get("Content-Range", "").rsplit("/", 1)
+            if len(ranged) == 2 and ranged[1].isdigit():
+                total = int(ranged[1])
+            elif resp.status == 200 and resp.headers.get("Content-Length", "").isdigit():
+                total = int(resp.headers["Content-Length"])
+            stated = audiofacts.kbps(resp.headers.get("icy-br"))
+            try:
+                while len(head) < audioheader.HEAD_BYTES:
+                    chunk = await resp.content.read(audioheader.HEAD_BYTES - len(head))
+                    if not chunk:
+                        break
+                    head += chunk
+                    # A live stream has no end to wait for, and its frames
+                    # say all there is to say well within this much.
+                    if not total and len(head) >= 24 * 1024:
+                        break
+            except asyncio.TimeoutError:
+                # A live stream that sends slowly: what came is read.
+                pass
+            ranged_read = resp.status == 206
+        # A tag longer than the read leaves no audio in it: the read is made
+        # again from where the tag ends, and the tag is not counted as audio.
+        tag = audioheader.tag_length(head)
+        if tag and tag + 8192 > len(head) and ranged_read:
+            after = {**headers, "Range": f"bytes={tag}-{tag + audioheader.HEAD_BYTES - 1}"}
+            try:
+                async with self._outward.get(url, headers=after,
+                                             timeout=aiohttp.ClientTimeout(total=self.HEADER_WAIT)) as more:
+                    if more.status == 206:
+                        head = await more.content.read(audioheader.HEAD_BYTES)
+                        while len(head) < audioheader.HEAD_BYTES:
+                            chunk = await more.content.read(audioheader.HEAD_BYTES - len(head))
+                            if not chunk:
+                                break
+                            head += chunk
+                        total = max(0, total - tag)
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                pass
+        if depth < 2:
+            for target in audioheader.playlist_targets(head)[:3]:
+                facts = await self._read_header(target, {}, duration, depth + 1)
+                if facts:
+                    return facts
+        facts = audioheader.read(head, total, duration)
+        # An HLS playlist that does not name its encoding: its first entry is
+        # a variant's playlist or a piece of the audio, and says.
+        onward = audioheader.hls_first_entry(head) if not facts.codec else ""
+        if onward and depth < 3:
+            # A media playlist whose audio is in MP4 fragments names an
+            # opening piece that describes them; the fragments themselves
+            # say nothing. Either way a piece's size over the seconds it
+            # plays for is the rate, where nothing states one.
+            opening, piece, seconds = audioheader.hls_pieces(head)
+            base = str(resp.url)
+            deeper = audioheader.AudioFacts()
+            if opening:
+                deeper = await self._read_header(urljoin(base, opening), headers, 0.0, depth + 1)
+                if deeper.codec and not deeper.bitrate and not facts.bitrate and piece and seconds > 1:
+                    sized = await self._read_header(urljoin(base, piece), headers, seconds, depth + 1)
+                    deeper.bitrate = audioheader.nominal(sized.bitrate) if sized.bitrate else 0
+            if not deeper.codec:
+                deeper = await self._read_header(urljoin(base, onward), headers, seconds, depth + 1)
+            if deeper:
+                deeper.bitrate = facts.bitrate or deeper.bitrate
+                return deeper
+        if facts and not facts.bitrate and stated:
+            facts.bitrate = stated
+        return facts
+
+    #: A playbackMetadata answer can still be about the last track just
+    #: after a change; it is asked again this many times, this far apart.
+    QUALITY_TRIES = 3
+    QUALITY_EVERY = 1.5
+
+    async def _read_quality(self, state: ZoneState, household, track_uri: str) -> bool:
+        """An S2 player's bit depth, sample rate, and lossless flag for the
+        track, from the player's own API on the LAN. UPnP has no such field."""
+        group = household.group_for_zone(state.uuid)
+        if group is None or not getattr(group, "id", ""):
+            return False
+        url = (f"http://{state.host}:{const.SONOS_PORT}/api/v1/households/local/groups/"
+               f"{quote(group.id, safe='')}/playbackMetadata")
+        headers = {"X-Sonos-Api-Key": const.SONORA_API_KEY, "X-Sonos-SWGen": "2"}
+        transport = state.transport
+        for attempt in range(self.QUALITY_TRIES):
+            if attempt:
+                await asyncio.sleep(self.QUALITY_EVERY)
+            if transport.track_uri != track_uri:
+                return False
+            async with self._session.get(url, headers=headers,
+                                         timeout=aiohttp.ClientTimeout(total=5)) as resp:
+                if resp.status != 200:
+                    return False
+                body = await resp.json(content_type=None)
+            facts = audiofacts.quality_of(body if isinstance(body, dict) else {}, track_uri)
+            if facts is None:
+                continue
+            if transport.track_uri != track_uri or not facts:
+                return False
+            transport.audio_bit_depth = facts.get("bit_depth")
+            transport.audio_sample_rate = facts.get("sample_rate")
+            transport.audio_lossless = facts.get("lossless")
+            return True
+        return False
+
+    async def _read_station_audio(self, state: ZoneState, household, track_uri: str) -> bool:
+        """A service's own word on the station playing: its type and bitrate."""
+        transport = state.transport
+        sid = transport.service_id
+        item_id = _station_id(transport.media_uri or "")
+        if not sid or not item_id or household is None:
+            return False
+        fault_key = (sid, transport.media_uri, True)
+        if self._art_faults.get(fault_key, 0) > monotonic():
+            return False
+        service = await self._service_by_id(household, sid)
+        if service is None:
+            return False
+        creds = self.credentials_for(household.id, sid, "", single_account=True) or {}
+        if service.auth != "Anonymous" and not creds.get("token"):
+            return False
+        try:
+            item = await self.smapi.get_media_metadata(
+                endpoint=service.endpoint, service_name=service.name,
+                item_id=item_id, household_id=household.id,
+                token=creds.get("token", ""), key=creds.get("key", ""),
+                device_id=await self.device_serial(household))
+        except SmapiError as exc:
+            if exc.refresh is None:
+                self._art_faults[fault_key] = monotonic() + ART_FAULT_QUIET_S
+            return False
+        if item is None or transport.track_uri != track_uri:
+            return False
+        before = (transport.audio_mime, transport.audio_bitrate)
+        self._note_service_audio(transport, item)
+        return before != (transport.audio_mime, transport.audio_bitrate)
 
     @staticmethod
     def _use_station_art(state: ZoneState) -> bool:
@@ -1167,6 +1477,7 @@ class SonosController:
         # explicit, which is what the apps' badge is bound to; it is read here
         # rather than in a second call because it arrives in the same envelope.
         transport.explicit = item.explicit
+        self._note_service_audio(transport, item)
         if not item.art:
             await self._publish_zone(state)
             return
@@ -1396,6 +1707,14 @@ class SonosController:
         transport.album_art_uri = ""
         transport.provider_art_uri = ""
         transport.explicit = None
+        transport.audio_mime = ""
+        transport.audio_pending = False
+        transport.audio_codec = ""
+        transport.audio_bitrate = None
+        transport.audio_bit_depth = None
+        transport.audio_sample_rate = None
+        transport.audio_lossless = None
+        transport.audio_variable = None
         transport.stream_show = ""
         transport.stream_show_id = ""
         transport.rating = 0
@@ -1440,6 +1759,9 @@ class SonosController:
         transport.title = title
         transport.artist = item.display_artist
         transport.album = item.album
+        # A station's track DIDL names no type; one a service or the station
+        # itself gave stays.
+        transport.audio_mime = audiofacts.mime_of(item.protocol_info) or transport.audio_mime
         # A station's track DIDL may come without its picture: planet radio's
         # did twice in its first 20 s, and the Windows theme flicked to the
         # empty note and back each time. The station's own stays until one
@@ -1877,6 +2199,8 @@ class SonosController:
         if "CurrentTrackURI" in props:
             track_changed = props["CurrentTrackURI"] != transport.track_uri
             transport.track_uri = props["CurrentTrackURI"]
+            if track_changed:
+                transport.audio_mime = ""
             self._name_service(transport)
         media_changed = False
         if "AVTransportURI" in props:
@@ -1930,6 +2254,7 @@ class SonosController:
             self.prefetch_art(self._speaker_url(state, head.art_uri if head else ""))
         if transport.track_uri != prev_track:
             self._track_changed(state)
+            self._audio_changed(state)
         if "TransportState" in props and state_before != transport.state:
             if state.is_coordinator:
                 asyncio.create_task(self.dropouts.transport(state, state_before, transport.state,

@@ -15,6 +15,7 @@ import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { useDisplayLyrics, LyricsReading, LyricsCredit } from './Lyrics.jsx'
 import { rectOf, zoom } from './scale.js'
+import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
 
 // The control amplifier: the unit at the top of the rack that everything
 // else hangs off. A turntable whose record label is the cover of what plays,
@@ -282,6 +283,7 @@ export function MainDisplay({ zone, group, zones, groups, onSelect, sleepRemaini
   const source = zone && (loaded || tr.service_name) ? (tr.service_name || (tr.source && tr.source !== 'idle' ? t(`source.${tr.source}`) : '')) : ''
   // The cover, printed on the display's left as the screen's own picture,
   // with everything else beside it. The remote's small display has no room.
+  const formatText = useFormatParts(tr, Boolean(zone) && loaded && ['PLAYING', 'TRANSITIONING', 'PAUSED_PLAYBACK'].includes(tr.state), 'hifi').join(' · ')
   const art = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr) : ''
   // The title and what follows it: the display's usual reading.
   const reading = (
@@ -325,6 +327,13 @@ export function MainDisplay({ zone, group, zones, groups, onSelect, sleepRemaini
           <span className="hf-vfd-next-text"><MarqueeText>{value}</MarqueeText></span>
         </p>
       ))}
+      {/* What the audio is: its encoding and bitrate, as the room reports them. */}
+      {!compact && !lyrics?.open && formatText && (
+        <p className="hf-vfd-next" title={formatText}>
+          <span className="hf-vfd-caption">{t('hifi.audio.format')}</span>
+          <span className="hf-vfd-next-text"><MarqueeText>{formatText}</MarqueeText></span>
+        </p>
+      )}
       {/* What the speaker reports as up next, dim, in the display's own
           lettering; nothing for a station, which has no next. */}
       {!compact && !lyrics?.open && tr.next_title && (
@@ -359,6 +368,21 @@ export function MainDisplay({ zone, group, zones, groups, onSelect, sleepRemaini
       )}
     </Display>
   )
+}
+
+// What the playing audio is, in the words of the room's own report: the
+// encoding, the bitrate (marked VBR where it is the average of one that
+// varies), and a lossless track's bit depth and sample rate. Nothing where
+// the report states none of it, or while a track is stopped.
+function useFormatParts(transport, show, prefix) {
+  const { t, language } = useI18n()
+  const format = show ? audioFormat(transport) : null
+  if (!format) return []
+  const number = (value) => value.toLocaleString(language, { maximumFractionDigits: 1 })
+  const rate = format.kbps ? t(format.variable ? `${prefix}.audio.kbpsVariable` : `${prefix}.audio.kbps`, { rate: number(format.kbps) }) : ''
+  const sample = format.bits && format.khz ? t(`${prefix}.audio.resolution`, { bits: number(format.bits), rate: number(format.khz) })
+    : format.khz ? t(`${prefix}.audio.rate`, { rate: number(format.khz) }) : ''
+  return [format.codec, rate, sample].filter(Boolean)
 }
 
 export function TransportKeys({ zone, onSleep, sleepOn, onInfo, onLink, full = true, lyrics = null }) {

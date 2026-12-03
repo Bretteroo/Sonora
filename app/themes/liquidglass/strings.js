@@ -6,6 +6,11 @@
 // rule the shell itself follows.
 
 const enUS = {
+  'sf.audio.format': 'Audio format',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits}-bit · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Reload',
   'outrun.rooms': 'Rooms',
   'outrun.troubleshoot': 'Troubleshoot',
@@ -158,6 +163,11 @@ const enUS = {
 }
 
 const esES = {
+  'sf.audio.format': 'Formato de audio',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} bits · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Recargar',
   'outrun.rooms': 'Habitaciones',
   'outrun.troubleshoot': 'Diagnóstico',
@@ -312,6 +322,11 @@ const esES = {
 }
 
 const huHU = {
+  'sf.audio.format': 'Hangformátum',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} bit · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Újratöltés',
   'outrun.rooms': 'Szobák',
   'outrun.troubleshoot': 'Hibaelhárítás',
@@ -465,6 +480,11 @@ const huHU = {
 }
 
 const frFR = {
+  'sf.audio.format': 'Format audio',
+  'sf.audio.kbps': '{rate} kbit/s',
+  'sf.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'sf.audio.resolution': '{bits} bits · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Recharger',
   'outrun.rooms': 'Pièces',
   'outrun.troubleshoot': 'Diagnostic',
@@ -638,6 +658,11 @@ const frFR = {
 
 
 const deDE = {
+  'sf.audio.format': 'Audioformat',
+  'sf.audio.kbps': '{rate} kbit/s',
+  'sf.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'sf.audio.resolution': '{bits} Bit · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Neu laden',
   'outrun.rooms': 'Räume',
   'outrun.troubleshoot': 'Fehlersuche',
@@ -811,6 +836,11 @@ const deDE = {
 }
 
 const itIT = {
+  'sf.audio.format': 'Formato audio',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} bit · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Ricarica',
   'outrun.rooms': 'Stanze',
   'outrun.troubleshoot': 'Diagnostica',
@@ -982,6 +1012,11 @@ const itIT = {
 }
 
 const ptBR = {
+  'sf.audio.format': 'Formato de áudio',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} bits · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Recarregar',
   'outrun.rooms': 'Cômodos',
   'outrun.troubleshoot': 'Diagnóstico',
@@ -1152,6 +1187,11 @@ const ptBR = {
 }
 
 const nlNL = {
+  'sf.audio.format': 'Audioformaat',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits}-bits · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Opnieuw laden',
   'outrun.rooms': 'Ruimtes',
   'outrun.troubleshoot': 'Probleemoplossing',
@@ -1321,6 +1361,11 @@ const nlNL = {
 }
 
 const ukUA = {
+  'sf.audio.format': 'Формат аудіо',
+  'sf.audio.kbps': '{rate} кбіт/с',
+  'sf.audio.kbpsVariable': '{rate} кбіт/с VBR',
+  'sf.audio.resolution': '{bits} біт · {rate} кГц',
+  'sf.audio.rate': '{rate} кГц',
   'sf.reload': 'Оновити',
   'outrun.rooms': 'Кімнати',
   'outrun.troubleshoot': 'Діагностика',
@@ -1486,6 +1531,11 @@ const ukUA = {
 }
 
 const jaJP = {
+  'sf.audio.format': 'オーディオ形式',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits}ビット · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': '再読み込み',
   'outrun.rooms': '部屋',
   'outrun.troubleshoot': 'トラブルシューティング',
@@ -1628,6 +1678,11 @@ const jaJP = {
 }
 
 const koKR = {
+  'sf.audio.format': '오디오 형식',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits}비트 · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': '새로고침',
   'outrun.rooms': '방',
   'outrun.troubleshoot': '문제 해결',
@@ -1773,6 +1828,11 @@ const koKR = {
 }
 
 const zhCN = {
+  'sf.audio.format': '音频格式',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} 位 · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': '重新加载',
   'outrun.rooms': '房间',
   'outrun.troubleshoot': '故障排查',
@@ -1913,6 +1973,11 @@ const zhCN = {
 }
 
 const zhTW = {
+  'sf.audio.format': '音訊格式',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} 位元 · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': '重新載入',
   'outrun.rooms': '房間',
   'outrun.troubleshoot': '疑難排解',
@@ -2053,6 +2118,11 @@ const zhTW = {
 }
 
 const csCZ = {
+  'sf.audio.format': 'Formát zvuku',
+  'sf.audio.kbps': '{rate} kb/s',
+  'sf.audio.kbpsVariable': '{rate} kb/s VBR',
+  'sf.audio.resolution': '{bits} bitů · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Znovu načíst',
   'outrun.rooms': 'Místnosti',
   'outrun.troubleshoot': 'Řešení potíží',
@@ -2222,6 +2292,11 @@ const csCZ = {
 
 
 const daDK = {
+  'sf.audio.format': 'Lydformat',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} bit · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Genindlæs',
   'outrun.rooms': 'Rum',
   'outrun.troubleshoot': 'Fejlfinding',
@@ -2391,6 +2466,11 @@ const daDK = {
 
 
 const fiFI = {
+  'sf.audio.format': 'Äänimuoto',
+  'sf.audio.kbps': '{rate} kbit/s',
+  'sf.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'sf.audio.resolution': '{bits} bittiä · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Lataa uudelleen',
   'outrun.rooms': 'Huoneet',
   'outrun.troubleshoot': 'Vianmääritys',
@@ -2562,6 +2642,11 @@ const fiFI = {
 
 
 const nbNO = {
+  'sf.audio.format': 'Lydformat',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits}-bit · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Last inn på nytt',
   'outrun.rooms': 'Rom',
   'outrun.troubleshoot': 'Feilsøking',
@@ -2730,6 +2815,11 @@ const nbNO = {
 
 
 const plPL = {
+  'sf.audio.format': 'Format dźwięku',
+  'sf.audio.kbps': '{rate} kb/s',
+  'sf.audio.kbpsVariable': '{rate} kb/s VBR',
+  'sf.audio.resolution': '{bits} bitów · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Odśwież',
   'outrun.rooms': 'Pomieszczenia',
   'outrun.troubleshoot': 'Rozwiązywanie problemów',
@@ -2905,6 +2995,11 @@ const plPL = {
 
 
 const ptPT = {
+  'sf.audio.format': 'Formato de áudio',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} bits · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Recarregar',
   'outrun.rooms': 'Divisões',
   'outrun.troubleshoot': 'Diagnóstico',
@@ -3079,6 +3174,11 @@ const ptPT = {
 
 
 const svSE = {
+  'sf.audio.format': 'Ljudformat',
+  'sf.audio.kbps': '{rate} kbps',
+  'sf.audio.kbpsVariable': '{rate} kbps VBR',
+  'sf.audio.resolution': '{bits} bitar · {rate} kHz',
+  'sf.audio.rate': '{rate} kHz',
   'sf.reload': 'Läs in igen',
   'outrun.rooms': 'Rum',
   'outrun.troubleshoot': 'Felsök',

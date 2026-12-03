@@ -39,6 +39,7 @@ from .sonos.network import RadioFacts
 from .sonos.accounts import account_udn
 from .sonos.soundcloud_art import soundcloud_ref
 from .sonos.artcache import upsized
+from .sonos import audiofacts
 from .sonos import const
 from .sonos import scenes
 from .sonos import scene_alarms
@@ -1569,7 +1570,11 @@ def _track_facts(item) -> dict:
             "art": item.art, "duration": item.duration, "id": item.id,
             # A live station has no artist or album; what a speaker prints on
             # its second line is the show on air, when the service says.
-            "show": getattr(item, "stream_show", "") or ""}
+            "show": getattr(item, "stream_show", "") or "",
+            # What the service states about the audio, for the room's format
+            # badges: its type, and a station's bitrate in kbps.
+            "mime": audiofacts.clean_mime(getattr(item, "mime_type", "")),
+            "bitrate": audiofacts.kbps(getattr(item, "bitrate", 0) or None)}
 
 
 async def _radio_track(session: dict) -> dict | None:
@@ -2480,6 +2485,44 @@ async def stream_title(url: str, station: str = "") -> dict:
     if ticket is None:
         return {"title": ""}
     return {"title": icy.pick(ticket.get("titles", []), station)}
+
+
+#: What was read of each stream the page asked about, by the URL it plays.
+_STREAM_FORMATS: dict[str, dict] = {}
+
+
+@app.get("/api/stream/format")
+async def stream_format(url: str, duration: float = 0.0) -> dict:
+    """What the audio the browser room plays is: its encoding, bitrate, and
+    sample format, read from the opening of the stream as they are read for
+    a speaker (sonos/audioheader.py). Empty where it cannot be read.
+
+    ``url`` is the one /api/stream handed the page: a service's own address,
+    or Sonora's pass-through, whose ticket names the address behind it.
+    """
+    if url in _STREAM_FORMATS:
+        return _STREAM_FORMATS[url]
+    target, headers = url, {}
+    if url.startswith("/api/stream/audio/"):
+        ticket = _STREAM_TICKETS.get(url.rsplit("/", 1)[-1].split("?", 1)[0])
+        if ticket is None:
+            return {}
+        target = ticket["url"]
+        # The titles a stream carries are asked for when it is played; here
+        # they would only break up the frames being read.
+        headers = {k: v for k, v in ticket["headers"].items() if k.lower() != "icy-metadata"}
+    elif not re.match(r"https?://", url, re.I):
+        return {}
+    try:
+        facts = await controller().audio_header(target, headers, duration)
+    except Exception as exc:
+        log.info("no format read for the page's stream: %s", exc)
+        return {}
+    if facts.get("codec") or facts.get("bitrate"):
+        if len(_STREAM_FORMATS) > 256:
+            _STREAM_FORMATS.clear()
+        _STREAM_FORMATS[url] = facts
+    return facts
 
 
 @app.get("/api/stream/audio/{key}")

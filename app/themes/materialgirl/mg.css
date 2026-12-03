@@ -1034,7 +1034,23 @@
   & .mg-player-title { margin: 0; font-size: 36px; line-height: 44px; font-weight: 500; letter-spacing: 0; }
   & .mg-player-line { margin: 0; font-size: 16px; color: var(--mg-on-surface-variant); }
   & .mg-player-line span { display: inline-block; margin-right: 8px; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; color: var(--mg-on-surface-variant); }
-  & .mg-player-ratings { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+  /* The reaction buttons' place is always there and shut until a service has some: the player
+     slides open for them and they then fade in. Shut, it also takes back the lines' gap
+     and the row's own padding, which a shut row still keeps. */
+  & .mg-player-ratings-slot { display: grid; grid-template-rows: 0fr; margin-top: -12px;
+    transition: grid-template-rows 300ms cubic-bezier(0.2, 0, 0, 1), margin-top 300ms cubic-bezier(0.2, 0, 0, 1); }
+  & .mg-player-ratings-slot[data-open] { grid-template-rows: 1fr; margin-top: 0; }
+  & .mg-player-ratings { display: flex; justify-content: center; gap: 8px; padding-top: 8px; min-height: 0; overflow: hidden;
+    opacity: 0; visibility: hidden; transition: opacity 150ms linear, visibility 0s 150ms; }
+  & .mg-player-ratings[data-shown] { opacity: 1; visibility: visible; transition: opacity 300ms linear 300ms, visibility 0s 300ms; }
+  @media (prefers-reduced-motion: reduce) { & .mg-player-ratings-slot, & .mg-player-ratings, & .mg-player-ratings[data-shown] { transition: none; } }
+  /* The audio's format, as two badges: the encoding filled in the tertiary container, its figure outlined beside it. Label-small, set wide, with tabular figures so a changing bitrate does not shift the pair. */
+  & .mg-player-format { margin: 6px 0 2px; min-height: 20px; display: flex; justify-content: center; gap: 6px; overflow: hidden; }
+  /* In the wide player's bar the badges take the free stretch before the source, which keeps its place at the end whether or not they are there. */
+  & .mg-player-bar .mg-player-format { flex: 1 1 0; min-width: 0; margin: 0; justify-content: flex-end; }
+  & .mg-player-bar .mg-player-format + .mg-player-source { flex: 0 1 auto; }
+  & .mg-format-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--mg-outline); color: var(--mg-on-surface-variant); font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.6px; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; animation: mg-format-in 500ms var(--mg-effects) both; }
+  & .mg-format-badge[data-kind='codec'] { box-shadow: none; background: var(--mg-tertiary-container); color: var(--mg-on-tertiary-container); letter-spacing: 1px; }
   /* A service draws its rating glyphs for its own app, AccuRadio's in white, which on these pale
      tonal buttons could hardly be seen. The image is used as a stencil
      and filled with the button's own ink, so the shape is the service's and the contrast the
@@ -1701,7 +1717,7 @@
      "Follows accessibility settings"). Progress keeps turning, since it says something. */
   @media (prefers-reduced-motion: reduce) {
     & *, & *::before, & *::after { transition-property: opacity, color, background-color, box-shadow !important; transition-duration: 150ms !important; }
-    & :is(.mg-main, [data-motion], .mg-player-panel, .mg-sheet, .mg-menu[data-ready], .mg-snack, .mg-fabmenu-list li, .mg-dest-indicator, .mg-chip-icon, .mg-player, .mg-player > *) {
+    & :is(.mg-main, [data-motion], .mg-player-panel, .mg-sheet, .mg-menu[data-ready], .mg-snack, .mg-fabmenu-list li, .mg-dest-indicator, .mg-chip-icon, .mg-format-badge, .mg-player, .mg-player > *) {
       animation: mg-fade 150ms var(--mg-effects-fast) both !important; }
     & .mg-layer[data-exiting] .mg-sheet, & .mg-menu[data-exiting], & .mg-player[data-transform='out'], & .mg-snack[data-leaving], & .mg-li[data-removing='leaving'] { animation: mg-fade-out 150ms var(--mg-effects-fast) both !important; }
     & :is(.mg-player-cover-frame, .mg-shape-spin, .mg-shape-spin img, .mg-sleep-badge, .mg-sleep-badge svg, .mg-skel-row, .mg-skel-card, .mg-wavy-phase) { animation: none !important; }
@@ -1732,6 +1748,7 @@
 @keyframes mg-scrim-out { to { background-color: transparent; } }
 @keyframes mg-ct-in { from { clip-path: inset(var(--ct-t) var(--ct-r) var(--ct-b) var(--ct-l) round 28px); } to { clip-path: inset(0 0 0 0 round 0px); } }
 @keyframes mg-ct-out { from { clip-path: inset(0 0 0 0 round 0px); } to { clip-path: inset(var(--ct-t) var(--ct-r) var(--ct-b) var(--ct-l) round 28px); } }
+@keyframes mg-format-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mg-chip-check { from { transform: scale(0); width: 0; margin-right: -8px; } to { transform: none; } }
 @keyframes mg-axis-fwd { 0% { opacity: 0; transform: translateX(30px); } 30% { opacity: 0; } to { opacity: 1; transform: none; } }
 @keyframes mg-axis-back { 0% { opacity: 0; transform: translateX(-30px); } 30% { opacity: 0; } to { opacity: 1; transform: none; } }

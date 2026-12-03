@@ -139,7 +139,8 @@ def test_a_station_that_faulted_still_has_its_tracks_asked_about():
 
     def state(uri):
         return SimpleNamespace(uuid="Z", name="Office", transport=SimpleNamespace(
-            service_id=188, media_uri=station, track_uri=uri, provider_art_uri="", explicit=None))
+            service_id=188, media_uri=station, track_uri=uri, provider_art_uri="", explicit=None,
+            source="service_radio" if uri == station else "service_track"))
 
     asyncio.run(ctl._resolve_provider_art(state(station), station, "user_channel:5eb0"))
     asyncio.run(ctl._resolve_provider_art(state(station), station, "user_channel:5eb0"))

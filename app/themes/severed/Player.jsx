@@ -7,6 +7,7 @@ import { useElapsed } from '../../frontend/src/lib/useElapsed.js'
 import { useSleepTimers, clockText } from '../../frontend/src/lib/useSleepTimer.js'
 import Art, { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
 import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.js'
+import { useRatingsSlot } from '../../frontend/src/lib/ratingsSlot.js'
 import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { lyricsSong } from '../../frontend/src/lib/lyrics.js'
@@ -14,6 +15,7 @@ import * as G from './glyphs.jsx'
 import { Btn, IconBtn, Bar, Seg, cx } from './kit.jsx'
 import { isLoaded, nowSummary, nowLines, useProviderMetadata, groupTitle, readStored, writeStored } from './house.js'
 import Lyrics from './Lyrics.jsx'
+import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
 
 // The Player program: what the room in view is playing, as the screen of a
 // terminal would print it. The cover (or the words, when Lyrics is on) at the
@@ -262,6 +264,9 @@ export function PlayerProgram({ zone, group, zones, queue, compact, lyrics, keys
     return result?.ok
   }
   const { ratings: shownRatings, press: pressRating } = useOptimisticRatings(serviceRatings, `${zone?.uuid}|${tr.track_uri || ''}`)
+  // Room is made for the buttons in a slide, and they then fade in (lib/ratingsSlot.js).
+  const ratingSlot = useRatingsSlot(serviceRatings, !provider && Boolean(tr.service_id))
+  const formatText = useFormatParts(tr, Boolean(zone) && loaded && ['PLAYING', 'TRANSITIONING', 'PAUSED_PLAYBACK'].includes(tr.state), 'sv').join(' · ')
 
   if (!zone) return <div className="sv-player-none"><p className="sv-title">{t('desk.browse.selectRoom')}</p></div>
   // A room can hold a source and still have nothing to say about it (a Spotify Connect address
@@ -291,19 +296,21 @@ export function PlayerProgram({ zone, group, zones, queue, compact, lyrics, keys
             ))}
             {nextTrack && <div><dt>{t('desk.now.next')}</dt><dd><MarqueeText>{[nextTrack.title, nextTrack.artist].filter(Boolean).join(' · ')}</MarqueeText></dd></div>}
             {source && <div><dt>{t('sv.source')}</dt><dd>{source}</dd></div>}
+            {formatText && <div><dt>{t('sv.audio.format')}</dt><dd><MarqueeText>{formatText}</MarqueeText></dd></div>}
             <div><dt>{t('sv.room')}</dt><dd>{groupTitle(group, zones, t)}</dd></div>
           </dl>
         </MarqueeProvider>
-        {loaded && serviceRatings.length > 0 && (
-          <div className="sv-player-ratings">
-            {shownRatings.map((button) => (
+        {/* Always there, and shut while there are no buttons, so their coming is a slide. */}
+        <div className="sv-player-ratings-slot" data-open={(loaded && ratingSlot.open) || undefined}>
+          <div className="sv-player-ratings" data-shown={(loaded && ratingSlot.shown) || undefined}>
+            {(ratingSlot.shown ? shownRatings : ratingSlot.buttons).map((button) => (
               <IconBtn key={button.id} aria-disabled={button.inert || undefined} onClick={() => pressRating(button, rateById)}
                        label={button.inert ? t('rating.cannotUndo', { service: tr.service_name || '' }) : (button.label || '')}>
                 <RatingGlyph icon={button.icon} />
               </IconBtn>
             ))}
           </div>
-        )}
+        </div>
       </div>
       <div className="sv-player-seek"><Seek zone={zone} /></div>
       <div className="sv-player-buttons">
@@ -381,4 +388,19 @@ export function NowLcd({ zone, group, zones }) {
       </div>
     </div>
   )
+}
+
+// What the playing audio is, in the words of the room's own report: the
+// encoding, the bitrate (marked VBR where it is the average of one that
+// varies), and a lossless track's bit depth and sample rate. Nothing where
+// the report states none of it, or while a track is stopped.
+function useFormatParts(transport, show, prefix) {
+  const { t, language } = useI18n()
+  const format = show ? audioFormat(transport) : null
+  if (!format) return []
+  const number = (value) => value.toLocaleString(language, { maximumFractionDigits: 1 })
+  const rate = format.kbps ? t(format.variable ? `${prefix}.audio.kbpsVariable` : `${prefix}.audio.kbps`, { rate: number(format.kbps) }) : ''
+  const sample = format.bits && format.khz ? t(`${prefix}.audio.resolution`, { bits: number(format.bits), rate: number(format.khz) })
+    : format.khz ? t(`${prefix}.audio.rate`, { rate: number(format.khz) }) : ''
+  return [format.codec, rate, sample].filter(Boolean)
 }

@@ -787,6 +787,10 @@ export function SystemProvider({ children }) {
         // length from this before the audio's own header arrives, and where
         // the browser never reports one; a station's answer has no track.
         duration: Number(track?.duration) || 0,
+        // What the service states about the audio: its type, and a
+        // station's bitrate. The room's format badges read these.
+        audioMime: track?.mime || '',
+        audioBitrate: Number(track?.bitrate) || 0,
         // The service's name. The stream's answer names it; a caller may
         // pass a sid here instead, and Hi-Fi's display then read "188" over
         // AccuRadio, so a bare number never stands for a name.

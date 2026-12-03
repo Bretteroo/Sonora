@@ -84,3 +84,32 @@ def test_play_now_takes_a_room_off_a_station_and_onto_its_queue():
     asyncio.run(cmd.play_now("RINCON_A01400", "x-file-cifs://song.mp3", "<DIDL/>"))
     actions = [action for action, _ in soap.calls]
     assert actions.index("SetAVTransportURI") < actions.index("Seek")
+
+
+def test_play_now_takes_a_room_off_a_spotify_connect_session():
+    """A Connect session's address reads as a queue (``...#vli``) and is not the room's: left
+    there, the speaker refused the seek to the new track with 701."""
+    cmd, soap = _commands(5)
+    cmd._c.zones["RINCON_A01400"].transport.media_uri = "x-rincon-queue:RINCON_A01400#vli"
+    asyncio.run(cmd.play_now("RINCON_A01400", "x-file-cifs://song.mp3", "<DIDL/>"))
+    actions = [action for action, _ in soap.calls]
+    assert actions.index("SetAVTransportURI") < actions.index("Seek")
+    moved = next(args for action, args in soap.calls if action == "SetAVTransportURI")
+    assert moved["CurrentURI"] == "x-rincon-queue:RINCON_A01400#0"
+
+
+def test_a_queue_row_takes_a_room_off_a_spotify_connect_session():
+    cmd, soap = _commands(5)
+    cmd._c.zones["RINCON_A01400"].transport.media_uri = "x-rincon-queue:RINCON_A01400#vli"
+
+    async def reread(uuid):
+        return None
+    cmd._c.repost_position = reread
+    cmd._c.refresh_position = reread
+    try:
+        asyncio.run(cmd.seek_track("RINCON_A01400", 3))
+    except AttributeError:
+        # What follows the seek re-reads the speaker, which this stand-in does not answer.
+        pass
+    actions = [action for action, _ in soap.calls]
+    assert actions.index("SetAVTransportURI") < actions.index("Seek")

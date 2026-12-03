@@ -597,6 +597,7 @@ class SonosController:
         #: Re-reading the format on soundbars playing their TV input.
         self._tv_formats: asyncio.Task | None = None
         self._batteries: asyncio.Task | None = None
+        self._track_ends: asyncio.Task | None = None
         #: Hosts that answered the battery page with no battery: a speaker
         #: does not grow one, so it is not asked again until it changes address.
         self._no_battery: set[str] = set()
@@ -624,6 +625,7 @@ class SonosController:
         self._read_directories()
         self._tv_formats = asyncio.create_task(self._watch_tv_formats(), name="tv-formats")
         self._batteries = asyncio.create_task(self._watch_batteries(), name="batteries")
+        self._track_ends = asyncio.create_task(self._watch_track_ends(), name="track-ends")
 
     def _read_directories(self) -> None:
         # Each household's service directory is read now, behind start-up,
@@ -659,6 +661,44 @@ class SonosController:
                         await self._publish_zone(state)
                     except Exception:
                         log.exception("publishing %s's TV format failed", state.name)
+
+    #: How far past its end a playing track is counted before its position is
+    #: read again, and how soon the same room may be read again after that.
+    TRACK_END_GRACE = 1.5
+    TRACK_END_AGAIN = 5.0
+
+    async def _watch_track_ends(self, every: float = 1.0) -> None:
+        """Read a room's position again when its track has run past its end.
+
+        The position is not evented, and a track that starts over says
+        nothing else either: with Repeat One on, the same track plays again
+        with no change of track to report, and every client went on counting
+        from the first reading, to the end of the song and then stuck there.
+        So a playing track that should have ended by now, and has not been
+        replaced, is asked where it is.
+        """
+        asked: dict[str, float] = {}
+        while True:
+            await asyncio.sleep(every)
+            now = monotonic()
+            for state in list(self.zones.values()):
+                transport = state.transport
+                if not (state.online and state.is_coordinator and transport.state == "PLAYING"
+                        and transport.position_read_at):
+                    continue
+                length = _clock_seconds(transport.track_duration or "")
+                at = _clock_seconds(transport.rel_time or "")
+                if not length or at is None:
+                    continue
+                if at + (now - transport.position_read_at) < length + self.TRACK_END_GRACE:
+                    continue
+                if now - asked.get(state.uuid, 0.0) < self.TRACK_END_AGAIN:
+                    continue
+                asked[state.uuid] = now
+                try:
+                    await self.repost_position(state.uuid)
+                except Exception:
+                    log.exception("reading %s's position at its track's end failed", state.name)
 
     async def _watch_batteries(self, every: float = 60.0) -> None:
         """Keep each portable room's battery current.
@@ -773,6 +813,8 @@ class SonosController:
             self._tv_formats.cancel()
         if self._batteries is not None:
             self._batteries.cancel()
+        if self._track_ends is not None:
+            self._track_ends.cancel()
         if self._retopology is not None:
             self._retopology.cancel()
         if self._services_refresh is not None:
@@ -4172,7 +4214,9 @@ class Commands:
         state = self._c.zones.get(target.uuid)
         media = state.transport.media_uri if state is not None else ""
         playing = state is not None and state.transport.state in ("PLAYING", "TRANSITIONING")
-        switched = not media.startswith("x-rincon-queue:")
+        # A Spotify Connect session's queue (``...#vli``) is not the room's:
+        # it goes by a queue's name and refuses a track number the same way.
+        switched = not (state is not None and state.transport.plays_own_queue)
         if switched:
             await self.soap.call(target.host, const.AV_TRANSPORT, "SetAVTransportURI",
                                  {"InstanceID": 0,
@@ -5580,7 +5624,10 @@ class Commands:
             # and cover for a moment before the one that was asked for.
             state = self._c.zones.get(target.uuid)
             media = state.transport.media_uri if state is not None else ""
-            if not media.startswith("x-rincon-queue:"):
+            # A Spotify Connect session left on the room is not one of them:
+            # its address reads as a queue (``...#vli``), the seek below was
+            # refused with 701, and Play Now did nothing but add to the queue.
+            if not (state is not None and state.transport.plays_own_queue):
                 await self.soap.call(target.host, const.AV_TRANSPORT, "SetAVTransportURI",
                                      {"InstanceID": 0, "CurrentURI": f"x-rincon-queue:{target.uuid}#0",
                                       "CurrentURIMetaData": ""})

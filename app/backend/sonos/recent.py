@@ -16,7 +16,8 @@ import json
 import logging
 from pathlib import Path
 from time import time
-from urllib.parse import urlsplit
+import re
+from urllib.parse import parse_qs, unquote, urlsplit
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +31,8 @@ class RecentlyPlayed:
         try:
             data = json.loads(path.read_text())
             if isinstance(data, dict):
-                self._items = {k: [e for e in v if isinstance(e, dict) and e.get("uri") and not _misnamed(e)]
+                self._items = {k: _once_each([e for e in v if isinstance(e, dict) and e.get("uri")
+                                              and not _misnamed(e)])
                                for k, v in data.items() if isinstance(v, list)}
         except (OSError, ValueError):
             pass
@@ -46,16 +48,17 @@ class RecentlyPlayed:
         if not uri or not entry.get("title") or is_announcement(uri):
             return False
         current = self._items.setdefault(household_id, [])
-        if current and current[0].get("uri") == uri:
+        if current and _same(current[0], entry):
             return False
-        rest = [e for e in current if e.get("uri") != uri]
+        rest = [e for e in current if not _same(e, entry)]
         self._items[household_id] = [{**entry, "at": time()}, *rest][:LIMIT]
         self._save()
         return True
 
     def knows(self, household_id: str, uri: str) -> bool:
         """Whether ``uri`` is on the household's list."""
-        return any(e.get("uri") == uri for e in self._items.get(household_id, []))
+        asked = {"uri": uri}
+        return any(_same(e, asked) for e in self._items.get(household_id, []))
 
     def fill_art(self, household_id: str, uri: str, art: str) -> bool:
         """Give the entry for ``uri`` a picture if it has none. True if it got one.
@@ -88,6 +91,43 @@ class RecentlyPlayed:
             self._path.write_text(json.dumps(self._items, ensure_ascii=False))
         except OSError as exc:
             log.warning("could not save the recently played list: %s", exc)
+
+
+def _item(entry: dict) -> tuple[str, str] | None:
+    """The service and the service's own id for what ``entry`` plays, where
+    its URI names them. One item reaches a speaker under more than one URI:
+    queued as a track (``x-sonos-http:<id>.mp3?sid=..``) and as a container
+    (``x-rincon-cpcontainer:<8 hex digits><id>?sid=..``) it is the same
+    thing to have played, and was listed twice."""
+    uri = entry.get("uri", "")
+    scheme, _, rest = uri.partition(":")
+    if not scheme.startswith(("x-sonos", "x-rincon-cpcontainer")):
+        return None
+    rest, _, query = rest.partition("?")
+    sid = (parse_qs(query).get("sid") or [""])[0]
+    if not sid or not rest:
+        return None
+    if scheme == "x-rincon-cpcontainer":
+        rest = re.sub(r"^[0-9a-fA-F]{8}", "", rest)
+    rest = re.sub(r"\.(mp3|m4a|mp4|aac|flac|ogg|wma|wav)$", "", rest, flags=re.IGNORECASE)
+    return (sid, unquote(rest)) if rest else None
+
+
+def _same(a: dict, b: dict) -> bool:
+    """Whether two entries are the same source."""
+    if a.get("uri") == b.get("uri"):
+        return True
+    item = _item(a)
+    return item is not None and item == _item(b)
+
+
+def _once_each(entries: list[dict]) -> list[dict]:
+    """``entries`` with each source kept where it first stands."""
+    kept: list[dict] = []
+    for entry in entries:
+        if not any(_same(entry, k) for k in kept):
+            kept.append(entry)
+    return kept
 
 
 def _misnamed(entry: dict) -> bool:

@@ -169,3 +169,30 @@ def test_the_explicit_badge_does_not_outlive_its_track():
     from backend.sonos.controller import SonosController
 
     assert "transport.explicit = None" in inspect.getsource(SonosController._forget_track)
+
+
+def test_one_item_under_two_addresses_is_one_entry(tmp_path):
+    """Queued as a track and as a container, a service's item was listed twice."""
+    recent = RecentlyPlayed(tmp_path / "recent.json")
+    track = {"uri": "x-sonos-http:catalog%3a%3a77%3atrack.mp3?sid=212&flags=8224&sn=26", "title": "A Song"}
+    boxed = {"uri": "x-rincon-cpcontainer:1006206ccatalog%3a%3a77%3atrack?sid=212&flags=8300&sn=26", "title": "A Song"}
+    other = {"uri": "x-sonos-http:catalog%3a%3a78%3atrack.mp3?sid=212&flags=8224&sn=26", "title": "Another"}
+    elsewhere = {"uri": "x-sonos-http:catalog%3a%3a77%3atrack.mp3?sid=204&flags=8224&sn=3", "title": "A Song"}
+    assert recent.note("H", track)
+    assert recent.note("H", other)
+    assert recent.note("H", elsewhere)
+    assert recent.note("H", boxed)
+    assert [e["uri"] for e in recent.items("H")] == [boxed["uri"], elsewhere["uri"], other["uri"]]
+    assert recent.knows("H", track["uri"])
+    assert not recent.note("H", track)          # already at the front, under its other address
+
+
+def test_a_saved_list_with_an_item_twice_is_read_with_it_once(tmp_path):
+    import json
+    path = tmp_path / "recent.json"
+    path.write_text(json.dumps({"H": [
+        {"uri": "x-rincon-cpcontainer:1006206cid%3a1?sid=9", "title": "A", "metadata": "m"},
+        {"uri": "x-sonosapi-stream:s1?sid=254", "title": "B"},
+        {"uri": "x-sonos-http:id%3a1.mp3?sid=9", "title": "A", "metadata": "m"},
+    ]}))
+    assert [e["title"] for e in RecentlyPlayed(path).items("H")] == ["A", "B"]

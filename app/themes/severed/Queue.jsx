@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { useGhostPlace } from '../../frontend/src/lib/dragGhost.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art from '../../frontend/src/components/Art.jsx'
@@ -36,6 +37,8 @@ export function QueueList({ zone, queue, onInfo, onEdited }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  const ghostRef = useRef(null)
+  useGhostPlace(ghostRef, listRef, drag?.at)
   const ROW = 44
 
   const play = async (n) => { await actions.seekTrack(zone.uuid, n); if (tr.state !== 'PLAYING') actions.play(zone.uuid) }
@@ -63,11 +66,11 @@ export function QueueList({ zone, queue, onInfo, onEdited }) {
     event.preventDefault()
     dragRef.current = { n }
     listRef.current?.setPointerCapture?.(event.pointerId)
-    setDrag({ n, y: pt(event.clientY), target: targetFor(pt(event.clientY)) })
+    setDrag({ n, at: event.clientX, y: pt(event.clientY), target: targetFor(pt(event.clientY)) })
   }
   const onMove = (event) => {
     if (!dragRef.current) return
-    setDrag({ n: dragRef.current.n, y: pt(event.clientY), target: targetFor(pt(event.clientY)) })
+    setDrag({ n: dragRef.current.n, at: event.clientX, y: pt(event.clientY), target: targetFor(pt(event.clientY)) })
   }
   const onUp = async () => {
     const d = dragRef.current
@@ -131,7 +134,7 @@ export function QueueList({ zone, queue, onInfo, onEdited }) {
         </Menu>
       )}
       {drag && (
-        <div className="sv-qghost sv-screenlike" style={{ top: drag.y - 20 }} aria-hidden="true">
+        <div ref={ghostRef} className="sv-qghost sv-screenlike" style={{ top: drag.y - 20 }} aria-hidden="true">
           <span className="sv-qrow-n">{String(drag.n).padStart(3, '0')}</span>
           <span>{items[drag.n - 1]?.title}</span>
         </div>

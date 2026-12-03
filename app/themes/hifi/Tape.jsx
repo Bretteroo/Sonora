@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useGhostPlace } from '../../frontend/src/lib/dragGhost.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art from '../../frontend/src/components/Art.jsx'
@@ -97,6 +98,8 @@ export function QueueList({ zone, queue, onInfo, onEdited, jumpTo = 0 }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  const ghostRef = useRef(null)
+  useGhostPlace(ghostRef, listRef, drag?.at)
   // The counter's key scrolls to the playing track.
   useEffect(() => {
     if (!jumpTo || !current || !listRef.current) return
@@ -134,7 +137,7 @@ export function QueueList({ zone, queue, onInfo, onEdited, jumpTo = 0 }) {
       d.active = true
       listRef.current?.setPointerCapture?.(event.pointerId)
     }
-    setDrag({ n: d.n, y: pt(event.clientY), target: targetFor(pt(event.clientY)) })
+    setDrag({ n: d.n, at: event.clientX, y: pt(event.clientY), target: targetFor(pt(event.clientY)) })
   }
   const onUp = async () => {
     const d = dragRef.current
@@ -207,7 +210,7 @@ export function QueueList({ zone, queue, onInfo, onEdited, jumpTo = 0 }) {
         </Menu>
       )}
       {drag && (
-        <div className="hf-queue-ghost" style={{ top: drag.y - 18 }} aria-hidden="true">
+        <div ref={ghostRef} className="hf-queue-ghost" style={{ top: drag.y - 18 }} aria-hidden="true">
           <Art src={items[drag.n - 1]?.art} size={32} fallback="track" />
           <span>{items[drag.n - 1]?.title}</span>
         </div>

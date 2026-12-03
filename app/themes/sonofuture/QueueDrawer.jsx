@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useRef, useState } from 'react'
+import { useGhostPlace } from '../../frontend/src/lib/dragGhost.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art from '../../frontend/src/components/Art.jsx'
@@ -27,6 +28,8 @@ function QueueRows({ zone, queue, onInfo, onEdited, compact = false }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  const ghostRef = useRef(null)
+  useGhostPlace(ghostRef, listRef, drag?.x, drag ? drag.y - 20 : null)
   const ROW = compact ? 48 : 56
 
   const play = async (n) => { await actions.seekTrack(zone.uuid, n); if (tr.state !== 'PLAYING') actions.play(zone.uuid) }
@@ -60,7 +63,7 @@ function QueueRows({ zone, queue, onInfo, onEdited, compact = false }) {
       d.active = true
       listRef.current?.setPointerCapture?.(event.pointerId)
     }
-    setDrag({ n: d.n, y: event.clientY, target: targetFor(event.clientY) })
+    setDrag({ n: d.n, x: event.clientX, y: event.clientY, target: targetFor(event.clientY) })
   }
   const onUp = async () => {
     const d = dragRef.current
@@ -126,7 +129,7 @@ function QueueRows({ zone, queue, onInfo, onEdited, compact = false }) {
         </Menu>
       )}
       {drag && (
-        <div className="sf-queue-ghost" style={{ top: drag.y - 20 }} aria-hidden="true">
+        <div ref={ghostRef} className="sf-queue-ghost" style={{ top: drag.y - 20 }} aria-hidden="true">
           <Art src={items[drag.n - 1]?.art} size={40} fallback="track" />
           <span>{items[drag.n - 1]?.title}</span>
         </div>

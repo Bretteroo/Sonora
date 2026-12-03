@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useGhostPlace } from '../../frontend/src/lib/dragGhost.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art from '../../frontend/src/components/Art.jsx'
@@ -55,6 +56,8 @@ export function QueueList({ zone, queue, onInfo, onEdited, onPlay }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  const ghostRef = useRef(null)
+  useGhostPlace(ghostRef, listRef, drag?.at)
   // A row and the gap under it, which is how far a row moves to make room for one being dragged.
   const ROW = 48
 
@@ -84,11 +87,11 @@ export function QueueList({ zone, queue, onInfo, onEdited, onPlay }) {
     event.preventDefault()
     dragRef.current = { n }
     listRef.current?.setPointerCapture?.(event.pointerId)
-    setDrag({ n, y: ptY(event.clientY), target: targetFor(ptY(event.clientY)) })
+    setDrag({ n, at: event.clientX, y: ptY(event.clientY), target: targetFor(ptY(event.clientY)) })
   }
   const onMove = (event) => {
     if (!dragRef.current) return
-    setDrag({ n: dragRef.current.n, y: ptY(event.clientY), target: targetFor(ptY(event.clientY)) })
+    setDrag({ n: dragRef.current.n, at: event.clientX, y: ptY(event.clientY), target: targetFor(ptY(event.clientY)) })
   }
   const onUp = async () => {
     const d = dragRef.current
@@ -152,7 +155,7 @@ export function QueueList({ zone, queue, onInfo, onEdited, onPlay }) {
         </Menu>
       )}
       {drag && (
-        <div className="km-qghost km-screenlike" style={{ top: drag.y - 20 }} aria-hidden="true">
+        <div ref={ghostRef} className="km-qghost km-screenlike" style={{ top: drag.y - 20 }} aria-hidden="true">
           <span className="km-qrow-n">{pad(drag.n)}</span>
           <span>{items[drag.n - 1]?.title}</span>
         </div>

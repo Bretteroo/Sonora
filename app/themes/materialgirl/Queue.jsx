@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { useGhostPlace } from '../../frontend/src/lib/dragGhost.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art from '../../frontend/src/components/Art.jsx'
@@ -29,6 +30,8 @@ export function QueueList({ zone, queue, onInfo, onEdited, dense = false }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  const ghostRef = useRef(null)
+  useGhostPlace(ghostRef, listRef, drag?.x, drag ? drag.y - 24 : null)
   const ROW = dense ? 56 : 64
 
   const play = async (n) => { await actions.seekTrack(zone.uuid, n); if (tr.state !== 'PLAYING') actions.play(zone.uuid) }
@@ -57,11 +60,11 @@ export function QueueList({ zone, queue, onInfo, onEdited, dense = false }) {
     event.preventDefault()
     dragRef.current = { n, active: true }
     listRef.current?.setPointerCapture?.(event.pointerId)
-    setDrag({ n, y: event.clientY, target: targetFor(event.clientY) })
+    setDrag({ n, x: event.clientX, y: event.clientY, target: targetFor(event.clientY) })
   }
   const onMove = (event) => {
     if (!dragRef.current) return
-    setDrag({ n: dragRef.current.n, y: event.clientY, target: targetFor(event.clientY) })
+    setDrag({ n: dragRef.current.n, x: event.clientX, y: event.clientY, target: targetFor(event.clientY) })
   }
   const onUp = async () => {
     const d = dragRef.current
@@ -130,7 +133,7 @@ export function QueueList({ zone, queue, onInfo, onEdited, dense = false }) {
         </Menu>
       )}
       {drag && (
-        <div className="mg-qghost" style={{ top: drag.y - 24 }} aria-hidden="true">
+        <div ref={ghostRef} className="mg-qghost" style={{ top: drag.y - 24 }} aria-hidden="true">
           <Art src={items[drag.n - 1]?.art} size={40} fallback="track" />
           <span>{items[drag.n - 1]?.title}</span>
         </div>

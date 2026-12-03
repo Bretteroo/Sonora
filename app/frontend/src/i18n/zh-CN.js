@@ -697,6 +697,7 @@ export default {
   'desk.sleep.hours.other': '{count} 小时',
   'services.refusesSonora': '{service} 只响应 Sonos 应用，因此 Sonora 无法浏览或搜索它。',
   'services.systemLoginRefused': '{service} 不接受此 Sonos 系统为其保存的登录信息，而且无法在 Sonora 中关联，因此 Sonora 无法在这里浏览或搜索它。Sonos 应用仍然可以。',
+  'services.otherAccount': '此登录属于 {account}，该帐户已在此系统中。请在浏览器中退出 {service}，然后用你要关联的帐户登录。',
   'services.needsSignIn':
     '{service} 需要先登录才会列出内容。把它关联到 Sonora 就能在这里浏览；已保存到 Sonos 收藏或 Sonos '
     + '播放列表中的内容仍可播放。',

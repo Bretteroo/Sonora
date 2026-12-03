@@ -750,6 +750,7 @@ export default {
   'desk.sleep.hours.other': '{count} uur',
   'services.refusesSonora': '{service} antwoordt alleen de Sonos-apps, dus Sonora kan er niet in bladeren of zoeken.',
   'services.systemLoginRefused': '{service} accepteert de aanmelding die dit Sonos-systeem ervoor bewaart niet, en kan niet in Sonora worden gekoppeld, dus Sonora kan er hier niet in bladeren of zoeken. De Sonos-app kan dat nog wel.',
+  'services.otherAccount': 'Deze aanmelding is van {account}, dat al op dit systeem staat. Meld je in je browser af bij {service} en meld je daarna aan met het account dat je wilde koppelen.',
   'services.needsSignIn':
     '{service} vraagt om een aanmelding voordat er iets wordt getoond. '
     + 'Koppel de dienst aan Sonora om hier te bladeren; wat je ervan in '

@@ -749,6 +749,7 @@ export default {
   'desk.sleep.hours.other': '{count} horas',
   'services.refusesSonora': '{service} só responde aos apps da Sonos, então o Sonora não consegue navegar nem pesquisar nele.',
   'services.systemLoginRefused': '{service} não aceita o login que este sistema Sonos guarda para ele e não pode ser vinculado no Sonora, então o Sonora não consegue navegar nem pesquisar nele aqui. O app da Sonos ainda consegue.',
+  'services.otherAccount': 'Esse login é de {account}, que já está neste sistema. Saia do {service} no navegador e entre com a conta que você queria vincular.',
   'services.needsSignIn':
     'O {service} exige login antes de listar qualquer coisa. Vincule-o ao '
     + 'Sonora para navegar por ele aqui; o que você salvou dele nos Favoritos '

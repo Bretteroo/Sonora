@@ -781,6 +781,7 @@ export default {
   'desk.sleep.hours.other': '{count} horas',
   'services.refusesSonora': '{service} só responde às apps Sonos, por isso o Sonora não o consegue explorar nem pesquisar.',
   'services.systemLoginRefused': '{service} não aceita o início de sessão que este sistema Sonos guarda para ele e não pode ser associado no Sonora, por isso o Sonora não o consegue explorar nem pesquisar aqui. A app Sonos ainda consegue.',
+  'services.otherAccount': 'Esse início de sessão é de {account}, que já está neste sistema. Termine a sessão no {service} no navegador e inicie sessão com a conta que queria associar.',
   'services.needsSignIn':
     'O {service} precisa de um início de sessão antes de apresentar alguma '
     + 'coisa. Associe-o ao Sonora para navegar nele aqui; tudo o que tiver '

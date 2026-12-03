@@ -3742,6 +3742,20 @@ async def services(zone: str | None = None) -> dict:
             if len(match) != 1 and creds.get("standalone"):
                 seen = set(creds.get("seen_accounts") or [])
                 match = [e for e in rows if str(e.get("account_id")) not in seen]
+            # The login's own name is the record's only when the record was
+            # written by that login's link (no account named in it).
+            if not match and creds.get("standalone") and nick and not record.get("account_id"):
+                same = [e for e in in_use
+                        if e.get("on_system") and e.get("id") == s
+                        and str(e.get("account_id") or "") in held
+                        and (e.get("nickname") or "").strip().casefold() == nick]
+                if len(same) == 1:
+                    # A second login for an account Sonora already holds one
+                    # for: the same person, so it is dropped, not listed twice.
+                    ctl.forget_service_token(household.id, s, "")
+                    log.info("dropped a second login for service %s on %s: account %s has one",
+                             s, household.id[:22], same[0].get("account_id"))
+                    continue
             if len(match) == 1:
                 target = str(match[0].get("account_id"))
                 ctl.remember_service_token(household.id, s, creds["token"], creds["key"], target)
@@ -4831,12 +4845,36 @@ async def complete_link(sid: int, body: LinkBody) -> dict:
     # after a restart. Getting it does not put the account on the Sonos system;
     # see below.
     known_now = ctl.cloud.last_registrations(household.cloud_id) or []
+    nickname = auth.get("nickname", "")
+    # Added again from the services list, for an account already on the
+    # system: the provider's name for the login finds it, and the login is
+    # that account's, never a second row for the same person.
+    # Signed in as somebody else: the provider's page took whoever its site was
+    # already signed in as (a browser still signed in to one person's Spotify,
+    # linking another's), and the login names a different account on the
+    # system. Kept, it would browse that other person's music under this
+    # account's name, so it is refused and the person told why.
+    other = _account_named(ctl, household, sid, nickname) if body.account_id else ""
+    if other and other != body.account_id:
+        owner = next((r.nickname for r in (ctl.cloud.last_registrations(household.cloud_id) or [])
+                      if r.service_id == sid and r.account_id == other), "") or nickname
+        log.info("%s: a sign-in for account %s came back as account %s; refused",
+                 service.name, body.account_id, other)
+        answer = HTTPException(409, {"error": "other_account", "service": service.name,
+                                     "account": owner,
+                                     "message": f"That sign-in is {owner}'s, which is already on this "
+                                                f"system. Sign out of {service.name} in your browser, "
+                                                "then sign in as the account you meant to link."})
+        raise answer
+    account_id = body.account_id or _account_named(ctl, household, sid, nickname)
+    if account_id != body.account_id:
+        log.info("%s: the new sign-in is account %s's, already on the system",
+                 service.name, account_id)
     ctl.remember_service_token(
-        household.id, sid, auth["token"], auth["key"], body.account_id,
-        standalone=not body.account_id,
+        household.id, sid, auth["token"], auth["key"], account_id,
+        standalone=not account_id,
         seen_accounts=[r.account_id for r in known_now
                        if r.service_id == sid and r.account_id])
-    nickname = auth.get("nickname", "")
 
     # The account goes on the Sonos system too, so the speakers can play it
     # and every Sonos app lists it: SystemProperties#AddOAuthAccountX, its
@@ -4881,7 +4919,7 @@ async def complete_link(sid: int, body: LinkBody) -> dict:
     # it; one Sonora alone holds stays.
     ctl.remember_linked_service(household.id, sid, {
         "id": sid, "service_id": sid, "name": service.name,
-        "nickname": nickname, "account_id": body.account_id, "initials": service.initials,
+        "nickname": nickname, "account_id": account_id, "initials": service.initials,
         "icon": "", "auth": service.auth, "sonora_only": not on_household})
     ctl.cloud.forget_registrations(household.cloud_id)
     ctl.forget_service_directory(household.id)
@@ -4907,6 +4945,27 @@ class RemoveBody(BaseModel):
     #: Take the account off the Sonos system too, for every app.
     from_system: bool = False
 
+
+
+def _account_named(ctl, household, sid: int, nickname: str) -> str:
+    """The serial of the one household account of ``sid`` called ``nickname``
+    (spacing and case aside), or "" for none or more than one.
+
+    A provider names the login it hands over, and the Sonos apps name the
+    account from it, so a sign-in carrying an account's name is a sign-in to
+    that account, not another one.
+    """
+    wanted = (nickname or "").strip().casefold()
+    if not wanted:
+        return ""
+    known = ctl.cloud.last_registrations(household.cloud_id) or []
+    serials = {r.account_id for r in known
+               if r.service_id == sid and r.account_id
+               and (r.nickname or "").strip().casefold() == wanted}
+    serials |= {a.serial for a in ctl.household_accounts(household.id)
+                if a.service_id == sid and a.serial
+                and (a.nickname or "").strip().casefold() == wanted}
+    return next(iter(serials)) if len(serials) == 1 else ""
 
 
 def _service_accounts(ctl, household, sid: int) -> list[tuple[str, str, int]]:

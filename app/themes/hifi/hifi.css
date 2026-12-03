@@ -640,6 +640,10 @@
    are no taller than it, so the display keeps its place. */
 :root[data-theme='hifi'] .hf-preamp > .hf-reactions { grid-row: 1; grid-column: 2; justify-self: end; align-self: end; }
 :root[data-theme='hifi'] .hf-reactions { display: flex; gap: 6px; }
+/* The reaction keys fade in when a service's buttons arrive; nothing beside them moves. */
+:root[data-theme='hifi'] .hf-reactions { animation: hf-reactions-in 300ms linear both; }
+@keyframes hf-reactions-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { :root[data-theme='hifi'] .hf-reactions { animation: none; } }
 :root[data-theme='hifi'] .hf-reaction .hf-key-sm { min-width: 44px; }
 :root[data-theme='hifi'] .hf-reaction .hf-glyph, :root[data-theme='hifi'] .hf-reaction-img { width: 16px; height: 16px; }
 /* The glyph stays an outline either way; only the lamp says a rating is

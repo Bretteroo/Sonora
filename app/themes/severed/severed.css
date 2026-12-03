@@ -612,9 +612,9 @@
   &[data-sv-short~='945'] .sv-size-wide .sv-edgelamps { display: grid; }
   /* The wing's reaction keys stand in for the screen's own buttons; on a screen too short for
      them, the keys go and the buttons come back. */
-  & .sv-size-wide .sv-crt .sv-player-ratings { display: none; }
+  & .sv-size-wide .sv-crt .sv-player-ratings-slot { display: none; }
   &[data-sv-short~='885'] .sv-size-wide .sv-wing .sv-reactionkeys { display: none; }
-  &[data-sv-short~='885'] .sv-size-wide .sv-crt .sv-player-ratings { display: flex; }
+  &[data-sv-short~='885'] .sv-size-wide .sv-crt .sv-player-ratings-slot { display: grid; }
 
   /* The drive bay on the left panel, under its keys: the floppy drive molded into the panel, and
      the hard drive's lamp below it, in line with the floppy's. */
@@ -1559,7 +1559,13 @@
     & .sv-player-tv { display: grid; place-items: center; border: 2px solid var(--sv-ph-line); color: var(--sv-ph-dim); }
     & .sv-player-text { grid-area: text; display: grid; gap: 10px; min-width: 0; }
     & .sv-player-title { display: flex; align-items: center; font-size: 46px; line-height: 0.95; overflow-wrap: anywhere; }
-    & .sv-player-ratings { display: flex; gap: 8px; }
+    /* The reaction buttons' place is always there and shut until a service has some: the
+       screen slides open for them and they then fade in. Shut, it also takes back the gap. */
+    & .sv-player-ratings-slot { display: grid; grid-template-rows: 0fr; margin-top: -10px; transition: grid-template-rows 300ms ease, margin 300ms ease; }
+    & .sv-player-ratings-slot[data-open] { grid-template-rows: 1fr; margin-top: 0; }
+    & .sv-player-ratings { display: flex; gap: 8px; min-height: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity 150ms linear, visibility 0s 150ms; }
+    & .sv-player-ratings[data-shown] { opacity: 1; visibility: visible; transition: opacity 300ms linear 300ms, visibility 0s 300ms; }
+    @media (prefers-reduced-motion: reduce) { & .sv-player-ratings-slot, & .sv-player-ratings, & .sv-player-ratings[data-shown] { transition: none; } }
     & .sv-rating-img {
       display: block; width: 22px; height: 22px;
       background: currentColor;
@@ -2077,6 +2083,9 @@
     & .sv-crt .sv-player-art:not([data-lyrics]) { float: left; width: 48%; margin: 0 12px 8px 0; }
     & .sv-crt .sv-player-text { display: block; }
     & .sv-crt .sv-player-text > * { margin-bottom: 8px; }
+    /* Shut, the buttons' place takes back the margin of the line above it. */
+    & .sv-crt .sv-player-text > .sv-player-ratings-slot { margin-top: 0; }
+    & .sv-crt .sv-player-text > .sv-player-ratings-slot:not([data-open]) { margin-top: -8px; margin-bottom: 0; }
     & .sv-crt .sv-player-text .sv-leaders { display: block; clear: both; padding-top: 4px; }
     & .sv-crt .sv-player-text .sv-leaders > div { margin-bottom: 4px; }
     /* A value too long for its line drops to the next one, under its caption, and wraps there

@@ -14,6 +14,7 @@ import { SHAPES } from './shapes.js'
 import { canSkip, canNext, canPrevious, isLoaded, nextTransport, togglePlay, canAct, nowSummary, nowLines, useProviderMetadata, groupTitle, readStored, writeStored } from './data.js'
 import { QueueList, QueueActions, queueSummary } from './Queue.jsx'
 import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.js'
+import { useRatingsSlot } from '../../frontend/src/lib/ratingsSlot.js'
 import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { lyricsSong, useLyricsOpen } from '../../frontend/src/lib/lyrics.js'
@@ -439,6 +440,8 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
   }
   // A toggle is drawn pressed at the press (lib/optimisticRatings.js).
   const { ratings: shownRatings, press: pressRating } = useOptimisticRatings(serviceRatings, `${zone?.uuid}|${tr.track_uri || ''}`)
+  // Room is made for the buttons in a slide, and they then fade in (lib/ratingsSlot.js).
+  const ratingSlot = useRatingsSlot(serviceRatings, !provider && Boolean(tr.service_id))
   // A room can hold a source and still have nothing to say about it: one kept a Spotify Connect
   // address with no title, artist or album once the session ended, and the player read the first
   // line of none. It then reads as a room with no music.
@@ -551,16 +554,17 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
             {nextTrack && (
               <p className="mg-player-line mg-player-next"><span>{t('desk.now.next')}</span>{[nextTrack.title, nextTrack.artist].filter(Boolean).join(' · ')}</p>
             )}
-            {loaded && serviceRatings.length > 0 && (
-              <div className="mg-player-ratings">
-                {shownRatings.map((button) => (
+            {/* Always there, and shut while there are no buttons, so their coming is a slide. */}
+            <div className="mg-player-ratings-slot" data-open={(loaded && ratingSlot.open) || undefined}>
+              <div className="mg-player-ratings" data-shown={(loaded && ratingSlot.shown) || undefined}>
+                {(ratingSlot.shown ? shownRatings : ratingSlot.buttons).map((button) => (
                   <IconButton key={button.id} variant="tonal" aria-disabled={button.inert || undefined} onClick={() => pressRating(button, rateById)}
                               label={button.inert ? t('rating.cannotUndo', { service: tr.service_name || '' }) : (button.label || '')}>
                     <RatingGlyph icon={button.icon} />
                   </IconButton>
                 ))}
               </div>
-            )}
+            </div>
           </div>
           <div className="mg-player-controls">
             <WavySeek zone={zone} />

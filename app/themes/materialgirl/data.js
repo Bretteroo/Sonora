@@ -473,16 +473,24 @@ export { useQueue }
 // declares, the author and narrator of a chapter, the show of an episode.
 // Re-read every ten seconds while an item with rating buttons plays, so a
 // rating made in another controller shows here.
+// The last answer for each room and track, so a player opened again starts with what it
+// already knew (its reaction buttons in place) while the answer is read afresh.
+const PROVIDER_SEEN = new Map()
+const seeProvider = (key, provider) => {
+  PROVIDER_SEEN.delete(key)
+  PROVIDER_SEEN.set(key, provider)
+  if (PROVIDER_SEEN.size > 40) PROVIDER_SEEN.delete(PROVIDER_SEEN.keys().next().value)
+}
 export function useProviderMetadata(zone) {
-  const [provider, setProvider] = useState(null)
-  const [epoch, setEpoch] = useState(0)
   const tr = zone?.transport || {}
   const key = `${zone?.uuid || ''}|${tr.track_uri || ''}`
-  useEffect(() => { setProvider(null); setEpoch(0) }, [key])
+  const [provider, setProvider] = useState(() => PROVIDER_SEEN.get(key) || null)
+  const [epoch, setEpoch] = useState(0)
+  useEffect(() => { setProvider(PROVIDER_SEEN.get(key) || null); setEpoch(0) }, [key])
   useEffect(() => {
     if (!zone?.uuid || !tr.service_id || !tr.track_uri) { setProvider(null); return undefined }
     let canceled = false
-    api.itemMetadata(zone.uuid).then((r) => { if (!canceled) setProvider(r || null) }).catch(() => {})
+    api.itemMetadata(zone.uuid).then((r) => { if (!canceled) { seeProvider(key, r || null); setProvider(r || null) } }).catch(() => {})
     return () => { canceled = true }
   }, [key, epoch]) // eslint-disable-line react-hooks/exhaustive-deps
   const hasRatings = Boolean(provider?.ratings?.length)
@@ -492,6 +500,20 @@ export function useProviderMetadata(zone) {
     return () => clearInterval(timer)
   }, [hasRatings, tr.state, key])
   return { provider, refresh: () => setEpoch((v) => v + 1) }
+}
+
+// The same answer read for the room in hand before its player is opened, once for each
+// track, so the player opens with its reaction buttons already in place.
+export function usePrefetchProvider(zone) {
+  const tr = zone?.transport || {}
+  const key = `${zone?.uuid || ''}|${tr.track_uri || ''}`
+  const wanted = Boolean(zone?.uuid && !zone.local && tr.service_id && tr.track_uri)
+  useEffect(() => {
+    if (!wanted || PROVIDER_SEEN.has(key)) return undefined
+    let canceled = false
+    api.itemMetadata(zone.uuid).then((r) => { if (!canceled) seeProvider(key, r || null) }).catch(() => {})
+    return () => { canceled = true }
+  }, [key, wanted]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // A page of a source: the speakers' own containers (favorites, playlists,

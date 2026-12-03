@@ -1562,3 +1562,8 @@
 /* A rating the service gives no way to undo (AccuRadio's lit star): lit,
    and not pressable. */
 :where(:root[data-layout]) .dk-now-rating button[aria-disabled='true'] { cursor: default; }
+
+/* A service's reaction buttons fade in when they arrive; their place is already kept. */
+:where(:root[data-layout]) .dk-now-rating { animation: dk-rating-in 300ms linear both; }
+@keyframes dk-rating-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { :where(:root[data-layout]) .dk-now-rating { animation: none; } }

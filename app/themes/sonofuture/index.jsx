@@ -11,7 +11,7 @@ import logo from '../../frontend/src/assets/sonora.png'
 import * as I from './icons.jsx'
 import { IconButton, Menu, MenuItem, MenuSep, Confirm, Segmented } from './ui.jsx'
 import { GROUP_KEY, SYSTEM_KEY, SECTION_KEY, readStored, writeStored, useServices, useLibraryPresence, useAccountChoice, useFavorites, usePlaylists, useRecent,
-         useQueue, zoneForHousehold, householdOf, playItems, pauseEverything, togglePlay, groupTitle, describeFavorite, isQueueable, favoriteTarget } from './house.js'
+         useQueue, zoneForHousehold, householdOf, playItems, pauseEverything, togglePlay, groupTitle, describeFavorite, isQueueable, favoriteTarget, usePrefetchProvider } from './house.js'
 import NowBar from './NowBar.jsx'
 import Stage from './Stage.jsx'
 import QueueDrawer from './QueueDrawer.jsx'
@@ -147,6 +147,7 @@ export function Shell() {
   const [accountChoice, pickAccount] = useAccountChoice()
   const activeHousehold = activeZone ? householdOf(households, activeZone.uuid) : null
   const hzone = activeZone?.uuid || ''
+  usePrefetchProvider(activeZone)
   // "This browser" belongs to no system, so its favorites are
   // those of the system the picker has chosen, or of the first when it shows
   // all, read through one of that system's rooms; the browser's own id names

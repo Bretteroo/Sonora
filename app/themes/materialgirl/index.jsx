@@ -14,7 +14,7 @@ import logo from '../../frontend/src/assets/sonora.png'
 import * as I from './icons.jsx'
 import { IconButton, Menu, MenuItem, MenuSep, Confirm, Snackbars, SystemPicker, TooltipLayer, cx } from './m3.jsx'
 import { SECTION_KEY, readStored, writeStored, useServices, useLibraryPresence, useAccountChoice, useFavorites, usePlaylists, useRecent,
-         useQueue, householdOf, zoneForHousehold, playItems, pauseEverything, togglePlay, groupTitle, describeFavorite, isQueueable, favoriteTarget } from './data.js'
+         useQueue, householdOf, zoneForHousehold, playItems, pauseEverything, togglePlay, groupTitle, describeFavorite, isQueueable, favoriteTarget, usePrefetchProvider } from './data.js'
 import { useDynamicColor, readDynamic } from './color.js'
 import { loadRobotoFlex } from './fonts.js'
 import { useWindowClass, isLarge } from './layout.js'
@@ -68,6 +68,7 @@ export function Shell() {
   const setSection = useCallback((id) => { setSectionState(id); writeStored(SECTION_KEY, id) }, [])
   const { activeId, activeGroup, activeZone, visibleGroups: shownGroups, visibleZones, systemFilter, chooseSystem, select } =
     useShellSelection({ byMember: true, preferAllWhenMany: true })
+  usePrefetchProvider(activeZone)
   // Every list of rooms puts the groups of two or more before the rooms playing alone, each part in
   // the order it came.
   const visibleGroups = useMemo(() => [

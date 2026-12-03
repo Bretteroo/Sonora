@@ -16,8 +16,16 @@ import { api } from './api.js'
 // so nothing announces it: while an item with buttons is playing its metadata
 // is re-read every ten seconds, which is how a press in the desktop app shows
 // up here.
+// The last answer for each room and track, so a player opened again starts with what it
+// already knew (its reaction buttons in place) while the answer is read afresh.
+const PROVIDER_SEEN = new Map()
+const seeProvider = (key, provider) => {
+  PROVIDER_SEEN.delete(key)
+  PROVIDER_SEEN.set(key, provider)
+  if (PROVIDER_SEEN.size > 40) PROVIDER_SEEN.delete(PROVIDER_SEEN.keys().next().value)
+}
 export function useProviderItem(zone, transport, { enabled = true } = {}) {
-  const [provider, setProvider] = useState(null)
+  const [provider, setProvider] = useState(() => PROVIDER_SEEN.get(`${zone?.uuid || ''}|${transport?.track_uri || ''}`) || null)
   // Bumped after a rating so the buttons are read again and the pressed one
   // comes back in its other state rather than disappearing.
   const [epoch, setEpoch] = useState(0)
@@ -27,10 +35,10 @@ export function useProviderItem(zone, transport, { enabled = true } = {}) {
   useEffect(() => {
     if (!enabled || !uuid || !transport?.service_id || !transport?.track_uri) { setProvider(null); return undefined }
     let canceled = false
-    api.itemMetadata(uuid).then((r) => { if (!canceled) setProvider(r || null) }).catch(() => {})
+    api.itemMetadata(uuid).then((r) => { if (!canceled) { seeProvider(trackKey, r || null); setProvider(r || null) } }).catch(() => {})
     return () => { canceled = true }
   }, [trackKey, epoch, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setProvider(null); setEpoch(0) }, [trackKey])
+  useEffect(() => { setProvider(PROVIDER_SEEN.get(trackKey) || null); setEpoch(0) }, [trackKey])
 
   const ratings = (provider?.ratings || []).filter((b) => b.icon)
   const hasRatings = ratings.length > 0

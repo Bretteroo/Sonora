@@ -123,6 +123,15 @@ export default {
   'notice.silent.body':
     '{room} a cessé de répondre un instant. Elle revient généralement '
     + 'd’elle-même ; réessaie dans quelques secondes.',
+  'notice.refused.state': '{room} ne peut pas faire cela avec ce qui est chargé pour le moment. Choisissez quelque chose à lire, puis réessayez.',
+  'notice.refused.emptyQueue': 'La file d\'attente de {room} est vide. Ajoutez d\'abord quelque chose à lire.',
+  'notice.refused.seek': '{room} ne peut pas aller à cet endroit de la lecture en cours.',
+  'notice.refused.mode': 'Ce que lit {room} n\'autorise pas ce mode de lecture.',
+  'notice.refused.open': '{room} n\'a pas pu ouvrir cet élément. Il n\'est peut-être plus disponible.',
+  'notice.refused.place': 'Cet emplacement n\'existe plus dans la file d\'attente de {room}. Elle a peut-être changé ; réessayez.',
+  'notice.refused.unsupported': '{room} ne prend pas cela en charge pour ce qui est en cours de lecture.',
+  'notice.refused.busy': '{room} n\'a pas pu faire cela pour l\'instant. Réessayez dans un instant.',
+  'notice.refused.failed': '{room} n\'a pas pu terminer cette action. Réessayez dans un instant.',
   'notice.error.title': 'Une erreur est survenue',
   'notice.network.title': 'Erreur réseau',
 

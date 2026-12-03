@@ -2,7 +2,7 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useReducer,
   useRef, useState,
 } from 'react'
-import { ApiError, api } from './api.js'
+import { ApiError, api, refusalKey } from './api.js'
 import { localOut } from './localOut.js'
 import { PAGE_ID, socketUrl } from './base.js'
 import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds } from './browserRoom.js'
@@ -396,12 +396,20 @@ export function SystemProvider({ children }) {
       if (error instanceof ApiError) {
         // Notices carry translation keys rather than sentences: the store
         // has no translator, and the theme that renders them does.
+        // A speaker's refusal is said in plain words for the room it was
+        // asked of. Its own (the action and the UPnP error) told a person
+        // nothing they could act on, and goes to the console.
+        const refusal = refusalKey(error)
+        const plain = refusal && (room || error.room) ? { detailKey: refusal, detailParams: { room: room || error.room } } : null
+        if (plain) console.warn(`${room || error.room}: ${error.raw || error.message}`)
         if (error.isConflict) {
           notify({
             kind: 'conflict',
             titleKey: describe || 'notice.conflict.title',
-            detail,
+            ...(plain || { detail }),
           })
+        } else if (plain) {
+          notify({ kind: 'error', titleKey: describe || 'notice.error.title', ...plain })
         } else if (error.isSilent) {
           // The speaker went quiet rather than refusing: an older one busy
           // resolving a service stream can take half a minute to come back.

@@ -123,6 +123,15 @@ export default {
   'notice.silent.body':
     '{room} sluttet å svare en liten stund. Det kommer som regel tilbake av '
     + 'seg selv; prøv igjen om noen sekunder.',
+  'notice.refused.state': '{room} kan ikke gjøre det med det som er lastet inn akkurat nå. Velg noe å spille av, og prøv igjen.',
+  'notice.refused.emptyQueue': 'Køen i {room} er tom. Legg til noe å spille av først.',
+  'notice.refused.seek': '{room} kan ikke hoppe til det punktet i det som spilles av.',
+  'notice.refused.mode': 'Det {room} spiller av, tillater ikke den avspillingsmodusen.',
+  'notice.refused.open': '{room} kunne ikke åpne det. Det er kanskje ikke lenger tilgjengelig.',
+  'notice.refused.place': 'Den plassen i køen i {room} finnes ikke lenger. Køen kan ha endret seg; prøv igjen.',
+  'notice.refused.unsupported': '{room} støtter ikke det for det som spilles av.',
+  'notice.refused.busy': '{room} kunne ikke gjøre det akkurat nå. Prøv igjen om et øyeblikk.',
+  'notice.refused.failed': '{room} kunne ikke fullføre det. Prøv igjen om et øyeblikk.',
   'notice.error.title': 'Noe gikk galt',
   'notice.network.title': 'Nettverksfeil',
 

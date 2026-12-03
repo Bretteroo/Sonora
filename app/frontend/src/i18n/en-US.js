@@ -98,6 +98,16 @@ export default {
   'notice.skipLimit.body': 'You\'ve reached the skip limit for this station. Try again later.',
   'notice.silent.title': 'The speaker did not answer',
   'notice.silent.body': '{room} stopped answering for a moment. It usually comes back on its own; try again in a few seconds.',
+  // What a speaker's refusal means, in place of its UPnP error. {room} is the room that refused.
+  'notice.refused.state': '{room} can\'t do that with what it has loaded right now. Choose something to play, then try again.',
+  'notice.refused.emptyQueue': '{room}\'s queue is empty. Add something to play first.',
+  'notice.refused.seek': '{room} can\'t jump to that point in what is playing.',
+  'notice.refused.mode': 'What {room} is playing does not allow that play mode.',
+  'notice.refused.open': '{room} could not open that. It may no longer be available.',
+  'notice.refused.place': 'That place in {room}\'s queue is gone. The queue may have changed; try again.',
+  'notice.refused.unsupported': '{room} does not support that for what it is playing.',
+  'notice.refused.busy': '{room} could not do that just now. Try again in a moment.',
+  'notice.refused.failed': '{room} could not finish that. Try again in a moment.',
   'notice.error.title': 'Something went wrong',
   'notice.network.title': 'Network error',
 

@@ -11,19 +11,41 @@ import { browserSleep } from './browserSleep.js'
 import { browserQueue } from './browserQueue.js'
 import { browserItem } from './browserItem.js'
 
+// What a speaker's refusal means to a person, by its UPnP error (the i18n
+// catalogs' notice.refused.*). One not listed is said generally.
+const REFUSALS = {
+  701: 'notice.refused.state', 702: 'notice.refused.emptyQueue', 711: 'notice.refused.seek',
+  712: 'notice.refused.mode', 714: 'notice.refused.open', 718: 'notice.refused.place', 800: 'notice.refused.unsupported',
+}
+export function refusalKey(payload) {
+  const kind = payload?.error || payload?.kind
+  if (!payload?.code || (kind !== 'conflict' && kind !== 'speaker_refused')) return ''
+  return REFUSALS[payload.code] || (kind === 'conflict' ? 'notice.refused.busy' : 'notice.refused.failed')
+}
+// The refusal in plain words, where the backend named the room and there is a translator.
+function refusalWords(payload) {
+  const key = refusalKey(payload)
+  return key && payload.room && translate ? translate(key, { room: payload.room }) : ''
+}
+
 export class ApiError extends Error {
   constructor(status, body) {
     // A refusal the backend words itself arrives as an object under `detail`.
     const payload = body?.detail && typeof body.detail === 'object' ? body.detail : body
     super(payload?.error === 'alarm_taken' && translate
       ? translate('win.alarm.taken', { room: payload.room || '' })
-      : payload?.message || payload?.detail || `Request failed with ${status}`)
+      : payload?.error === 'other_account' && translate
+        ? translate('services.otherAccount', { service: payload.service || '', account: payload.account || '' })
+        : refusalWords(payload) || payload?.message || payload?.detail || `Request failed with ${status}`)
+    // What the speaker itself said, for the console: `message` is for a person.
+    this.raw = payload?.message || ''
     this.status = status
     this.kind = payload?.error || 'error'
     this.code = payload?.code
     this.service = payload?.service
     this.action = payload?.action
     this.hint = payload?.hint
+    this.room = payload?.room || ''
   }
 
   get isConflict() {

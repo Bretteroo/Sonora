@@ -122,6 +122,15 @@ export default {
   'notice.silent.body':
     '{room} slutade svara en stund. Det brukar lösa sig av sig självt; '
     + 'försök igen om några sekunder.',
+  'notice.refused.state': '{room} kan inte göra det med det som är inläst just nu. Välj något att spela upp och försök igen.',
+  'notice.refused.emptyQueue': 'Kön i {room} är tom. Lägg till något att spela upp först.',
+  'notice.refused.seek': '{room} kan inte hoppa till den punkten i det som spelas upp.',
+  'notice.refused.mode': 'Det som {room} spelar upp tillåter inte det uppspelningsläget.',
+  'notice.refused.open': '{room} kunde inte öppna det. Det kanske inte längre är tillgängligt.',
+  'notice.refused.place': 'Den platsen i kön i {room} finns inte längre. Kön kan ha ändrats; försök igen.',
+  'notice.refused.unsupported': '{room} stöder inte det för det som spelas upp.',
+  'notice.refused.busy': '{room} kunde inte göra det just nu. Försök igen om en stund.',
+  'notice.refused.failed': '{room} kunde inte slutföra det. Försök igen om en stund.',
   'notice.error.title': 'Något gick fel',
   'notice.network.title': 'Nätverksfel',
 

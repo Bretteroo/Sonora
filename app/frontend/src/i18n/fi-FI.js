@@ -122,6 +122,15 @@ export default {
   'notice.silent.body':
     '{room} lakkasi hetkeksi vastaamasta. Yleensä se palaa itsestään; yritä '
     + 'uudelleen muutaman sekunnin kuluttua.',
+  'notice.refused.state': '{room} ei voi tehdä tätä sillä, mitä siihen on nyt ladattu. Valitse jotain toistettavaa ja yritä uudelleen.',
+  'notice.refused.emptyQueue': 'Huoneen {room} jono on tyhjä. Lisää ensin jotain toistettavaa.',
+  'notice.refused.seek': '{room} ei voi siirtyä tuohon kohtaan toistettavassa sisällössä.',
+  'notice.refused.mode': 'Se, mitä {room} toistaa, ei salli tätä toistotilaa.',
+  'notice.refused.open': '{room} ei voinut avata sitä. Se ei ehkä ole enää saatavilla.',
+  'notice.refused.place': 'Tuota kohtaa ei enää ole huoneen {room} jonossa. Jono on ehkä muuttunut; yritä uudelleen.',
+  'notice.refused.unsupported': '{room} ei tue tätä toistettavalle sisällölle.',
+  'notice.refused.busy': '{room} ei voinut tehdä tätä juuri nyt. Yritä hetken kuluttua uudelleen.',
+  'notice.refused.failed': '{room} ei voinut viedä tätä loppuun. Yritä hetken kuluttua uudelleen.',
   'notice.error.title': 'Jokin meni vikaan',
   'notice.network.title': 'Verkkovirhe',
 

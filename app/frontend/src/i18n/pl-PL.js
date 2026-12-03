@@ -124,6 +124,15 @@ export default {
   'notice.silent.body':
     'Pomieszczenie {room} na chwilę przestało odpowiadać. Zwykle wraca '
     + 'samo; spróbuj ponownie za kilka sekund.',
+  'notice.refused.state': '{room} nie może tego zrobić z tym, co ma teraz załadowane. Wybierz coś do odtworzenia i spróbuj ponownie.',
+  'notice.refused.emptyQueue': 'Kolejka w {room} jest pusta. Najpierw dodaj coś do odtworzenia.',
+  'notice.refused.seek': '{room} nie może przeskoczyć do tego miejsca w odtwarzanej treści.',
+  'notice.refused.mode': 'To, co odtwarza {room}, nie pozwala na ten tryb odtwarzania.',
+  'notice.refused.open': '{room} nie udało się tego otworzyć. Być może nie jest już dostępne.',
+  'notice.refused.place': 'Tego miejsca w kolejce {room} już nie ma. Kolejka mogła się zmienić; spróbuj ponownie.',
+  'notice.refused.unsupported': '{room} nie obsługuje tego dla odtwarzanej treści.',
+  'notice.refused.busy': '{room} nie udało się tego teraz zrobić. Spróbuj ponownie za chwilę.',
+  'notice.refused.failed': '{room} nie udało się tego dokończyć. Spróbuj ponownie za chwilę.',
   'notice.error.title': 'Coś poszło nie tak',
   'notice.network.title': 'Błąd sieci',
 

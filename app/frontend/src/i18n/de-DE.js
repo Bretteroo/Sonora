@@ -120,6 +120,15 @@ export default {
   'notice.silent.body':
     '{room} hat einen Moment lang nicht geantwortet. Meist meldet er sich '
     + 'von selbst zurück; versuche es in ein paar Sekunden noch einmal.',
+  'notice.refused.state': '{room} kann das mit dem, was gerade geladen ist, nicht tun. Wähle etwas zum Abspielen aus und versuche es erneut.',
+  'notice.refused.emptyQueue': 'Die Warteschlange von {room} ist leer. Füge zuerst etwas zum Abspielen hinzu.',
+  'notice.refused.seek': '{room} kann nicht zu dieser Stelle der laufenden Wiedergabe springen.',
+  'notice.refused.mode': 'Was in {room} läuft, lässt diesen Wiedergabemodus nicht zu.',
+  'notice.refused.open': '{room} konnte das nicht öffnen. Vielleicht ist es nicht mehr verfügbar.',
+  'notice.refused.place': 'Diese Stelle in der Warteschlange von {room} gibt es nicht mehr. Die Warteschlange hat sich vielleicht geändert; versuche es erneut.',
+  'notice.refused.unsupported': '{room} unterstützt das bei der laufenden Wiedergabe nicht.',
+  'notice.refused.busy': '{room} konnte das gerade nicht tun. Versuche es gleich noch einmal.',
+  'notice.refused.failed': '{room} konnte das nicht abschließen. Versuche es gleich noch einmal.',
   'notice.error.title': 'Etwas ist schiefgelaufen',
   'notice.network.title': 'Netzwerkfehler',
 

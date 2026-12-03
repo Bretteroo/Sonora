@@ -125,6 +125,15 @@ export default {
   'notice.silent.body':
     '{room} deixou de responder por instantes. Normalmente volta sozinho; '
     + 'tente novamente dentro de alguns segundos.',
+  'notice.refused.state': '{room} não pode fazer isso com o que tem carregado neste momento. Escolha algo para reproduzir e tente novamente.',
+  'notice.refused.emptyQueue': 'A fila de {room} está vazia. Adicione primeiro algo para reproduzir.',
+  'notice.refused.seek': '{room} não pode saltar para esse ponto do que está a reproduzir.',
+  'notice.refused.mode': 'O que {room} está a reproduzir não permite esse modo de reprodução.',
+  'notice.refused.open': '{room} não conseguiu abrir isso. Pode já não estar disponível.',
+  'notice.refused.place': 'Essa posição na fila de {room} já não existe. A fila pode ter mudado; tente novamente.',
+  'notice.refused.unsupported': '{room} não suporta isso para o que está a reproduzir.',
+  'notice.refused.busy': '{room} não conseguiu fazer isso agora. Tente novamente dentro de momentos.',
+  'notice.refused.failed': '{room} não conseguiu concluir isso. Tente novamente dentro de momentos.',
   'notice.error.title': 'Ocorreu um erro',
   'notice.network.title': 'Erro de rede',
 

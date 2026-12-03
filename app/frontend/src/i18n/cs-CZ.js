@@ -122,6 +122,15 @@ export default {
   'notice.silent.body':
     '{room} chvíli neodpovídá. Obvykle se to samo obnoví; zkuste to znovu '
     + 'za pár sekund.',
+  'notice.refused.state': '{room} to s tím, co má právě načteno, nemůže udělat. Vyberte něco k přehrání a zkuste to znovu.',
+  'notice.refused.emptyQueue': 'Fronta místnosti {room} je prázdná. Nejdřív přidejte něco k přehrání.',
+  'notice.refused.seek': '{room} nemůže přeskočit na toto místo v tom, co se přehrává.',
+  'notice.refused.mode': 'To, co {room} přehrává, tento režim přehrávání neumožňuje.',
+  'notice.refused.open': '{room} to nedokázal otevřít. Možná už to není dostupné.',
+  'notice.refused.place': 'Toto místo ve frontě místnosti {room} už neexistuje. Fronta se možná změnila; zkuste to znovu.',
+  'notice.refused.unsupported': '{room} to u toho, co se přehrává, nepodporuje.',
+  'notice.refused.busy': '{room} to teď nedokázal udělat. Zkuste to za chvíli znovu.',
+  'notice.refused.failed': '{room} to nedokázal dokončit. Zkuste to za chvíli znovu.',
   'notice.error.title': 'Něco se pokazilo',
   'notice.network.title': 'Chyba sítě',
 

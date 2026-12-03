@@ -92,6 +92,8 @@ class SoapFault(Exception):
         self.description = description
         self.service = service
         self.action = action
+        #: The player that refused, once known (SoapClient.call sets it).
+        self.host = ""
         hint = UPNP_ERRORS.get(code)
         msg = f"{service}#{action} failed with UPnP error {code}"
         if description and description != code:
@@ -233,6 +235,8 @@ class SoapClient:
                     text = await resp.text()
                     if resp.status == 500:
                         fault = self._parse_fault(text, service.name, action)
+                        # Whose refusal it is: the page names the room, not the action.
+                        fault.host = host
                         # Faults are answers, not transport failures, but a
                         # refusal is worth a line: it is what a person sees as
                         # a toast, and the log is where it can be traced.
@@ -244,8 +248,13 @@ class SoapClient:
                         # WARNING for it anyway.
                         expected = action in QUIET_FAULTS or fault.code in quiet_codes
                         level = logging.DEBUG if expected else logging.WARNING
-                        log.log(level, "%s %s#%s refused: UPnP error %s %s",
-                                host, service.name, action, fault.code,
+                        # A refused seek says which kind it was: by track
+                        # number and by time are refused for different
+                        # reasons, and the line alone could not tell them
+                        # apart. The unit is not the target, which is not logged.
+                        unit = (args or {}).get("Unit") if action == "Seek" else ""
+                        log.log(level, "%s %s#%s%s refused: UPnP error %s %s",
+                                host, service.name, action, f" ({unit})" if unit else "", fault.code,
                                 fault.description or FAULT_MEANINGS.get(fault.code, ""))
                         raise fault
                     resp.raise_for_status()

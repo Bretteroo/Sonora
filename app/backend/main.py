@@ -259,6 +259,12 @@ async def _fan_out(message: dict) -> None:
 @app.exception_handler(SoapFault)
 async def _soap_fault(request, exc: SoapFault):
     """Separate "you cannot do that now" from "the speaker is broken"."""
+    # The room that refused, by name, so the page can say which in words a
+    # person can act on; the action and the UPnP error told them nothing.
+    room = ""
+    controller = state.get("controller")
+    if exc.host and controller is not None:
+        room = next((z.name for z in controller.zones.values() if z.host == exc.host), "")
     return JSONResponse(
         status_code=409 if exc.is_conflict else 502,
         content={
@@ -267,6 +273,7 @@ async def _soap_fault(request, exc: SoapFault):
             "code": exc.code,
             "service": exc.service,
             "action": exc.action,
+            "room": room,
         },
     )
 

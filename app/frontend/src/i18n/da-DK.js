@@ -122,6 +122,15 @@ export default {
   'notice.silent.body':
     '{room} holdt op med at svare et øjeblik. Det kommer som regel tilbage '
     + 'af sig selv; prøv igen om et par sekunder.',
+  'notice.refused.state': '{room} kan ikke gøre det med det, der er indlæst lige nu. Vælg noget at afspille, og prøv igen.',
+  'notice.refused.emptyQueue': 'Køen i {room} er tom. Tilføj først noget at afspille.',
+  'notice.refused.seek': '{room} kan ikke springe til det sted i det, der afspilles.',
+  'notice.refused.mode': 'Det, {room} afspiller, tillader ikke den afspilningstilstand.',
+  'notice.refused.open': '{room} kunne ikke åbne det. Det er måske ikke længere tilgængeligt.',
+  'notice.refused.place': 'Den plads i køen i {room} findes ikke længere. Køen kan være ændret; prøv igen.',
+  'notice.refused.unsupported': '{room} understøtter ikke det for det, der afspilles.',
+  'notice.refused.busy': '{room} kunne ikke gøre det lige nu. Prøv igen om et øjeblik.',
+  'notice.refused.failed': '{room} kunne ikke fuldføre det. Prøv igen om et øjeblik.',
   'notice.error.title': 'Noget gik galt',
   'notice.network.title': 'Netværksfejl',
 

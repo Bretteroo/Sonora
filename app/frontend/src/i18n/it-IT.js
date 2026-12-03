@@ -122,6 +122,15 @@ export default {
   'notice.silent.body':
     '{room} ha smesso di rispondere per un momento. Di solito torna da '
     + 'solo; riprova tra qualche secondo.',
+  'notice.refused.state': '{room} non può farlo con ciò che ha caricato in questo momento. Scegli qualcosa da riprodurre e riprova.',
+  'notice.refused.emptyQueue': 'La coda di {room} è vuota. Aggiungi prima qualcosa da riprodurre.',
+  'notice.refused.seek': '{room} non può saltare a quel punto di ciò che sta riproducendo.',
+  'notice.refused.mode': 'Ciò che {room} sta riproducendo non consente questa modalità di riproduzione.',
+  'notice.refused.open': '{room} non è riuscito ad aprirlo. Forse non è più disponibile.',
+  'notice.refused.place': 'Quella posizione nella coda di {room} non esiste più. La coda potrebbe essere cambiata; riprova.',
+  'notice.refused.unsupported': '{room} non lo supporta per ciò che sta riproducendo.',
+  'notice.refused.busy': '{room} non è riuscito a farlo in questo momento. Riprova tra un attimo.',
+  'notice.refused.failed': '{room} non è riuscito a completare l\'operazione. Riprova tra un attimo.',
   'notice.error.title': 'Qualcosa è andato storto',
   'notice.network.title': 'Errore di rete',
 

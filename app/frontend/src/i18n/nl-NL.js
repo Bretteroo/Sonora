@@ -120,6 +120,15 @@ export default {
   'notice.silent.body':
     '{room} gaf even geen antwoord meer. Meestal komt hij vanzelf terug; '
     + 'probeer het over een paar seconden opnieuw.',
+  'notice.refused.state': '{room} kan dat niet doen met wat er nu geladen is. Kies iets om af te spelen en probeer het opnieuw.',
+  'notice.refused.emptyQueue': 'De wachtrij van {room} is leeg. Voeg eerst iets toe om af te spelen.',
+  'notice.refused.seek': '{room} kan niet naar dat punt springen in wat er wordt afgespeeld.',
+  'notice.refused.mode': 'Wat {room} afspeelt, staat die afspeelmodus niet toe.',
+  'notice.refused.open': '{room} kon dat niet openen. Misschien is het niet meer beschikbaar.',
+  'notice.refused.place': 'Die plek in de wachtrij van {room} bestaat niet meer. De wachtrij is misschien veranderd; probeer het opnieuw.',
+  'notice.refused.unsupported': '{room} ondersteunt dat niet voor wat er wordt afgespeeld.',
+  'notice.refused.busy': '{room} kon dat nu even niet doen. Probeer het zo meteen opnieuw.',
+  'notice.refused.failed': '{room} kon dat niet afronden. Probeer het zo meteen opnieuw.',
   'notice.error.title': 'Er ging iets mis',
   'notice.network.title': 'Netwerkfout',
 

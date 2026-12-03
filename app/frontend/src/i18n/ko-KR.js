@@ -108,6 +108,15 @@ export default {
   'notice.silent.title': '스피커가 응답하지 않았습니다',
   'notice.silent.body':
     '{room}이(가) 잠시 응답을 멈췄습니다. 보통은 저절로 돌아옵니다. 몇 초 뒤에 다시 시도하세요.',
+  'notice.refused.state': '{room}에서는 지금 불러온 항목으로 그 작업을 할 수 없습니다. 재생할 항목을 고른 뒤 다시 시도하세요.',
+  'notice.refused.emptyQueue': '{room}의 대기열이 비어 있습니다. 먼저 재생할 항목을 추가하세요.',
+  'notice.refused.seek': '{room}에서는 재생 중인 항목의 그 지점으로 이동할 수 없습니다.',
+  'notice.refused.mode': '{room}에서 재생 중인 항목은 그 재생 모드를 허용하지 않습니다.',
+  'notice.refused.open': '{room}에서 그 항목을 열지 못했습니다. 더 이상 제공되지 않을 수 있습니다.',
+  'notice.refused.place': '{room} 대기열의 그 위치는 이제 없습니다. 대기열이 바뀌었을 수 있으니 다시 시도하세요.',
+  'notice.refused.unsupported': '{room}에서는 재생 중인 항목에 대해 그 작업을 지원하지 않습니다.',
+  'notice.refused.busy': '{room}에서 지금은 그 작업을 하지 못했습니다. 잠시 후 다시 시도하세요.',
+  'notice.refused.failed': '{room}에서 그 작업을 끝내지 못했습니다. 잠시 후 다시 시도하세요.',
   'notice.error.title': '문제가 발생했습니다',
   'notice.network.title': '네트워크 오류',
 

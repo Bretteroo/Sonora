@@ -113,3 +113,25 @@ def test_a_queue_row_takes_a_room_off_a_spotify_connect_session():
         pass
     actions = [action for action, _ in soap.calls]
     assert actions.index("SetAVTransportURI") < actions.index("Seek")
+
+
+def test_a_refusal_names_the_room_for_the_page():
+    """The page words a refusal for a person and needs the room's name to do it."""
+    from backend import main
+    from backend.sonos.soap import SoapFault
+
+    fault = SoapFault("701", "", "AVTransport", "Seek")
+    fault.host = "192.168.0.10"
+    room = ZoneState(uuid="RINCON_A01400", name="Den", host="192.168.0.10")
+    before = main.state.get("controller")
+    main.state["controller"] = SimpleNamespace(zones={room.uuid: room})
+    try:
+        answer = asyncio.run(main._soap_fault(None, fault))
+    finally:
+        if before is None:
+            main.state.pop("controller", None)
+        else:
+            main.state["controller"] = before
+    import json
+    body = json.loads(answer.body)
+    assert answer.status_code == 409 and body["room"] == "Den" and body["code"] == "701"

@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as Icon from './Icons.jsx'
+import { useCrossfade } from '../lib/crossfade.js'
 
 // Album art with a real fallback.
 //
@@ -53,8 +54,10 @@ export function sizedArtUrl(url, px) {
 // After the last wait it is given up on.
 const RETRY_MS = [3000, 10000, 30000, 60000]
 
+// With `fade`, for a cover drawn large, a change of picture is a crossfade:
+// the last one stays until the next has arrived, then fades across to it.
 export default function Art({ src, size = 16, alt = '', className, fallback = 'note',
-                              vector = false, brokenFallback = 'disc' }) {
+                              vector = false, brokenFallback = 'disc', fade = false }) {
   // url -> { tries, down }: how often it has failed, and whether it is
   // waiting out a retry now.
   const [failed, setFailed] = useState(() => new Map())
@@ -121,7 +124,54 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
       .find((url) => url.startsWith('/api/art?') && !isVector(url) && !failed.get(url)?.down) || ''
     : ''
 
-  if (!usable) {
+  // What there is to draw: a picture, or the placeholder.
+  const wanted = usable
+    ? { key: withRetry(sizedArtUrl(usable, want), failed.get(usable)?.tries), usable,
+        behind: behind ? sizedArtUrl(behind, want) : '' }
+    : { key: `none:${offered}`, usable: '', offered }
+  // The one that has arrived. A new picture is fetched out of sight first,
+  // and so is the one that would stand in behind it: whichever comes first
+  // lets the change be drawn.
+  //
+  // A picture with another to stand in for it (a room's now-playing cover)
+  // is held the same way without the fade. Its <img> went on showing the
+  // last track's cover for as long as the speaker took over the new one,
+  // on top of the stand-in that had already come: the bar showed one cover
+  // and the big player beside it the next.
+  const hold = fade || candidates.length > 1
+  const [arrived, setArrived] = useState(wanted)
+  useEffect(() => {
+    if (!hold || wanted.key === arrived.key) return undefined
+    if (!wanted.usable) { setArrived(wanted); return undefined }
+    let live = true
+    let got = false
+    const fetchIt = (url, found, lost) => {
+      const picture = new Image()
+      picture.referrerPolicy = 'no-referrer'
+      // Ahead of a list's covers, which can hold every connection the
+      // browser allows Sonora while a speaker works through them.
+      picture.fetchPriority = 'high'
+      picture.onload = () => { if (live) found() }
+      picture.onerror = () => { if (live) lost?.() }
+      picture.src = url
+    }
+    fetchIt(wanted.key, () => { got = true; setArrived(wanted) }, () => fail(wanted.usable))
+    // The stand-in is drawn as the picture itself, not behind it: an <img>
+    // goes on showing its last picture until the new one loads, and that
+    // would cover it.
+    if (wanted.behind) {
+      fetchIt(wanted.behind, () => { if (!got) setArrived({ ...wanted, key: wanted.behind, behind: '', standIn: true }) })
+    }
+    return () => { live = false }
+    // The stand-in is named after the track changes, once the service has
+    // been asked, so it is watched for as well.
+  }, [hold, wanted.key, wanted.behind])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Unfaded, what is wanted is drawn as soon as its picture is the one that
+  // has arrived, so a stand-in named after the first drawing still shows.
+  const held = !hold || (!fade && arrived.key === wanted.key) ? wanted : arrived
+  const view = useCrossfade(ref, held, fade)
+
+  if (!view.usable) {
     // The app keeps a different placeholder per kind of row rather than one
     // for everything: browse_generic_track, browse_generic_station,
     // browse_generic_multi_track and browse_missing_album_art. Sonora was
@@ -134,11 +184,11 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
     // decode shows the disc while a row with no art at all shows the stack.
     // A surface that draws one picture whatever went wrong names it in
     // `brokenFallback` (the Mac app's Group Rooms shows its note either way).
-    const kind = offered ? brokenFallback : fallback
-    const Glyph = (offered ? FALLBACKS[brokenFallback] || Icon.Disc : FALLBACKS[fallback]) || Icon.Note
+    const kind = view.offered ? brokenFallback : fallback
+    const Glyph = (view.offered ? FALLBACKS[brokenFallback] || Icon.Disc : FALLBACKS[fallback]) || Icon.Note
     // The kind drawn is named on it, so a theme can give each placeholder the
     // tile its app draws behind it.
-    return <Glyph width={size} height={size} aria-hidden="true" className={className} data-fallback={kind} />
+    return <Glyph ref={fade ? ref : undefined} width={size} height={size} aria-hidden="true" className={className} data-fallback={kind} />
   }
   return (
     // No Referer: some providers' image hosts refuse hot-linked requests
@@ -149,14 +199,14 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
     <img
       ref={ref}
       className={className}
-      src={withRetry(sizedArtUrl(usable, want), failed.get(usable)?.tries)}
+      src={view.key}
       alt={alt}
       loading="lazy"
       referrerPolicy="no-referrer"
-      style={behind ? { backgroundImage: `url("${sizedArtUrl(behind, want)}")`,
-                        backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
-      onLoad={() => setLoaded((prev) => (prev.has(usable) ? prev : new Set(prev).add(usable)))}
-      onError={() => fail(usable)}
+      style={view.behind && !loaded.has(view.usable) ? { backgroundImage: `url("${view.behind}")`,
+                             backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
+      onLoad={() => { if (!view.standIn) setLoaded((prev) => (prev.has(view.usable) ? prev : new Set(prev).add(view.usable))) }}
+      onError={() => { if (!view.standIn) fail(view.usable) }}
     />
   )
 }

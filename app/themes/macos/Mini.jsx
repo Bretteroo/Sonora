@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { isLoaded, canAct } from '../../frontend/src/lib/transport.js'
+import { useFirstPicture } from '../../frontend/src/lib/crossfade.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx'
 import { isMiniWindow, openMiniWindow as openWindow, openMiniPip as openPip } from '../../frontend/src/lib/miniWindow.js'
@@ -77,7 +78,10 @@ export default function Mini({ zone, mode = 'panel', win = window, onClose, onIn
   const artist = (zone && lines.line2) || ''
   const [badArt, setBadArt] = useState(() => new Set())
   const artList = zone && transport.source !== 'tv' ? nowPlayingArt(zone.host, transport) : []
-  const art = artList.find((url) => !badArt.has(url)) || ''
+  // Whichever of them arrives first, and the last track's until one has:
+  // a speaker can take seconds over a new track's cover, and this window
+  // went on showing the last one while the main window had moved on.
+  const art = useFirstPicture(artList.filter((url) => !badArt.has(url)))
   const playing = transport.state === 'PLAYING'
   const loaded = isLoaded(transport)
   const fixed = ['tv', 'line_in'].includes(transport.source)

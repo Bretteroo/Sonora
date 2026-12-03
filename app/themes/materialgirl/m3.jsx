@@ -387,10 +387,10 @@ export function Busy({ label }) {
 
 // --- art in a shape --------------------------------------------------------------
 
-export function ShapeArt({ src, shape = SHAPES.squircle, size = 56, fallback = 'note', className = '', children, spin = false, ...rest }) {
+export function ShapeArt({ src, shape = SHAPES.squircle, size = 56, fallback = 'note', className = '', children, spin = false, fade = false, ...rest }) {
   return (
     <span className={cx('mg-shape-art', spin && 'mg-shape-spin', className)} style={{ '--mg-size': `${size}px`, clipPath: shape }} {...rest}>
-      <Art src={src} size={size} fallback={fallback} brokenFallback={fallback} />
+      <Art src={src} size={size} fallback={fallback} brokenFallback={fallback} fade={fade} />
       {children}
     </span>
   )

@@ -275,7 +275,7 @@ export function PlayerProgram({ zone, group, zones, queue, compact, lyrics, keys
       <div className="sv-player-art" data-lyrics={showLyrics || undefined}>
         {showLyrics ? <Lyrics transport={tr} onClose={toggleLyrics} />
           : tr.source === 'tv' ? <span className="sv-player-tv"><G.Tv size={96} /></span>
-          : <span className="sv-art sv-art-big"><Art src={art} size={compact ? 260 : 360} fallback="note" brokenFallback="note" /></span>}
+          : <span className="sv-art sv-art-big"><Art src={art} size={compact ? 260 : 360} fallback="note" brokenFallback="note" fade /></span>}
       </div>
       <div className="sv-player-text">
         {shown && <p className="sv-over">{title[0]}</p>}

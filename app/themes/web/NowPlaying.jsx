@@ -147,7 +147,7 @@ export default function NowPlaying({ zone, label = '', grouping = false, onClose
                 ? <Icon.Tv width={140} height={140} />
                 : !nowPlayingArt(zone.host, transport).length && isStation(transport)
                   ? <StationGlyph className="wb-np-station" />
-                  : <Art src={nowPlayingArt(zone.host, transport)} size={342} />}
+                  : <Art src={nowPlayingArt(zone.host, transport)} size={342} fade />}
           </div>
           <div className="wb-np-text">
             <h1 className="wb-np-title">

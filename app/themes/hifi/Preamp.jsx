@@ -82,7 +82,7 @@ export function Turntable({ zone, onOpen, size = 'md' }) {
         <span className="hf-record">
           <span className="hf-grooves" />
           <span className="hf-label">
-            {tr.source === 'tv' ? <G.Tv /> : <Art src={art} size={size === 'lg' ? 180 : 96} fallback="note" />}
+            {tr.source === 'tv' ? <G.Tv /> : <Art src={art} size={size === 'lg' ? 180 : 96} fallback="note" fade />}
           </span>
           <span className="hf-spindle" />
         </span>
@@ -342,7 +342,7 @@ export function MainDisplay({ zone, group, zones, groups, onSelect, sleepRemaini
       {compact ? body : (
         <div className="hf-vfd-split">
           <span className="hf-vfd-art" aria-hidden="true">
-            {tr.source === 'tv' ? <G.Tv /> : <Art src={art} size={400} fallback="note" brokenFallback="note" />}
+            {tr.source === 'tv' ? <G.Tv /> : <Art src={art} size={400} fallback="note" brokenFallback="note" fade />}
           </span>
           <div className="hf-vfd-body">{body}</div>
         </div>

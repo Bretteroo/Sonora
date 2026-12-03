@@ -249,7 +249,7 @@ export function NowPlaying({ zone, onInfo, onMessage, groupLabel = '', onArt, ne
             ? <Icon.Tv />
             // `bestArt`: a layout that draws the cover large asks for the
             // largest copy the source has (THEMES.md, engine 1.1).
-            : <Art src={zone ? nowPlayingArt(zone.host, transport, { best: bestArt, zone: zone.uuid }) : ''} size={56} />}
+            : <Art src={zone ? nowPlayingArt(zone.host, transport, { best: bestArt, zone: zone.uuid }) : ''} size={56} fade />}
         </div>
         <div className="dk-now-lines" data-idle={loaded ? undefined : 'true'}>
           {lines.map(([caption, value, shown], index) => shown && (

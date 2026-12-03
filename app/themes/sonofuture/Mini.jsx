@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
+import { useFirstPicture } from '../../frontend/src/lib/crossfade.js'
 import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx'
 import { MINI_QUERY, isMiniWindow, openMiniWindow as openWindow,
          openMiniPip as openPip } from '../../frontend/src/lib/miniWindow.js'
@@ -73,7 +74,10 @@ export default function Mini({ zone, mode = 'panel', win = window, onClose, onOp
   const title = zone ? (summary.title || t('win.mini.noMusic')) : t('win.mini.noMusic')
   const [badArt, setBadArt] = useState(() => new Set())
   const artList = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr) : []
-  const art = artList.find((url) => !badArt.has(url)) || ''
+  // Whichever of them arrives first, and the last track's until one has:
+  // a speaker can take seconds over a new track's cover, and this window
+  // went on showing the last one while the main window had moved on.
+  const art = useFirstPicture(artList.filter((url) => !badArt.has(url)))
   const what = nextTransport(tr)
   const loaded = isLoaded(tr)
   const skip = canSkip(tr)

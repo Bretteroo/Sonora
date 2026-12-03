@@ -47,7 +47,8 @@ export default function GroupPanel({ zone, onClose }) {
     .sort((a, b) => (rank(a.room.uuid) - rank(b.room.uuid)) || (a.index - b.index))
     .map((entry) => entry.room)
   const transport = zone.transport || {}
-  const art = nowPlayingArt(zone.host, transport)[0] || ''
+  const arts = nowPlayingArt(zone.host, transport)
+  const art = arts[0] || ''
   const tint = useTint(art)
 
   // "DJ THEORY • Trending" in the product: the artist, then what it came out
@@ -65,7 +66,7 @@ export default function GroupPanel({ zone, onClose }) {
              style={tint ? { background: tint.color, '--t-tint-fg2': tint.text, '--t-tint-raise': tint.raise, '--t-tint-color': tint.color } : undefined}
              aria-label={t('web.group.title', { room: zone.name })}>
       <header className="wb-group-head">
-        <span className="wb-group-art"><Art src={art} size={24} /></span>
+        <span className="wb-group-art"><Art src={arts} size={24} /></span>
         <span className="wb-group-now">
           <span className="wb-group-title">{title || t('common.noMusicSelected')}</span>
           {second && (

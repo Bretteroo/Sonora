@@ -80,6 +80,8 @@ class ArtCache:
         #: A few downloads at a time per speaker or server. A long list asked
         #: one Play:1 for every cover at once and each then took seconds.
         self._gates: dict[str, asyncio.Semaphore] = {}
+        #: The URLs still waiting their turn at a gate.
+        self._waiting: set[str] = set()
 
     def peek(self, url: str) -> Picture | None:
         picture = self._pictures.get(url)
@@ -94,11 +96,16 @@ class ArtCache:
     def _failed_ttl(self, times: int) -> float:
         return min(self.FAILED_TTL, self.FIRST_FAILED_TTL * 2 ** max(0, times - 1))
 
-    async def get(self, url: str) -> Picture | None:
+    async def get(self, url: str, first: bool = False) -> Picture | None:
         """The picture at ``url``, from the cache or fetched now.
 
         Concurrent asks for the same URL share one fetch. ``None`` when the
         source answered with an error or something that is not an image.
+
+        ``first`` is for the cover of what a room has just started playing:
+        it does not wait its turn behind a list's covers. A speaker serves
+        about one cover at a time, and a queue's worth asked for ahead of it
+        kept the playing track's cover back 12 s (measured 2026-11-27).
         """
         import asyncio
 
@@ -112,11 +119,18 @@ class ArtCache:
                 return None
         pending = self._pending.get(url)
         if pending is not None:
-            return await pending
+            if not (first and url in self._waiting):
+                return await pending
+            # Asked for already, but still in line: fetched now beside it,
+            # and the one in line finds it here when its turn comes.
+            picture = await self._timed(url)
+            if picture is not None:
+                self._store(url, picture)
+            return picture
         future: asyncio.Future[Picture | None] = asyncio.get_running_loop().create_future()
         self._pending[url] = future
         try:
-            picture = await self._fetch(url)
+            picture = await (self._timed(url) if first else self._fetch(url))
             if picture is not None:
                 self._store(url, picture)
                 self._failed.pop(url, None)
@@ -188,8 +202,22 @@ class ArtCache:
         return gate
 
     async def _fetch(self, url: str) -> Picture | None:
-        async with self._gate(url):
-            return await self._fetch_now(url)
+        self._waiting.add(url)
+        try:
+            async with self._gate(url):
+                self._waiting.discard(url)
+                return self.peek(url) or await self._timed(url)
+        finally:
+            self._waiting.discard(url)
+
+    async def _timed(self, url: str) -> Picture | None:
+        asked = monotonic()
+        picture = await self._fetch_now(url)
+        took = monotonic() - asked
+        if took > 2.0:
+            # No address: a speaker's carries the track's id.
+            log.info("art from %s took %.1f s", urlsplit(url).hostname, took)
+        return picture
 
     async def _fetch_now(self, url: str) -> Picture | None:
         try:

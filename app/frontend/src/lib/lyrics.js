@@ -310,6 +310,25 @@ function swapAnimated(change) {
   if (!document.startViewTransition || still || document.visibilityState !== 'visible') { change(); return }
   const root = document.documentElement
   root.setAttribute('data-view-swap', '')
-  const swap = document.startViewTransition(() => { flushSync(change) })
+  // The page as it becomes is pictured once the change is made, and a cover
+  // put back by the change has not been drawn by then: the lyrics shrank
+  // into an empty frame and the cover appeared after. The picture of it is
+  // held, briefly, until the pictures the change brought have arrived.
+  const before = new Set(document.images)
+  const swap = document.startViewTransition(() => {
+    flushSync(change)
+    const fresh = [...document.images].filter((img) => !before.has(img) && !(img.complete && img.naturalWidth))
+    if (!fresh.length) return undefined
+    // Its load is waited for, not its decode(): a cover asks for a sharper
+    // copy once it has been measured, and a decode() ends at that change.
+    // And asked for at once: a lazy picture waits for a frame to be drawn,
+    // and none is while the page's picture is held.
+    const arrived = Promise.all(fresh.map((img) => new Promise((resolve) => {
+      img.loading = 'eager'
+      img.addEventListener('load', resolve, { once: true })
+      img.addEventListener('error', resolve, { once: true })
+    })))
+    return Promise.race([arrived, new Promise((resolve) => { setTimeout(resolve, 600) })])
+  })
   swap.finished.finally(() => root.removeAttribute('data-view-swap'))
 }

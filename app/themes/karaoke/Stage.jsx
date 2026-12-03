@@ -494,7 +494,7 @@ export default function Stage({ zone, songNumber, sync, rate, words, lift = fals
   const card = loaded ? (
     <div className="km-card">
       <Redraw />
-      <span className="km-card-art"><Art src={art} size={360} fallback="note" brokenFallback="note" /></span>
+      <span className="km-card-art"><Art src={art} size={360} fallback="note" brokenFallback="note" fade /></span>
       <div className="km-card-words">
         {songNumber && <span className="km-card-no">{songNumber}</span>}
         <strong className={cx('km-card-title', !OWN_FACE.test(now.title) && 'km-ly-sys')}>{now.title}</strong>

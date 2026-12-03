@@ -5,6 +5,7 @@ import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { formatDuration } from '../../frontend/src/lib/format.js'
 import { useElapsed } from '../../frontend/src/lib/useElapsed.js'
+import { useCrossfade, useFirstPicture } from '../../frontend/src/lib/crossfade.js'
 import { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
 import { isLarge } from './layout.js'
 import * as I from './icons.jsx'
@@ -395,6 +396,10 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
   const playing = tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'
   const art = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr) : ''
   const artUrl = Array.isArray(art) ? art[0] : art
+  // The picture behind the player stays until the next one has arrived, then
+  // fades across to it, as the cover does.
+  const glowRef = useRef(null)
+  const glowUrl = useCrossfade(glowRef, useFirstPicture(art))
   // A Spotify Connect session plays Spotify's own queue, which no controller
   // can list: the room's queue is not what plays, and the coming track is the
   // one the speaker reports. Every theme answers it this way.
@@ -496,7 +501,7 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
          style={from || undefined} data-transform={from ? (closing ? 'out' : 'in') : undefined}
          data-playing={playing || undefined}
          onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); close() } }}>
-      <div className="mg-player-glow" style={artUrl ? { backgroundImage: `url("${artUrl}")` } : undefined} aria-hidden="true" />
+      <div ref={glowRef} className="mg-player-glow" style={glowUrl ? { backgroundImage: `url("${glowUrl}")` } : undefined} aria-hidden="true" />
       <header className="mg-player-bar">
         <IconButton label={t('mg.closePlayer')} onClick={close} data-autofocus autoFocus><I.ChevronDown /></IconButton>
         {/* The room in view, and a menu of the others to switch to. Grouping is
@@ -530,7 +535,7 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
                 : (
                   <span className="mg-player-cover">
                     <span className="mg-player-cover-frame" style={{ clipPath: SHAPES.cookie12 }} aria-hidden="true" />
-                    <ShapeArt src={art} shape="inset(0 round 9%)" size={compact ? 300 : 420} fallback="note" />
+                    <ShapeArt src={art} shape="inset(0 round 9%)" size={compact ? 300 : 420} fallback="note" fade />
                   </span>
                 )}
           </div>

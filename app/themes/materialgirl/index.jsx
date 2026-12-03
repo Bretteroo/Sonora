@@ -7,6 +7,7 @@ import { useSleepTimer } from '../../frontend/src/lib/useSleepTimer.js'
 import AboutSonora, { useAboutRequest } from '../../frontend/src/components/AboutSonora.jsx'
 import UpdateNotice from '../../frontend/src/components/UpdateNotice.jsx'
 import { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
+import { useFirstPicture } from '../../frontend/src/lib/crossfade.js'
 import { useShellSelection } from '../../frontend/src/lib/shellSelection.js'
 import { isTyping, isCommand, keyOf, shuffleToggled, repeatCycled } from '../../frontend/src/lib/keys.js'
 import logo from '../../frontend/src/assets/sonora.png'
@@ -166,7 +167,7 @@ export function Shell() {
     return () => window.removeEventListener('sonora:mgdynamic', on)
   }, [])
   const art = activeZone && activeZone.transport?.source !== 'tv' ? nowPlayingArt(activeZone.host, activeZone.transport || {}) : ''
-  useDynamicColor(Array.isArray(art) ? art[0] : art, dynamic)
+  useDynamicColor(useFirstPicture(art), dynamic)
   useEffect(() => { loadRobotoFlex() }, [])
 
   const toast = useCallback((text) => {

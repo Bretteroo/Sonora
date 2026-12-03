@@ -267,7 +267,7 @@ export function NowPlaying({ zone, onInfo, onMessage, groupLabel = '', onArt, ne
              onKeyDown={onArt ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onArt() } } : undefined}>
           {transport.source === 'tv'
             ? <Icon.Tv />
-            : <Art src={zone ? nowPlayingArt(zone.host, transport) : ''} size={56} />}
+            : <Art src={zone ? nowPlayingArt(zone.host, transport) : ''} size={56} fade />}
         </div>
         <div className="dk-now-lines" data-idle={loaded ? undefined : 'true'}>
           {lines.map(([caption, value, shown], index) => shown && (

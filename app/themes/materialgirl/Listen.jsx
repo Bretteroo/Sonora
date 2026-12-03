@@ -36,7 +36,7 @@ function HeroItem({ group, zones, active, onSelect, onPlayer, onMenu }) {
          onKeyDown={(event) => { if (event.key === 'Enter') (active ? onPlayer() : onSelect()) }}
          onContextMenu={(event) => { event.preventDefault(); onMenu(event) }}>
       <span className="mg-hero-bg">
-        {tr.source === 'tv' ? <span className="mg-hero-glyph"><I.Tv /></span> : <Art src={art} size={480} fallback="note" brokenFallback="note" />}
+        {tr.source === 'tv' ? <span className="mg-hero-glyph"><I.Tv /></span> : <Art src={art} size={480} fallback="note" brokenFallback="note" fade />}
       </span>
       <span className="mg-hero-scrim" aria-hidden="true" />
       <span className="mg-state" aria-hidden="true" />

@@ -1074,7 +1074,7 @@ class SonosController:
         # Warm the picture cache with the speaker's copy now, so the first
         # window to ask -- or the Mini Controller opening later -- gets it at
         # once rather than after the speaker's own slow fetch.
-        self.prefetch_art(self.speaker_art_url(state))
+        self.prefetch_art(self.speaker_art_url(state), first=True)
         if transport.service_id and smapi_item_id(transport.track_uri or ""):
             self._art_tasks[state.uuid] = asyncio.create_task(
                 self._resolve_provider_art(state, transport.track_uri))
@@ -1176,7 +1176,11 @@ class SonosController:
     @staticmethod
     def speaker_art_url(state: ZoneState) -> str:
         """The absolute URL of the art the speaker offers for its track."""
-        uri = state.transport.album_art_uri or ""
+        return SonosController._speaker_url(state, state.transport.album_art_uri or "")
+
+    @staticmethod
+    def _speaker_url(state: ZoneState, uri: str) -> str:
+        """An art path a speaker reported, as an absolute URL."""
         if not uri:
             return ""
         if uri.startswith(("http://", "https://")):
@@ -1185,21 +1189,22 @@ class SonosController:
         # ("images/playlist_legacy.png").
         return f"http://{state.host}:1400{'' if uri.startswith('/') else '/'}{uri}"
 
-    def prefetch_art(self, url: str) -> None:
-        """Fetch a picture into the cache in the background, once per URL."""
+    def prefetch_art(self, url: str, first: bool = False) -> None:
+        """Fetch a picture into the cache in the background, once per URL.
+        ``first``: ahead of the covers waiting their turn (ArtCache.get)."""
         if not url or self.art_cache.peek(url) is not None:
             return
         running = self._art_prefetch.get(url)
-        if running is not None and not running.done():
+        if running is not None and not running.done() and not first:
             return
         for key, task in list(self._art_prefetch.items()):
             if task.done():
                 self._art_prefetch.pop(key, None)
-        self._art_prefetch[url] = asyncio.create_task(self._prefetch(url))
+        self._art_prefetch[url] = asyncio.create_task(self._prefetch(url, first))
 
-    async def _prefetch(self, url: str) -> None:
+    async def _prefetch(self, url: str, first: bool = False) -> None:
         try:
-            await self.art_cache.get(url)
+            await self.art_cache.get(url, first=first)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -1919,6 +1924,10 @@ class SonosController:
             head = following[0] if following else None
             transport.next_title = clean_title(head.title) if head and not _uri_like(head.title) else ""
             transport.next_artist = (head.artist if head else "") or ""
+            # The next track's cover is fetched now, while the speaker has
+            # time for it. Asked for at the moment of a skip, a speaker busy
+            # starting the track kept the page on the last cover for seconds.
+            self.prefetch_art(self._speaker_url(state, head.art_uri if head else ""))
         if transport.track_uri != prev_track:
             self._track_changed(state)
         if "TransportState" in props and state_before != transport.state:

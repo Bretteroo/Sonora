@@ -164,14 +164,16 @@
 
   /* --- state layers ----------------------------------------------------------- */
   & .mg-state { position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; pointer-events: none; transition: opacity 150ms var(--mg-effects-fast); }
-  & :is(button, [role='button'], .mg-li-action):hover > .mg-state { opacity: 0.08; }
+  /* Only where there is a pointer to hover with: on a touch screen the browser leaves the last
+     thing tapped hovered, and the button stayed tinted until something else was touched. */
+  @media (hover: hover) { & :is(button, [role='button'], .mg-li-action):hover > .mg-state { opacity: 0.08; } }
   & :is(button, [role='button'], .mg-li-action):focus-visible > .mg-state { opacity: 0.1; }
-  & :is(button, [role='button'], .mg-li-action):active > .mg-state { opacity: 0.1; }
+  & :is(button, [role='button'], .mg-li-action)[data-pressed] > .mg-state { opacity: 0.1; }
   & :is(button, [role='button']):disabled > .mg-state { opacity: 0 !important; }
   /* A tile's layer covers its artwork, the part that reads as the control. */
   & .mg-tile:hover > .mg-tile-art > .mg-state { opacity: 0.08; }
   & .mg-tile:focus-visible > .mg-tile-art > .mg-state { opacity: 0.1; }
-  & .mg-tile:active > .mg-tile-art > .mg-state { opacity: 0.1; }
+  & .mg-tile[data-pressed] > .mg-tile-art > .mg-state { opacity: 0.1; }
   & .mg-tile[aria-disabled] > .mg-tile-art > .mg-state { opacity: 0 !important; }
   & :focus-visible { outline: 3px solid var(--mg-secondary); outline-offset: 2px; }
   /* Every control answers to at least 48 x 48dp (Material's minimum touch target), drawn smaller or
@@ -298,15 +300,15 @@
   }
   /* Pressed and square shapes by size (Compose Button*Tokens): pressed 8 for XS and S, 12 for M,
      16 for L and XL; square 12, 16 and 28. A square button presses like a round one. */
-  & .mg-btn:active:not(:disabled) { border-radius: 8px; }
-  & .mg-btn-m:active:not(:disabled) { border-radius: 12px; }
-  & :is(.mg-btn-l, .mg-btn-xl):active:not(:disabled) { border-radius: 16px; }
+  & .mg-btn[data-pressed]:not(:disabled) { border-radius: 8px; }
+  & .mg-btn-m[data-pressed]:not(:disabled) { border-radius: 12px; }
+  & :is(.mg-btn-l, .mg-btn-xl)[data-pressed]:not(:disabled) { border-radius: 16px; }
   & .mg-btn-square { border-radius: 12px; }
   & .mg-btn-square.mg-btn-m { border-radius: 16px; }
   & .mg-btn-square:is(.mg-btn-l, .mg-btn-xl) { border-radius: 28px; }
-  & .mg-btn-square:active:not(:disabled) { border-radius: 8px; }
-  & .mg-btn-square.mg-btn-m:active:not(:disabled) { border-radius: 12px; }
-  & .mg-btn-square:is(.mg-btn-l, .mg-btn-xl):active:not(:disabled) { border-radius: 16px; }
+  & .mg-btn-square[data-pressed]:not(:disabled) { border-radius: 8px; }
+  & .mg-btn-square.mg-btn-m[data-pressed]:not(:disabled) { border-radius: 12px; }
+  & .mg-btn-square:is(.mg-btn-l, .mg-btn-xl)[data-pressed]:not(:disabled) { border-radius: 16px; }
   & .mg-btn-l { gap: 12px; } & .mg-btn-l .mg-btn-icon svg { width: 32px; height: 32px; }
   & .mg-btn-xl { gap: 16px; } & .mg-btn-xl .mg-btn-icon svg { width: 40px; height: 40px; }
   & .mg-btn-xs { height: 32px; padding: 0 12px; font-size: 14px; }
@@ -346,9 +348,9 @@
     transition: border-radius 200ms var(--mg-effects), background 200ms var(--mg-effects), color 200ms var(--mg-effects), width 500ms var(--mg-spring);
   }
   & .mg-icon-btn svg { width: 24px; height: 24px; position: relative; }
-  & .mg-icon-btn:active:not(:disabled) { border-radius: 8px; }
-  & .mg-icon-btn-m:active:not(:disabled) { border-radius: 12px; }
-  & .mg-icon-btn-l:active:not(:disabled) { border-radius: 16px; }
+  & .mg-icon-btn[data-pressed]:not(:disabled) { border-radius: 8px; }
+  & .mg-icon-btn-m[data-pressed]:not(:disabled) { border-radius: 12px; }
+  & .mg-icon-btn-l[data-pressed]:not(:disabled) { border-radius: 16px; }
   & .mg-icon-btn-xs { width: 32px; height: 32px; }
   & .mg-icon-btn-xs svg { width: 20px; height: 20px; }
   & .mg-icon-btn-m { width: 56px; height: 56px; }
@@ -400,6 +402,9 @@
   & .mg-bgroup-standard > .mg-icon-btn-wide.mg-icon-btn-s { --mg-w: 52px; }
   & .mg-bgroup-standard > .mg-icon-btn-wide.mg-icon-btn-m { --mg-w: 72px; }
   & .mg-bgroup-standard > .mg-icon-btn-narrow { --mg-w: 32px; }
+  & .mg-bgroup-standard > .mg-icon-btn-narrow.mg-icon-btn-xs { --mg-w: 28px; }
+  & .mg-bgroup-standard > .mg-icon-btn-narrow.mg-icon-btn-m { --mg-w: 48px; }
+  & .mg-bgroup-standard > .mg-icon-btn-narrow.mg-icon-btn-l { --mg-w: 64px; }
   & .mg-bgroup-standard > .mg-play { --mg-w: 48px; }
   & .mg-bgroup-standard > .mg-play-s { --mg-w: 44px; }
   & .mg-bgroup-standard > .mg-play-m { --mg-w: 64px; }
@@ -407,12 +412,18 @@
   & .mg-transport-l { --mg-press: 14px; }
   & .mg-bgroup-standard.mg-transport-l > .mg-icon-btn-wide { --mg-w: 80px; }
   & .mg-bgroup-standard > * { width: var(--mg-w); transition: width 350ms var(--mg-spring-fast), border-radius 200ms var(--mg-effects); }
-  & .mg-bgroup-standard > :active:not(:disabled) { width: calc(var(--mg-w) + var(--mg-press)); }
-  & .mg-bgroup-standard > :has(+ :active:not(:disabled)),
-  & .mg-bgroup-standard > :active:not(:disabled) + * { width: calc(var(--mg-w) - var(--mg-press) / 2); }
+  & .mg-bgroup-standard > [data-pressed]:not(:disabled) { width: calc(var(--mg-w) + var(--mg-press)); }
+  & .mg-bgroup-standard > :has(+ [data-pressed]:not(:disabled)),
+  & .mg-bgroup-standard > [data-pressed]:not(:disabled) + * { width: calc(var(--mg-w) - var(--mg-press) / 2); }
   /* At either end there is one neighbor to give all the room. */
-  & .mg-bgroup-standard > :first-child:active:not(:disabled) + *,
-  & .mg-bgroup-standard > :has(+ :last-child:active:not(:disabled)) { width: calc(var(--mg-w) - var(--mg-press)); }
+  & .mg-bgroup-standard > :first-child[data-pressed]:not(:disabled) + *,
+  & .mg-bgroup-standard > :has(+ :last-child[data-pressed]:not(:disabled)) { width: calc(var(--mg-w) - var(--mg-press)); }
+  /* A narrow button holds words (the 30 second steps), which have no room to give: it keeps its
+     width, and the pressed button's other neighbor gives all of it. */
+  & .mg-bgroup-standard > .mg-icon-btn-narrow:has(+ [data-pressed]:not(:disabled)),
+  & .mg-bgroup-standard > [data-pressed]:not(:disabled) + .mg-icon-btn-narrow { width: var(--mg-w); }
+  & .mg-bgroup-standard > .mg-icon-btn-narrow + [data-pressed]:not(:disabled) + *,
+  & .mg-bgroup-standard > :has(+ [data-pressed]:not(:disabled) + .mg-icon-btn-narrow) { width: calc(var(--mg-w) - var(--mg-press)); }
   & .mg-bgroup-connected { gap: 2px; }
   & .mg-bgroup-connected > .mg-icon-btn, & .mg-bgroup-connected > .mg-btn { border-radius: 8px; }
   & .mg-bgroup-connected > :first-child { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
@@ -420,9 +431,9 @@
   & .mg-bgroup-connected > [aria-pressed='true'] { border-radius: 999px; }
   /* Pressed, a connected member's inner corners close to 4dp and its outer ones stay round
      (Compose's connected press shapes); the icon button's own press shape had won over both. */
-  & .mg-bgroup-connected > :active:not(:disabled) { border-radius: 4px; }
-  & .mg-bgroup-connected > :first-child:active:not(:disabled) { border-radius: 999px 4px 4px 999px; }
-  & .mg-bgroup-connected > :last-child:active:not(:disabled) { border-radius: 4px 999px 999px 4px; }
+  & .mg-bgroup-connected > [data-pressed]:not(:disabled) { border-radius: 4px; }
+  & .mg-bgroup-connected > :first-child[data-pressed]:not(:disabled) { border-radius: 999px 4px 4px 999px; }
+  & .mg-bgroup-connected > :last-child[data-pressed]:not(:disabled) { border-radius: 4px 999px 999px 4px; }
 
   /* The split button: two halves 2 apart; the trailing one's chevron turns
      and it rounds fully while its menu is open. */
@@ -446,8 +457,8 @@
   & .mg-split-chev { transition: transform 500ms var(--mg-spring); }
   & .mg-split[data-open] .mg-split-trail { border-radius: 999px; }
   & .mg-split[data-open] .mg-split-chev { transform: rotate(180deg); }
-  & .mg-split-lead:is(:hover, :active):not(:disabled) { border-radius: 999px 12px 12px 999px; }
-  & .mg-split-trail:is(:hover, :active):not(:disabled) { border-radius: 12px 999px 999px 12px; }
+  & .mg-split-lead:is(:hover, [data-pressed]):not(:disabled) { border-radius: 999px 12px 12px 999px; }
+  & .mg-split-trail:is(:hover, [data-pressed]):not(:disabled) { border-radius: 12px 999px 999px 12px; }
 
   /* The FAB and extended FAB; the FAB menu. */
   & .mg-fab {
@@ -511,10 +522,10 @@
   & .mg-switch input:checked + .mg-switch-track .mg-switch-thumb { left: 36px; width: 24px; height: 24px; background: var(--mg-on-primary); color: var(--mg-on-primary-container); }
   /* Pressed, the handle snaps to 28 and springs back on release (Compose's Switch: SnapSpec in,
      FastSpatial out). Hovered, focused or pressed it takes the state's handle color. */
-  & .mg-switch:not([data-disabled]):active input + .mg-switch-track .mg-switch-thumb { width: 28px; height: 28px; transition-duration: 350ms, 0ms, 0ms, 200ms; }
-  & .mg-switch:not([data-disabled]):is(:hover, :active) input:not(:checked) + .mg-switch-track .mg-switch-thumb,
+  & .mg-switch:not([data-disabled])[data-pressed] input + .mg-switch-track .mg-switch-thumb { width: 28px; height: 28px; transition-duration: 350ms, 0ms, 0ms, 200ms; }
+  & .mg-switch:not([data-disabled]):is(:hover, [data-pressed]) input:not(:checked) + .mg-switch-track .mg-switch-thumb,
   & .mg-switch input:focus-visible:not(:checked) + .mg-switch-track .mg-switch-thumb { background: var(--mg-on-surface-variant); }
-  & .mg-switch:not([data-disabled]):is(:hover, :active) input:checked + .mg-switch-track .mg-switch-thumb,
+  & .mg-switch:not([data-disabled]):is(:hover, [data-pressed]) input:checked + .mg-switch-track .mg-switch-thumb,
   & .mg-switch input:focus-visible:checked + .mg-switch-track .mg-switch-thumb { background: var(--mg-primary-container); }
   /* The handle's state layer: a 40dp circle under it, on-surface when off and primary when on,
      8% hovered and 10% focused or pressed (Switch tokens: StateLayerSize 40, CornerFull). */
@@ -522,7 +533,7 @@
     background: var(--mg-on-surface); opacity: 0; pointer-events: none; transition: left 350ms var(--mg-spring-fast), opacity 150ms var(--mg-effects-fast); }
   & .mg-switch input:checked + .mg-switch-track::before { left: 36px; background: var(--mg-primary); }
   & .mg-switch:not([data-disabled]):hover .mg-switch-track::before { opacity: 0.08; }
-  & .mg-switch:not([data-disabled]):active .mg-switch-track::before, & .mg-switch input:focus-visible + .mg-switch-track::before { opacity: 0.1; }
+  & .mg-switch:not([data-disabled])[data-pressed] .mg-switch-track::before, & .mg-switch input:focus-visible + .mg-switch-track::before { opacity: 0.1; }
   & .mg-switch input:focus-visible + .mg-switch-track { outline: 3px solid var(--mg-secondary); outline-offset: 2px; }
   /* Disabled, part by part (Material's switch tokens): the track at 12% of on-surface, the handle at
      38% of it when off and surface when on, the label at 38%. */
@@ -542,12 +553,12 @@
   /* A connected toggle group, as Material Expressive draws its segmented choices: surface-container
      when off, primary when on and fully round, 4dp inner corners pressed, no check mark. */
   & :is(.mg-seg button[aria-checked='true'], .theme-pill button[aria-pressed='true']) { background: var(--mg-primary); color: var(--mg-on-primary); border-radius: 999px; }
-  & :is(.mg-seg, .theme-pill) button:active { border-radius: 4px; }
-  & :is(.mg-seg, .theme-pill) button:first-child:active { border-radius: 999px 4px 4px 999px; }
-  & :is(.mg-seg, .theme-pill) button:last-child:active { border-radius: 4px 999px 999px 4px; }
+  & :is(.mg-seg, .theme-pill) button[data-pressed] { border-radius: 4px; }
+  & :is(.mg-seg, .theme-pill) button:first-child[data-pressed] { border-radius: 999px 4px 4px 999px; }
+  & :is(.mg-seg, .theme-pill) button:last-child[data-pressed] { border-radius: 4px 999px 999px 4px; }
   /* A lone button has no inner corners to pinch: it is first and last at once, and took the
      last-child shape, square on the left. */
-  & :is(.mg-seg, .theme-pill) button:only-child:active { border-radius: 999px; }
+  & :is(.mg-seg, .theme-pill) button:only-child[data-pressed] { border-radius: 999px; }
   & .mg-seg svg { width: 20px; height: 20px; }
   /* The shared appearance group carries no state-layer span, so its hover layer is mixed in. */
   & .theme-pill button:hover { background: color-mix(in oklab, var(--mg-surface-container), var(--mg-on-surface-variant) 8%); }
@@ -727,8 +738,8 @@
     background: var(--mg-on-surface); opacity: 0; pointer-events: none; transition: opacity 150ms var(--mg-effects-fast); }
   & label.mg-check:has(input:checked)::before { background: var(--mg-primary); }
   & label.mg-check:hover::before { opacity: 0.08; }
-  & label.mg-check:is(:active, :has(input:focus-visible))::before { opacity: 0.1; }
-  & .mg-check:is(:hover, :active) input:not(:checked) + span, & .mg-check input:focus-visible:not(:checked) + span { box-shadow: inset 0 0 0 2px var(--mg-on-surface); }
+  & label.mg-check:is([data-pressed], :has(input:focus-visible))::before { opacity: 0.1; }
+  & .mg-check:is(:hover, [data-pressed]) input:not(:checked) + span, & .mg-check input:focus-visible:not(:checked) + span { box-shadow: inset 0 0 0 2px var(--mg-on-surface); }
   & .mg-check input:checked + span { background: var(--mg-primary); color: var(--mg-on-primary); box-shadow: none; }
   & .mg-check input:focus-visible + span { outline: 3px solid var(--mg-secondary); outline-offset: 3px; }
 
@@ -935,7 +946,7 @@
   & .mg-play[data-playing] .mg-play-shape { border-radius: calc(var(--mg-play-r) * 2 / 3); }
   & .mg-morph path { transition: d 333ms cubic-bezier(0.2, 0, 0, 1); }
   & .mg-play:hover .mg-play-shape { background: color-mix(in oklab, var(--mg-primary) 90%, var(--mg-on-primary)); }
-  & .mg-play:active:not(:disabled) .mg-play-shape { transform: scale(0.9); }
+  & .mg-play[data-pressed]:not(:disabled) .mg-play-shape { transform: scale(0.9); }
   & .mg-play-icon { position: relative; display: inline-flex; }
   & .mg-play-icon svg { width: 24px; height: 24px; }
   & .mg-play-s { width: 44px; height: 44px; --mg-play-r: 22px; }
@@ -1493,7 +1504,7 @@
   & .mg-alarm-editor .dk-timefield[aria-disabled] { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mg-on-surface) 12%, transparent); }
   & .mg-alarm-editor .alarm-btn { position: relative; height: 40px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer; font-weight: 500; font-size: 14px;
     background: transparent; color: var(--mg-primary); box-shadow: inset 0 0 0 1px var(--mg-outline-variant); transition: border-radius 350ms var(--mg-spring-fast); }
-  & .mg-alarm-editor .alarm-btn:active:not(:disabled) { border-radius: 12px; }
+  & .mg-alarm-editor .alarm-btn[data-pressed]:not(:disabled) { border-radius: 12px; }
   & .mg-alarm-editor .alarm-btn-primary { background: var(--mg-primary); color: var(--mg-on-primary); box-shadow: none; }
   & .mg-alarm-editor .alarm-btn:disabled { opacity: 0.38; cursor: default; }
   & .mg-alarm-editor .alarm-actions { gap: 8px; margin-top: 8px; }
@@ -1510,7 +1521,7 @@
     transition: border-radius 200ms var(--mg-effects); }
   & .mg-alarm-editor .alarm-picker-back svg { width: 24px; height: 24px; }
   & .mg-alarm-editor .alarm-picker-back:hover { background: color-mix(in oklab, var(--mg-on-surface-variant) 8%, transparent); }
-  & .mg-alarm-editor .alarm-picker-back:active { border-radius: 8px; background: color-mix(in oklab, var(--mg-on-surface-variant) 10%, transparent); }
+  & .mg-alarm-editor .alarm-picker-back[data-pressed] { border-radius: 8px; background: color-mix(in oklab, var(--mg-on-surface-variant) 10%, transparent); }
   & .mg-alarm-editor .alarm-picker-back:focus-visible { outline: 3px solid var(--mg-secondary); outline-offset: 2px; }
   & .mg-alarm-editor .alarm-picker-list { max-height: min(60vh, 560px); padding: 0; background: none; }
   & .mg-alarm-editor .alarm-picker-row { gap: 16px; min-height: 56px; padding: 8px 16px 8px 16px; border-radius: 16px;
@@ -1971,7 +1982,7 @@
   & .mg-scene-editor .scene-tabs + .scene-card { border-radius: 0 0 16px 16px; }
   & .mg-scene-editor .scene-btn { position: relative; height: 40px; padding: 0 24px; border: 0; border-radius: 999px; font-weight: 500; font-size: 14px; background: transparent; color: var(--mg-primary); box-shadow: inset 0 0 0 1px var(--mg-outline-variant); transition: border-radius 350ms var(--mg-spring-fast); }
   & .mg-scene-editor .scene-btn:hover:not(:disabled) { background: color-mix(in oklab, var(--mg-primary) 8%, transparent); }
-  & .mg-scene-editor .scene-btn:active:not(:disabled) { border-radius: 12px; }
+  & .mg-scene-editor .scene-btn[data-pressed]:not(:disabled) { border-radius: 12px; }
   & .mg-scene-editor .scene-btn-quiet { box-shadow: none; padding: 0 12px; }
   & .mg-scene-editor .scene-btn-primary { background: var(--mg-primary); color: var(--mg-on-primary); box-shadow: none; }
   & .mg-scene-editor .scene-btn:disabled { opacity: 0.38; cursor: default; }

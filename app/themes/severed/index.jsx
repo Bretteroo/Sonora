@@ -647,16 +647,26 @@ export function Shell() {
   const grouped = (activeGroup?.members?.length || 1) > 1
   // The Mix key is a group's: it fades from the panel as the room leaves its group, taking the
   // mixer with it, and fades back in as the room joins one, as a set of reaction keys gives way.
+  // The fade is marked in the same draw that sees the group change, not after it: a draw between
+  // the two showed the panel with the key already gone, the keys beside it closed up, and the key
+  // then came back to fade out, so its going jumped where its coming did not.
   const [mixFade, setMixFade] = useState(null)
-  const wasGrouped = useRef(grouped)
+  const [wasGrouped, setWasGrouped] = useState(grouped)
+  // With motion turned down the fade is not drawn (severed.css turns every animation off), so
+  // there is none to wait for: the key comes and goes at once. Waited for, the key that was going
+  // stood for the fade's length and then vanished, the keys beside it jumping, and the key that was
+  // coming stood at full size while the fader's box made room for it again, pushing the fader off
+  // to one side until the fade's end.
+  if (wasGrouped !== grouped) {
+    setWasGrouped(grouped)
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setMixFade(grouped ? 'in' : 'out')
+  }
+  useEffect(() => { if (!grouped) setMixer(null) }, [grouped])
   useEffect(() => {
-    if (wasGrouped.current === grouped) return undefined
-    wasGrouped.current = grouped
-    if (!grouped) setMixer(null)
-    setMixFade(grouped ? 'in' : 'out')
+    if (!mixFade) return undefined
     const id = setTimeout(() => setMixFade(null), MIX_FADE_MS)
     return () => clearTimeout(id)
-  }, [grouped])
+  }, [mixFade])
   // The room the key's going makes is closed by pulling the keys beside it in, not by clipping
   // (nothing in the tilted deck may clip), so the key's width and the row's gap are measured
   // before the first frame of either way.
@@ -673,6 +683,7 @@ export function Shell() {
   // width is the row's own, measured at the width of its keys, and where Mix is not in it (gone,
   // or still opening its way in), one more key the size of Mute and a gap. Layout widths
   // throughout (offsetWidth): the panel may be drawn scaled, and its rects with it.
+  // A phone's panel is the exception (severed.css): there the fader takes what a room's shorter row leaves.
   useLayoutEffect(() => {
     const hold = () => {
       for (const row of document.querySelectorAll('.sv-volume-keys')) {
@@ -1165,9 +1176,11 @@ function ReactionCluster({ zone, t, onMessage }) {
   const kind = waiting ? shownKind : live.length ? `${tr.service_id}:${live.map((b) => b.id).join(',')}` : 'tempers'
   const [leaving, setLeaving] = useState(null)
   if (!waiting) keysFor.current[kind] = live
+  // With motion turned down the fade is not drawn, and the going set would stand over the coming
+  // one for the fade's length: there the sets simply change places.
   useEffect(() => {
     if (kind === shownKind) return
-    setLeaving({ kind: shownKind, keys: keysFor.current[shownKind] || [] })
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setLeaving({ kind: shownKind, keys: keysFor.current[shownKind] || [] })
     setShownKind(kind)
   }, [kind, shownKind])
   useEffect(() => {

@@ -1,5 +1,5 @@
 import React, {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'react'
 import { flushSync } from 'react-dom'
 import { THEMES, DEFAULT_THEME } from '../../../themes/index.js'
@@ -203,24 +203,6 @@ export function ThemeProvider({ children }) {
   // (the theme's base is its only look).
   const variant = theme.variants?.[resolved] || null
 
-  useEffect(() => {
-    applyPackageCss(theme.css || '')
-    applyTokens({ ...(theme.tokens || {}), ...(variant?.tokens || {}) },
-                variant?.colorScheme || theme.colorScheme)
-    const root = document.documentElement
-    root.dataset.theme = theme.id
-    // A package drawn by the layout renderer: the renderer's sheets key on it.
-    if (theme.layout) root.dataset.layout = ''
-    else delete root.dataset.layout
-    // What was asked for, and what this theme is actually wearing: CSS keys
-    // variant rules on the second, so a one-look theme is never half-swapped.
-    root.dataset.appearance = resolved
-    if (variant) root.dataset.variant = resolved
-    else delete root.dataset.variant
-    // The page title is the app's name, whatever the theme; themes do not
-    // rename the tab.
-    document.title = 'Sonora'
-  }, [theme, variant, resolved])
 
   const setAppearance = useCallback((value) => {
     if (!APPEARANCES.includes(value)) return
@@ -270,6 +252,7 @@ export function ThemeProvider({ children }) {
     appearance,
     setAppearance,
     resolvedAppearance: resolved,
+    wornVariant: variant,
     //: Whether the browser is asking for dark, for a chooser that wants to
     //: show what "system" comes down to right now.
     systemDark,
@@ -284,6 +267,35 @@ export function useTheme() {
   const value = useContext(ThemeContext)
   if (!value) throw new Error('useTheme must be used inside ThemeProvider')
   return value
+}
+
+// Puts the theme on the page: its stylesheet, tokens and the root's data-theme and appearance
+// marks. Drawn ahead of the shell (main.jsx), so this runs before the shell's own layout effects:
+// a theme that measures itself as it first draws (Severed's volume row) does so under its own
+// stylesheet, which applies only once data-theme names it. Put on later, as an effect of the
+// provider, the stylesheet came after those measurements on a change of theme, and Severed's
+// fader was left the width the previous theme's rules gave its keys.
+export function ThemeRoot() {
+  const { theme, wornVariant: variant, resolvedAppearance: resolved } = useTheme()
+  useLayoutEffect(() => {
+    applyPackageCss(theme.css || '')
+    applyTokens({ ...(theme.tokens || {}), ...(variant?.tokens || {}) },
+                variant?.colorScheme || theme.colorScheme)
+    const root = document.documentElement
+    root.dataset.theme = theme.id
+    // A package drawn by the layout renderer: the renderer's sheets key on it.
+    if (theme.layout) root.dataset.layout = ''
+    else delete root.dataset.layout
+    // What was asked for, and what this theme is actually wearing: CSS keys
+    // variant rules on the second, so a one-look theme is never half-swapped.
+    root.dataset.appearance = resolved
+    if (variant) root.dataset.variant = resolved
+    else delete root.dataset.variant
+    // The page title is the app's name, whatever the theme; themes do not
+    // rename the tab.
+    document.title = 'Sonora'
+  }, [theme, variant, resolved])
+  return null
 }
 
 /**

@@ -1680,3 +1680,24 @@
 @media (max-width: 600px) {
   :where(:root[data-theme='coromar']) .dk-scene-window .scene-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+
+/* A service's reaction buttons fade in when they arrive; their place is already kept. */
+:where(:root[data-theme='coromar']) .dk-now-rating { animation: coromar-rating-in 300ms linear both; }
+@keyframes coromar-rating-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { :where(:root[data-theme='coromar']) .dk-now-rating { animation: none; } }
+
+/* The system picker's open list. A browser that draws the list itself takes the colors of
+   neither the picker nor its options (Chrome and Brave on Linux painted the white names on a
+   white list), so where the browser lets the page draw it, the page does: the list then sits
+   on the theme's own surface. Elsewhere the options' own colors above still apply. */
+@supports (appearance: base-select) {
+  :where(:root[data-theme='coromar']) .dk-strip-select select, :where(:root[data-theme='coromar']) .dk-strip-select ::picker(select) { appearance: base-select; }
+  /* The same size as the browser's own picker it replaces: as tall as before, and wide enough for
+     the longest name with the arrow at the right. */
+  :where(:root[data-theme='coromar']) .dk-strip-select select { display: inline-flex; align-items: center; gap: 4px; box-sizing: border-box; padding-block: 0; min-block-size: 0; min-inline-size: 3.75em; }
+  :where(:root[data-theme='coromar']) .dk-strip-select select::picker-icon { margin-inline-start: auto; font-size: 0.7em; opacity: 0.8; }
+  :where(:root[data-theme='coromar']) .dk-strip-select ::picker(select) { margin-top: 2px; padding: 2px 0; border: 1px solid var(--t-border, #444); border-radius: 4px; background: var(--t-surface, #1a1a1a); color: var(--t-fg, #fff); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
+  :where(:root[data-theme='coromar']) .dk-strip-select option { padding: 3px 12px 3px 8px; background: transparent; color: var(--t-fg, #fff); font-size: 12px; }
+  :where(:root[data-theme='coromar']) .dk-strip-select option:checked { font-weight: 600; }
+  :where(:root[data-theme='coromar']) .dk-strip-select option:hover, :where(:root[data-theme='coromar']) .dk-strip-select option:focus-visible { background: var(--t-surface-hover, rgba(255, 255, 255, 0.12)); outline: none; }
+}

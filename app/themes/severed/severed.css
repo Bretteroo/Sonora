@@ -319,7 +319,9 @@
   & .sv-key-top {
     position: absolute; inset: var(--k-back) var(--k-right) var(--k-front) var(--k-left);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    padding: 3px 3px 2px;
+    /* What a top holds is centered on it as painted: glyphs measured a pixel low with the
+       longer padding above, so the longer is below. */
+    padding: 2px 3px 3px;
     border-radius: 9px;
     transform: translateZ(var(--k-rise));
     background:
@@ -409,6 +411,8 @@
   & .sv-key-legend {
     font-family: var(--sv-panel-font); font-size: 8.5px; letter-spacing: 0.08em; line-height: 1.1; text-transform: uppercase;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+    /* The panel face's capitals are painted low in their line; this much under them centers the ink. */
+    padding-bottom: 0.14em;
   }
   & .sv-key-sub { position: absolute; top: 4px; right: 6px; font-size: 7px; letter-spacing: 0.06em; opacity: 0.7; }
   & .sv-key-led { position: absolute; top: 3px; left: 4px; width: 6px; height: 6px; }
@@ -514,9 +518,13 @@
     box-shadow: inset 0 3px 4px rgba(0, 0, 0, 0.85), inset 0 -1px 0 rgba(255, 255, 255, 0.1), 0 -1px 0 rgba(0, 0, 0, 0.22), 0 1px 0 rgba(255, 255, 255, 0.5);
     overflow: hidden;
   }
-  & .sv-fader-fill { position: absolute; left: 0; top: 3px; bottom: 3px; width: calc(var(--sv-pct) * 1%); background: var(--sv-teal-face); border-radius: 3px; opacity: 0.85; }
+  /* The cap's middle runs from the scale's first tick to its last, and the bar ends under it:
+     measured along the cap's travel, not as a share of the slot, which is longer. At zero there
+     is no bar. */
+  & .sv-fader-fill { position: absolute; left: 0; top: 3px; bottom: 3px; width: calc((7px + (100% - 14px) * var(--sv-pct) / 100) * min(1, var(--sv-pct))); background: var(--sv-teal-face); border-radius: 3px; opacity: 0.85; transition: width 80ms linear; }
+  & .sv-fader[data-dragging] .sv-fader-fill { transition: none; }
   & .sv-fader-cap {
-    position: absolute; top: 9px; width: 22px; height: 40px; left: calc(9px + (100% - 40px) * var(--sv-pct) / 100);
+    position: absolute; top: 9px; width: 22px; height: 40px; left: calc(2px + (100% - 26px) * var(--sv-pct) / 100);
     /* Built as a key is, a top raised off the slot on four sloped walls, but even all round: a
        fader's cap is the same from either side, and it stands tall enough to throw a shadow. */
     --k-face: var(--sv-cream-face); --k-hi: var(--sv-cream-hi); --k-lo: var(--sv-cream-lo); --k-side: var(--sv-cream-side);
@@ -715,7 +723,9 @@
   & .sv-slide {
     --sv-slide-w: 96px;
     position: relative; display: grid; grid-template-columns: repeat(var(--sv-slide-n), minmax(0, 1fr));
-    width: var(--sv-slide-w); height: 22px; padding: 0; border-radius: 5px;
+    /* The positions are as wide as the thumb, and start where it does, so each label is
+       centered on the thumb when it comes to rest there. */
+    width: var(--sv-slide-w); height: 22px; padding: 0 2px; border-radius: 5px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--sv-navy-side) 80%, black), var(--sv-navy-side));
     box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.55);
     touch-action: pan-y;
@@ -730,7 +740,8 @@
   }
   & .sv-slide[data-dragging] .sv-slide-thumb { transition: none; }
   & .sv-slide button {
-    position: relative; z-index: 1; min-width: 0; background: none; border: 0; padding: 0; cursor: pointer;
+    /* Under the label, for the face's low capitals. */
+    position: relative; z-index: 1; min-width: 0; background: none; border: 0; padding: 0 0 2px; cursor: pointer;
     color: color-mix(in srgb, var(--sv-navy-ink) 55%, transparent);
     font-family: var(--sv-panel-font); font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
   }
@@ -1988,6 +1999,10 @@
        shorter row sits at the column's start, by the fader. */
     & .sv-deck .sv-volume { min-width: 0; grid-template-columns: minmax(150px, 1fr) var(--sv-volume-row, auto); column-gap: 10px; }
     & .sv-deck .sv-volume-keys { justify-self: start; }
+    /* On a phone the keys' column is only as wide as its keys: a room alone has Mute at the
+       panel's edge, and the fader runs out to it. */
+    &.sv-size-compact .sv-deck .sv-volume { grid-template-columns: minmax(150px, 1fr) auto; }
+    &.sv-size-compact .sv-deck .sv-volume-keys { justify-self: end; }
     & .sv-deck .sv-volume .sv-cluster-label { grid-column: 1 / -1; }
     & .sv-deck .sv-volume .sv-cluster-keys { display: contents; }
     & .sv-deck .sv-volume-keys .sv-key:nth-child(-n + 2) { display: none; }
@@ -2206,7 +2221,9 @@
 :root[data-theme='severed'] .sv-scene-time { margin-right: 10px; }
 /* On a phone the name has the line to itself after its key, the rooms run under it, and Edit and Delete sit under them at the right. */
 @media (max-width: 700px) {
-  :root[data-theme='severed'] .sv-scene-table { grid-template-columns: auto auto minmax(0, 1fr); }
+  /* Named with the table's other class as well: the alarm table's five columns outranked this rule, and the
+     name was cut short in the third of them with the row's width unused beside it. */
+  :root[data-theme='severed'] .sv-alarm-table.sv-scene-table { grid-template-columns: auto auto minmax(0, 1fr); }
   :root[data-theme='severed'] .sv-scene { row-gap: 6px; padding-block: 8px; }
   :root[data-theme='severed'] .sv-scene-name { max-width: none; }
   :root[data-theme='severed'] .sv-scene-sub { grid-area: 2 / 3 / 3 / 4; }

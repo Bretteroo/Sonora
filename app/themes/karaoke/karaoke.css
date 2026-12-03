@@ -484,13 +484,16 @@
   & .km-sheet-note { position: absolute; z-index: 1; bottom: 14px; left: 0; margin: 0; font-size: 12px; font-weight: 800; text-align: left; pointer-events: none; text-shadow: 0 1px 2px rgb(0 0 20 / 0.8); animation: km-note-away 900ms ease 8s forwards; }
   & .km-sheet-text {
     position: absolute; inset: 0; box-sizing: border-box;
-    overflow: auto; clip-path: inset(0); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--km-ph-faint) transparent;
+    /* No scrollbar: the sheet rolls itself, and a bar flashed up at every step of the roll. A
+       wheel or a finger still moves it. */
+    overflow: auto; clip-path: inset(0); overscroll-behavior: contain; scrollbar-width: none;
     padding: 9% 12px 40%; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere;
     font-family: var(--km-display); font-weight: 400; line-height: 1.5;
     font-size: clamp(18px, min(calc(var(--km-vw) * 3), calc(var(--km-vh) * 6.4)), 46px);
     color: #fff; -webkit-text-stroke: 0.14em #060a3c; paint-order: stroke fill; text-shadow: 0.05em 0.07em 0 #060a3c;
   }
   & .km-sheet-text.km-ly-sys { font-family: var(--km-screen-font); font-weight: 900; }
+  & .km-sheet-text::-webkit-scrollbar { display: none; }
   & .km-sheet-text:focus-visible { outline: 3px solid var(--km-hi); outline-offset: -3px; }
 
   /* Asking before the first lookup, and the lines that say how a lookup went. */
@@ -1326,13 +1329,16 @@
   & .km-sheet-note { position: absolute; z-index: 1; bottom: 14px; left: 0; margin: 0; font-size: 12px; font-weight: 800; text-align: left; pointer-events: none; text-shadow: 0 1px 2px rgb(0 0 20 / 0.8); animation: km-note-away 900ms ease 8s forwards; }
   & .km-sheet-text {
     position: absolute; inset: 0; box-sizing: border-box;
-    overflow: auto; clip-path: inset(0); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--km-ph-faint) transparent;
+    /* No scrollbar: the sheet rolls itself, and a bar flashed up at every step of the roll. A
+       wheel or a finger still moves it. */
+    overflow: auto; clip-path: inset(0); overscroll-behavior: contain; scrollbar-width: none;
     padding: 9% 12px 40%; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere;
     font-family: var(--km-display); font-weight: 400; line-height: 1.5;
     font-size: clamp(18px, min(calc(var(--km-vw) * 3), calc(var(--km-vh) * 6.4)), 46px);
     color: #fff; -webkit-text-stroke: 0.14em #060a3c; paint-order: stroke fill; text-shadow: 0.05em 0.07em 0 #060a3c;
   }
   & .km-sheet-text.km-ly-sys { font-family: var(--km-screen-font); font-weight: 900; }
+  & .km-sheet-text::-webkit-scrollbar { display: none; }
   & .km-sheet-text:focus-visible { outline: 3px solid var(--km-hi); outline-offset: -3px; }
 
   /* Asking before the first lookup, and the lines that say how a lookup went. */

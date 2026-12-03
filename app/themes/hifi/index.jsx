@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useOneAlert } from '../../frontend/src/lib/oneAlert.js'
@@ -26,7 +27,7 @@ import './hifi.css'
 import thumbnail from './thumbnail.webp'
 import lightThumbnail from './thumbnail-light.webp'
 import strings from './strings.js'
-import { applyZoom, shortScreenZoom, pt } from './scale.js'
+import { applyZoom, releaseZoom, shortScreenZoom, pt } from './scale.js'
 import { useThemeLanding, useThemeHome } from '../../frontend/src/lib/theme.jsx'
 
 // Hi-Fi: the house as a rack of audio components.
@@ -69,7 +70,7 @@ function useDesktopMode(remote) {
     }
     apply()
     window.addEventListener('resize', apply)
-    return () => { window.removeEventListener('resize', apply); delete root.dataset.desktopMode; applyZoom(0) }
+    return () => { window.removeEventListener('resize', apply); delete root.dataset.desktopMode; releaseZoom() }
   }, [remote])
 }
 
@@ -349,17 +350,22 @@ export function Shell() {
         </Menu>
       )}
 
-      <div className="hf-toasts" aria-live="polite">
-        {!connected && <div className="hf-toast hf-toast-warn"><G.Signal />{t('common.reconnecting')}</div>}
-        {alerts.map((notice) => (notice.toast
-          ? <div key={notice.id} className="hf-toast" role="status" data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>{notice.text}</div>
-          : (
-            <div key={notice.id} className="hf-toast hf-toast-notice" data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>
-              <div><strong>{t(notice.titleKey)}</strong><span>{notice.detail || (notice.detailKey ? t(notice.detailKey, notice.detailParams) : '')}</span></div>
-              <IconKey label={t('common.dismiss')} onClick={() => dismiss(notice.noticeId)}><G.Close /></IconKey>
-            </div>
-          )))}
-      </div>
+      {/* In the document's own layer, as the sheets and menus are: inside the
+          shell a notice raised while one of them was open sat underneath it. */}
+      {createPortal(
+        <div className="hf-toasts" aria-live="polite">
+          {!connected && <div className="hf-toast hf-toast-warn"><G.Signal />{t('common.reconnecting')}</div>}
+          {alerts.map((notice) => (notice.toast
+            ? <div key={notice.id} className="hf-toast" role="status" data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>{notice.text}</div>
+            : (
+              <div key={notice.id} className="hf-toast hf-toast-notice" data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>
+                <div><strong>{t(notice.titleKey)}</strong><span>{notice.detail || (notice.detailKey ? t(notice.detailKey, notice.detailParams) : '')}</span></div>
+                <IconKey label={t('common.dismiss')} onClick={() => dismiss(notice.noticeId)}><G.Close /></IconKey>
+              </div>
+            )))}
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

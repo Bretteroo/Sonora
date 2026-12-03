@@ -106,6 +106,7 @@ THIRD_PARTY_FILES = {
     "app/themes/severed/fonts/vt323-latin-ext.woff2": "VT323",
     "app/themes/severed/fonts/michroma-latin.woff2": "Michroma",
     "app/themes/severed/fonts/michroma-latin-ext.woff2": "Michroma",
+    "app/themes/severed/fonts/noto-emoji.woff2": "Noto Emoji",
     "app/themes/severed/sounds/keys.ogg": "Keyboard Soundpack #1",
     "app/themes/karaoke/fonts/blackhansans-keys.woff2": "Black Han Sans",
     "app/themes/karaoke/fonts/blackhansans-hangul.woff2": "Black Han Sans",

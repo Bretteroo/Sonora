@@ -495,17 +495,22 @@ export function Shell() {
       {miniPanel && <Mini zone={activeZone} onClose={() => setMiniPanel(false)} onOpenMain={openInfoForNow} />}
       {pipWindow && !pipWindow.closed && createPortal(<Mini zone={activeZone} mode="pip" win={pipWindow} onClose={() => setPipWindow(null)} onOpenMain={openInfoForNow} />, pipWindow.document.body)}
 
-      <div className="sf-toasts" aria-live="polite">
-        {!connected && <div className="sf-toast sf-toast-warn"><I.Signal />{t('common.reconnecting')}</div>}
-        {alerts.map((notice) => (notice.toast
-          ? <div key={notice.id} className="sf-toast" role="status" data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>{notice.text}</div>
-          : (
-            <div key={notice.id} className="sf-toast sf-toast-notice" data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>
-              <div><strong>{t(notice.titleKey)}</strong><span>{notice.detail || (notice.detailKey ? t(notice.detailKey, notice.detailParams) : '')}</span></div>
-              <IconButton size="sm" label={t('common.dismiss')} onClick={() => dismiss(notice.noticeId)}><I.Close /></IconButton>
-            </div>
-          )))}
-      </div>
+      {/* In the document's own layer, as the sheets and menus are: inside the
+          shell a notice raised while one of them was open sat underneath it. */}
+      {createPortal(
+        <div className="sf-toasts" aria-live="polite">
+          {!connected && <div className="sf-toast sf-toast-warn"><I.Signal />{t('common.reconnecting')}</div>}
+          {alerts.map((notice) => (notice.toast
+            ? <div key={notice.id} className="sf-toast" role="status" data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>{notice.text}</div>
+            : (
+              <div key={notice.id} className="sf-toast sf-toast-notice" data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>
+                <div><strong>{t(notice.titleKey)}</strong><span>{notice.detail || (notice.detailKey ? t(notice.detailKey, notice.detailParams) : '')}</span></div>
+                <IconButton size="sm" label={t('common.dismiss')} onClick={() => dismiss(notice.noticeId)}><I.Close /></IconButton>
+              </div>
+            )))}
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

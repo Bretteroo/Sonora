@@ -67,15 +67,31 @@ function textHasFloor() {
   return floored
 }
 
+// Two themes that scale the page change places in one render: the theme coming on scales the
+// page while the theme going off is still to be taken apart, so that theme's parting would wipe
+// the styles the new one had just set, leaving the console at its own size and over the window. Whoever scales the
+// page writes its name on it, and a theme undoes only a page that is still its own.
+const SCALER = 'severed'
+function dropScale(root) {
+  if (root.dataset.pageScale !== SCALER) return
+  setScale(root, 1)
+  delete root.dataset.pageScale
+}
+
 function setScale(root, z) {
   const body = document.body
   const scaled = z !== 1 && textHasFloor()
-  root.style.zoom = z === 1 || scaled ? '' : String(z)
+  // The zoom is the body's, not the root's: Chrome takes a zoom on the root for a change of the
+  // frame a view transition is drawn in, and cut the cross-fade into the theme short.
+  body.style.zoom = z === 1 || scaled ? '' : String(z)
   if (scaled) {
-    Object.assign(body.style, { width: `${viewW()}px`, height: `${viewH()}px`, transform: `scale(${z})`, transformOrigin: '0 0', overflow: 'hidden' })
+    // As tall as the scaled window, not the base sheet's minimum of 100%: the window's fixed
+    // controls are placed in it, and at its full height they sat below the window's foot.
+    Object.assign(body.style, { width: `${viewW()}px`, height: `${viewH()}px`, transform: `scale(${z})`, transformOrigin: '0 0', overflow: 'hidden', minHeight: '0' })
   } else {
-    for (const name of ['width', 'height', 'transform', 'transformOrigin', 'overflow']) body.style[name] = ''
+    for (const name of ['width', 'height', 'transform', 'transformOrigin', 'overflow', 'minHeight']) body.style[name] = ''
   }
+  root.dataset.pageScale = SCALER
 }
 
 // Sets the zoom on the page, the zoomed window's size, the steps it is short of, and tells
@@ -106,7 +122,7 @@ export function useSize() {
     return () => {
       window.removeEventListener('resize', on)
       current = 1
-      setScale(document.documentElement, 1)
+      dropScale(document.documentElement)
       document.documentElement.style.removeProperty('--sv-vw')
       document.documentElement.style.removeProperty('--sv-vh')
       delete document.documentElement.dataset.svShort

@@ -33,6 +33,7 @@ import './mg.css'
 import thumbnail from './thumbnail.webp'
 import darkThumbnail from './thumbnail-dark.webp'
 import strings from './strings.js'
+import { usePressedMarks } from './pressed.js'
 import { useThemeLanding, useThemeHome } from '../../frontend/src/lib/theme.jsx'
 
 // Material Girl: the Sonos controller rebuilt on Material 3 Expressive.
@@ -169,6 +170,8 @@ export function Shell() {
   const art = activeZone && activeZone.transport?.source !== 'tv' ? nowPlayingArt(activeZone.host, activeZone.transport || {}) : ''
   useDynamicColor(useFirstPicture(art), dynamic)
   useEffect(() => { loadRobotoFlex() }, [])
+  // The pressed look follows the pointer, not :active (pressed.js).
+  usePressedMarks()
 
   const toast = useCallback((text) => {
     if (!text) return

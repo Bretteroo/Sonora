@@ -32,6 +32,7 @@
 :root[data-theme='liquidglass'] .sf-root,
 :root[data-theme='liquidglass'] .sf-layer,
 :root[data-theme='liquidglass'] .sf-menu,
+:root[data-theme='liquidglass'] .sf-toasts,
 :root[data-theme='liquidglass'] .sf-mini,
 :root[data-theme='liquidglass'] .sf-queue-ghost {
   /* the material */
@@ -72,6 +73,7 @@
 :root[data-theme='liquidglass'][data-variant='dark'] .sf-root,
 :root[data-theme='liquidglass'][data-variant='dark'] .sf-layer,
 :root[data-theme='liquidglass'][data-variant='dark'] .sf-menu,
+:root[data-theme='liquidglass'][data-variant='dark'] .sf-toasts,
 :root[data-theme='liquidglass'][data-variant='dark'] .sf-mini,
 :root[data-theme='liquidglass'][data-variant='dark'] .sf-queue-ghost {
   --lg-fill: rgba(38, 40, 48, 0.62);
@@ -695,6 +697,9 @@
   :root[data-theme='liquidglass'] .sf-sources { border-radius: 0 26px 26px 0; }
   :root[data-theme='liquidglass'] .sf-sheet-side { border-radius: 30px 30px 0 0; }
   :root[data-theme='liquidglass'] .sf-toasts { bottom: calc(var(--sf-bar) + 86px); }
+  /* Over the open player a message sits across the top of the cover, the one part that is not
+     pressed: at the foot it covered the transport buttons. */
+  :root[data-theme='liquidglass']:has(.sf-stage) .sf-toasts { top: calc(env(safe-area-inset-top, 0px) + 84px); bottom: auto; left: 12px; right: 12px; align-items: center; }
 }
 
 /* --- narrow: the tab bar folds away on scroll --------------------------
@@ -751,6 +756,7 @@
   :root[data-theme='liquidglass'] .sf-root,
   :root[data-theme='liquidglass'] .sf-layer,
   :root[data-theme='liquidglass'] .sf-menu,
+  :root[data-theme='liquidglass'] .sf-toasts,
   :root[data-theme='liquidglass'] .sf-mini {
     --lg-fill: rgba(255, 255, 255, 0.92);
     --lg-fill-strong: rgba(255, 255, 255, 0.97);
@@ -760,6 +766,7 @@
   :root[data-theme='liquidglass'][data-variant='dark'] .sf-root,
   :root[data-theme='liquidglass'][data-variant='dark'] .sf-layer,
   :root[data-theme='liquidglass'][data-variant='dark'] .sf-menu,
+  :root[data-theme='liquidglass'][data-variant='dark'] .sf-toasts,
   :root[data-theme='liquidglass'][data-variant='dark'] .sf-mini {
     --lg-fill: rgba(32, 34, 42, 0.95);
     --lg-fill-strong: rgba(44, 46, 56, 0.98);
@@ -780,6 +787,7 @@
   :root[data-theme='liquidglass'] .sf-root,
   :root[data-theme='liquidglass'] .sf-layer,
   :root[data-theme='liquidglass'] .sf-menu,
+  :root[data-theme='liquidglass'] .sf-toasts,
   :root[data-theme='liquidglass'] .sf-mini {
     --lg-fill: rgba(255, 255, 255, 0.94);
     --lg-fill-strong: rgba(255, 255, 255, 1);

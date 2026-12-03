@@ -742,9 +742,13 @@ export function SystemPicker({ households, value, onChange, all = true, label = 
 
 // --- snackbars ---------------------------------------------------------------------------
 
+// Drawn in the document's own layer, as the player, the sheets, and the
+// menus are: inside the shell they sat under the full player, so a notice
+// raised while it was open (a station's skip limit, a refused command) was
+// never seen.
 export function Snackbars({ items, onDismiss }) {
   const { t } = useI18n()
-  return (
+  return createPortal(
     <div className="mg-snacks" aria-live="polite">
       {items.map((item) => (
         <div key={item.id} className="mg-snack" data-kind={item.kind || undefined} role="status"
@@ -757,7 +761,8 @@ export function Snackbars({ items, onDismiss }) {
           {item.dismissible && <IconButton label={t('common.dismiss')} onClick={() => onDismiss(item)} className="mg-snack-close"><I.Close /></IconButton>}
         </div>
       ))}
-    </div>
+    </div>,
+    document.body,
   )
 }
 

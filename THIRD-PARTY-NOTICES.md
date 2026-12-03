@@ -28,6 +28,7 @@ Bundled into the JavaScript every browser loads:
 | [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker), by Font Diner | 1.0 | Apache-2.0 | Hi-Fi's cassette label (`app/themes/hifi/permanent-marker.woff2`), its Latin letters, converted to WOFF2. |
 | [VT323](https://fonts.google.com/specimen/VT323), by Peter Hull | v18 | OFL-1.1 | Severed's screen type (`app/themes/severed/fonts/vt323-*.woff2`), its Latin subsets as Google Fonts serves them, WOFF2. |
 | [Michroma](https://fonts.google.com/specimen/Michroma), by Vernon Adams | v21 | OFL-1.1 | The lettering on Severed's console (`app/themes/severed/fonts/michroma-*.woff2`), its Latin subsets as Google Fonts serves them, WOFF2. |
+| [Noto Emoji](https://fonts.google.com/noto/specimen/Noto+Emoji), by Google | 3.002 | OFL-1.1 | The emoji on Severed's screen, drawn in one color (`app/themes/severed/fonts/noto-emoji.woff2`): its outlines at weight 700 redrawn as squares on the grid of the screen's type, thirteen pixels a side, WOFF2. |
 | [Black Han Sans](https://fonts.google.com/specimen/Black+Han+Sans), by Zess Type | 1.001 | OFL-1.1 | Karaoke Machine's display lettering (`app/themes/karaoke/fonts/blackhansans-*.woff2`): the Latin letters and the syllables on its keys and nameplate as one small subset and the rest of its Hangul as another, WOFF2. |
 | [Bungee](https://fonts.google.com/specimen/Bungee), by David Jonathan Ross | 2.000 | OFL-1.1 | The lettering on the cover of Karaoke Machine's songbook, set into the picture of the binder (`app/themes/karaoke/img/book-cover.webp`); the font itself is not shipped. |
 | [Keyboard Soundpack #1](https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes), by unicaegames | 1.0 | CC0-1.0 | Severed's key sounds (`app/themes/severed/sounds/keys.ogg`): eight of its single keystrokes, each cut into its press and its release, joined into one file, Opus. |
@@ -424,6 +425,14 @@ This Font Software is licensed under the SIL Open Font License, Version 1.1; the
 
 ```
 Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Michroma-font)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1; the text is under Roboto Flex, above.
+```
+
+### Noto Emoji
+
+```
+Copyright 2013 Google LLC
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1; the text is under Roboto Flex, above.
 ```

@@ -58,6 +58,13 @@ function textHasFloor() {
   return floored
 }
 
+// Two themes that scale the page change places in one render: the theme coming on scales the
+// page while the theme going off is still to be taken apart, so that theme's parting would wipe
+// the styles the new one had just set, leaving it drawn at its own size and out of place.
+// Whoever scales the page writes its name on it, and a theme undoes only a page that is still
+// its own.
+const SCALER = 'hifi'
+
 // Puts the zoom on the page (1 takes it off), with the zoomed window's size
 // for the sheet's stand-ins for viewport units (--hf-vw, --hf-vh).
 export function applyZoom(z) {
@@ -65,12 +72,28 @@ export function applyZoom(z) {
   const body = document.body
   current = z || 1
   const scaled = current !== 1 && textHasFloor()
-  root.style.zoom = current === 1 || scaled ? '' : String(current)
+  // The zoom is the body's, not the root's: Chrome takes a zoom on the root for a change of the
+  // frame a view transition is drawn in, and cut the cross-fade into the theme short.
+  body.style.zoom = current === 1 || scaled ? '' : String(current)
   if (scaled) {
-    Object.assign(body.style, { width: `${viewW()}px`, height: `${viewH()}px`, transform: `scale(${current})`, transformOrigin: '0 0', overflow: 'hidden' })
+    // As tall as the scaled window, not the base sheet's minimum of 100%: the window's fixed
+    // controls are placed in it, and at its full height they sat below the window's foot.
+    Object.assign(body.style, { width: `${viewW()}px`, height: `${viewH()}px`, transform: `scale(${current})`, transformOrigin: '0 0', overflow: 'hidden', minHeight: '0' })
   } else {
-    for (const name of ['width', 'height', 'transform', 'transformOrigin', 'overflow']) body.style[name] = ''
+    for (const name of ['width', 'height', 'transform', 'transformOrigin', 'overflow', 'minHeight']) body.style[name] = ''
   }
   if (current === 1) { root.style.removeProperty('--hf-vw'); root.style.removeProperty('--hf-vh') }
   else { root.style.setProperty('--hf-vw', `${viewW() / 100}px`); root.style.setProperty('--hf-vh', `${viewH() / 100}px`) }
+  root.dataset.pageScale = SCALER
+}
+
+/** The rack is taken off the page: the zoom goes with it, unless another theme has the page. */
+export function releaseZoom() {
+  const root = document.documentElement
+  current = 1
+  root.style.removeProperty('--hf-vw')
+  root.style.removeProperty('--hf-vh')
+  if (root.dataset.pageScale !== SCALER) return
+  applyZoom(0)
+  delete root.dataset.pageScale
 }

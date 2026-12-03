@@ -90,7 +90,8 @@ export function healthSummary(household, t) {
 const MESH_GUIDES = [
   { name: 'Sonos', href: 'https://support.sonos.com/en-us/article/recommended-eero-network-configuration-for-sonos' },
   { name: 'Eero', href: 'https://eero.com/support/articles/how-do-i-set-up-sonos-speakers-on-my-eero-network' },
-  { name: 'Ubiquiti UniFi', href: 'https://help.ui.com/hc/en-us/articles/18930473041047-Best-Practices-for-Sonos-Devices' },
+  { name: 'Ubiquiti UniFi (Ubiquiti)', href: 'https://help.ui.com/hc/en-us/articles/18930473041047-Best-Practices-for-Sonos-Devices' },
+  { name: 'Ubiquiti UniFi (Sonos)', href: 'https://en.community.sonos.com/tutorials-and-how-to-s-229149/sonos-unifi-best-practices-recommended-settings-6933597' },
   { name: 'TP-Link Omada', href: 'https://support.omadanetworks.com/us/document/131292/' },
   { name: 'TP-Link Deco', href: 'https://community.tp-link.com/en/home/stories/detail/500290' },
   { name: 'RUCKUS', href: 'https://community.ruckuswireless.com/discussion/48789/access-point-to-allow-pass-through-multi-cast-broad-cast' },

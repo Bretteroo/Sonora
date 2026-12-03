@@ -8,7 +8,7 @@ import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import ThemeSwitch from './components/ThemeSwitch.jsx'
 import { SystemProvider } from './lib/store.jsx'
-import { ThemeProvider, useTheme } from './lib/theme.jsx'
+import { ThemeProvider, ThemeRoot, useTheme } from './lib/theme.jsx'
 import { I18nProvider } from './i18n/index.jsx'
 import './styles/base.css'
 import { installWheelRange } from './lib/wheelRange.js'
@@ -18,7 +18,8 @@ import { installTouchRange } from './lib/touchRange.js'
 // draws it rather than the crash screen again.
 function Guarded() {
   const { themeId } = useTheme()
-  return <ErrorBoundary key={themeId}><App /></ErrorBoundary>
+  // ThemeRoot first: its layout effect puts the theme on the page before the shell's run.
+  return <><ThemeRoot /><ErrorBoundary key={themeId}><App /></ErrorBoundary></>
 }
 
 // Volume sliders follow the mouse wheel in every theme (lib/wheelRange.js).

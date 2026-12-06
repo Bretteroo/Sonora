@@ -296,6 +296,21 @@ async def _speaker_silent(request, exc: ConnectionError):
     )
 
 
+@app.exception_handler(SmapiError)
+async def _service_fault(request, exc: SmapiError):
+    """A music service's fault that its route did not word itself.
+
+    The service's own words for it come first, as the Sonos apps show them
+    (Apple Music's "You need to renew your Apple Music subscription..."); the
+    fault's text only when the service has none.
+    """
+    said = await _fault_text_named(exc)
+    log.info("service fault reached the page: %s", exc)
+    return JSONResponse(status_code=502, content={
+        "error": "service_refused", "detail": said or str(exc),
+        "message": said or str(exc), "from_service": bool(said)})
+
+
 @app.exception_handler(KeyError)
 async def _not_found(request, exc: KeyError):
     return JSONResponse(status_code=404,
@@ -1409,6 +1424,26 @@ async def _fault_text(service, exc: Exception) -> str:
     """
     return await controller().presentation.error_message(
         getattr(service, "manifest_uri", ""), getattr(exc, "sonos_error", None))
+
+
+async def _fault_text_named(exc: SmapiError) -> str:
+    """The service's own words for a fault, found by the service's name on it,
+    for a fault whose route did not keep the service at hand."""
+    if getattr(exc, "sonos_error", None) is None:
+        return ""
+    ctl = state.get("controller")
+    if ctl is None:
+        return ""
+    for household in list(getattr(ctl, "households", {}).values()):
+        try:
+            directory = await ctl.service_directory(household, stale_ok=True)
+        except Exception:
+            continue
+        service = next((svc for svc in getattr(directory, "services", []) or []
+                        if svc.name == exc.service), None)
+        if service is not None:
+            return await _fault_text(service, exc)
+    return ""
 
 
 @app.get("/api/services/{sid}/user-playlists")
@@ -4059,19 +4094,25 @@ async def browse_service(
             # A service may word the fault itself (Apple Music's "For You"
             # before the account has chosen any genres): that is shown as the
             # service's message, as the Sonos apps show it, not as a failure.
+            # The service's own words for the code come first: SonosError 3 is
+            # an item gone for Spotify but a lapsed subscription for Apple Music,
+            # which sends it as a refused login, and only the service's strings
+            # say which.
+            said = await _fault_text(service, exc)
             if exc.needs_auth and item == "root" and creds.get("from_system"):
                 ctl.note_system_login(household.id, sid, creds.get("token", ""), False)
-            if exc.needs_auth and item == "root" and _system_login_refused(service, creds):
+            if not said and exc.needs_auth and item == "root" and _system_login_refused(service, creds):
                 payload["error"] = _system_refused_error(service)
                 return payload
-            said = "" if exc.missing else await _fault_text(service, exc)
+            missing = exc.missing and not said
             payload["error"] = {
-                "message": (f"{service.name} no longer has this item." if exc.missing
+                "message": (said if said
+                            else f"{service.name} no longer has this item." if missing
                             else _REFUSED_CALLER.format(service=service.name)
                             if exc.refuses_caller
-                            else said or str(exc)),
+                            else str(exc)),
                 "needs_auth": exc.needs_auth and item == "root" and not said,
-                "missing": exc.missing,
+                "missing": missing,
                 # A refusal at the door is the provider's decision too, and
                 # trying again changes nothing, so it is not drawn as a failure.
                 "from_service": bool(said) or exc.refuses_caller,
@@ -4281,6 +4322,10 @@ async def search_service(
             categories = [(cat_id, title, cat_id)
                           for cat_id, title in await ctl.smapi.search_categories(**common)]
         except SmapiError as exc:
+            said = await _fault_text(service, exc)
+            if said:
+                payload["error"] = {"message": said, "from_service": True}
+                return payload
             if exc.needs_auth and _system_login_refused(service, creds):
                 payload["error"] = _system_refused_error(service)
                 return payload
@@ -4310,6 +4355,7 @@ async def search_service(
 
     refused: list[bool] = []
     denied: list[bool] = []
+    faults: list[SmapiError] = []
 
     async def one(cat_id: str):
         """One category's results, or None when it has none to give."""
@@ -4322,6 +4368,7 @@ async def search_service(
             log.info("search of %s in %s failed: %s", service.name, cat_id, exc)
             refused.append(exc.refuses_caller)
             denied.append(exc.needs_auth)
+            faults.append(exc)
             return None
 
     # Every category at once. Asked one after another, a search of a cloud
@@ -4334,8 +4381,16 @@ async def search_service(
     if refused and all(refused) and all(page is None for page in pages):
         payload["error"] = _refused_error(service)
         return payload
-    # The same for a login the speakers hold that the service turns down in
-    # every category: that is one refusal, not a search that found nothing.
+    # Every category failed and the service has words for why (a lapsed
+    # subscription): those are said, not an empty result.
+    if faults and all(page is None for page in pages):
+        said = next((text for text in [await _fault_text(service, exc) for exc in faults] if text), "")
+        if said:
+            payload["error"] = {"message": said, "from_service": True}
+            return payload
+    # A login the speakers hold that the service turns down in every category,
+    # with no words of its own for why, is one refusal, not a search that
+    # found nothing.
     if (denied and all(denied) and all(page is None for page in pages)
             and _system_login_refused(service, creds)):
         payload["error"] = _system_refused_error(service)
@@ -4636,7 +4691,7 @@ async def rate_item(sid: int, body: RateBody) -> dict:
                         service.name, rating_id, body.item_id, exc,
                         getattr(playing, "track_uri", "") or "nothing",
                         getattr(playing, "media_uri", "") or "nothing")
-            raise HTTPException(502, str(exc)) from exc
+            raise HTTPException(502, await _fault_text(service, exc) or str(exc)) from exc
         # The provider may also answer shouldSkip for a rating its map does
         # not mark.
         skip = skip or answer.should_skip
@@ -4890,7 +4945,7 @@ async def complete_link(sid: int, body: LinkBody) -> dict:
         # (2026-09-28). The page polls again, as it does for "not yet".
         if exc.pending or exc.code == "Transport":
             return {"linked": False, "pending": True}
-        raise HTTPException(502, str(exc)) from exc
+        raise HTTPException(502, await _fault_text(service, exc) or str(exc)) from exc
     # Keep and persist the login token so Sonora can browse the service now and
     # after a restart. Getting it does not put the account on the Sonos system;
     # see below.
@@ -6741,7 +6796,8 @@ async def songbook_artists(tab: str, zone: str | None = None, start: int = 0,
         except SmapiError as exc:
             # The list is not where it was: look for it again next time.
             _SONGBOOK.forget_shelf(key)
-            raise HTTPException(502, "the service did not open its artists") from exc
+            raise HTTPException(502, await _fault_text(_service, exc)
+                                or "the service did not open its artists") from exc
     extra: list[dict] = []
     if start == 0:
         saved = _songbook_saved(key, household, sid, account, shelf)
@@ -6819,7 +6875,8 @@ async def songbook_songs(tab: str, artist: str, name: str = "",
         try:
             tracks = await songbook.walk_songs(open_page, artist, name, budget=300, lanes=6)
         except SmapiError as exc:
-            raise HTTPException(502, "the service did not open this artist") from exc
+            raise HTTPException(502, await _fault_text(service, exc)
+                                or "the service did not open this artist") from exc
         sn, udn = await _songbook_serial(household, zone, service, account)
         for row in tracks:
             built = playable(row["item"], sid, sn, udn=udn)

@@ -2044,6 +2044,10 @@ class SonosController:
             "type": "playbackError", "zone": state.uuid, "room": room,
             "status": status, "title": title, "service": service, "host": host,
         }
+        # The service the failed item came from, for its own words on the fault.
+        sid = re.search(r"[?&]sid=(\d+)", failed or resolved or "")
+        if sid:
+            message["sid"] = int(sid.group(1))
         task = asyncio.create_task(
             self._report_playback_error(lead, message, title or resolved),
             name=f"playback-error:{state.uuid}")
@@ -2095,7 +2099,33 @@ class SonosController:
                      where, item, message["service"], reason)
             return
         log.warning("%s could not play %r (%s): %s", where, item, message["service"], reason)
+        message["service_text"] = await self._service_fault_text(lead, message.get("sid"), reason)
         await self._broadcast(message)
+
+    async def _service_fault_text(self, lead: ZoneState, sid: int | None, status: str) -> str:
+        """The service's own words for a fault the speaker passed on, or "".
+
+        A music service's fault reaches the speaker's status as
+        ERROR_SONOSAPI_<N>, N being the SonosError it sent. The service's
+        strings table may carry Error<N>Message for it, and the S1 app shows
+        that text after a failed Play: Apple Music, its subscription lapsed,
+        failed with ERROR_SONOSAPI_3, and the app said to renew it.
+        """
+        code = re.fullmatch(r"ERROR_SONOSAPI_(\d+)", status or "")
+        if not code or sid is None:
+            return ""
+        household = self.household_of(lead.uuid)
+        if household is None:
+            return ""
+        try:
+            directory = await self.service_directory(household, stale_ok=True)
+            service = directory.by_id(sid)
+        except Exception as exc:  # the words are a nicety; the failure is still told
+            log.info("no service %s for its fault text: %s", sid, exc)
+            return ""
+        if service is None:
+            return ""
+        return await self.presentation.error_message(service.manifest_uri, int(code.group(1)))
 
     async def _note_recently_played(self, state: ZoneState, catch_up: bool = False) -> None:
         """Put what this room has started playing on its household's list.

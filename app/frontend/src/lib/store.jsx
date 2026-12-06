@@ -465,7 +465,11 @@ export function SystemProvider({ children }) {
           // only place a playback failure is reported: a speaker answers Play
           // with success and then fails quietly, so nothing the caller sees
           // says so.
-          notify({
+          // A music service's own words for its fault are the whole message, as in the S1 app
+          // ("You need to renew your Apple Music subscription..."), with nothing before them.
+          if (message.service_text) {
+            notify({ kind: 'warning', titleKey: 'notice.cannotPlay.title', detail: message.service_text })
+          } else notify({
             kind: 'warning',
             titleKey: 'notice.cannotPlay.title',
             // The machine is only worth naming when reaching it was the

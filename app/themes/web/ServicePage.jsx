@@ -4,6 +4,7 @@ import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art from './Art.jsx'
 import MoreRows from '../../frontend/src/components/MoreRows.jsx'
+import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { isPlayableLeaf } from '../../frontend/src/lib/items.js'
 import { CautionBadge } from '../../frontend/src/components/CautionBadge.jsx'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
@@ -179,6 +180,9 @@ export default function ServicePage({ sid, name, summary = '', zone, item, accou
   // of albums, artists or stations is a grid, a page of folders and streams
   // is a list.
   const items = state.items ?? []
+  // A long list is drawn in part: the rows near the ones on screen.
+  const rowsHolder = useRef(null)
+  const drawn = useRowWindow(rowsHolder, items.length, { rows: '.wb-tile, .wb-row' })
   // An artist's own page is rows, whatever it holds: the product draws
   // Spotify's Dr. Dre (albums, a radio, Top Tracks) and Plex's 10,000 Maniacs
   // (albums, Popular tracks) as three columns of rows under the portrait,
@@ -436,8 +440,9 @@ export default function ServicePage({ sid, name, summary = '', zone, item, accou
           )
         })
       ) : asTiles ? (
-        <div className="wb-tiles wb-service-tiles">
-          {items.map((row) => {
+        <div className="wb-tiles wb-service-tiles" ref={rowsHolder}>
+          <RowGap lead height={drawn.lead} rows={drawn.from} />
+          {items.slice(drawn.from, drawn.to).map((row) => {
             const sub = asRound ? '' : second(row, state.display_types || {})
             return (
               <button key={row.id} type="button" className="wb-tile"
@@ -448,10 +453,12 @@ export default function ServicePage({ sid, name, summary = '', zone, item, accou
               </button>
             )
           })}
+          <RowGap height={drawn.tail} />
         </div>
       ) : (
-        <div className="wb-rows" data-columns={itemType === 'artist' || undefined}>
-          {items.map((row) => (
+        <div className="wb-rows" data-columns={itemType === 'artist' || undefined} ref={rowsHolder}>
+          <RowGap lead height={drawn.lead} rows={drawn.from} />
+          {items.slice(drawn.from, drawn.to).map((row) => (
             <button
               key={row.id}
               type="button"
@@ -475,6 +482,7 @@ export default function ServicePage({ sid, name, summary = '', zone, item, accou
               <Icon.ChevronRight className="wb-row-chev" width={20} height={20} aria-hidden="true" />
             </button>
           ))}
+          <RowGap height={drawn.tail} />
         </div>
       )}
       <MoreRows onMore={more} count={items.length} />

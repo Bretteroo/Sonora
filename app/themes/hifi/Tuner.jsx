@@ -10,6 +10,7 @@ import { isPlayableLeaf } from '../../frontend/src/lib/items.js'
 import { groupName } from '../../frontend/src/lib/format.js'
 import Art from '../../frontend/src/components/Art.jsx'
 import MoreRows from '../../frontend/src/components/MoreRows.jsx'
+import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { useLetterIndex, useLetterDrag, useKeepPlace, useRailHeight, fitLetters } from '../../frontend/src/lib/letterIndex.js'
 import { CautionBadge } from '../../frontend/src/components/CautionBadge.jsx'
 import * as G from './glyphs.jsx'
@@ -443,7 +444,9 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
     : node.service ? { sid: node.service, item: node.item ?? 'root', account: liveAccount, zone: node.hzone }
       : /^A:./.test(node.id || '') ? { library: node.id, zone: node.hzone } : null
   const rowsOf = React.useCallback(() => rowsHolder.current?.querySelectorAll(':scope > [data-item]'), [])
-  const scrollToRow = React.useCallback((i) => { rowsOf()?.[i]?.scrollIntoView({ block: 'start' }) }, [rowsOf])
+  // A long list is drawn in part: the rows near the ones on screen.
+  const drawn = useRowWindow(rowsHolder, loose.length)
+  const scrollToRow = drawn.scrollTo
   const letterIndex = useLetterIndex({ rows: lettered ? loose : [], offset: page.offset, total: page.total, more: page.more,
                                        done: page.done, jumpTo: page.jumpTo, source: letterSource, scrollTo: scrollToRow, rowsOf })
   useKeepPlace(scroller, page.offset)
@@ -726,15 +729,18 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
               {page.offset > 0 && <MoreRows onMore={page.earlier} count={page.items.length} />}
               {shelves.length > 0 && loose.length === 0 ? null : grid ? (
                 <div className="hf-grid" ref={rowsHolder}>
-                  {loose.map((item, index) => (
+                  <RowGap lead height={drawn.lead} rows={drawn.from} />
+                  {loose.slice(drawn.from, drawn.to).map((item, at) => { const index = drawn.from + at; return (
                     <ItemCard key={`${item.id}-${index}`} item={item} onDelete={removal ? () => act({ ...item, ...rowExtras(item, index) }, removal) : undefined} node={node} t={t} displayTypes={page.displayTypes}
                               onOpen={(event) => open({ ...item, ...rowExtras(item, index) }, event)} onPlay={item.uri ? () => act({ ...item, ...rowExtras(item, index) }, 'now') : null}
                               onMenu={(event) => openMenu(item, event, rowExtras(item, index))} />
-                  ))}
+                  ) })}
+                  <RowGap height={drawn.tail} />
                 </div>
               ) : (
                 <div className="hf-rows" ref={rowsHolder}>
-                  {loose.map((item, index) => (
+                  <RowGap lead height={drawn.lead} rows={drawn.from} />
+                  {loose.slice(drawn.from, drawn.to).map((item, at) => { const index = drawn.from + at; return (
                     <ItemRow key={`${item.id}-${index}`} item={item} onDelete={removal ? () => act({ ...item, ...rowExtras(item, index) }, removal) : undefined} node={node} t={t} displayTypes={page.displayTypes} place={node.pickCity && peek[item.id] === 'final'} number={isCollection && node.kind === 'album' && !item.is_container ? index + 1 : 0}
                              checked={checked.has(item.id)} onCheck={() => toggleCheck(item.id)}
                              selected={menu?.item?.id === item.id}
@@ -742,7 +748,8 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
                              onOpen={(event) => open({ ...item, ...rowExtras(item, index) }, event)}
                              onPlay={item.uri ? () => act({ ...item, ...rowExtras(item, index) }, 'now') : null}
                              onMenu={(event) => openMenu(item, event, rowExtras(item, index))} />
-                  ))}
+                  ) })}
+                  <RowGap height={drawn.tail} />
                 </div>
               )}
               <MoreRows onMore={page.more} count={page.items.length} />

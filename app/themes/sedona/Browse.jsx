@@ -9,6 +9,7 @@ import { useKeptScroll } from '../../frontend/src/lib/keptScroll.js'
 import { orderedHouseholds } from '../../frontend/src/lib/format.js'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
 import MoreRows from '../../frontend/src/components/MoreRows.jsx'
+import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { useLetterIndex, useLetterDrag, useKeepPlace, useRailHeight, fitLetters } from '../../frontend/src/lib/letterIndex.js'
 import { homeZone, playTarget } from '../../frontend/src/lib/browserRoom.js'
 import { CautionBadge, serviceCaution } from '../../frontend/src/components/CautionBadge.jsx'
@@ -1096,7 +1097,11 @@ export default function Browse({
     : node.service ? { sid: node.service, item: node.item ?? 'root', account: liveAccount, zone: node.hzone }
       : /^A:./.test(node.id || '') ? { library: node.id, zone: node.hzone } : null
   const rowsOf = React.useCallback(() => scroller.current?.querySelectorAll('.dk-browse-row[data-item]'), [])
-  const scrollToRow = React.useCallback((i) => { rowsOf()?.[i]?.scrollIntoView({ block: 'start' }) }, [rowsOf])
+  // A long list is drawn in part: the rows near the ones on screen. Their
+  // holder has no box of its own, so the rows lie in the pane as they did.
+  const rowsHolder = useRef(null)
+  const drawn = useRowWindow(rowsHolder, shownItems.length)
+  const scrollToRow = drawn.scrollTo
   const letterIndex = useLetterIndex({ rows: lettered ? shownItems : [], offset: listAt.offset, total: listAt.total, more,
                                        done: listAt.done, jumpTo, source: letterSource, scrollTo: scrollToRow, rowsOf })
   useKeepPlace(scroller, listAt.offset)
@@ -1483,7 +1488,9 @@ export default function Browse({
             {/* A jump started the list part way down: the rows above it
                 come as the reader scrolls back up. */}
             {listAt.offset > 0 && <MoreRows onMore={earlier} count={items.length} />}
-            {shownItems.map((item, index) => (
+            <div ref={rowsHolder} style={{ display: 'contents' }}>
+            <RowGap lead height={drawn.lead} rows={drawn.from} />
+            {shownItems.slice(drawn.from, drawn.to).map((item, at) => { const index = drawn.from + at; return (
               <React.Fragment key={`${item.id}-${index}`}>
               {/* The Songs list is indexed by initial, as the app's is (A, C...
                   over its alphabetical run, 2026-09-14). */}
@@ -1513,7 +1520,9 @@ export default function Browse({
                      setMenu({ item: rowItem(item, index), ...menuSpot(event), context: event.type === 'contextmenu' })
                    }} />
               </React.Fragment>
-            ))}
+            ) })}
+            <RowGap height={drawn.tail} />
+            </div>
             <MoreRows onMore={more} count={items.length} />
           </>
         )}

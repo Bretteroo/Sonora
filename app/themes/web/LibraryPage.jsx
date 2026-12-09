@@ -5,6 +5,7 @@ import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
 import Art from './Art.jsx'
 import MoreRows from '../../frontend/src/components/MoreRows.jsx'
+import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { PlayRow } from './icons.jsx'
 import { anchorOf, menuAt, useDismiss } from './menus.js'
 
@@ -41,6 +42,9 @@ export default function LibraryPage({ item = 'A:', name = '', uri = '', metadata
   const root = item === 'A:'
 
   const following = useRef(null)
+  // A long list is drawn in part: the rows near the ones on screen.
+  const rowsHolder = useRef(null)
+  const drawn = useRowWindow(rowsHolder, state.items.length, { rows: '.wb-row' })
   const more = React.useCallback(() => following.current?.more(), [])
   useEffect(() => {
     let canceled = false
@@ -157,8 +161,9 @@ export default function LibraryPage({ item = 'A:', name = '', uri = '', metadata
           ))}
         </div>
       ) : (
-        <div className="wb-rows">
-          {state.items.map((row) => (
+        <div className="wb-rows" ref={rowsHolder}>
+          <RowGap lead height={drawn.lead} rows={drawn.from} />
+          {state.items.slice(drawn.from, drawn.to).map((row) => (
             <button key={row.id} type="button" className="wb-row"
                     title={row.is_container ? undefined : t('web.playTitle', { title: row.title })}
                     onClick={() => open(row)}>
@@ -174,6 +179,7 @@ export default function LibraryPage({ item = 'A:', name = '', uri = '', metadata
               {row.is_container && <Icon.ChevronRight className="wb-row-chev" width={20} height={20} aria-hidden="true" />}
             </button>
           ))}
+          <RowGap height={drawn.tail} />
           {!state.loading && !state.error && state.items.length === 0 && (
             <div className="wb-empty-card">{t('web.library.empty')}</div>
           )}

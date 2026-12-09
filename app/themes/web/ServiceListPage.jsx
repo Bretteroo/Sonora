@@ -5,6 +5,7 @@ import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
 import Art from './Art.jsx'
 import MoreRows from '../../frontend/src/components/MoreRows.jsx'
+import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { PlayRow } from './icons.jsx'
 import { anchorOf, menuAt, useDismiss } from './menus.js'
 import { kindLabel } from './kinds.js'
@@ -102,6 +103,9 @@ export default function ServiceListPage({
   // and the product keeps asking as the reader scrolls. So does this: the
   // first page at once, the next when the table is scrolled to its end.
   const following = useRef(null)
+  // A long list is drawn in part: the rows near the ones on screen.
+  const rowsHolder = useRef(null)
+  const drawn = useRowWindow(rowsHolder, state.items.length, { rows: '.wb-track' })
   const more = React.useCallback(() => following.current?.more(), [])
   useEffect(() => {
     let canceled = false
@@ -339,8 +343,9 @@ export default function ServiceListPage({
               <th className="wb-track-more" />
             </tr>
           </thead>
-          <tbody>
-            {state.items.map((row, n) => (
+          <tbody ref={rowsHolder}>
+            <RowGap lead height={drawn.lead} rows={drawn.from} as="tr" />
+            {state.items.slice(drawn.from, drawn.to).map((row, at) => { const n = drawn.from + at; return (
               <tr key={row.id} className="wb-track"
                   data-playing={(row.title || '').trim() === playing && !!playing || undefined}
                   /* A track the service itself refuses is drawn at a fifth of
@@ -408,7 +413,8 @@ export default function ServiceListPage({
                   </span>
                 </td>
               </tr>
-            ))}
+            ) })}
+            <RowGap height={drawn.tail} as="tr" />
           </tbody>
         </table>
       )}

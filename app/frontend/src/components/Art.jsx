@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as Icon from './Icons.jsx'
 import { useCrossfade } from '../lib/crossfade.js'
+import { askTurn, artSeen, noteArt } from '../lib/artTurns.js'
 
 // Album art with a real fallback.
 //
@@ -92,6 +93,16 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
     observer.observe(el)
     return () => observer.disconnect()
   })
+  // A picture still on its way when its row goes (a long list scrolled past
+  // it) is let go: the request is dropped, where it would have held one of
+  // the browser's few connections to Sonora until the speaker answered, the
+  // next page of rows waiting behind it.
+  const img = useRef(null)
+  useLayoutEffect(() => { img.current = ref.current?.tagName === 'IMG' ? ref.current : null })
+  useEffect(() => () => {
+    const el = img.current
+    if (el && !el.isConnected && !el.complete) el.removeAttribute('src')
+  }, [])
   const want = Math.ceil(Math.max(size, drawn) * dpr)
   const candidates = (Array.isArray(src) ? src : [src]).filter(Boolean)
   // The app decodes art as a bitmap, so SVG art never shows there: it draws
@@ -171,6 +182,20 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
   const held = !hold || (!fade && arrived.key === wanted.key) ? wanted : arrived
   const view = useCrossfade(ref, held, fade)
 
+  // A list's cover takes a turn before it is fetched (lib/artTurns.js). The covers fetched out of
+  // sight above, a room's now-playing picture among them, do not wait: they are few and wanted now.
+  const takesTurn = Boolean(!hold && view.usable && view.key.startsWith('/api/art?') && !view.standIn && !artSeen(view.key))
+  const [turn, setTurn] = useState('')
+  const giveBack = useRef(null)
+  useEffect(() => {
+    if (!takesTurn) return undefined
+    const key = view.key
+    const done = askTurn(ref.current, () => setTurn(key))
+    giveBack.current = done
+    return done
+  }, [takesTurn, view.key])
+  const waitsTurn = takesTurn && turn !== view.key
+
   if (!view.usable) {
     // The app keeps a different placeholder per kind of row rather than one
     // for everything: browse_generic_track, browse_generic_station,
@@ -199,14 +224,15 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
     <img
       ref={ref}
       className={className}
-      src={view.key}
+      src={waitsTurn ? undefined : view.key}
       alt={alt}
-      loading="lazy"
+      // One that took a turn is by the window already, and must not sit on the turn unfetched.
+      loading={takesTurn ? undefined : 'lazy'}
       referrerPolicy="no-referrer"
       style={view.behind && !loaded.has(view.usable) ? { backgroundImage: `url("${view.behind}")`,
                              backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
-      onLoad={() => { if (!view.standIn) setLoaded((prev) => (prev.has(view.usable) ? prev : new Set(prev).add(view.usable))) }}
-      onError={() => { if (!view.standIn) fail(view.usable) }}
+      onLoad={() => { noteArt(view.key); giveBack.current?.(); if (!view.standIn) setLoaded((prev) => (prev.has(view.usable) ? prev : new Set(prev).add(view.usable))) }}
+      onError={() => { giveBack.current?.(); if (!view.standIn) fail(view.usable) }}
     />
   )
 }

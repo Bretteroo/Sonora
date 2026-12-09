@@ -40,6 +40,7 @@ from .sonos.accounts import account_udn
 from .sonos.soundcloud_art import soundcloud_ref
 from .sonos.artcache import upsized
 from .sonos import audiofacts
+from .sonos import content as content_mod
 from .sonos import const
 from .sonos import scenes
 from .sonos import scene_alarms
@@ -754,28 +755,178 @@ def _host_for(uuid: str | None) -> str:
     raise HTTPException(503, "no speaker available")
 
 
-#: How long one player gets to answer a household-wide browse before the
-#: next is asked: a speaker whose web server has hung still answers ping, and
-#: the client's own three tries of eight seconds kept Sonos Favorites waiting
-#: half a minute for it.
+#: How long one player has a household-wide browse to itself before the next
+#: is asked beside it: a speaker whose web server has hung still answers ping,
+#: and the client's own three tries of eight seconds kept Sonos Favorites
+#: waiting half a minute for it.
 _BROWSE_STEP_S = 4.0
+
+#: How long a player gets in all. A speaker reads an imported playlist's whole
+#: file again for every page it is asked for, however short the page: a
+#: 3,000-track .m3u took one speaker 6 s a page and another 17 s. Hanging up
+#: on each after four seconds left every one of them busy and none answered.
+_BROWSE_LONG_S = 60.0
+
+#: A page that took this long marks its list as slow, and a slow list is read
+#: whole in the background, in the largest pages a speaker gives, and kept:
+#: the cost is by the request, so thirty pages of a hundred become six of five
+#: hundred, and the pages asked for meanwhile come from what has been read.
+_SLOW_LIST_S = 2.0
+_SLOW_LIST_TTL = 300.0
+_SLOW_LIST_ROWS = 20000
+_SLOW_LISTS = 4
+
+
+class _SlowList:
+    """A slow list being read whole, or read and kept."""
+
+    def __init__(self, host: str, total: int, update_id: int) -> None:
+        self.host = host
+        self.items: list = []
+        self.total = total
+        self.update_id = update_id
+        self.done = False
+        self.failed = False
+        self.at = time.monotonic()
+        self.moved = asyncio.Event()
+        self.task: asyncio.Task | None = None
+
+    def wake(self) -> None:
+        moved, self.moved = self.moved, asyncio.Event()
+        moved.set()
+
+
+_slow_lists: dict[tuple, _SlowList] = {}
+
+
+def _slow_key(zone: str, object_id: str, kwargs: dict) -> tuple:
+    household = controller().household_of(zone)
+    return (household.id if household else zone, object_id, kwargs.get("sort", ""))
+
+
+async def _slow_list_page(key: tuple, object_id: str, kwargs: dict):
+    """The page asked for out of a slow list that is kept or being read, or
+    None when it has to be asked of a player after all."""
+    entry = _slow_lists.get(key)
+    if entry is None:
+        return None
+    if entry.done and time.monotonic() - entry.at > _SLOW_LIST_TTL:
+        _slow_lists.pop(key, None)
+        return None
+    start = kwargs.get("start", 0)
+    count = min(kwargs.get("count", 100), content_mod.MAX_PER_REQUEST)
+    while not (entry.done or entry.failed) and len(entry.items) < start + count:
+        await entry.moved.wait()
+    if entry.failed:
+        return None
+    # Past what was kept of a list longer than is kept: a player's to answer.
+    if len(entry.items) <= start < entry.total:
+        return None
+    if entry.done:
+        # Kept for as long as it is being looked through, and a while after.
+        entry.at = time.monotonic()
+    items = entry.items[start:start + count]
+    return content_mod.BrowseResult(object_id, items, len(items), entry.total, start, entry.update_id), entry.host
+
+
+def _slow_list_begin(key: tuple, object_id: str, host: str, first, sort: str) -> None:
+    """Start reading a slow list whole from the player that answered for it."""
+    if key in _slow_lists:
+        return
+    while len(_slow_lists) >= _SLOW_LISTS:
+        oldest = min(_slow_lists, key=lambda k: _slow_lists[k].at)
+        gone = _slow_lists.pop(oldest)
+        if gone.task:
+            gone.task.cancel()
+    entry = _slow_lists[key] = _SlowList(host, first.total, first.update_id)
+    if first.start == 0:
+        entry.items.extend(first.items)
+
+    async def fill() -> None:
+        try:
+            while len(entry.items) < min(entry.total, _SLOW_LIST_ROWS):
+                page = await controller().content.browse(
+                    host, object_id, start=len(entry.items), count=content_mod.MAX_PER_REQUEST,
+                    sort=sort, timeout=_BROWSE_LONG_S, retries=1)
+                if not page.items:
+                    break
+                entry.items.extend(page.items)
+                entry.total = page.total
+                entry.wake()
+            entry.done = True
+            entry.at = time.monotonic()
+        except Exception as exc:  # noqa: BLE001 -- whatever stopped it, the pages go back to being asked for
+            entry.failed = True
+            _slow_lists.pop(key, None)
+            log.info("reading %s whole from %s stopped: %s", object_id, host, exc)
+        finally:
+            entry.wake()
+
+    entry.task = asyncio.ensure_future(fill())
+
+
+async def _first_to_answer(ctl, hosts: list[str], object_id: str, kwargs: dict):
+    """Ask the players in turn, each beside those already asked once they have
+    had a step to themselves, and take the first answer. Nobody is hung up on
+    for being slow: the work a speaker has begun is not thrown away."""
+    if len(hosts) == 1:
+        asked = time.monotonic()
+        result = await ctl.content.browse(hosts[0], object_id, timeout=_BROWSE_LONG_S, **kwargs)
+        return result, hosts[0], time.monotonic() - asked
+    waiting = list(hosts)
+    running: dict[asyncio.Future, tuple[str, float]] = {}
+    last_exc: Exception | None = None
+    try:
+        while waiting or running:
+            if waiting:
+                host = waiting.pop(0)
+                task = asyncio.ensure_future(ctl.content.browse(
+                    host, object_id, timeout=_BROWSE_LONG_S, retries=0, **kwargs))
+                running[task] = (host, time.monotonic())
+            done, _ = await asyncio.wait(
+                running, timeout=_BROWSE_STEP_S if waiting else None,
+                return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                host, asked = running.pop(task)
+                try:
+                    result = task.result()
+                except ConnectionError as exc:
+                    last_exc = exc
+                    log.info("%s; asking the next player for %s", exc, object_id)
+                    continue
+                took = time.monotonic() - asked
+                if took < _BROWSE_STEP_S / 2:
+                    # Answered at once, by a player asked after others that are
+                    # still silent past their step: those have hung, and are
+                    # steered around for a while.
+                    for other, since in running.values():
+                        if time.monotonic() - since >= _BROWSE_STEP_S:
+                            ctl.soap.mark_silent(other)
+                return result, host, took
+        raise last_exc or ConnectionError(f"no player answered for {object_id}")
+    finally:
+        for task in running:
+            task.cancel()
 
 
 async def _browse_household(zone: str | None, object_id: str, **kwargs):
     """Browse a container any player of the household can answer for, asking
-    the next player when one does not answer in time. A queue (Q:) is the
-    zone's own, so only its player is asked."""
+    the next player beside one that has not answered in time. A queue (Q:) is
+    the zone's own, so only its player is asked."""
     ctl = controller()
     if not zone or object_id.startswith("Q:") or zone not in ctl.zones:
         host = _host_for(zone)
         return await ctl.content.browse(host, object_id, **kwargs), host
-    hosts = ctl.household_hosts(zone)
-    for host in hosts[:-1]:
-        try:
-            return await ctl.content.browse(host, object_id, timeout=_BROWSE_STEP_S, retries=0, **kwargs), host
-        except ConnectionError as exc:
-            log.info("%s; asking the next player for %s", exc, object_id)
-    return await ctl.content.browse(hosts[-1], object_id, **kwargs), hosts[-1]
+    listing = not kwargs.get("metadata")
+    key = _slow_key(zone, object_id, kwargs) if listing else None
+    if key:
+        kept = await _slow_list_page(key, object_id, kwargs)
+        if kept:
+            return kept
+    result, host, took = await _first_to_answer(ctl, ctl.household_hosts(zone), object_id, kwargs)
+    if key and took >= _SLOW_LIST_S and result.total > result.returned:
+        _slow_list_begin(key, object_id, host, result, kwargs.get("sort", ""))
+    return result, host
 
 
 @app.get("/api/browse")
@@ -2630,7 +2781,7 @@ _NO_STORE = {"Cache-Control": "no-store"}
 
 
 @app.get("/api/art")
-async def art(u: str, s: int = Query(default=0, ge=0, le=4096),
+async def art(request: Request, u: str, s: int = Query(default=0, ge=0, le=4096),
               best: int = Query(default=0, ge=0, le=4096), sid: int = 0,
               zone: str = "") -> Response:
     """A picture, fetched once and kept: the speaker's /getaa copy of the
@@ -2670,7 +2821,12 @@ async def art(u: str, s: int = Query(default=0, ge=0, le=4096),
                             headers={"Cache-Control": "public, max-age=1800"})
     # ``s``: the size the page draws it at, in device pixels. The picture
     # comes back no larger than the next of the cache's sizes above that.
-    picture = await (ctl.art_cache.sized(u, s) if s else ctl.art_cache.get(u))
+    # A page that has dropped the request (a row scrolled out of a long list)
+    # is not fetched for once its turn comes.
+    async def wanted() -> bool:
+        return not await request.is_disconnected()
+
+    picture = await (ctl.art_cache.sized(u, s, wanted=wanted) if s else ctl.art_cache.get(u, wanted=wanted))
     if picture is None:
         raise HTTPException(404, "no picture there", headers=_NO_STORE)
     return Response(content=picture.body, media_type=picture.content_type,

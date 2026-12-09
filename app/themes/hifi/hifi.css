@@ -1258,7 +1258,7 @@
 :root[data-theme='hifi'] .hf-row {
   position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px;
   min-height: 56px; padding: 6px 8px; border-bottom: 1px solid var(--hf-screen-line); cursor: pointer; color: inherit;
-  content-visibility: auto; contain-intrinsic-size: auto 56px;
+  content-visibility: auto; contain-intrinsic-size: auto 44px;
 }
 :root[data-theme='hifi'] .hf-row:hover, :root[data-theme='hifi'] .hf-row[aria-selected='true'] { background: var(--hf-screen-hover); }
 :root[data-theme='hifi'] .hf-row[aria-checked='true'] { background: var(--t-row-selected); }

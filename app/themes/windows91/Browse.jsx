@@ -6,6 +6,7 @@ import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { useSleepTimer, sleepClock } from '../../frontend/src/lib/useSleepTimer.js'
 import { useMyRadioStations } from '../../frontend/src/lib/myRadio.js'
 import { api } from '../../frontend/src/lib/api.js'
+import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { useKeptScroll } from '../../frontend/src/lib/keptScroll.js'
 import { orderedHouseholds } from '../../frontend/src/lib/format.js'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
@@ -1140,6 +1141,11 @@ export default function Browse({
   const bareLibrary = Boolean(onLibrarySettings) && node.id === 'A:' && !q && libraryByHh[node.hh] === false
   const shownItems = bareLibrary ? [] : libraryRows(node.id, deepItems, libraryPrefs, t)
     .filter((item) => !(node.pickCity && peek[item.id] === 'empty'))
+  // A long list is drawn in part: the rows near the ones on screen, blank
+  // or read. Their holder has no box of its own, so the rows lie in the pane
+  // as they did.
+  const rowsHolder = useRef(null)
+  const drawn = useRowWindow(rowsHolder, shownItems.length, { rows: '.dk-browse-row' })
   const initialOf = (item) => {
     const first = (item?.title || '').trim().charAt(0).toLocaleUpperCase()
     return /\p{L}/u.test(first) ? first : '#'
@@ -1517,7 +1523,9 @@ export default function Browse({
                 </div>
               </>
             )}
-            {shownItems.map((item, index) => item.blank ? (
+            <div ref={rowsHolder} style={{ display: 'contents' }}>
+            <RowGap lead height={drawn.lead} rows={drawn.from} />
+            {shownItems.slice(drawn.from, drawn.to).map((item, at) => { const index = drawn.from + at; return item.blank ? (
               <BlankRow key={item.id} at={item.at} watch={blankWatch} pitch={pitch} />
             ) : (
               <React.Fragment key={`${item.id}-${index}`}>
@@ -1549,7 +1557,9 @@ export default function Browse({
                      setMenu({ item: rowItem(item, index), x: event.clientX, y: event.clientY , context: event.type === 'contextmenu' })
                    }} />
               </React.Fragment>
-            ))}
+            ) })}
+            <RowGap height={drawn.tail} />
+            </div>
           </>
         )}
       </div>

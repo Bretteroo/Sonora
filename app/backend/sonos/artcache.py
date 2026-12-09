@@ -39,6 +39,51 @@ class Picture:
     fetched_at: float
 
 
+class _Gate:
+    """So many fetches from one host at a time, the newest ask served first.
+
+    A list being scrolled asks for covers row by row, and the rows on screen
+    are the ones asked for last: taken in turn, they waited behind every row
+    the reader had already passed.
+    """
+
+    def __init__(self, at_once: int) -> None:
+        self._free = at_once
+        self._line: list = []
+
+    async def __aenter__(self) -> None:
+        import asyncio
+
+        if self._free > 0:
+            self._free -= 1
+            return
+        turn = asyncio.get_running_loop().create_future()
+        self._line.append(turn)
+        try:
+            await turn
+        except BaseException:
+            if turn in self._line:
+                self._line.remove(turn)
+            elif turn.done() and not turn.cancelled():
+                self._pass_on()      # given its turn as it left: the next takes it
+            raise
+
+    async def __aexit__(self, *exc) -> None:
+        self._pass_on()
+
+    def _pass_on(self) -> None:
+        while self._line:
+            turn = self._line.pop()
+            if not turn.done():
+                turn.set_result(None)
+                return
+        self._free += 1
+
+
+class _NobodyWaiting(Exception):
+    """Every asker for a picture had gone by the time its turn came."""
+
+
 class ArtCache:
     """A small LRU of pictures by URL, bounded in entries, bytes, and age."""
 
@@ -79,7 +124,9 @@ class ArtCache:
         self._small_pending: dict[tuple[str, int], "asyncio.Future[Picture | None]"] = {}
         #: A few downloads at a time per speaker or server. A long list asked
         #: one Play:1 for every cover at once and each then took seconds.
-        self._gates: dict[str, asyncio.Semaphore] = {}
+        #: url -> each asker's ``wanted`` (None: waiting for sure), while it is being fetched
+        self._askers: dict[str, list] = {}
+        self._gates: dict[str, _Gate] = {}
         #: The URLs still waiting their turn at a gate.
         self._waiting: set[str] = set()
 
@@ -96,7 +143,7 @@ class ArtCache:
     def _failed_ttl(self, times: int) -> float:
         return min(self.FAILED_TTL, self.FIRST_FAILED_TTL * 2 ** max(0, times - 1))
 
-    async def get(self, url: str, first: bool = False) -> Picture | None:
+    async def get(self, url: str, first: bool = False, wanted=None) -> Picture | None:
         """The picture at ``url``, from the cache or fetched now.
 
         Concurrent asks for the same URL share one fetch. ``None`` when the
@@ -106,6 +153,13 @@ class ArtCache:
         it does not wait its turn behind a list's covers. A speaker serves
         about one cover at a time, and a queue's worth asked for ahead of it
         kept the playing track's cover back 12 s (measured 2026-11-27).
+
+        ``wanted`` is the asker's way of saying it is still there: awaited
+        when the fetch's turn comes, and a picture nobody is waiting for any
+        longer is not fetched. A long list scrolled through asks for hundreds
+        of covers and drops most of them, and a speaker reading each one off
+        a slow share went on serving the dropped ones ahead of the rows on
+        screen. An asker that gives none is taken to be waiting.
         """
         import asyncio
 
@@ -119,6 +173,8 @@ class ArtCache:
                 return None
         pending = self._pending.get(url)
         if pending is not None:
+            if url in self._askers:
+                self._askers[url].append(wanted)
             if not (first and url in self._waiting):
                 return await pending
             # Asked for already, but still in line: fetched now beside it,
@@ -129,8 +185,14 @@ class ArtCache:
             return picture
         future: asyncio.Future[Picture | None] = asyncio.get_running_loop().create_future()
         self._pending[url] = future
+        self._askers[url] = [wanted]
         try:
-            picture = await (self._timed(url) if first else self._fetch(url))
+            try:
+                picture = await (self._timed(url) if first else self._fetch(url))
+            except _NobodyWaiting:
+                # Not a failure of the picture's: the next ask fetches it.
+                future.set_result(None)
+                return None
             if picture is not None:
                 self._store(url, picture)
                 self._failed.pop(url, None)
@@ -147,8 +209,15 @@ class ArtCache:
             raise
         finally:
             self._pending.pop(url, None)
+            self._askers.pop(url, None)
 
-    async def sized(self, url: str, size: int) -> Picture | None:
+    async def _anyone_waiting(self, url: str) -> bool:
+        for wanted in list(self._askers.get(url, [None])):
+            if wanted is None or await wanted():
+                return True
+        return False
+
+    async def sized(self, url: str, size: int, wanted=None) -> Picture | None:
         """The picture at ``url`` no larger than ``size`` on its longer side.
 
         ``size`` is snapped up to one of ``SIZES``; anything past the largest
@@ -157,7 +226,7 @@ class ArtCache:
         """
         bucket = next((b for b in SIZES if b >= size), 0) if size > 0 else 0
         if not bucket:
-            return await self.get(url)
+            return await self.get(url, wanted=wanted)
         key = (url, bucket)
         hit = self._small.get(key)
         if hit is not None and monotonic() - hit.fetched_at <= self.ttl:
@@ -165,11 +234,13 @@ class ArtCache:
             return hit
         pending = self._small_pending.get(key)
         if pending is not None:
+            if url in self._askers:
+                self._askers[url].append(wanted)
             return await pending
         future: asyncio.Future[Picture | None] = asyncio.get_running_loop().create_future()
         self._small_pending[key] = future
         try:
-            original = await self.get(url)
+            original = await self.get(url, wanted=wanted)
             small = None
             if original is not None:
                 small = await asyncio.to_thread(_shrink, original, bucket)
@@ -194,11 +265,11 @@ class ArtCache:
             _, dropped = self._small.popitem(last=False)
             self._small_bytes -= len(dropped.body)
 
-    def _gate(self, url: str) -> asyncio.Semaphore:
+    def _gate(self, url: str) -> "_Gate":
         host = urlsplit(url).netloc
         gate = self._gates.get(host)
         if gate is None:
-            gate = self._gates[host] = asyncio.Semaphore(4)
+            gate = self._gates[host] = _Gate(4)
         return gate
 
     async def _fetch(self, url: str) -> Picture | None:
@@ -206,7 +277,12 @@ class ArtCache:
         try:
             async with self._gate(url):
                 self._waiting.discard(url)
-                return self.peek(url) or await self._timed(url)
+                hit = self.peek(url)
+                if hit is not None:
+                    return hit
+                if not await self._anyone_waiting(url):
+                    raise _NobodyWaiting
+                return await self._timed(url)
         finally:
             self._waiting.discard(url)
 

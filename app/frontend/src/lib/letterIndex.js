@@ -167,9 +167,12 @@ export function useLetterIndex({ rows, offset = 0, total = 0, more, done, jumpTo
       frame = 0
       const top = page ? 0 : pane.getBoundingClientRect().top
       const list = rowsOf() || []
+      // A long list is drawn in part (RowWindow): its leading gap says how
+      // many rows come before the first one drawn.
+      const before = Number(list[0]?.parentElement?.querySelector(':scope > [data-row-gap="lead"]')?.dataset.rows || 0)
       let i = 0
       while (i < list.length && list[i].getBoundingClientRect().bottom <= top + 1) i++
-      if (i < list.length && sectionAt(offset + i) !== active) setActive('')
+      if (i < list.length && sectionAt(offset + before + i) !== active) setActive('')
     }
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(check) }
     const target = page ? window : pane

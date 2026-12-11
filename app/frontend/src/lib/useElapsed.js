@@ -21,8 +21,12 @@ import { isLiveStream, parseDuration, positionNow } from './format.js'
 // for line; a fix to any of them reached only that shell.
 export function useElapsed(transport) {
   const tr = transport || {}
-  // Buffering (TRANSITIONING) counts as playing, as the desktop apps have it.
+  // Buffering (TRANSITIONING) counts as playing for the buttons, as the
+  // desktop apps have it, but the clock runs only once the speaker says
+  // PLAYING and, for a track that has just begun, once its count is seen to
+  // move: a track still loading has not begun.
   const playing = tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'
+  const running = tr.state === 'PLAYING' && !tr.position_waiting
   const live = isLiveStream(tr.track_duration, tr.media_uri)
   const duration = live ? 0 : parseDuration(tr.track_duration)
   // The clock is the reading plus its age, recomputed four times a second
@@ -37,11 +41,11 @@ export function useElapsed(transport) {
   }
   const [elapsed, setElapsed] = useState(now)
 
-  useEffect(() => { setElapsed(now()) }, [tr.rel_time, tr.received_at, tr.track_uri, playing, live, duration]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setElapsed(now()) }, [tr.rel_time, tr.received_at, tr.track_uri, running, live, duration]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!playing || live) return undefined
+    if (!running || live) return undefined
     const timer = setInterval(() => setElapsed(now()), 250)
     return () => clearInterval(timer)
-  }, [playing, live, duration]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [running, live, duration]) // eslint-disable-line react-hooks/exhaustive-deps
   return { elapsed, duration, live, playing }
 }

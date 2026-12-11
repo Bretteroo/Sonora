@@ -397,6 +397,8 @@ def _note_unwaited_failure(task: "asyncio.Task") -> None:
 #: When a playing track's position is pinned to the speaker's count: once the
 #: music has had time to start after buffering, and again a little later.
 SETTLE_AFTER = (2.0, 6.0)
+#: How long a track read at 0:00 is watched for its count to start.
+START_WAIT = 15.0
 
 
 def _clock_seconds(text: str) -> int | None:
@@ -1113,6 +1115,7 @@ class SonosController:
         transport.rel_time = position.get("RelTime", "")
         transport.position_read_at = monotonic()
         transport.position_exact = False
+        transport.position_waiting = False
         (transport.can_pause, transport.can_seek,
          transport.can_next, transport.can_previous, transport.can_stop) = await self._transport_actions(state.host)
         if position.get("TrackMetaData") or transport.track_uri:
@@ -1890,6 +1893,7 @@ class SonosController:
             transport.rel_time = position.get("RelTime", transport.rel_time)
             transport.position_read_at = monotonic()
             transport.position_exact = False
+            transport.position_waiting = False
 
     @staticmethod
     def _apply_media_metadata(transport: TransportState, metadata: str) -> None:
@@ -2504,6 +2508,7 @@ class SonosController:
             if left_a_halt(transport.state, props["TransportState"]) and transport.position_read_at:
                 transport.position_read_at = monotonic()
                 transport.position_exact = False
+                transport.position_waiting = False
             transport.state = props["TransportState"]
         if "CurrentPlayMode" in props:
             transport.play_mode = props["CurrentPlayMode"]
@@ -2683,6 +2688,10 @@ class SonosController:
                 transport.rel_time = position.get("RelTime", "")
                 transport.position_read_at = monotonic()
                 transport.position_exact = False
+                # A track read at 0:00 as it begins may still be buffering:
+                # the clients wait at 0:00 until the count is seen to move.
+                transport.position_waiting = (
+                    not halted and _clock_seconds(transport.rel_time) == 0)
                 transport.track_duration = position.get(
                     "TrackDuration", transport.track_duration)
             except Exception:
@@ -2714,12 +2723,63 @@ class SonosController:
         tenth of a second or so, and once more a little later in case the
         start stumbled. A dozen small calls on the local network per track.
         """
+        if state.transport.position_waiting:
+            await self._await_start(state, uri)
         for wait in SETTLE_AFTER:
             await asyncio.sleep(wait)
             transport = state.transport
             if transport.track_uri != uri or transport.state != "PLAYING":
                 return
             if await self._read_tick(state, uri):
+                await self._publish_zone(state)
+
+    async def _await_start(self, state: ZoneState, uri: str) -> None:
+        """Watch a track read at 0:00 until the speaker's count moves.
+
+        A speaker can report PLAYING while a stream is still buffering, its
+        position held at 0:00. A client counting from the first reading ran a
+        few seconds ahead and was pulled back to the start when the position
+        was next read. Reading every quarter second until the count reaches
+        0:01 starts the clients' clocks with the music. Gives up after
+        START_WAIT seconds and lets the clients count from where it stands.
+        """
+        transport = state.transport
+        last_mid = monotonic()
+        deadline = last_mid + START_WAIT
+        try:
+            while monotonic() < deadline:
+                await asyncio.sleep(0.25)
+                if transport.track_uri != uri or not transport.position_waiting:
+                    return
+                sent = monotonic()
+                try:
+                    position = await self.soap.call(
+                        state.host, const.AV_TRANSPORT, "GetPositionInfo", {"InstanceID": 0})
+                except Exception:
+                    continue
+                got = monotonic()
+                if transport.track_uri != uri or not transport.position_waiting:
+                    return
+                rel = position.get("RelTime", "")
+                seconds = _clock_seconds(rel)
+                mid = (sent + got) / 2
+                if seconds is None:
+                    break
+                if seconds >= 1:
+                    transport.rel_time = rel
+                    # From 0 to 1 between two close readings places the tick
+                    # between them; a larger step only says it has started.
+                    transport.position_exact = seconds == 1
+                    transport.position_read_at = (last_mid + mid) / 2 if seconds == 1 else mid
+                    break
+                last_mid = mid
+            else:
+                # Still at 0:00: count on from now rather than hold forever.
+                transport.position_read_at = monotonic()
+                transport.position_exact = False
+        finally:
+            if transport.track_uri == uri and transport.position_waiting:
+                transport.position_waiting = False
                 await self._publish_zone(state)
 
     async def _read_tick(self, state: ZoneState, uri: str) -> bool:
@@ -2779,6 +2839,7 @@ class SonosController:
         state.transport.rel_time = position.get("RelTime", "")
         state.transport.position_read_at = monotonic()
         state.transport.position_exact = False
+        state.transport.position_waiting = False
         state.transport.track_number = position.int_("Track")
         state.transport.track_duration = position.get("TrackDuration", "")
         await self._publish_zone(state)

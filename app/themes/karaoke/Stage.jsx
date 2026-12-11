@@ -165,7 +165,7 @@ function useKaraoke(lines, transport, sync) {
     let wrote = 0
     const read = (now) => {
       const song = latest.current
-      const raw = positionNow(song, { exact: true, buffering: false })
+      const raw = positionNow(song, { exact: true })
       const c = clock.current
       const running = song?.state === 'PLAYING'
       const uri = song?.track_uri || ''

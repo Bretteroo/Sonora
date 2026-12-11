@@ -201,6 +201,11 @@ class TransportState:
     #: whole seconds cut short. A client counting from it adds nothing for the
     #: cut-off part of a second.
     position_exact: bool = False
+    #: The track has just begun and its reading is 0:00, but the speaker's
+    #: count has not yet been seen to move: a stream can sit at 0:00 for a few
+    #: seconds while it buffers, reporting PLAYING all the while. A client
+    #: holds its clock at the reading until this clears.
+    position_waiting: bool = False
     title: str = ""
     artist: str = ""
     album: str = ""

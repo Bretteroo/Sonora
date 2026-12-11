@@ -5,7 +5,7 @@
 // show it adds nothing, and an S2 speaker can report it for as long as the
 // station plays, which kept "Connecting..." under BBC Radio 1 in the bar
 // while it played.
-import { alarmClock, describeNowPlaying, streamText } from './format.js'
+import { alarmClock, describeNowPlaying, positionNow, streamText } from './format.js'
 
 let failed = 0
 const is = (got, want, what) => {
@@ -26,5 +26,14 @@ is(alarmClock('06:45:00', '12H'), new Intl.DateTimeFormat(undefined, { hour: 'nu
 is(alarmClock('18:30:00', '24H'), '18:30', 'a 24-hour household reads the evening as it is')
 is(alarmClock('06:45:00', '24H'), '06:45', 'a 24-hour morning keeps its leading zero')
 is(alarmClock('00:05:00', '12H').startsWith('12'), true, 'midnight is twelve on a 12-hour clock')
+
+// A track still buffering has not started: its clock waits at the reading.
+// Counting through the buffering ran a new track up from 0:00 and then snapped
+// it back when the speaker reported the real start.
+const tenAgo = performance.now() - 10000
+is(positionNow({ state: 'TRANSITIONING', rel_time: '0:00:00', received_at: tenAgo, position_exact: true }), 0, 'a buffering track stays at 0:00')
+is(positionNow({ state: 'PLAYING', rel_time: '0:00:00', received_at: tenAgo, position_exact: true }), 10, 'a playing track counts on from its reading')
+is(positionNow({ state: 'PLAYING', rel_time: '0:00:00', received_at: tenAgo, position_waiting: true }), 0, 'a track whose count has not been seen to move stays at 0:00')
+is(positionNow({ state: 'TRANSITIONING', rel_time: '0:00:00', received_at: tenAgo, position_exact: true }, { buffering: true }), 10, 'a caller can still ask to count through buffering')
 
 if (failed) { console.log(`${failed} failed`); process.exit(1) }

@@ -39,11 +39,17 @@ export function formatDuration(seconds) {
 // figure and stay behind for the whole track (measured 2026-09-14 at a
 // constant 29 seconds behind the speaker). Only a playing room has moved on
 // since; a paused one is exactly where it was left.
-// `buffering: false` holds the count while the speaker says it is filling its
-// buffer, as words sung to the music must: the music has not started.
-export function positionNow(transport, { exact = false, buffering = true } = {}) {
+// While the speaker is filling its buffer (TRANSITIONING) the music has not
+// started, so the count waits at the reading until it says PLAYING. Counting
+// through the buffering ran a new track's clock up from 0:00 and snapped it
+// back when the speaker reported the real start. `buffering: true` counts
+// through it for a caller that wants that.
+export function positionNow(transport, { exact = false, buffering = false } = {}) {
   const base = parseDuration(transport?.rel_time)
-  const playing = transport?.state === 'PLAYING' || (buffering && transport?.state === 'TRANSITIONING')
+  // A track read at 0:00 as it began waits there until the speaker's count is
+  // seen to move (position_waiting): a stream can buffer while it says PLAYING.
+  const playing = !transport?.position_waiting
+    && (transport?.state === 'PLAYING' || (buffering && transport?.state === 'TRANSITIONING'))
   // The reading's age when sent, plus how long this page has held it (the
   // store stamps received_at), so the figure is right whenever it is read.
   const held = playing && transport?.received_at

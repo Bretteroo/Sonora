@@ -7,7 +7,13 @@ import { localOut } from './localOut.js'
 import { PAGE_ID, socketUrl } from './base.js'
 import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds } from './browserRoom.js'
 import { browserSleep } from './browserSleep.js'
-import { forgetLast, readLast, saveLast } from './browserRecall.js'
+import { forgetLast, readLast, readResume, saveLast, saveResume } from './browserRecall.js'
+
+// Read as the page loads, before the room's first report of itself (stopped) is kept over it.
+let resumeAtLoad = typeof window !== 'undefined' ? readResume() : null
+// Until the song is taken up again (a browser may hold it back until the first press), the
+// record stands as it was read, so a second reload before that press takes it up as well.
+let resumePending = Boolean(resumeAtLoad)
 import { useI18n } from '../i18n/index.jsx'
 import { useTheme } from './theme.jsx'
 
@@ -806,7 +812,7 @@ export function SystemProvider({ children }) {
         mediaUri: body.uri || '',
         // The service and the track's id there, and the room the source was
         // browsed from: what the room's rating buttons are asked for by.
-        serviceId: Number((/[?&]sid=(\d+)/.exec(body.uri || '') || [])[1]) || 0,
+        serviceId: Number((/[?&]sid=(\d+)/.exec(body.uri || '') || [])[1]) || Number(body.sid) || 0,
         itemId: track?.id || '',
         fromZone: body.from_zone || '',
         next: answer.session
@@ -934,10 +940,16 @@ export function SystemProvider({ children }) {
         if (!answer || answer.reason || !answer.session || localOut.state.session) return false
         const session = answer.session
         const asked = { uri: listBody.current?.uri || '', from_zone: zone }
+        // The row a track came from says which service it is, where the list's own address does
+        // not: a list with no source of its own, or one whose address names no service.
+        const of = (more) => {
+          const row = localOut.state.queue?.[more.index] || {}
+          return { ...asked, sid: Number(row.sid) || Number((/[?&]sid=(\d+)/.exec(row.uri || '') || [])[1]) || localOut.state.serviceId || 0 }
+        }
         localOut.adopt({ session, queue: answer.queue, queueIndex: held.queueIndex ?? -1, playing: false,
                          service: answer.service || '',
-                         next: async () => { const more = await api.streamNext(session).catch(() => null); return more && more.url ? fromAnswer(more, asked) : null },
-                         jump: async (index) => { const more = await jumped(session, index); return more && more.url ? fromAnswer(more, asked) : null } })
+                         next: async () => { const more = await api.streamNext(session).catch(() => null); return more && more.url ? fromAnswer(more, of(more)) : null },
+                         jump: async (index) => { const more = await jumped(session, index); return more && more.url ? fromAnswer(more, of(more)) : null } })
         return true
       },
       enqueueTrack: async (body) => {
@@ -1071,7 +1083,7 @@ export function SystemProvider({ children }) {
   // starts it again (browserRecall.js).
   useEffect(() => {
     const saved = readLast()
-    if (!saved) return
+    if (!saved) { resumePending = false; return }
     recallBody.current = saved.body
     const shown = saved.shown || {}
     // Where the list came from: its own request where one was kept, and what
@@ -1096,7 +1108,93 @@ export function SystemProvider({ children }) {
           : localActions.setSource(saved.body))
       },
       list ? (start) => localActions.setSource({ ...list, start }) : null)
+    // The page was reloaded while the room played: it takes up the same source again, and a
+    // track at the place it had reached. A browser may refuse sound that no press started; the
+    // room then waits, stopped, and starts at the first press or key anywhere on the page.
+    const resume = resumeAtLoad
+    resumeAtLoad = null
+    if (!resume || (resume.uri && shown.mediaUri && resume.uri !== shown.mediaUri)) { resumePending = false; return undefined }
+    let waiting = null
+    let retaken = false
+    const start = async () => {
+      await localOut.play()
+      // A station started again serves a new song: the one that was playing is put back in
+      // its place, and the station carries on after it. Should its address no longer answer,
+      // the station's next song plays.
+      const first = localOut.state
+      if (!retaken && resume.url && resume.title && first.url && first.url !== resume.url && !first.inList && first.hasNext) {
+        retaken = true
+        await localOut.retake(resume)
+        setTimeout(() => { const s = localOut.state; if (s.url === resume.url && s.error === 'playback') localOut.next() }, 6000)
+      }
+      const now = localOut.state
+      if (now.error === 'blocked') return false
+      resumePending = false
+      // Only the same track is gone into, and a live stream has no length to go into. The
+      // length may not be known for a moment.
+      if (resume.position > 2 && now.url && now.title === (retaken ? resume.title : shown.title || '')) {
+        const url = now.url
+        let tries = 60
+        const into = () => {
+          const at = localOut.state
+          if (at.url !== url || at.position >= resume.position - 2) return
+          localOut.seek(resume.position)
+          if (localOut.state.position < resume.position - 2 && (tries -= 1) > 0) setTimeout(into, 250)
+        }
+        // A moment after it starts: a jump asked for in the instant a track begins has been seen
+        // to fail in Firefox, with a network error that carried the track to its end.
+        setTimeout(into, 900)
+      }
+      return true
+    }
+    const disarm = () => {
+      if (!waiting) return
+      for (const name of ['pointerdown', 'keydown']) document.removeEventListener(name, waiting, true)
+      waiting = null
+    }
+    start().then((started) => {
+      if (started) return
+      waiting = () => {
+        const still = localOut.state.error === 'blocked'
+        disarm()
+        if (still) start()
+        else resumePending = false
+      }
+      for (const name of ['pointerdown', 'keydown']) document.addEventListener(name, waiting, true)
+    })
+    return disarm
   }, [localActions])
+
+  // Whether the room is playing, and where in the track, is kept as it goes, for a reload to
+  // take up (browserRecall.js). Nothing is kept once the page is on its way out: the player is
+  // emptied then, and would be kept as stopped.
+  useEffect(() => {
+    let leaving = false
+    const gone = () => { leaving = true }
+    const back = (event) => { if (event.persisted) leaving = false }
+    window.addEventListener('beforeunload', gone)
+    window.addEventListener('pagehide', gone)
+    window.addEventListener('pageshow', back)
+    let last = ''
+    const off = localOut.subscribe((now) => {
+      if (leaving) return
+      const playing = Boolean(now.url) && (now.state === 'PLAYING' || now.state === 'TRANSITIONING')
+      if (resumePending && now.state !== 'PLAYING') return
+      resumePending = false
+      const record = { playing, position: playing ? Number(now.position) || 0 : 0, uri: now.mediaUri || '',
+                       ...(playing && !now.inList && now.hasNext ? { url: now.url, title: now.title, sub: now.sub, artist: now.artist, album: now.album, art: now.art, duration: Number(now.duration) || 0 } : {}) }
+      const key = JSON.stringify(record)
+      if (key === last) return
+      last = key
+      saveResume(record)
+    })
+    return () => {
+      off()
+      window.removeEventListener('beforeunload', gone)
+      window.removeEventListener('pagehide', gone)
+      window.removeEventListener('pageshow', back)
+    }
+  }, [])
 
   // Kept as it moves on, not only when it starts: a new track, a jump, or an
   // edit of the album's list is saved, so a reload comes back to the track

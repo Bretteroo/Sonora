@@ -49,3 +49,22 @@ export function readLast() {
     return saved && saved.body && saved.body.uri ? { ...saved, body: plain(saved.body), listBody: plain(saved.listBody) } : null
   } catch { return null }
 }
+
+// Whether the room was playing when the page went, and how far into the track: kept for this
+// tab only (a reload or a refresh), so the page that comes back can take the song up again
+// where it was. A tab opened afresh starts stopped, as it always has.
+const RESUME = 'sonora.browser.resume'
+// How long after the page went a reload still takes the song up: longer than any reload, and
+// short of a tab brought back hours later, which should not start playing by itself.
+const RESUME_FOR_MS = 10 * 60 * 1000
+
+export function saveResume(record) {
+  try { window.sessionStorage.setItem(RESUME, JSON.stringify({ ...record, at: Date.now() })) } catch { /* private mode: the room comes back stopped */ }
+}
+
+export function readResume() {
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem(RESUME) || 'null')
+    return kept && kept.playing && Date.now() - (Number(kept.at) || 0) < RESUME_FOR_MS ? kept : null
+  } catch { return null }
+}

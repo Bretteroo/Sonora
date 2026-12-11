@@ -136,12 +136,13 @@ function liveActions(out) {
     can_pause: !live,
     can_next: Boolean(out.hasNext),
     // Previous here goes back to the top of what is playing, which a live
-    // stream does not have.
-    can_previous: !live && Boolean(out.url),
+    // stream does not have. A list remembered or played to its end has no
+    // stream until something is played, and still has a track before this one.
+    can_previous: !live && (Boolean(out.url) || (Array.isArray(out.queue) && out.inList && out.queueIndex > 0)),
   }
 }
 
-export function browserTransport(out) {
+export function browserTransport(out, system = '') {
   // Whether the room is playing through its list. A station or a stream
   // playing beside the list leaves it held and out of use, which is the
   // shape a speaker reports with radio on and a queue waiting: the source is
@@ -218,8 +219,9 @@ export function browserTransport(out) {
     // The service's id and the item's, as a speaker's transport gives them:
     // the panes ask for the item's rating buttons by these, and api.js
     // answers for this room from the service itself (browserItem.js). Null
-    // where nothing a service serves is playing, as on a speaker.
-    service_id: out.url && out.serviceId ? out.serviceId : null,
+    // where nothing a service serves is playing, as on a speaker. An item
+    // that came back with the page keeps its service's id, stopped.
+    service_id: (out.url || out.restored) && out.serviceId ? out.serviceId : null,
     item_id: out.url ? out.itemId || '' : '',
     // The speaker the item was browsed through, which homeZone reads.
     from_zone: out.url ? out.fromZone || '' : '',

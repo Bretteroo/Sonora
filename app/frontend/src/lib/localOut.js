@@ -43,6 +43,13 @@ let lastLoad = null
 // How long the service says the loaded track is, in seconds: 0 for a station,
 // and wherever it does not say.
 let stated = 0
+// The loaded track's length as the element first read it from the file, in seconds: 0 until it
+// has, and for a stream with no length. A browser may shorten its own figure to wherever the
+// data ran out, so the first reading is the one an early end is judged against.
+let firstLength = 0
+// How many times running the loaded address has stopped short of that length, and which address.
+let short = 0
+let shortUrl = ''
 // The loaded track's length. The service's figure stands from the moment the
 // track is loaded, and goes on standing while the element's own measurement
 // agrees with it to within a couple of seconds: the lyrics are looked up by
@@ -374,6 +381,7 @@ function audio() {
     emit()
   }))
   const measured = () => {
+    if (!firstLength && Number.isFinite(element.duration) && element.duration > 0) firstLength = element.duration
     const duration = lengthOf(element)
     if (duration === current.duration) return
     current = { ...current, duration }
@@ -392,8 +400,22 @@ function audio() {
   }))
   element.addEventListener('waiting', mine(() => { current = { ...current, state: 'TRANSITIONING' }; emit() }))
   element.addEventListener('ended', mine(() => {
+    // An element that failed is moved to its end by the browser and says it has ended, which
+    // is the failure's doing and no end; and an end told of after the element was given
+    // something new belongs to what it held before.
+    if (element.error || !element.ended) return
     const next = rest.shift()
     if (next) { element.src = next; element.play().catch(() => {}); return }
+    // A track that stops well short of its own length has not ended: the connection gave out
+    // under it, or a jump within it found nothing there to play. It is loaded again and taken
+    // up where it stopped, then from its start if that fails too, before it is called an end.
+    const at = element.currentTime || 0
+    if (lastLoad && lastLoad.url === current.url && firstLength > 0 && at < firstLength - 5 && short < 2) {
+      short += 1
+      takeUp(short === 1 ? at : 0)
+      return
+    }
+    short = 0
     // The list's modes come first: one track over again, or the place the
     // shuffled or repeating list goes to next.
     if (listed() && repeats() === 'one') {
@@ -420,6 +442,15 @@ function audio() {
     // failure moves to the next entry before it is called a failure.
     const next = rest.shift()
     if (next) { element.src = next; element.play().catch(() => {}); return }
+    // A track that had loaded and then failed (a jump within it the connection would not
+    // serve) is loaded again and taken up where it was, then from its start, as one whose
+    // data ran out is.
+    const at = element.currentTime || 0
+    if (lastLoad && lastLoad.url === current.url && firstLength > 0 && short < 2) {
+      short += 1
+      takeUp(short === 1 ? at : 0)
+      return
+    }
     // The element's own error codes say little a person can act on; what
     // matters is that the page could not play it.
     current = { ...current, state: 'STOPPED', error: 'playback' }
@@ -431,7 +462,20 @@ function audio() {
   return element
 }
 
-async function advance() {
+// Load what is loaded over again, and go to a place in it: for a track whose data ran out
+// early, or that failed under way.
+async function takeUp(from) {
+  const url = current.url
+  const load = lastLoad
+  await localOut.load({ ...load, queueIndex: current.queueIndex, inList: current.inList })
+  if (!(from > 2)) return
+  // Not at once: a jump asked for in the moment a track starts is the one seen to fail.
+  setTimeout(() => { if (current.url === url && lastLoad?.url === url && current.state !== 'STOPPED') localOut.seek(from) }, 900)
+}
+
+// `pressed` is a press of Next, where the track is still playing: with nothing after it the track
+// plays on, as a speaker's does when Next is pressed on the last of its queue.
+async function advance(pressed = false) {
   const asked = nextTrack
   let more = null
   try {
@@ -442,7 +486,8 @@ async function advance() {
   // The station may have been swapped for something else while this was in
   // flight; only the answer to the current one is used.
   if (!more || !more.url || asked !== nextTrack) {
-    if (asked === nextTrack) { current = { ...current, state: 'STOPPED' }; emit() }
+    const sounding = pressed && element && !element.paused && !element.ended
+    if (asked === nextTrack && !sounding) { current = { ...current, state: 'STOPPED' }; emit() }
     return
   }
   await localOut.load({ ...more, service: current.service, next: asked })
@@ -567,6 +612,8 @@ export const localOut = {
     if (!list) { jumpTrack = null; listNext = null; listService = ''; reopenList = null }
     const within = Boolean(list) && through
     stated = Math.max(0, Math.floor(Number(duration) || 0))
+    firstLength = 0
+    if (url !== shortUrl) { short = 0; shortUrl = url }
     // The list is not kept here: Play after Stop keeps whatever list the
     // room holds by then, which an edit may have changed.
     lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, hls: isHls, next,
@@ -696,11 +743,24 @@ export const localOut = {
     listNext = null
     listService = ''
     reopenList = list ? reopen : null
+    // The service it came from is in its address, and names the room's service badge; the item's
+    // id is not kept, so nothing is asked of the service until it plays again.
     current = { ...current, title, sub, artist, album, art, service, mediaUri, station, restored: true,
-                serviceId: 0, itemId: '', fromZone: '',
+                serviceId: Number((/[?&]sid=(\d+)/.exec(mediaUri || '') || [])[1]) || 0, itemId: '', fromZone: '',
                 duration: Number(duration) || 0, position: 0,
                 queue: list, queueIndex: within ? queueIndex : -1, inList: within, session: null }
     emit()
+  },
+
+  /**
+   * Put a track back in place of the one just loaded, keeping the station it came from and what
+   * follows it: after a reload a station serves a new song, and the one that was playing is
+   * taken up again in its place.
+   */
+  async retake({ url, title = '', sub = '', artist = '', album = '', art = '', duration = 0 }) {
+    if (!lastLoad || !url || url === current.url) return
+    await localOut.load({ ...lastLoad, url, urls: null, title, sub, artist, album, art, duration,
+                          queueIndex: current.queueIndex, inList: current.inList })
   },
 
   async play() {
@@ -717,12 +777,23 @@ export const localOut = {
     if (!el || !current.url) return
     // Stopped, the element holds no source any more; starting it again is a
     // load of what it last played, as a speaker's Play after Stop is.
-    if (!el.getAttribute('src') && !hls && lastLoad) {
+    // So is starting an element that failed: it will not play what it holds again.
+    // And so is one left where its data ran out, short of the track's end.
+    const cutShort = el.ended && firstLength > 0 && el.currentTime < firstLength - 5
+    if (((!el.getAttribute('src') && !hls) || el.error || cutShort) && lastLoad) {
+      short = 0
       await localOut.load({ ...lastLoad, queueIndex: current.queueIndex, inList: current.inList })
       return
     }
     try {
       await el.play()
+      // An element already playing says nothing new when asked to play, so a room that had
+      // lost track of it is put right here.
+      if (!el.paused && !el.ended && current.state !== 'PLAYING' && el.readyState > 2) {
+        current = { ...current, state: 'PLAYING', error: '' }
+        clock(true)
+        emit()
+      }
     } catch (exc) {
       current = { ...current, state: 'STOPPED', error: exc?.name === 'NotAllowedError' ? 'blocked' : 'playback' }
       emit()
@@ -770,7 +841,7 @@ export const localOut = {
    */
   next() {
     const to = current.hasNext ? following() : null
-    if (to === null) return nextTrack ? advance() : undefined
+    if (to === null) return nextTrack ? advance(true) : undefined
     return to >= 0 ? go(to) : undefined
   },
 

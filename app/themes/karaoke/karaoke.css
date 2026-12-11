@@ -471,7 +471,7 @@
     border: 3px solid #fff; border-radius: 999px; background: var(--km-pink); color: #fff; box-shadow: 4px 4px 0 rgb(0 0 40 / 0.55);
     font-family: var(--km-display); font-weight: 400; font-size: clamp(16px, calc(var(--km-vw) * 2.4), 30px); letter-spacing: 0.08em; white-space: nowrap;
     text-shadow: 0.06em 0.08em 0 rgb(0 0 40 / 0.6);
-    animation: km-blink-soft 1.6s steps(2, jump-none) infinite;
+    opacity: var(--km-blink, 1); animation: km-blink-hard 1.6s step-end infinite;
   }
 
   /* Words with no timings: the whole song on a sheet over the picture. */
@@ -567,7 +567,7 @@
   & .km-card-idle-words {
     font-family: var(--km-display); font-weight: 400; font-size: clamp(22px, calc(var(--km-vw) * 4.2), 60px);
     color: #fff; -webkit-text-stroke: 0.13em #060a3c; paint-order: stroke fill; text-shadow: 0.05em 0.07em 0 #060a3c;
-    animation: km-blink-soft 2.4s steps(2, jump-none) infinite;
+    opacity: var(--km-blink, 1); animation: km-blink-hard 2.4s step-end infinite;
   }
 
   /* --- on-screen displays ---------------------------------------------------------------------- */
@@ -1316,7 +1316,7 @@
     border: 3px solid #fff; border-radius: 999px; background: var(--km-pink); color: #fff; box-shadow: 4px 4px 0 rgb(0 0 40 / 0.55);
     font-family: var(--km-display); font-weight: 400; font-size: clamp(16px, calc(var(--km-vw) * 2.4), 30px); letter-spacing: 0.08em; white-space: nowrap;
     text-shadow: 0.06em 0.08em 0 rgb(0 0 40 / 0.6);
-    animation: km-blink-soft 1.6s steps(2, jump-none) infinite;
+    opacity: var(--km-blink, 1); animation: km-blink-hard 1.6s step-end infinite;
   }
 
   /* Words with no timings: the whole song on a sheet over the picture. */
@@ -1412,7 +1412,7 @@
   & .km-card-idle-words {
     font-family: var(--km-display); font-weight: 400; font-size: clamp(22px, calc(var(--km-vw) * 4.2), 60px);
     color: #fff; -webkit-text-stroke: 0.13em #060a3c; paint-order: stroke fill; text-shadow: 0.05em 0.07em 0 #060a3c;
-    animation: km-blink-soft 2.4s steps(2, jump-none) infinite;
+    opacity: var(--km-blink, 1); animation: km-blink-hard 2.4s step-end infinite;
   }
 
   /* --- on-screen displays ---------------------------------------------------------------------- */
@@ -3980,6 +3980,13 @@
 }
 
 @keyframes km-blink-soft { 50% { opacity: 0.5; } }
+/* The two-state blink of words standing on the screen, full and then half. Their opacity is read
+   from a number that steps between the two. A running opacity animation makes Firefox (162) draw
+   every frame again whether or not the value has changed, and on the bent screen each of those is
+   the whole picture put through its filter in software: with the scan lines on, five processor
+   cores and a third of the frame rate at two device pixels to a page pixel. A stepped number is
+   drawn again only when it changes. */
+@keyframes km-blink-hard { 0% { --km-blink: 1; } 25% { --km-blink: 0.5; } 75% { --km-blink: 1; } }
 /* The number window's lit bars go dark and come back. */
 @keyframes km-bk-picked { 0%, 25% { background: var(--km-bk-hi-full); } 100% { background: transparent; } }
 @keyframes km-bk-toast-in { from { opacity: 0; translate: 0 -6px; } }

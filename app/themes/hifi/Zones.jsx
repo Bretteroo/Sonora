@@ -69,7 +69,7 @@ function ZoneModule({ group, lead, members, active, showSystem, onSelect, onLink
                 label={grouped ? `${t('desk.transport.groupVolume')} · ${title}` : lead.name} size="sm" showValue />
           <div className="hf-zone-keys">
             <Key label={what === 'play' ? t('common.play') : what === 'stop' ? t('common.stop') : t('common.pause')}
-                 icon={what === 'play' ? <G.Play /> : what === 'stop' ? <G.Stop /> : <G.Pause />} disabled={!loaded || !canAct(tr)}
+                 icon={<G.Play />} disabled={!loaded || !canAct(tr)}
                  led={playing} onClick={() => togglePlay(actions, lead)} size="xs" />
             <Key label={t('common.next')} icon={<G.Next />} disabled={!canNext(tr)} onClick={() => actions.next(lead.uuid)} size="xs" />
             <Key label={lead.group_muted ? t('common.unmute') : t('common.mute')} icon={lead.group_muted ? <G.Muted /> : <G.Volume />}

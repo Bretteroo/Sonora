@@ -405,7 +405,7 @@ export function TransportKeys({ zone, onSleep, sleepOn, onInfo, onLink, full = t
       <div className="hf-transport-main">
         {full && <Key label={t('desk.transport.back30')} icon={<G.Rewind />} disabled={!seekable} onClick={() => seekBy(-30)} shape="transport" legend="-30" />}
         <Key label={t('common.previous')} icon={<G.Prev />} disabled={!canPrevious(tr)} onClick={() => actions.previous(zone.uuid)} shape="transport" />
-        <Key label={playLabel} icon={what === 'play' ? <G.Play /> : what === 'stop' ? <G.Stop /> : <G.Pause />}
+        <Key label={playLabel} icon={<G.Play />}
              disabled={!zone || !loaded || !canAct(tr)} onClick={() => togglePlay(actions, zone)} shape="transport" size="lg" tone="play"
              led={tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'} />
         <Key label={t('common.next')} icon={<G.Next />} disabled={!canNext(tr)} onClick={() => actions.next(zone.uuid)} shape="transport" />
@@ -694,7 +694,7 @@ function RemoteMini({ zone, group, zones, onExpand }) {
           <span className="hf-remote-mini-title"><MarqueeText>{summary.title || (loaded ? '' : t('common.noMusicSelected'))}</MarqueeText></span>
         </MarqueeProvider>
       </button>
-      <Key label={playLabel} icon={what === 'play' ? <G.Play /> : what === 'stop' ? <G.Stop /> : <G.Pause />}
+      <Key label={playLabel} icon={<G.Play />}
            disabled={!zone || !loaded || !canAct(tr)} onClick={() => togglePlay(actions, zone)} size="sm" tone="play"
            led={tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'} />
     </div>

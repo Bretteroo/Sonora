@@ -242,6 +242,7 @@ def test_the_first_account_list_drops_a_directory_read_without_it():
     ctl = _controller(None)
     ctl._directories["HH"] = (monotonic(), "read without accounts")
     ctl._service_blob = {}
+    ctl._service_list_said = {}
     ctl._host_to_zone = {"10.0.0.1": "RINCON_A", "10.0.0.2": "RINCON_B"}
     ctl.household_of = lambda zone: HOUSEHOLD if zone in ("RINCON_A", "RINCON_B") else None
     ctl._note_accounts = lambda host, blob: None

@@ -225,6 +225,7 @@ def test_topology_events_during_a_refresh_bring_another():
     ctl._retopology = None
     ctl._retopology_again = False
     ctl._service_blob = {}
+    ctl._service_list_said = {}
     calls: list[int] = []
 
     async def refresh():
@@ -289,6 +290,7 @@ def test_a_fresh_subscription_during_a_refresh_brings_none():
     ctl._retopology = None
     ctl._retopology_again = False
     ctl._service_blob = {}
+    ctl._service_list_said = {}
     calls: list[int] = []
 
     async def refresh():

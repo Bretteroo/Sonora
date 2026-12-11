@@ -577,6 +577,9 @@ class SonosController:
         #: Last ThirdPartyMediaServersX per host, to notice a service being
         #: added or removed (in another app) and refresh the list live.
         self._service_blob: dict[str, str] = {}
+        #: What each host's list last said once opened (_note_accounts), or
+        #: None where it could not be: the text alone differs every time.
+        self._service_list_said: dict[str, tuple | None] = {}
         #: The household's own account list, opened from that blob: household
         #: id -> account UDN -> Account. The speakers' answer to what an
         #: account is called, which the cloud list gives late.
@@ -2685,7 +2688,9 @@ class SonosController:
         if blob == previous:
             return
         self._service_blob[event.host] = blob
-        self._note_accounts(event.host, blob)
+        says = self._note_accounts(event.host, blob)
+        said = self._service_list_said.get(event.host)
+        self._service_list_said[event.host] = says
         if previous is None:
             # The first account list from a player is a baseline, not news --
             # but a directory read before any had arrived knows none of the
@@ -2702,6 +2707,18 @@ class SonosController:
                 if now != self._directory_basis.get(household.id):
                     self.forget_service_directory(household.id)
             return
+        # New text is not a new list. A player seals the list afresh for every
+        # event it sends, so the same accounts never arrive as the same text
+        # twice (measured 2026-12-10: three subscriptions to one player, three
+        # different texts, each opening to the same 29 accounts and logins).
+        # Compared as text, every rescan had all twelve players reporting a
+        # change, and each round read both households' lists from the cloud
+        # again: 533 reads in two days while neither list changed. The
+        # accounts have been kept above, a rotated login among them; only a
+        # list that says something else is news. One that could not be opened
+        # is still judged by its text.
+        if says is not None and says == said:
+            return
         # Every player reports the change on its own, a dozen events in a few
         # seconds after an add in the Sonos app. One refresh a moment after the
         # last of them is enough; each event would otherwise cost a cloud
@@ -2711,14 +2728,22 @@ class SonosController:
             self._services_refresh.cancel()
         self._services_refresh = asyncio.create_task(self._debounced_services_refresh())
 
-    def _note_accounts(self, host: str, blob: str) -> None:
-        """Open a household's account list and keep it, credentials dropped."""
+    def _note_accounts(self, host: str, blob: str) -> tuple | None:
+        """Open a household's account list and keep it, credentials dropped.
+
+        Returns what the list says, to tell one list from another: each
+        account, its name, and its serial, without the logins, which a
+        provider rotates without the list changing. None where it could not
+        be opened.
+        """
         household = self.household_of(self._host_to_zone.get(host, ""))
         if household is None:
-            return
+            return None
         found = accounts.parse(blob, household.id)
-        if found:
-            self.accounts[household.id] = {a.udn: a for a in found}
+        if not found:
+            return None
+        self.accounts[household.id] = {a.udn: a for a in found}
+        return tuple(sorted((a.udn, a.nickname, a.serial) for a in found))
 
     def _accounts_for(self, household_id: str) -> dict[str, accounts.Account]:
         """The household's accounts, opening a stored blob if none are held.

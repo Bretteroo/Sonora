@@ -279,6 +279,7 @@ export default {
   'desk.rooms.pauseGroup': '暂停编组',
   'desk.rooms.stopGroup': '停止编组',
   'desk.rooms.offline': '离线',
+  'desk.rooms.notConnected': '未连接',
   'desk.rooms.batteryLevel': '{level}%',
   'desk.rooms.battery': '电池 {level}%',
   'desk.rooms.batteryCharging': '电池 {level}%，正在充电',

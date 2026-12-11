@@ -12,7 +12,6 @@ const enUS = {
   'sedona.stillAndQuiet': 'Still and quiet',
   'sedona.outOfReach': 'Out of reach',
   'sedona.nothingHere': 'Nothing here.',
-  'sedona.alsoRemembered': 'Also remembered but out of reach: {names}.',
   'sedona.roomsInGroups': '{rooms} in {groups}',
   'sedona.lyrics.providedBy': "(provided by LRCLIB)",
 }
@@ -28,7 +27,6 @@ const esES = {
   'sedona.stillAndQuiet': 'En calma y silencio',
   'sedona.outOfReach': 'Fuera de alcance',
   'sedona.nothingHere': 'Aquí no hay nada.',
-  'sedona.alsoRemembered': 'También recordadas pero fuera de alcance: {names}.',
   'sedona.roomsInGroups': '{rooms} en {groups}',
   'sedona.lyrics.providedBy': "(proporcionadas por LRCLIB)",
 }
@@ -44,7 +42,6 @@ const huHU = {
   'sedona.stillAndQuiet': 'Csendes és mozdulatlan',
   'sedona.outOfReach': 'Elérhetetlen',
   'sedona.nothingHere': 'Itt nincs semmi.',
-  'sedona.alsoRemembered': 'Emlékszik rájuk, de nem éri el: {names}.',
   'sedona.roomsInGroups': '{rooms} ennyiben: {groups}',
   'sedona.lyrics.providedBy': "(forrás: LRCLIB)",
 }
@@ -62,8 +59,6 @@ const frFR = {
   'sedona.stillAndQuiet': 'Calme et silencieux',
   'sedona.outOfReach': 'Hors de portée',
   'sedona.nothingHere': 'Rien ici.',
-  'sedona.alsoRemembered':
-    'Également en mémoire mais hors de portée : {names}.',
   'sedona.roomsInGroups': '{rooms} dans {groups}',
   'sedona.lyrics.providedBy': "(fournies par LRCLIB)",
 }
@@ -82,8 +77,6 @@ const deDE = {
   'sedona.stillAndQuiet': 'Still und ruhig',
   'sedona.outOfReach': 'Außer Reichweite',
   'sedona.nothingHere': 'Nichts hier.',
-  'sedona.alsoRemembered':
-    'Ebenfalls bekannt, aber außer Reichweite: {names}.',
   'sedona.roomsInGroups': '{rooms} in {groups}',
   'sedona.lyrics.providedBy': "(bereitgestellt von LRCLIB)",
 }
@@ -101,7 +94,6 @@ const itIT = {
   'sedona.stillAndQuiet': 'Calmo e silenzioso',
   'sedona.outOfReach': 'Fuori portata',
   'sedona.nothingHere': 'Niente qui.',
-  'sedona.alsoRemembered': 'Ricordati ma fuori portata: {names}.',
   'sedona.roomsInGroups': '{rooms} in {groups}',
   'sedona.lyrics.providedBy': "(forniti da LRCLIB)",
 }
@@ -119,7 +111,6 @@ const ptBR = {
   'sedona.stillAndQuiet': 'Parado e silencioso',
   'sedona.outOfReach': 'Fora de alcance',
   'sedona.nothingHere': 'Nada aqui.',
-  'sedona.alsoRemembered': 'Também lembrados, mas fora de alcance: {names}.',
   'sedona.roomsInGroups': '{rooms} em {groups}',
   'sedona.lyrics.providedBy': "(fornecidas pelo LRCLIB)",
 }
@@ -137,7 +128,6 @@ const nlNL = {
   'sedona.stillAndQuiet': 'Stil en rustig',
   'sedona.outOfReach': 'Buiten bereik',
   'sedona.nothingHere': 'Hier is niets.',
-  'sedona.alsoRemembered': 'Ook bekend maar buiten bereik: {names}.',
   'sedona.roomsInGroups': '{rooms} in {groups}',
   'sedona.lyrics.providedBy': "(aangeleverd door LRCLIB)",
 }
@@ -155,7 +145,6 @@ const ukUA = {
   'sedona.stillAndQuiet': 'Тихо й спокійно',
   'sedona.outOfReach': 'Поза досяжністю',
   'sedona.nothingHere': 'Тут нічого немає.',
-  'sedona.alsoRemembered': 'Також у пам’яті, але поза досяжністю: {names}.',
   'sedona.roomsInGroups': '{rooms} у {groups}',
   'sedona.lyrics.providedBy': "(надає LRCLIB)",
 }
@@ -171,7 +160,6 @@ const jaJP = {
   'sedona.stillAndQuiet': '静かなまま',
   'sedona.outOfReach': '手の届かないところに',
   'sedona.nothingHere': 'ここには何もありません。',
-  'sedona.alsoRemembered': '覚えてはいますが届きません：{names}。',
   'sedona.roomsInGroups': '{groups} に {rooms}',
   'sedona.lyrics.providedBy': "（提供: LRCLIB）",
 }
@@ -187,7 +175,6 @@ const koKR = {
   'sedona.stillAndQuiet': '조용합니다',
   'sedona.outOfReach': '손이 닿지 않음',
   'sedona.nothingHere': '여기에는 아무것도 없습니다.',
-  'sedona.alsoRemembered': '기억하고 있지만 닿지 않음: {names}.',
   'sedona.roomsInGroups': '{groups}에 {rooms}',
   'sedona.lyrics.providedBy': "(제공: LRCLIB)",
 }
@@ -203,7 +190,6 @@ const zhCN = {
   'sedona.stillAndQuiet': '安静无声',
   'sedona.outOfReach': '无法触及',
   'sedona.nothingHere': '这里什么也没有。',
-  'sedona.alsoRemembered': '还记得但无法触及：{names}。',
   'sedona.roomsInGroups': '{groups} 中的 {rooms}',
   'sedona.lyrics.providedBy': "（由 LRCLIB 提供）",
 }
@@ -219,7 +205,6 @@ const zhTW = {
   'sedona.stillAndQuiet': '安靜無聲',
   'sedona.outOfReach': '搆不著',
   'sedona.nothingHere': '這裡什麼也沒有。',
-  'sedona.alsoRemembered': '還記得但搆不著：{names}。',
   'sedona.roomsInGroups': '{groups} 裡的 {rooms}',
   'sedona.lyrics.providedBy': "（由 LRCLIB 提供）",
 }
@@ -237,7 +222,6 @@ const csCZ = {
   'sedona.stillAndQuiet': 'Klid a ticho',
   'sedona.outOfReach': 'Mimo dosah',
   'sedona.nothingHere': 'Nic tu není.',
-  'sedona.alsoRemembered': 'Zapamatované, ale mimo dosah: {names}.',
   'sedona.roomsInGroups': '{rooms} · {groups}',
   'sedona.lyrics.providedBy': "(poskytuje LRCLIB)",
 }
@@ -257,7 +241,6 @@ const daDK = {
   'sedona.stillAndQuiet': 'Stille og roligt',
   'sedona.outOfReach': 'Uden for rækkevidde',
   'sedona.nothingHere': 'Intet her.',
-  'sedona.alsoRemembered': 'Husket, men uden for rækkevidde: {names}.',
   'sedona.roomsInGroups': '{rooms} i {groups}',
   'sedona.lyrics.providedBy': "(leveret af LRCLIB)",
 }
@@ -277,8 +260,6 @@ const fiFI = {
   'sedona.stillAndQuiet': 'Hiljaista ja rauhallista',
   'sedona.outOfReach': 'Ei tavoitettavissa',
   'sedona.nothingHere': 'Täällä ei ole mitään.',
-  'sedona.alsoRemembered':
-    'Muistetaan myös, mutta ei tavoitettavissa: {names}.',
   'sedona.roomsInGroups': '{rooms}, {groups}',
   'sedona.lyrics.providedBy': "(lähde: LRCLIB)",
 }
@@ -298,7 +279,6 @@ const nbNO = {
   'sedona.stillAndQuiet': 'Stille og rolig',
   'sedona.outOfReach': 'Utenfor rekkevidde',
   'sedona.nothingHere': 'Ingenting her.',
-  'sedona.alsoRemembered': 'Husket, men utenfor rekkevidde: {names}.',
   'sedona.roomsInGroups': '{rooms} i {groups}',
   'sedona.lyrics.providedBy': "(levert av LRCLIB)",
 }
@@ -319,7 +299,6 @@ const plPL = {
   'sedona.stillAndQuiet': 'Cisza i spokój',
   'sedona.outOfReach': 'Poza zasięgiem',
   'sedona.nothingHere': 'Nic tu nie ma.',
-  'sedona.alsoRemembered': 'Zapamiętane, ale poza zasięgiem: {names}.',
   'sedona.roomsInGroups': '{rooms}, {groups}',
   'sedona.lyrics.providedBy': "(dostarcza LRCLIB)",
 }
@@ -339,7 +318,6 @@ const ptPT = {
   'sedona.stillAndQuiet': 'Tudo parado e em silêncio',
   'sedona.outOfReach': 'Fora de alcance',
   'sedona.nothingHere': 'Nada aqui.',
-  'sedona.alsoRemembered': 'Também memorizadas, mas fora de alcance: {names}.',
   'sedona.roomsInGroups': '{rooms} em {groups}',
   'sedona.lyrics.providedBy': "(fornecidas pelo LRCLIB)",
 }
@@ -359,7 +337,6 @@ const svSE = {
   'sedona.stillAndQuiet': 'Stilla och tyst',
   'sedona.outOfReach': 'Utom räckhåll',
   'sedona.nothingHere': 'Ingenting här.',
-  'sedona.alsoRemembered': 'Minns också, men utom räckhåll: {names}.',
   'sedona.roomsInGroups': '{rooms} i {groups}',
   'sedona.lyrics.providedBy': "(tillhandahålls av LRCLIB)",
 }

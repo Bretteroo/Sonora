@@ -96,6 +96,15 @@ MODEL_NAMES = {
 }
 
 
+#: Model numbers that run S2 only: everything Sonos released after S1 was
+#: frozen in 2020. A player remembered without its household (a record kept
+#: before households were stored) can belong only to an S2 household.
+S2_ONLY = frozenset({
+    "S19", "S24", "S27", "S29", "S30", "S33", "S34", "S35", "S36", "S37", "S38",
+    "S39", "S41", "S43", "S44", "S45", "S54", "S55",
+})
+
+
 #: The products Sonos sold under one name in more than one generation, by the
 #: model number each generation answers. A name the generations share cannot
 #: tell them apart, so the label says which one it is. The Sub's first two

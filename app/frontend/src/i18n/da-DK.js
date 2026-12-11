@@ -313,6 +313,7 @@ export default {
   'desk.rooms.pauseGroup': 'Sæt gruppe på pause',
   'desk.rooms.stopGroup': 'Stop gruppe',
   'desk.rooms.offline': 'Offline',
+  'desk.rooms.notConnected': 'Ikke forbundet',
   'desk.rooms.batteryLevel': '{level} %',
   'desk.rooms.battery': 'Batteri {level} %',
   'desk.rooms.batteryCharging': 'Batteri {level} %, oplader',

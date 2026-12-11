@@ -315,6 +315,7 @@ export default {
   'desk.rooms.pauseGroup': 'Keskeytä ryhmä',
   'desk.rooms.stopGroup': 'Pysäytä ryhmä',
   'desk.rooms.offline': 'Ei yhteyttä',
+  'desk.rooms.notConnected': 'Ei yhdistetty',
   'desk.rooms.batteryLevel': '{level} %',
   'desk.rooms.battery': 'Akku {level} %',
   'desk.rooms.batteryCharging': 'Akku {level} %, latautuu',

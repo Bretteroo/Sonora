@@ -318,6 +318,7 @@ export default {
   'desk.rooms.pauseGroup': 'Pozastavit skupinu',
   'desk.rooms.stopGroup': 'Zastavit skupinu',
   'desk.rooms.offline': 'Offline',
+  'desk.rooms.notConnected': 'Nepřipojeno',
   'desk.rooms.batteryLevel': '{level} %',
   'desk.rooms.battery': 'Baterie {level} %',
   'desk.rooms.batteryCharging': 'Baterie {level} %, nabíjí se',

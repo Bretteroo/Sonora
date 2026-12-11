@@ -21,7 +21,7 @@ import re
 import json
 import logging
 from dataclasses import asdict, dataclass, field, replace
-from datetime import datetime
+from datetime import date, datetime, timezone
 from time import monotonic, time
 from typing import Awaitable, Callable
 from urllib.parse import quote, unquote, urljoin
@@ -44,7 +44,7 @@ from .hhsettings import (EXPLICIT_FILTERING, HouseholdSettings, SettingsError,
                          SettingsUnanswered, SettingsUnauthorized)
 from .models import Household, TransportState, Zone, _natural_key, zones_from_players
 from .network import NetworkCollector, RadioFacts
-from .products import MODEL_NAMES, model_label
+from .products import MODEL_NAMES, S2_ONLY, model_label
 from .recent import RecentlyPlayed, kind_of
 from ..config import settings
 from .cloud import SonosCloud
@@ -660,6 +660,7 @@ class SonosController:
         #: Re-reading the format on soundbars playing their TV input.
         self._tv_formats: asyncio.Task | None = None
         self._batteries: asyncio.Task | None = None
+        self._max_volumes: asyncio.Task | None = None
         self._track_ends: asyncio.Task | None = None
         #: Hosts that answered the battery page with no battery: a speaker
         #: does not grow one, so it is not asked again until it changes address.
@@ -688,6 +689,7 @@ class SonosController:
         self._read_directories()
         self._tv_formats = asyncio.create_task(self._watch_tv_formats(), name="tv-formats")
         self._batteries = asyncio.create_task(self._watch_batteries(), name="batteries")
+        self._max_volumes = asyncio.create_task(self._watch_max_volumes(), name="max-volumes")
         self._track_ends = asyncio.create_task(self._watch_track_ends(), name="track-ends")
 
     def _read_directories(self) -> None:
@@ -876,6 +878,8 @@ class SonosController:
             self._tv_formats.cancel()
         if self._batteries is not None:
             self._batteries.cancel()
+        if self._max_volumes is not None:
+            self._max_volumes.cancel()
         if self._track_ends is not None:
             self._track_ends.cancel()
         if self._retopology is not None:
@@ -3651,8 +3655,16 @@ class SonosController:
         for household in self.households.values():
             for p in household.players.values():
                 if p.online:
+                    # The day, not the moment, so the file is written once a
+                    # day at most.
                     self.remember_player(p.uuid, {"name": p.name, "model_number": p.model_number,
-                                                  "serial": p.serial, "host": p.host})
+                                                  "serial": p.serial, "host": p.host,
+                                                  # Its own versions, which a lost player keeps
+                                                  # while the rest of the household updates.
+                                                  "software_version": p.software_version,
+                                                  "display_version": p.display_version,
+                                                  "household": household.id,
+                                                  "last_seen": datetime.now(timezone.utc).date().isoformat()})
         return {
             "households": [
                 {
@@ -3687,7 +3699,7 @@ class SonosController:
                                               or MODEL_NAMES.get(v.model_number.upper(), v.model_number),
                                               v.model_number)}
                         for v in household.vanished
-                    ],
+                    ] + self._remembered_lost(household),
                 }
                 for household in self.ordered_households()
             ],
@@ -3942,10 +3954,64 @@ class SonosController:
         except OSError as exc:
             log.info("could not keep player facts: %s", exc)
 
+    #: How long a player missing from its household stays listed, counted
+    #: from the day it was last seen: the Sonos apps drop a product that has
+    #: been offline for over three months (support.sonos.com, "Products
+    #: missing from the Sonos app", read 2026-12-07).
+    LOST_KEEP_DAYS = 90
+
+    def _remembered_lost(self, household) -> list[dict]:
+        """Players this household had that neither it nor its speakers list
+        any more, while they were last seen within LOST_KEEP_DAYS."""
+        known = getattr(self, "_known", None)
+        if not known:
+            return []
+        present = {u for h in self.households.values() for u in h.players}
+        present |= {v.uuid for h in self.households.values() for v in getattr(h, "vanished", [])}
+        today = datetime.now(timezone.utc).date()
+        lost = []
+        for uuid, facts in list(known.items()):
+            if uuid in present:
+                continue
+            if not facts.get("household") and not self._adopt_lost(uuid, facts):
+                continue
+            if facts.get("household") != household.id:
+                continue
+            try:
+                seen = date.fromisoformat(str(facts.get("last_seen", ""))[:10])
+            except ValueError:
+                continue
+            if (today - seen).days > self.LOST_KEEP_DAYS:
+                continue
+            number = facts.get("model_number", "")
+            model = facts.get("model") or MODEL_NAMES.get(number.upper(), number)
+            lost.append({"uuid": uuid, "name": facts.get("name", ""), "reason": "",
+                         "model_number": number, "last_seen": seen.isoformat(),
+                         "model": model_label(model, number, facts.get("series_id", ""))})
+        return sorted(lost, key=lambda v: v["name"].casefold())
+
+    def _adopt_lost(self, uuid: str, facts: dict) -> bool:
+        """Give a missing player remembered without a household (kept before
+        households were stored) the one household it can belong to, and
+        start its clock today. False when that is not clear."""
+        households = list(self.households.values())
+        number = (facts.get("model_number") or "").upper()
+        if number in S2_ONLY:
+            households = [h for h in households if h.generation == "S2"]
+        if len(households) != 1:
+            return False
+        self.remember_player(uuid, {"household": households[0].id,
+                                    "last_seen": facts.get("last_seen")
+                                    or datetime.now(timezone.utc).date().isoformat()})
+        facts.update(self._known.get(uuid, {}))
+        return True
+
     def _vanished_details(self, uuid: str) -> dict | None:
         """A lost speaker, from its VanishedDevices entry and what was last
-        seen of it. Max Volume is unknown, as it is to play.sonos.com; the
-        version is the household's, which every member runs."""
+        seen of it: its Max Volume as last read, and the
+        version is the one it ran when last seen, as play.sonos.com prints
+        it; the household's may have moved on since, so none is given when
+        that was not recorded."""
         for household in self.households.values():
             gone = next((v for v in getattr(household, "vanished", []) if v.uuid == uuid), None)
             if gone is None:
@@ -3953,9 +4019,6 @@ class SonosController:
             known = getattr(self, "_known", {}).get(uuid, {})
             number = gone.model_number or known.get("model_number", "")
             model = known.get("model") or MODEL_NAMES.get(number.upper(), number)
-            # The firmware every member runs, as the product's dialog prints it.
-            current = next((p for p in household.players.values() if p.software_version), None)
-            version = current.software_version if current else ""
             return {
                 "uuid": uuid,
                 "name": gone.name or known.get("name", ""),
@@ -3963,12 +4026,27 @@ class SonosController:
                 "model_number": number,
                 "color": known.get("color", ""),
                 "serial": known.get("serial", ""),
-                "software_version": version,
-                "display_version": getattr(current, "display_version", "") or "",
+                "software_version": known.get("software_version", ""),
+                "display_version": known.get("display_version", ""),
                 "generation": household.generation,
-                "max_volume": None,
+                "max_volume": known.get("max_volume"),
                 "online": False,
                 "last_seen": gone.last_seen,
+            }
+        for household in self.households.values():
+            gone = next((v for v in self._remembered_lost(household) if v["uuid"] == uuid), None)
+            if gone is None:
+                continue
+            known = self._known.get(uuid, {})
+            return {
+                **gone,
+                "color": known.get("color", ""),
+                "serial": known.get("serial", ""),
+                "software_version": known.get("software_version", ""),
+                "display_version": known.get("display_version", ""),
+                "generation": household.generation,
+                "max_volume": known.get("max_volume"),
+                "online": False,
             }
         return None
 
@@ -3979,6 +4057,51 @@ class SonosController:
             if player is not None:
                 return household, player
         return None, None
+
+    async def _read_max_volume(self, host: str) -> int | None:
+        """The room's Max Volume, as ``volumeScalingFactor`` in the player's
+        settings on 1443 (Sonora's own api key, both generations), or None."""
+        try:
+            async with self._session.get(
+                    f"https://{host}:{const.SONOS_TLS_PORT}"
+                    "/api/v1/players/local/settings/player",
+                    headers={"X-Sonos-Api-Key": const.SONORA_API_KEY},
+                    ssl=_PLAYER_TLS, timeout=aiohttp.ClientTimeout(total=4)) as resp:
+                if resp.status == 200:
+                    factor = (await resp.json(content_type=None)).get("volumeScalingFactor")
+                    if isinstance(factor, (int, float)):
+                        return round(factor * 100)
+        except Exception as exc:
+            log.info("no player settings from %s: %s", host, exc)
+        return None
+
+    async def _watch_max_volumes(self, every: float = 30.0) -> None:
+        """Keep each player's Max Volume, so one that goes missing still shows
+        the limit it had, as play.sonos.com does. Nothing on the LAN events a
+        change to it, and only a Sonos app can make one, so a player is asked
+        when it joins (start-up, or back from being away) and whenever its
+        details are opened, never on a timer. This loop only notices joins:
+        it asks no speaker that has already answered."""
+        await asyncio.sleep(20)
+        asked: set[str] = set()
+        while True:
+            here = set()
+            for household in list(self.households.values()):
+                for player in list(household.players.values()):
+                    if not (player.online and player.host):
+                        continue
+                    here.add(player.uuid)
+                    if player.uuid in asked:
+                        continue
+                    # Asked once per visit, answer or not: one that did not
+                    # answer is read next when its details are opened.
+                    asked.add(player.uuid)
+                    limit = await self._read_max_volume(player.host)
+                    if limit is not None:
+                        self.remember_player(player.uuid, {"max_volume": limit})
+            # One that left is asked again when it comes back.
+            asked &= here
+            await asyncio.sleep(every)
 
     async def player_details(self, uuid: str) -> dict | None:
         """What play.sonos.com's View System Details prints about one product.
@@ -4010,19 +4133,10 @@ class SonosController:
             if device:
                 self._player_info[uuid] = cached
         device = cached[1]
-        max_volume = None
-        try:
-            async with self._session.get(
-                    f"https://{player.host}:{const.SONOS_TLS_PORT}"
-                    "/api/v1/players/local/settings/player",
-                    headers={"X-Sonos-Api-Key": const.SONORA_API_KEY},
-                    ssl=_PLAYER_TLS, timeout=aiohttp.ClientTimeout(total=4)) as resp:
-                if resp.status == 200:
-                    factor = (await resp.json(content_type=None)).get("volumeScalingFactor")
-                    if isinstance(factor, (int, float)):
-                        max_volume = round(factor * 100)
-        except Exception as exc:
-            log.info("no player settings from %s: %s", player.host, exc)
+        max_volume = await self._read_max_volume(player.host)
+        if max_volume is None:
+            # A player that did not answer shows the limit it last had.
+            max_volume = getattr(self, "_known", {}).get(uuid, {}).get("max_volume")
         model = (device.get("modelDisplayName") or player.display_name
                  or player.model.removeprefix("Sonos ").strip())
         # A player that did not answer keeps the color it last reported, so
@@ -4032,7 +4146,8 @@ class SonosController:
                                     "model_number": player.model_number,
                                     "series_id": getattr(player, "series_id", ""),
                                     "color": color, "host": player.host,
-                                    "serial": device.get("serialNumber") or player.serial})
+                                    "serial": device.get("serialNumber") or player.serial,
+                                    "max_volume": max_volume})
         return {
             "uuid": uuid,
             "name": player.name,

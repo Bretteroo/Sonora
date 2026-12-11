@@ -314,6 +314,7 @@ export default {
   'desk.rooms.pauseGroup': 'Gruppe pausieren',
   'desk.rooms.stopGroup': 'Gruppe stoppen',
   'desk.rooms.offline': 'Offline',
+  'desk.rooms.notConnected': 'Nicht verbunden',
   'desk.rooms.batteryLevel': '{level} %',
   'desk.rooms.battery': 'Akku {level} %',
   'desk.rooms.batteryCharging': 'Akku {level} %, wird geladen',

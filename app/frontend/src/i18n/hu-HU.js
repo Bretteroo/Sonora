@@ -280,6 +280,7 @@ export default {
   'desk.rooms.pauseGroup': 'Csoport szüneteltetése',
   'desk.rooms.stopGroup': 'Csoport leállítása',
   'desk.rooms.offline': 'Nem elérhető',
+  'desk.rooms.notConnected': 'Nincs kapcsolat',
   'desk.rooms.batteryLevel': '{level}%',
   'desk.rooms.battery': 'Akkumulátor {level}%',
   'desk.rooms.batteryCharging': 'Akkumulátor {level}%, töltés',

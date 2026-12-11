@@ -543,10 +543,17 @@ function SystemsPage({ households, zones }) {
                       <td>{p.model}</td><td>{versionLabel(p.display_version, p.software_version)}</td><td>{p.host}</td>
                     </tr>
                   ))}
+                  {/* A player the household lost stays listed until three months after it was
+                     last seen, as in the Sonos apps. */}
+                  {(h.vanished || []).map((v) => (
+                    <tr key={v.uuid} data-offline>
+                      <th>{v.name}<small> · {t('desk.rooms.notConnected')}</small></th>
+                      <td>{v.model}</td><td></td><td></td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
-            {h.vanished?.length > 0 && <p className="sv-dim">{t('sv.alsoRemembered', { names: h.vanished.map((v) => v.name).join(', ') })}</p>}
           </section>
         )
       })}

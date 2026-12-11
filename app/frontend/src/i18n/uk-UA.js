@@ -306,6 +306,7 @@ export default {
   'desk.rooms.pauseGroup': 'Призупинити групу',
   'desk.rooms.stopGroup': 'Зупинити групу',
   'desk.rooms.offline': 'Не в мережі',
+  'desk.rooms.notConnected': 'Не підключено',
   'desk.rooms.batteryLevel': '{level}%',
   'desk.rooms.battery': 'Батарея {level}%',
   'desk.rooms.batteryCharging': 'Батарея {level}%, заряджається',

@@ -287,6 +287,7 @@ export default {
   'desk.rooms.pauseGroup': 'グループを一時停止',
   'desk.rooms.stopGroup': 'グループを停止',
   'desk.rooms.offline': 'オフライン',
+  'desk.rooms.notConnected': '未接続',
   'desk.rooms.batteryLevel': '{level}%',
   'desk.rooms.battery': 'バッテリー {level}%',
   'desk.rooms.batteryCharging': 'バッテリー {level}%、充電中',

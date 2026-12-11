@@ -279,6 +279,7 @@ export default {
   'desk.rooms.pauseGroup': '暫停群組',
   'desk.rooms.stopGroup': '停止群組',
   'desk.rooms.offline': '離線',
+  'desk.rooms.notConnected': '未連線',
   'desk.rooms.batteryLevel': '{level}%',
   'desk.rooms.battery': '電池 {level}%',
   'desk.rooms.batteryCharging': '電池 {level}%，充電中',

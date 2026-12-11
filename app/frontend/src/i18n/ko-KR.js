@@ -293,6 +293,7 @@ export default {
   'desk.rooms.pauseGroup': '그룹 일시정지',
   'desk.rooms.stopGroup': '그룹 정지',
   'desk.rooms.offline': '오프라인',
+  'desk.rooms.notConnected': '연결되지 않음',
   'desk.rooms.batteryLevel': '{level}%',
   'desk.rooms.battery': '배터리 {level}%',
   'desk.rooms.batteryCharging': '배터리 {level}%, 충전 중',

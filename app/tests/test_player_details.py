@@ -101,12 +101,68 @@ def test_a_lost_speaker_is_described_from_what_is_known():
     ctl = SonosController.__new__(SonosController)
     gone = VanishedZone(uuid="RINCON_C438750000E501400", name="Roam 2", reason="powered off",
                         model_number="S54")
-    member = SimpleNamespace(software_version="97.1-80312")
+    # The rest of the household has updated since the Roam was last seen.
+    member = SimpleNamespace(software_version="98.1-83231")
     household = SimpleNamespace(generation="S2", vanished=[gone], players={"x": member})
     ctl.registry = SimpleNamespace(households={"h": household})
-    ctl._known = {gone.uuid: {"color": "Black", "serial": "C4-38-75-00-00-E5:1"}}
+    ctl._known = {gone.uuid: {"color": "Black", "serial": "C4-38-75-00-00-E5:1",
+                              "software_version": "97.1-80312"}}
     found = asyncio.run(ctl.player_details(gone.uuid))
     assert found["model"] == "Roam 2" and found["color"] == "Black"
     assert found["serial"] == "C4-38-75-00-00-E5:1"
     assert found["software_version"] == "97.1-80312" and found["online"] is False
     assert found["max_volume"] is None
+
+    # Never recorded: no version, rather than the household's.
+    del ctl._known[gone.uuid]["software_version"]
+    assert asyncio.run(ctl.player_details(gone.uuid))["software_version"] == ""
+
+    # Its Max Volume as last read, as play.sonos.com keeps it.
+    ctl._known[gone.uuid]["max_volume"] = 70
+    assert asyncio.run(ctl.player_details(gone.uuid))["max_volume"] == 70
+
+
+def test_a_player_that_does_not_answer_keeps_its_last_max_volume():
+    class _Silent(_Session):
+        def get(self, url, **kwargs):
+            if url.endswith("/settings/player"):
+                raise ConnectionError("no answer")
+            return super().get(url, **kwargs)
+    ctl = _controller(_Silent({"modelDisplayName": "Beam"}, {}))
+    ctl._known = {"RINCON_A": {"max_volume": 85}}
+    ctl._known_path = None
+    ctl.remember_player = lambda uuid, facts: None
+    assert asyncio.run(ctl.player_details("RINCON_A"))["max_volume"] == 85
+
+
+def test_max_volume_is_read_once_per_visit():
+    """No timer: a player is asked when it joins, and again only after it
+    has been away."""
+    import pytest
+    player = SimpleNamespace(uuid="RINCON_A", host="10.0.0.5", online=True)
+    ctl = SonosController.__new__(SonosController)
+    ctl.registry = SimpleNamespace(households={"HH": SimpleNamespace(players={"RINCON_A": player})})
+    asked, kept = [], {}
+
+    async def read(host):
+        asked.append(host)
+        return 80
+    ctl._read_max_volume = read
+    ctl.remember_player = lambda uuid, facts: kept.update(facts)
+    rounds = iter([False, False, "away", False, "stop"])
+
+    async def fake_sleep(_):
+        step = next(rounds)
+        if step == "stop":
+            raise asyncio.CancelledError
+        player.online = step != "away"
+
+    real_sleep = asyncio.sleep
+    asyncio.sleep = fake_sleep
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(ctl._watch_max_volumes())
+    finally:
+        asyncio.sleep = real_sleep
+    assert kept == {"max_volume": 80}
+    assert asked == ["10.0.0.5", "10.0.0.5"]

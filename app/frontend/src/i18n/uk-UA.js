@@ -412,6 +412,7 @@ export default {
   'desk.browse.switchAccount': 'Змінити обліковий запис',
   'desk.browse.sleepTimer': 'Таймер сну',
   'desk.browse.alarms': 'Будильники',
+  'desk.browse.alarmsTimers': 'Будильники й таймери',
   'desk.browse.results': 'Результати: {query}',
   'desk.search.in': 'Шукати в {service}',
   'desk.search.clear': 'Очистити пошук',

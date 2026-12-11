@@ -422,6 +422,7 @@ export default {
   'desk.browse.switchAccount': 'Konto wechseln',
   'desk.browse.sleepTimer': 'Einschlaf-Timer',
   'desk.browse.alarms': 'Wecker',
+  'desk.browse.alarmsTimers': 'Wecker & Timer',
   'desk.browse.results': 'Ergebnisse: {query}',
   'desk.search.in': 'In {service} suchen',
   'desk.search.clear': 'Suche löschen',

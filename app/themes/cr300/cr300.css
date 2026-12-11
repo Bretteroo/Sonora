@@ -1,0 +1,1290 @@
+/* CR300: a handheld controller that was never made, as one might be in 2030, for Sonora.
+ *
+ * Every rule sits under :root[data-theme='cr300'], so nothing here reaches another theme.
+ *
+ * Two things are drawn here. The case: a wide slab of soft matte plastic (black under the Dark
+ * appearance, white under Light), a pane of black glass at its left, a wheel of knurled metal at
+ * its right with a ring of light round it, and nine keys. And the screen behind the glass: an
+ * OLED of 800 by 450, black wherever nothing is lit, white type in the light cut of one
+ * face, and a single color taken from the cover of what is playing (--c3-accent).
+ *
+ * Every size is in the case's own pixels, 1200 by 600; the whole controller is scaled to the
+ * window (layout.js) and nothing on the screen reflows. The screen is laid out in two halves:
+ * what is in view at the left (330 wide), and the lens at the right (470), whose rows focus.js
+ * draws round a drum. A page's name, its picture, and its keys are drawn in the left half
+ * wherever in the page they are written. */
+
+/* The screen's one color, and what is written on it, are registered as colors so that they can
+   fade: a custom property the browser holds only as text jumps from one value to the next. With
+   these, a change of cover (another song, another room under the wheel) fades the old color into
+   the new one everywhere it is used. The fade is declared where the color is set, on the case and
+   on the screen, and runs as long as a cover takes to fade across to the next (FADE_MS in
+   lib/crossfade.js), so the color and the picture change together.
+
+   It moves in nine steps, one every 50 ms, and not on every frame. Each change of the color has
+   the browser draw again everything that wears it, the light on the case included, and the color
+   changes with every room the wheel passes. With the list turning at some 43 frames a second, a
+   fade on every frame cost between three and ten of them, and nine steps cost under one (Firefox
+   153 on a 3840 by 2160 screen, the controller on its cradle). */
+@property --c3-accent { syntax: '<color>'; inherits: true; initial-value: #ffb86b; }
+@property --c3-on-accent { syntax: '<color>'; inherits: true; initial-value: #000; }
+
+:root[data-theme='cr300'] {
+  --c3-accent: #ffb86b;
+  --c3-ink: #ffffff;
+  --c3-dim: rgba(255, 255, 255, 0.62);
+  --c3-faint: rgba(255, 255, 255, 0.38);
+  --c3-line: rgba(255, 255, 255, 0.14);
+  --c3-font: "CR300 Sans", "Roboto Flex", "Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif;
+  /* The screen's colors, each by what it is for. A style (styles.js) sets its own on the screen;
+     these are Basic Black's, the screen as it came. --c3-ink-rgb and --c3-ground-rgb are the type
+     and the ground as bare numbers, for a tint of either. */
+  --c3-ink-rgb: 255, 255, 255;
+  --c3-ground: #000;
+  --c3-ground-rgb: 0, 0, 0;
+  --c3-face: #000;
+  --c3-on-accent: #000;
+  --c3-warn: #ffb347;
+  --c3-danger: #ff7b7b;
+  --c3-danger-line: rgba(255, 123, 123, 0.5);
+  --c3-error: #ff9a9a;
+  --c3-cover: #0e0e10;
+  --c3-plate: #111113;
+  --c3-tile: #151517;
+  --c3-defart: #17171a;
+  --c3-defart-mark: #5d5e66;
+  --c3-hud: #19191c;
+  --c3-initials: #1b1b1e;
+  --c3-kb-key: #1c1c20;
+  --c3-kb-clear: #222226;
+  --c3-kb-wide: #2a2a2f;
+  --c3-kb-down: #3a3a40;
+  --c3-node: #6a6b72;
+  --c3-glyph: #3c3d43;
+  /* The case's own colors, which the Light appearance changes (at the foot of this sheet). */
+  --c3-case: linear-gradient(177deg, #303135 0%, #222326 14%, #17181a 52%, #101112 100%);
+  --c3-case-edge: inset 0 1.5px 0.5px rgba(255, 255, 255, 0.2), inset 0 -3px 5px rgba(0, 0, 0, 0.7), inset 1.5px 0 1px rgba(255, 255, 255, 0.05), inset -1.5px 0 1px rgba(0, 0, 0, 0.4), 0 0 0 1px #050505;
+  --c3-key: linear-gradient(160deg, #2b2d30, #222326);
+  /* A key's edge, lit from the upper left: a hairline of gap round it, a tight shadow where it
+     meets the case below and to the right, a sharp light along its near edge and a soft shade
+     along its far one. */
+  --c3-key-edge: 0 0 0 1px rgba(0, 0, 0, 0.8), 0.6px 0.9px 1px 1.2px rgba(0, 0, 0, 0.45), inset 1px 1px 1px rgba(255, 255, 255, 0.12), inset -1.3px -1.3px 2px rgba(0, 0, 0, 0.36);
+  --c3-key-down: linear-gradient(180deg, #1a1b1d 0%, #1e1f22 100%);
+  --c3-legend: 255, 255, 255;
+  --c3-legend-rest: 0.5;
+  --c3-metal: conic-gradient(from 215deg, #3b3c40 0deg, #8f9197 28deg, #5b5c61 58deg, #25262a 112deg, #1b1c1f 150deg, #55575c 190deg, #a9abb2 214deg, #55575c 244deg, #232427 300deg, #2c2d31 332deg, #3b3c40 360deg);
+  --c3-well: #060607;
+  --c3-ok: radial-gradient(120% 120% at 50% 20%, #2c2d31 0%, #1a1b1d 55%, #101112 100%);
+  --c3-mark: rgba(255, 255, 255, 0.72);
+  --c3-hole: #000;
+  --c3-hole-lip: rgba(255, 255, 255, 0.09);
+  --c3-room: radial-gradient(120% 90% at 50% 30%, #3d3f44 0%, #232427 60%, #131415 100%);
+  --c3-drop: 0 34px 60px rgba(0, 0, 0, 0.55), 0 10px 20px rgba(0, 0, 0, 0.4);
+  /* The light the glass throws back: its color, and how strong (a lit room's is stronger). */
+  --c3-glare: 255, 255, 255;
+  --c3-glare-k: 0.5;
+  color-scheme: dark;
+}
+:root[data-theme='cr300'], :root[data-theme='cr300'] body { height: 100%; margin: 0; background: #1b1c1e; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+/* The page itself never moves under a finger: the controller stays where it is, and only the
+   lists on its own screen scroll. */
+:root[data-theme='cr300'] body { position: fixed; left: 0; top: 0; width: 100%; }
+
+:root[data-theme='cr300'] {
+  & .c3-root {
+    position: fixed; inset: 0; width: calc(100 * var(--c3-vw, 1vw)); height: calc(100 * var(--c3-vh, 1vh));
+    display: grid; place-items: center; background: var(--c3-room);
+    font-family: var(--c3-font); color: var(--c3-ink); -webkit-font-smoothing: antialiased;
+    user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none;
+  }
+  & .c3-root *, & .c3-oled-layer * { box-sizing: border-box; }
+  & :is(.c3-lens, .c3-scroll) { touch-action: pan-y; overscroll-behavior: contain; }
+  & .c3-root :where(button) { font: inherit; color: inherit; }
+
+  /* --- the case ----------------------------------------------------------------------- */
+  & .c3-rig { position: relative; display: grid; margin: var(--c3-dock-t, 0px) var(--c3-dock-r, 0px) var(--c3-dock-b, 0px) var(--c3-dock-l, 0px); }
+  /* Where the cradle sits under the case: a tray across its foot and a little up its sides. */
+  & .c3-cradle { position: absolute; left: -34px; top: 452px; width: 1268px; height: 188px; pointer-events: none; visibility: hidden; }
+  & .c3-cradle-gl { position: fixed; left: 0; top: 0; width: calc(100 * var(--c3-vw, 1vw)); height: calc(100 * var(--c3-vh, 1vh)); display: block; pointer-events: none; }
+  /* Turned a quarter on an upright phone: set by its middle in the middle of the window, where
+     the page's grid would start it at the left edge and leave half of it off the screen. */
+  & .c3-root[data-turned] .c3-rig { position: absolute; left: 50%; top: 50%; margin: -300px 0 0 -600px; transform: rotate(90deg); }
+  & .c3-root[data-turned] :is(.c3-lens, .c3-scroll) { touch-action: none; }
+  & .c3-device {
+    position: relative; width: 1200px; height: 600px; border-radius: 68px; flex: none;
+    background: var(--c3-case); box-shadow: var(--c3-case-edge), var(--c3-drop);
+  }
+  /* The face's edge: a line where the flat of it turns over into the side. */
+  & .c3-device::before { content: ''; position: absolute; inset: 7px; border-radius: 61px; pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.1), inset 0 1.5px 0 rgba(255, 255, 255, 0.06); }
+  /* In its cradle the case throws no shadow under itself: the cradle has it. The shadow goes as
+     the case comes down into the cradle, over the time that takes (--c3-lower), and comes back
+     as it lifts out. */
+  & .c3-device { transition: box-shadow var(--c3-lower, 380ms) ease-in, --c3-accent 450ms steps(9), --c3-on-accent 450ms steps(9); }
+  & .c3-root[data-low] .c3-device { box-shadow: var(--c3-case-edge), 0 2px 3px rgba(0, 0, 0, 0.3); }
+
+  /* The glass: black, a hair proud of the case. The corners of the screen (26), the glass (33),
+     the case (68), and the cradle round it (cradle3d.js) are all rounded about the same four
+     middles, each by its distance from the screen's. */
+  & .c3-glass { position: absolute; left: 35px; top: 35px; width: 814px; height: 464px; border-radius: 33px; background: #020202; padding: 7px;
+    box-shadow: inset 0 0 0 1.5px #000, inset 0 0 7px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(128, 128, 128, 0.22), 0 1.5px 0 rgba(255, 255, 255, 0.12), 0 -1px 0 rgba(0, 0, 0, 0.5); }
+  /* The glare: the room's light thrown back off the glass as a bright bar and a fainter one
+     beside it, a window with a bar down its middle. Only while the controller stands in its
+     cradle (data-on): held in the hand, a glass is turned out of the light. Where the bars lie
+     and how they slant is set from where the controller is (glare.js): --c3-glare-a the slant
+     in degrees, --c3-glare-p how far across, in hundredths of the way from the upper left to
+     the lower right. The bars lie on the screen only, not the black round it, and fade out over
+     its last few pixels, so its very edge does not catch them. The fade is square, so the corners,
+     which it does not soften, are rounded wider to stand in as far as the sides look to. */
+  & .c3-glare { position: absolute; inset: 8px; border-radius: 30px; pointer-events: none; z-index: 50; opacity: 0; transition: opacity 500ms ease;
+    mask-image: linear-gradient(90deg, transparent, #000 3px, #000 calc(100% - 3px), transparent), linear-gradient(180deg, transparent, #000 3px, #000 calc(100% - 3px), transparent);
+    mask-composite: intersect;
+    --a: calc(var(--c3-glare-a, 118) * 1deg); --p: calc(var(--c3-glare-p, 30) * 1%); --k: var(--c3-glare-k, 1);
+    background:
+      linear-gradient(var(--a), rgba(var(--c3-glare), 0) calc(var(--p) - 21%), rgba(var(--c3-glare), calc(0.03 * var(--k))) calc(var(--p) - 15%), rgba(var(--c3-glare), calc(0.085 * var(--k))) calc(var(--p) - 12%), rgba(var(--c3-glare), calc(0.105 * var(--k))) calc(var(--p) + 4%), rgba(var(--c3-glare), calc(0.03 * var(--k))) calc(var(--p) + 7%), rgba(var(--c3-glare), 0) calc(var(--p) + 13%)),
+      linear-gradient(var(--a), rgba(var(--c3-glare), 0) calc(var(--p) + 15%), rgba(var(--c3-glare), calc(0.06 * var(--k))) calc(var(--p) + 18%), rgba(var(--c3-glare), calc(0.07 * var(--k))) calc(var(--p) + 27%), rgba(var(--c3-glare), calc(0.02 * var(--k))) calc(var(--p) + 30%), rgba(var(--c3-glare), 0) calc(var(--p) + 36%)),
+      linear-gradient(118deg, rgba(255, 255, 255, 0) 80%, rgba(255, 255, 255, 0.0125) 100%); }
+  & .c3-glare[data-on] { opacity: 1; }
+
+  /* The keys under the glass: six capsules, a gap between the three that go places and the
+     three that play. Each is a low dome; pressed, it goes down and its shadow goes. */
+  & .c3-keys { position: absolute; left: 28px; top: 520px; width: 828px; height: 52px; display: flex; gap: 12px; }
+  & .c3-keys-gap { flex: none; width: 30px; }
+  & .c3-key { flex: 1; height: 52px; min-width: 0; border: 0; padding: 0; border-radius: 26px; cursor: pointer; display: grid; place-items: center;
+    background: var(--c3-key); box-shadow: var(--c3-key-edge);
+    color: rgba(var(--c3-legend), var(--c3-legend-rest)); transition: color 400ms ease, filter 400ms ease; touch-action: none; }
+  & .c3-key-play { flex: 1.5; }
+  /* Down, a key keeps the dark line of its gap and loses the shadow it cast and the light on its
+     edge: what is left is a light shade from the same corner the light comes from. */
+  & .c3-key[data-down] { background: var(--c3-key-down); transform: translateY(1px);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), inset 0.6px 0.9px 1.6px rgba(0, 0, 0, 0.42); }
+  & .c3-key[aria-disabled='true'] { cursor: default; }
+  & .c3-key[aria-disabled='true'] svg { opacity: 0.4; }
+  & .c3-key[aria-pressed='true'] { color: var(--c3-accent); }
+  & .c3-key:focus-visible, & .c3-ok:focus-visible, & .c3-logo:focus-visible { outline: 2px solid var(--c3-accent); outline-offset: 3px; }
+  /* Lit from behind in a dim room: the legends go white and glow by the Button Brightness set. */
+  /* --c3-lit-hot runs from nothing at six tenths of the setting to one at the top of it: over
+     that stretch the light turns a little blue, as a white LED driven hard does, and spreads. */
+  & .c3-device[data-lit] .c3-key { color: color-mix(in srgb, #d4ecff calc(var(--c3-lit-hot, 0) * 100%), rgba(255, 255, 255, calc(0.3 + 0.7 * var(--c3-lit-level, 1)))); }
+  & .c3-device[data-lit] .c3-key svg { filter: drop-shadow(0 0 calc(1.5px * var(--c3-lit-level, 1) + 1.5px * var(--c3-lit-hot, 0)) rgba(255, 255, 255, calc(0.9 * var(--c3-lit-level, 1))))
+    drop-shadow(0 0 calc(5px * var(--c3-lit-level, 1) + 6px * var(--c3-lit-hot, 0)) rgba(calc(255 - 95 * var(--c3-lit-hot, 0)), calc(255 - 40 * var(--c3-lit-hot, 0)), 255, calc(0.75 * var(--c3-lit-level, 1) + 0.2 * var(--c3-lit-hot, 0)))); }
+  & .c3-device[data-lit] .c3-key[aria-pressed='true'] { color: var(--c3-accent); }
+  & .c3-device[data-lit] .c3-key[aria-pressed='true'] svg { filter: drop-shadow(0 0 5px var(--c3-accent)); }
+  /* Play and pause share a key and its legend, which never changes; lit from behind, only the
+     half for what a press would do comes through, and the other is as dim as a key that can do
+     nothing (aria-disabled). A key that can do nothing is dimmed whole, both halves alike. */
+  & .c3-key-play :is(.c3-pp-play, .c3-pp-pause) { transition: opacity 400ms ease; }
+  & .c3-device[data-lit] .c3-key-play:not([aria-disabled='true'])[data-act='play'] .c3-pp-pause,
+  & .c3-device[data-lit] .c3-key-play:not([aria-disabled='true'])[data-act='pause'] .c3-pp-play { opacity: 0.4; }
+
+  /* The right of the case: the name, the wheel, and the three keys of the volume. */
+  & .c3-side { position: absolute; left: 880px; top: 28px; width: 292px; height: 544px; }
+  & .c3-logo { position: absolute; left: 88px; top: 28px; width: 116px; height: 34px; border: 0; padding: 0; background: none; cursor: pointer; color: var(--c3-mark); }
+  & .c3-wordmark { display: block; width: 100%; height: 100%; overflow: visible; }
+  & .c3-vol { position: absolute; left: 0; top: 492px; width: 292px; height: 52px; display: flex; gap: 12px; }
+  /* A patch of small holes under the wheel, for the speaker that ticks. */
+  & .c3-grille { position: absolute; left: 963px; top: 465px; width: 126px; height: 34px; pointer-events: none;
+    background: radial-gradient(circle at 50% 46%, var(--c3-hole) 0 1.5px, transparent 2.2px) 0 0 / 9px 8.5px, radial-gradient(circle at 50% 62%, var(--c3-hole-lip) 0 2px, transparent 2.7px) 0 0 / 9px 8.5px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%); }
+  /* The charge light: a short slot under the name's rule, on the wheel's axis. A steady amber while
+     it charges, held below its full strength (four fifths of it on the black case, two thirds on
+     the white one), and white when full. It never jumps from
+     one state to another: out, charging, and full fade into each other, and otherwise nothing about
+     it moves. For the fade, every state lists the same shadows in the same order (the slot's own
+     shade, the lip under it, the glow) and leaves clear the ones it does not use: a browser fades
+     one list of shadows into another only where each pair agrees on being inset or not, and jumps
+     where they differ. The name itself is print and never lights.
+     The glow is spread before it is blurred. A slot this thin, blurred as it stands, leaves a
+     quarter of its light at most and reads as no bloom at all on the black case; spread to a few
+     times the slot's height first, it blooms as the white case's does. */
+  & .c3-led { position: absolute; left: 1016px; top: 98px; width: 20px; height: 2.4px; border-radius: 1.2px; background: #0a0a0a; box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.8), 0 0.5px 0 rgba(255, 255, 255, 0.12), 0 0 0 0 rgba(255, 255, 255, 0);
+    transition: background-color 700ms ease, box-shadow 700ms ease, opacity 700ms ease; }
+  & .c3-led[data-on] { background: #f4f4f0; box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0), 0 0.5px 0 rgba(255, 255, 255, 0), 0 0 7px 2px rgba(255, 255, 255, 0.8); }
+  & .c3-led[data-charging] { background: #ffb347; box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0), 0 0.5px 0 rgba(255, 255, 255, 0), 0 0 7px 2px rgba(255, 170, 60, 0.95); opacity: 0.82; }
+
+  /* The wheel. A ring of light let into the case round a shallow well; in the well a ring of
+     anodized metal, lit from the upper left like everything else here and so bright and dark
+     in the same places however it is turned; on it a fine knurling and one small dimple, which
+     do turn; and in its middle a dished key. */
+  & .c3-wheel { position: absolute; left: 10px; top: 121px; width: 272px; height: 272px; border-radius: 50%; cursor: grab; touch-action: none; }
+  & .c3-wheel:active { cursor: grabbing; }
+  & .c3-wheel-light { position: absolute; left: -24px; top: -24px; width: 320px; height: 320px; pointer-events: none; overflow: visible; }
+  & .c3-wheel-light path { fill: none; stroke-width: 4; stroke-linecap: round; }
+  & .c3-wheel-light-track { stroke: rgba(128, 128, 128, 0.16); }
+  & .c3-wheel-light-level { stroke: var(--c3-accent); filter: drop-shadow(0 0 5px var(--c3-accent)); transition: stroke-dasharray 160ms ease; }
+  & .c3-wheel[data-muted] .c3-wheel-light-level { opacity: 0.3; filter: none; }
+  & .c3-wheel-well { position: absolute; inset: -5px; border-radius: 50%; background: var(--c3-well);
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 255, 255, 0.1), 0 -1px 0 rgba(0, 0, 0, 0.45); }
+  & .c3-wheel-ring { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: var(--c3-metal);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 2px 1px rgba(255, 255, 255, 0.28), inset 0 -2px 2px rgba(0, 0, 0, 0.5), 0 3px 7px rgba(0, 0, 0, 0.7); }
+  /* Rounded over toward its two edges. */
+  & .c3-wheel-ring::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.5) 0 49%, rgba(0, 0, 0, 0.28) 52%, rgba(0, 0, 0, 0) 60%, rgba(255, 255, 255, 0.07) 74%, rgba(0, 0, 0, 0) 86%, rgba(0, 0, 0, 0.34) 100%); }
+  /* The knurling: fine grooves round the outer part of the ring, each a rise and fall of light
+     --c3-groove wide. The shell sets how wide (index.jsx useGrooves): as fine as three hundred
+     to the turn, and never finer than the display can draw. */
+  & .c3-wheel-face { position: absolute; inset: 0; border-radius: 50%; will-change: transform;
+    background: repeating-conic-gradient(rgba(255, 255, 255, 0.13) 0deg, rgba(0, 0, 0, 0.2) calc(var(--c3-groove, 1.2deg) / 2), rgba(255, 255, 255, 0.13) var(--c3-groove, 1.2deg));
+    -webkit-mask-image: radial-gradient(circle, transparent 0 55%, #000 56% 96%, transparent 97%); mask-image: radial-gradient(circle, transparent 0 55%, #000 56% 96%, transparent 97%); }
+  & .c3-wheel-face i { position: absolute; left: 50%; top: 9.5%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 35%, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.35)); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
+  & .c3-ok { position: absolute; left: 68px; top: 68px; width: 136px; height: 136px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: var(--c3-ok);
+    box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.75), inset 0 -1.5px 1px rgba(255, 255, 255, 0.13), 0 0 0 2px #060606, 0 0 0 3px rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.6); touch-action: none; }
+  & .c3-ok[data-down] { box-shadow: inset 0 7px 12px rgba(0, 0, 0, 0.9), inset 0 -1px 1px rgba(255, 255, 255, 0.08), 0 0 0 2px #060606, 0 0 0 3px rgba(255, 255, 255, 0.08); filter: brightness(0.86); }
+
+  /* --- the screen -------------------------------------------------------------------- */
+  & .c3-oled { position: relative; width: 800px; height: 450px; border-radius: 26px; overflow: hidden; background: var(--c3-ground); color: var(--c3-ink);
+    font: 400 16px/1.25 var(--c3-font); isolation: isolate; clip-path: inset(0 round 26px);
+    transition: --c3-accent 450ms steps(9), --c3-on-accent 450ms steps(9); }
+  /* The screen's brightness: a veil of black over all of it, as deep as the screen is dim. (A
+     brightness filter on the screen itself, with its rounded corners, had Chrome on macOS cut the
+     screen's square box out of the glass round those corners, showing the case through.) */
+  & .c3-oled::after { content: ''; position: absolute; inset: 0; z-index: 1000; pointer-events: none; background: #000; border-radius: inherit; opacity: calc(1 - var(--c3-screen, 1)); }
+  /* The screen's four corners, painted in the glass's own black over whatever the screen shows.
+     The rounding above is a clip, and one graphics card let go of it on some frames while the
+     controller glided to or from its cradle: the picture then showed square to the corner, and
+     the corners flickered. Paint needs no clip to stay where it is; and these lie beside the
+     screen in the glass, not in it, since what is in it is clipped with it and went the same way
+     while the picture under it did not. (The picture rounds its own corners too: pictures.js.)
+     Each is a ring's quarter and no more, ending inside the glass's own rounding (33 about the
+     same middle): a full square of black showed its corner past the glass on a white case. */
+  & .c3-oled-corners { position: absolute; left: 7px; top: 7px; width: 800px; height: 450px; z-index: 2; pointer-events: none;
+    background:
+      radial-gradient(circle at 26px 26px, transparent 25.5px, #020202 26.5px, #020202 31.5px, transparent 32.5px) 0 0 / 26px 26px no-repeat,
+      radial-gradient(circle at 0 26px, transparent 25.5px, #020202 26.5px, #020202 31.5px, transparent 32.5px) 100% 0 / 26px 26px no-repeat,
+      radial-gradient(circle at 26px 0, transparent 25.5px, #020202 26.5px, #020202 31.5px, transparent 32.5px) 0 100% / 26px 26px no-repeat,
+      radial-gradient(circle at 0 0, transparent 25.5px, #020202 26.5px, #020202 31.5px, transparent 32.5px) 100% 100% / 26px 26px no-repeat; }
+  & .c3-status { position: absolute; left: 0; top: 0; width: 800px; height: 36px; z-index: 7; padding: 6px 30px 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    font-size: 13px; font-weight: 450; color: var(--c3-dim); letter-spacing: 0.02em; }
+  & .c3-status-room { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 520px; border: 0; background: none; padding: 4px 6px; border-radius: 12px; cursor: pointer; color: var(--c3-dim); }
+  & .c3-status-room span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .c3-status-room svg { flex: none; color: var(--c3-accent); }
+  /* A room's picture is drawn inside a wider box than the rooms glyph it stands in for: the box
+     is let overhang, so the line keeps its height and the name its place. */
+  & .c3-status-room .c3-roommark, & .c3-rest-room .c3-roommark { margin: -4px -3px -4px -4px; }
+  & .c3-status-marks { display: flex; align-items: center; gap: 10px; flex: none; }
+  & .c3-status-off { color: var(--c3-warn); display: flex; }
+  & .c3-status-clock { font-variant-numeric: tabular-nums; }
+  & .c3-status-battery { position: relative; width: 23px; height: 11px; border-radius: 3.5px; box-shadow: inset 0 0 0 1px rgba(var(--c3-ink-rgb), 0.5); padding: 2px; display: block; }
+  & .c3-status-battery::after { content: ''; position: absolute; right: -2.5px; top: 3.5px; width: 1.5px; height: 4px; border-radius: 0 1px 1px 0; background: rgba(var(--c3-ink-rgb), 0.5); }
+  & .c3-status-battery i { display: block; height: 100%; border-radius: 1.5px; background: rgba(var(--c3-ink-rgb), 0.8); }
+  & .c3-status-battery[data-charging] i { background: var(--c3-accent); }
+  & .c3-status-battery svg { position: absolute; left: 6px; top: 0; color: var(--c3-ground); }
+
+  /* The lens: the right half, 470 by 414, every list in it scrolled with half a screen clear
+     above its first row and below its last, so each can come to the line. */
+  /* A list runs the screen's full height, up under the status line as it runs down to the foot;
+     its focus line stays where it was, level with the mark on the rail (focus.js reads the
+     longer padding above as that offset). */
+  & .c3-lens { margin: 0 0 0 330px; width: 470px; height: 450px; padding: 215px 0 179px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; position: static; }
+  & .c3-lens::-webkit-scrollbar { display: none; }
+  & .c3-lens .c3-lens { margin: 0; padding: 0; width: auto; height: auto; overflow: visible; }
+  & .c3-program { display: block; }
+  /* The arc the rows start on, about the wheel's middle, and the mark at the line. */
+  & .c3-rail { position: absolute; left: 0; top: 0; width: 800px; height: 450px; z-index: 6; pointer-events: none; overflow: hidden; }
+  & .c3-rail circle { fill: none; stroke: rgba(var(--c3-ink-rgb), 0.11); stroke-width: 1; }
+  & .c3-rail path { fill: none; stroke: var(--c3-accent); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c3-glow, var(--c3-accent))); }
+  & .c3-oled:is([data-program='clock'], [data-dark]):has(.c3-oled-layer:empty) .c3-rail { display: none; }
+  /* The wheel on something that is no row of the list: the mark at the line goes out, and the
+     row on the line is drawn as the rows about it. */
+  & .c3-rail path { transition: opacity 160ms ease; }
+  & [data-c3-off] .c3-rail path { opacity: 0; }
+
+  /* A row of the lens, whatever kind it is: 56 tall, its picture or mark, its name over one
+     line more, and what trails it. focus.js sets each one's place on the drum. */
+  & :is(.c3-row, .c3-li, .c3-setrow, .c3-qrow, .c3-zone, .c3-group-row, .c3-mm-btn, .c3-menu-item, .c3-wiz-option, .c3-choice-list > button, .c3-lens-row, .c3-tone) {
+    display: flex; align-items: center; gap: 14px; width: 100%; height: 56px; padding: 0 30px 0 22px; margin: 0; border: 0; border-radius: 0; background: none;
+    color: var(--c3-ink); text-align: left; font: inherit; cursor: pointer; transform-origin: 0 50%; will-change: transform, opacity; position: relative; }
+  & .c3-lens :is(.c3-row, .c3-li, .c3-setrow, .c3-qrow, .c3-zone, .c3-group-row, .c3-mm-btn, .c3-menu-item, .c3-wiz-option, .c3-lens-row, .c3-tone, button):focus { outline: none; }
+  & :is(.c3-row-text, .c3-li-text, .c3-qrow-text) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  & :is(.c3-row-title, .c3-li-title, .c3-qrow-title, .c3-mm-title, .c3-setrow-text, .c3-group-name, .c3-menu-label, .c3-wiz-option > span:not(.c3-row-lead), .c3-choice-list > button > span) {
+    font-size: 23px; line-height: 1.16; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  & :is(.c3-mm-title, .c3-setrow-text, .c3-group-name, .c3-menu-label, .c3-wiz-option > span:not(.c3-row-lead), .c3-choice-list > button > span) { flex: 1; }
+  & :is(.c3-row-sub, .c3-li-sub, .c3-qrow-sub, .c3-li-over, .c3-mm-title small, .c3-wiz-option small) { display: block; font-size: 13.5px; line-height: 1.2; color: var(--c3-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+  & [data-near] :is(.c3-row-title, .c3-li-title, .c3-qrow-title, .c3-mm-title, .c3-setrow-text, .c3-group-name, .c3-menu-label), & .c3-wiz-option[data-near] > span:not(.c3-row-lead), & .c3-choice-list > button[data-near] > span { font-weight: 540; }
+  & :is(.c3-row, .c3-li, .c3-lens-row, .c3-setrow, .c3-mm-btn, .c3-menu-item, .c3-wiz-option, .c3-choice-list > button):is(:disabled, [aria-disabled='true'], [data-dead], [data-restricted]) { color: var(--c3-faint); cursor: default; }
+  & :is(.c3-dirtag, .c3-row-trail, .c3-li-trail, .c3-menu-trail) { flex: none; font-size: 15px; color: var(--c3-dim); display: flex; align-items: center; gap: 8px; max-width: 180px; overflow: hidden; white-space: nowrap; }
+  & .c3-dirtag { color: var(--c3-faint); font-size: 20px; }
+  & :is(.c3-row-lead, .c3-li-lead, .c3-mm-icon, .c3-menu-mark) { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--c3-dim); }
+  & .c3-menu-mark:empty { display: none; }
+  & [data-near] :is(.c3-row-lead, .c3-li-lead, .c3-mm-icon, .c3-menu-mark) { color: var(--c3-accent); }
+  & [data-c3-off] [data-near] :is(.c3-row-title, .c3-li-title, .c3-qrow-title, .c3-mm-title, .c3-setrow-text, .c3-group-name, .c3-menu-label) { font-weight: 400; }
+  & [data-c3-off] [data-near] :is(.c3-row-lead, .c3-li-lead, .c3-mm-icon, .c3-menu-mark) { color: var(--c3-dim); }
+  & :is(.c3-row-art, .c3-art-row) { flex: none; width: 40px; height: 40px; border-radius: 5px; overflow: hidden; display: grid; place-items: center; background: var(--c3-tile); color: var(--c3-dim); position: relative; }
+  & .c3-row-art-round { border-radius: 50%; }
+  & .c3-art { display: block; width: 100%; height: 100%; }
+  /* A cover that is its own box in a row (the queue's) keeps the row's size for one: as wide as
+     the row, it pushed the song's name and artist off the screen. */
+  & .c3-art.c3-art-row { width: 40px; height: 40px; }
+  & .c3-art :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: cover; }
+  & .c3-art-over { position: relative; }
+  & .c3-art-over > :not(.c3-defart) { position: absolute; inset: 0; }
+  /* A picture is out of sight until it has loaded, the tile under it showing meanwhile. */
+  & .c3-art-over > img[data-loading] { opacity: 0; }
+  /* A picture that would not load is replaced by its stand-in alone: the tile drawn under the
+     picture while it loads would show through the stand-in's clear ground. */
+  & .c3-art-over:has(> svg[data-fallback]) > .c3-defart { visibility: hidden; }
+  & .c3-row-num { font-size: 15px; color: var(--c3-faint); font-variant-numeric: tabular-nums; }
+  /* A row with no picture of its own: a mark for its kind on dark gray. */
+  & .c3-defart { width: 100%; height: 100%; display: block; }
+  & .c3-defart rect { fill: var(--c3-defart); stroke: none; }
+  & .c3-defart :is(g, path) { fill: var(--c3-defart-mark); stroke: none; }
+  & .c3-defart g[fill='none'] { fill: none; stroke: var(--c3-defart-mark); }
+  & .c3-defart g[fill='none'] circle { fill: var(--c3-defart-mark); }
+  & .c3-svcimg { display: grid; place-items: center; width: 34px; height: 34px; }
+  & .c3-svcimg img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+  & .c3-source-icon { display: grid; place-items: center; width: 40px; height: 40px; }
+  /* What a stop the wheel is on looks like where it is not a row of the lens. */
+  /* A row of the lens shows the wheel is on it by being on the line; anything else it can be on
+     (a key, a chip, a choice in a row of several) is ringed. */
+  & .c3-oled [data-c3-focus]:not(.c3-row, .c3-li, .c3-setrow, .c3-qrow, .c3-zone, .c3-group-row, .c3-mm-btn, .c3-menu-item, .c3-wiz-option, .c3-lens-row, .c3-tone, .c3-choice-list > button) { box-shadow: 0 0 0 2px var(--c3-ground), 0 0 0 4px var(--c3-accent); }
+
+  /* --- the left half ------------------------------------------------------------------ */
+  /* A page's name: large and light at the top left, whatever the page. */
+  & :is(.c3-header, .c3-window-bar, .c3-wiz-head, .c3-menu-title) { position: absolute; left: 26px; top: 46px; width: 286px; margin: 0; z-index: 3; }
+  & :is(.c3-header h1, .c3-window-titles h2, .c3-wiz-head h2, .c3-menu-title) { margin: 0; padding-bottom: 0.16em; font-size: 29px; line-height: 1.1; font-weight: 300; letter-spacing: -0.01em;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  & .c3-window-titles p { margin: 6px 0 0; font-size: 13.5px; color: var(--c3-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  & .c3-ibtn.c3-window-close { display: none; }
+  /* What the wheel is on, large: its picture or mark, and its name in full. */
+  & .c3-preview { position: absolute; left: 26px; top: 152px; width: 286px; z-index: 6; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
+  & .c3-preview-pic { display: block; width: 124px; height: 124px; border-radius: 9px; overflow: hidden; background: var(--c3-plate); margin-bottom: 8px; animation: c3-fade-in 220ms ease both; }
+  & .c3-preview-pic[data-round] { border-radius: 50%; }
+  & .c3-preview-pic[data-logo] { background: none; }
+  & .c3-preview-pic[data-logo] img { object-fit: contain; }
+  & .c3-preview-pic[data-picture] { background: none; width: 240px; height: 240px; border-radius: 0; margin: 14px 0 0 10px; }
+  /* Words at the left of a page are set alike wherever they stand: 26px in, 122px down, 286px
+     wide, 14.5px on a 1.36 line, dimmed. The preview keeps its lower start for a picture. */
+  & .c3-preview:has(> .c3-preview-say:first-child) { top: 122px; }
+  & .c3-preview-say { margin: 0; font-size: 14.5px; line-height: 1.36; overflow-wrap: anywhere; color: var(--c3-dim); animation: c3-fade-in 220ms ease both; }
+  & .c3-preview-pic[data-mark] { background: none; width: 76px; height: 76px; margin-top: 16px; color: var(--c3-accent); border-radius: 0; }
+  /* A row's stand-in for a picture that would not load, drawn as the row draws it. */
+  /* The row's tile under a picture still on its way, which covers it on arrival. */
+  & .c3-preview-pic:has(> img[data-wait]) { position: relative; }
+  & .c3-preview-pic > img[data-wait] { position: absolute; inset: 0; opacity: 0; }
+  & .c3-preview-pic[data-stand] { background: var(--c3-tile); color: var(--c3-dim); }
+  & .c3-preview-pic :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: cover; }
+  & .c3-preview-pic svg.c3-defart { border-radius: 9px; }
+  & .c3-preview-title { margin: 0; font-size: 16px; line-height: 1.22; font-weight: 520; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  & .c3-preview-sub { margin: 0; font-size: 13px; line-height: 1.25; color: var(--c3-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* Said in parts (a scene's groups of rooms): a line's space between one part and the next,
+     two lines to a part while there are no more than three, and no more than there is room for. */
+  & .c3-preview[data-parts] { max-height: 290px; overflow: hidden; }
+  & .c3-preview[data-parts] .c3-preview-sub + .c3-preview-sub { margin-top: 12px; }
+  & .c3-preview[data-parts]:not([data-parts='2'], [data-parts='3']) .c3-preview-sub { -webkit-line-clamp: 1; }
+  & .c3-preview[data-parts][data-over] { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); }
+  & .c3-oled[data-dark] .c3-preview { display: none; }
+  /* The left half holds no keys: what stands at its foot only says something (where the queue's
+     music comes from). The clock, which fills both halves, has its keys under it, in the middle. */
+  & :is(.c3-chips, .c3-window-nav) { position: absolute; left: 26px; bottom: 18px; width: 290px; z-index: 4; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+  & .c3-chips:empty { display: none; }
+  & .c3-chips-own { bottom: 18px; }
+  & .c3-oled[data-program='clock'] .c3-chips:not(.c3-chips-own) { left: 0; width: 800px; justify-content: center; }
+  & .c3-chip { height: 32px; padding: 0 15px; border-radius: 16px; border: 1px solid rgba(var(--c3-ink-rgb), 0.3); background: var(--c3-face); color: var(--c3-ink); font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  & .c3-chip:disabled { opacity: 0.35; cursor: default; }
+  & .c3-chip[aria-pressed='true'] { background: var(--c3-accent); border-color: var(--c3-accent); color: var(--c3-on-accent); }
+  & .c3-chip:active:not(:disabled) { background: rgba(var(--c3-ink-rgb), 0.16); }
+  & .c3-nav > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+  /* --- what comes up over the screen --------------------------------------------------- */
+  /* A window, a menu, a question, a page: each takes the whole screen under the status line,
+     its name at the left and what it holds on the lens at the right, as the screen under it does.
+     Each is a stacking context of its own, so nothing raised inside one (a page's heading)
+     shows through the one laid over it. */
+  & .c3-oled-layer { position: absolute; left: 0; top: 0; width: 800px; height: 450px; z-index: 5; pointer-events: none; }
+  & .c3-oled-layer > * { pointer-events: auto; }
+  & :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer) { position: absolute; left: 0 !important; top: 0 !important; width: 800px; height: 450px; min-width: 0 !important; background: var(--c3-ground); isolation: isolate; animation: c3-fade-in 140ms ease both; }
+  & .c3-layer[data-exiting] { opacity: 0; transition: opacity 80ms ease; }
+  & :is(.c3-layer, .c3-menu)[data-instant] { animation: none; }
+  & .c3-window { display: block; outline: none; }
+  & .c3-window-bar { display: block; }
+  /* A question: what is asked at the left under its name, the answers on the lens. */
+  & .c3-window-say { position: absolute; left: 26px; top: 122px; width: 286px; max-height: 278px; overflow: hidden; font-size: 14.5px; line-height: 1.36; overflow-wrap: anywhere; color: var(--c3-dim); }
+  & .c3-window-say p { margin: 0 0 8px; }
+  & .c3-confirm-icon { display: block; color: var(--c3-accent); margin-bottom: 8px; }
+  & .c3-window-actions [data-danger] .c3-row-title { color: var(--c3-danger); }
+  /* A choice with something to show for each answer: it stands at the left, under what is being
+     chosen (a theme's picture, and what the theme says of itself). */
+  & .c3-choice-detail { position: absolute; left: 26px; top: 92px; width: 286px; z-index: 3; }
+  & .c3-choice-detail img { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 9px; box-shadow: 0 0 0 1px rgba(var(--c3-ink-rgb), 0.15); animation: c3-fade-in 200ms ease both; }
+  & .c3-choice-detail p { margin: 10px 0 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
+  & .c3-choice-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c3-accent); box-shadow: 0 0 6px var(--c3-glow, var(--c3-accent)); }
+  & .c3-menu-item[data-danger] .c3-menu-label { color: var(--c3-danger); }
+  & .c3-menu-more { color: var(--c3-faint); }
+
+  /* --- the kit ------------------------------------------------------------------------- */
+  & .c3-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 16px; border-radius: 17px; border: 1px solid rgba(var(--c3-ink-rgb), 0.3); background: none; color: var(--c3-ink); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  & .c3-btn-s { height: 30px; padding: 0 13px; font-size: 13px; }
+  & .c3-btn-solid, & .c3-btn[aria-pressed='true'] { background: var(--c3-ink); border-color: var(--c3-ink); color: var(--c3-ground); }
+  & .c3-btn-text { border-color: transparent; color: var(--c3-accent); }
+  & .c3-btn:disabled { opacity: 0.35; cursor: default; }
+  & .c3-ibtn { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: none; color: var(--c3-ink); cursor: pointer; position: relative; flex: none; }
+  & .c3-ibtn-s { width: 26px; height: 26px; }
+  & .c3-ibtn[aria-pressed='true'] { color: var(--c3-accent); }
+  & .c3-badge { position: absolute; right: -4px; top: -4px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--c3-accent); color: var(--c3-on-accent); font-size: 10px; display: grid; place-items: center; padding: 0 4px; }
+  /* A box that is ticked or not: a ring, filled with the screen's color when it is. */
+  & .c3-tick { flex: none; position: relative; width: 26px; height: 26px; display: block; cursor: pointer; }
+  & .c3-tick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  & .c3-tick span { position: absolute; inset: 1px; border-radius: 50%; border: 1.5px solid rgba(var(--c3-ink-rgb), 0.45); }
+  & .c3-tick input:checked + span { background: var(--c3-accent); border-color: var(--c3-accent); }
+  & .c3-tick input:checked + span::after { content: ''; position: absolute; left: 7.5px; top: 3.75px; width: 6px; height: 11px; border: solid var(--c3-on-accent); border-width: 0 2.2px 2.2px 0; transform: rotate(42deg); }
+  /* A level: a thin track lit as far as what is set, a white bead on it. Held by the wheel's
+     key, the bead is ringed and the wheel moves it. */
+  & .c3-bar { position: relative; flex: 1; min-width: 60px; height: 34px; display: flex; align-items: center; gap: 12px; }
+  & .c3-bar-track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: rgba(var(--c3-ink-rgb), 0.18); }
+  & .c3-bar-fill { position: absolute; left: 0; top: 0; height: 100%; width: calc(var(--c3-pct) * 1%); border-radius: 2px; background: var(--c3-accent); }
+  & .c3-bar[data-center] .c3-bar-fill { left: min(50%, calc(var(--c3-pct) * 1%)); width: max(calc(var(--c3-pct) * 1% - 50%), calc(50% - var(--c3-pct) * 1%)); }
+  & .c3-bar-head { position: absolute; left: calc(var(--c3-pct) * 1%); top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--c3-ink); box-shadow: 0 0 0 0 var(--c3-accent); transition: box-shadow 120ms ease; }
+  & :is([data-c3-held], [data-c3-held] .c3-bar, .c3-bar[data-dragging]) .c3-bar-head,
+  & [data-c3-wheel='adjust'] :is([data-c3-focus] .c3-bar-head, .c3-bar:has([data-c3-focus]) .c3-bar-head) { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c3-accent) 45%, transparent); }
+  & .c3-bar-value { flex: none; min-width: 28px; text-align: right; font-size: 15px; color: var(--c3-dim); font-variant-numeric: tabular-nums; }
+  & .c3-bar input { position: absolute; left: -8px; top: 0; width: calc(100% + 16px); height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  & .c3-bar[data-disabled] { opacity: 0.35; }
+  & .c3-field { display: flex; flex-direction: column; gap: 4px; padding: 6px 30px 6px 22px; }
+  & .c3-field-label { font-size: 13px; color: var(--c3-dim); }
+  & .c3-field-box { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(var(--c3-ink-rgb), 0.3); height: 36px; }
+  & .c3-field-box input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--c3-ink); font: inherit; font-size: 18px; }
+  /* Something under way: a ring that turns. */
+  /* Shown only once a wait has gone on long enough to notice: a page that comes at once comes
+     with nothing flashing up before it. */
+  & .c3-busy { display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 22px; color: var(--c3-dim); font-size: 15px; animation: c3-fade-in 180ms ease 280ms both; }
+  & .c3-busy-blocks { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(var(--c3-ink-rgb), 0.18); border-top-color: var(--c3-accent); animation: c3-turn 800ms linear infinite; }
+  & .c3-busy-blocks i { display: none; }
+  & :is(.c3-announce, .c3-error, .c3-dim) { margin: 0; padding: 16px 30px 16px 22px; font-size: 16px; line-height: 1.35; color: var(--c3-dim); }
+  & .c3-error { color: var(--c3-error); }
+  /* The messages: a caption at the head of the lens, drawn under its arc so the arc runs on
+     through it. What it is, in small capitals in the screen's color; what it says, in white; and
+     under that a hairline of light, which for a message that goes by itself runs out as its
+     time does. */
+  & .c3-ticker-host { position: absolute; left: 330px; top: 36px; width: 470px; z-index: 6; pointer-events: none; }
+  & .c3-ticker { display: block; }
+  & .c3-ticker-line { pointer-events: auto; position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 10px 24px 22px 46px;
+    background: linear-gradient(180deg, var(--c3-ground) 0%, var(--c3-ground) 74%, rgba(var(--c3-ground-rgb), 0) 100%); animation: c3-toast-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  & .c3-ticker-line[data-dismissible] { cursor: pointer; }
+  & .c3-ticker-line[data-leaving] { opacity: 0; transform: translateY(-10px); transition: opacity 200ms ease, transform 200ms ease; }
+  & .c3-ticker-sign { display: none; }
+  & .c3-ticker-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  & .c3-ticker-text strong { font-size: 11px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--c3-accent); }
+  & .c3-ticker-text span { font-size: 15px; line-height: 1.3; color: var(--c3-ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  & .c3-ticker-line::after { content: ''; position: absolute; left: 46px; right: 24px; bottom: 12px; height: 2px; border-radius: 1px; background: var(--c3-accent);
+    box-shadow: 0 0 6px var(--c3-glow, var(--c3-accent)); transform-origin: 0 50%; }
+  & .c3-ticker-line[data-timed]::after { animation: c3-toast-drain 4500ms linear both; }
+  & .c3-ticker-line[data-kind='warn'] { --c3-accent: var(--c3-warn); }
+  & .c3-ticker-line .c3-ibtn { flex: none; margin: -4px -6px 0 0; color: var(--c3-faint); }
+  & .c3-wheel-light-flash { stroke: var(--c3-accent); filter: drop-shadow(0 0 6px var(--c3-accent)); opacity: 0; animation: c3-ring-flash 1200ms ease-out both; }
+  & .c3-wheel-light-flash[data-kind='warn'] { stroke: #ffb347; filter: drop-shadow(0 0 6px #ffb347); }
+
+  /* --- Home ----------------------------------------------------------------------------- */
+  & .c3-orbit { position: absolute; left: 0; top: 36px; width: 330px; height: 414px; }
+  & .c3-orbit svg { display: block; overflow: visible; }
+  & .c3-orbit-ring { fill: none; stroke: rgba(var(--c3-ink-rgb), 0.13); stroke-width: 1.5; }
+  & :is(.c3-orbit-gauge, .c3-orbit-level) { fill: none; stroke-width: 3; stroke-linecap: round; }
+  & .c3-orbit-gauge { stroke: rgba(var(--c3-ink-rgb), 0.09); }
+  & .c3-orbit-level { stroke: var(--c3-accent); transition: stroke-dasharray 160ms ease; }
+  & .c3-orbit[data-muted] .c3-orbit-level { opacity: 0.3; }
+  & .c3-orbit-lead { fill: none; stroke: rgba(var(--c3-ink-rgb), 0.3); stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; }
+  & .c3-orbit-turn { transition: transform 460ms cubic-bezier(0.25, 0.9, 0.3, 1); }
+  & .c3-orbit-body { fill: none; stroke: var(--c3-node); stroke-width: 13; stroke-linecap: round; transition: stroke 200ms ease, stroke-width 200ms ease; }
+  & .c3-orbit-node[data-playing] .c3-orbit-body { stroke: var(--c3-accent); }
+  & .c3-orbit-node[data-on] .c3-orbit-body { stroke-width: 19; stroke: var(--c3-ink); }
+  & .c3-orbit-node[data-on][data-playing] .c3-orbit-body { stroke: var(--c3-accent); filter: drop-shadow(0 0 6px var(--c3-glow, var(--c3-accent))); }
+  & .c3-orbit-bead { fill: var(--c3-ground); opacity: 0.75; }
+  /* The things of the whole house on the ring: a picture the size of a room's mark, on a disc of
+     the ground so the ring's line stops at it. */
+  & .c3-orbit-upright { transition: transform 460ms cubic-bezier(0.25, 0.9, 0.3, 1); }
+  & .c3-orbit-plate { fill: currentColor; stroke: none; }
+  & .c3-orbit-glyph { color: var(--c3-ground); }
+  & .c3-orbit-icon { color: var(--c3-node); transition: color 200ms ease; }
+  & .c3-orbit-icon[data-on] { color: var(--c3-ink); }
+  & .c3-orbit-halo { fill: var(--c3-accent); opacity: 0; transform-box: fill-box; transform-origin: center; animation: c3-halo 2.4s ease-out infinite; }
+  /* Two rings: the marks a little finer, and the cover drawn in to clear the gauge. */
+  & .c3-orbit[data-split] .c3-orbit-body { stroke-width: 11; }
+  & .c3-orbit[data-split] .c3-orbit-node[data-on] .c3-orbit-body { stroke-width: 16; }
+  & .c3-orbit[data-split] .c3-orbit-cover { left: 86px; top: 141px; width: 132px; height: 132px; }
+  & .c3-orbit-cover { position: absolute; left: 78px; top: 133px; width: 148px; height: 148px; border-radius: 10px; overflow: hidden; background: var(--c3-cover); display: grid; place-items: center; animation: c3-fade-in 260ms ease both; }
+  & .c3-orbit-glyph { color: var(--c3-glyph); display: grid; place-items: center; }
+  & .c3-home-state { flex: none; display: flex; align-items: center; gap: 10px; color: var(--c3-dim); }
+  & .c3-home-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; box-shadow: inset 0 0 0 1.5px rgba(var(--c3-ink-rgb), 0.4); font-size: 13px; display: grid; place-items: center; }
+  & .c3-home-row[data-playing] .c3-home-state { color: var(--c3-accent); }
+  & .c3-home-row[data-offline] { color: var(--c3-faint); }
+  /* Three bars that rise and fall while something plays. */
+  /* Whole pixels for each bar and each gap: shared out of a width that did not divide, the
+     bars came out one wider than the others. */
+  & .c3-bars { display: inline-flex; align-items: flex-end; gap: 2px; width: 13px; height: 15px; flex: none; color: var(--c3-accent); }
+  & .c3-bars i { flex: none; width: 3px; height: 100%; border-radius: 1px; background: currentColor; transform-origin: 50% 100%; animation: c3-bar 900ms ease-in-out infinite; }
+  & .c3-bars i:nth-child(2) { animation-delay: -300ms; }
+  & .c3-bars i:nth-child(3) { animation-delay: -600ms; }
+
+  /* --- Now Playing ---------------------------------------------------------------------- */
+  /* The cover stands by itself at the head of the left half, and room is kept under it for
+     what follows: it is moved and grown as a box when the page goes to its stage (below). */
+  & .c3-np-stage { position: absolute; left: 0; top: 36px; width: 330px; height: 414px; padding: 180px 20px 0 26px; display: flex; flex-direction: column; }
+  & .c3-np-art { position: absolute; left: 26px; top: 12px; width: 168px; height: 168px; border: 0; padding: 0; border-radius: 10px; overflow: hidden; background: var(--c3-cover); display: grid; place-items: center; }
+  & .c3-np-stage[data-can-stage]:not([data-big]) .c3-np-art { cursor: pointer; }
+  & .c3-np-tv { color: var(--c3-glyph); display: grid; place-items: center; width: 100%; height: 100%; }
+  & .c3-np-tv svg { width: 50%; height: 50%; }
+  /* Under the cover: the song's lines, the bar, where it comes from beside its ratings, and
+     what is next. The lines, the source, and what is next are held together (they stand in a
+     column of their own on the stage), and the bar is set among them by its order. */
+  & .c3-np-meta { display: contents; }
+  & .c3-np-stage > .c3-seek { order: 2; }
+  & .c3-np-foot { order: 3; }
+  & .c3-np-next { order: 4; }
+  & .c3-np-lines { order: 1; margin-top: 14px; min-width: 0; }
+  & .c3-np-line { margin: 0; white-space: nowrap; overflow: hidden; font-size: 14px; line-height: 1.3; color: var(--c3-dim); }
+  & .c3-np-line[data-n='0'] { font-size: 21px; line-height: 1.2; font-weight: 540; color: var(--c3-ink); margin-bottom: 3px; }
+  & .c3-np-line[data-n='2'] { color: var(--c3-faint); font-size: 13px; }
+  & .c3-seek { margin-top: 14px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; font-size: 11.5px; color: var(--c3-dim); font-variant-numeric: tabular-nums; }
+  & .c3-seek-track { position: relative; height: 3px; border-radius: 2px; background: rgba(var(--c3-ink-rgb), 0.18); }
+  & .c3-seek-done { position: absolute; left: 0; top: 0; height: 100%; width: calc(var(--c3-pct) * 1%); border-radius: 2px; background: var(--c3-accent); }
+  & .c3-seek[data-seekable] .c3-seek-done::after { content: ''; position: absolute; right: -5px; top: -3.5px; width: 10px; height: 10px; border-radius: 50%; background: var(--c3-ink); }
+  /* The left of the screen shows and does not answer: the place in the song is set from the
+     Seek row of the list, which turns this slider (focus.js). */
+  & .c3-seek input { position: absolute; left: 0; top: -12px; width: 100%; height: 27px; margin: 0; opacity: 0; pointer-events: none; }
+  /* The ring is two pixels wide, three out from a track three high: its top and its bottom then
+     lie a whole number of pixels apart and are drawn alike (at a pixel and a half, one came out
+     heavier than the other). */
+  & .c3-np:has(.c3-np-row[data-c3-held]) .c3-seek-track { box-shadow: 0 0 0 3px var(--c3-ground), 0 0 0 5px var(--c3-accent); }
+  & .c3-np-row[data-c3-held] :is(.c3-row-title, .c3-row-trail) { color: var(--c3-accent); }
+  & .c3-np-row[data-c3-range]:not([data-c3-held]) .c3-row-trail { visibility: hidden; }
+  & .c3-np-foot { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+  & .c3-np-source { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--c3-faint); white-space: nowrap; }
+  & .c3-np-source span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  /* The service, and under it the station of its that plays. */
+  & .c3-np-source-words { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+  & .c3-np-source-words span { overflow: hidden; text-overflow: ellipsis; }
+  & .c3-np-station { color: var(--c3-dim); }
+  /* On the stage there is room for the station beside its service. */
+  & .c3-np-stage[data-big] .c3-np-source-words { flex-direction: row; }
+  & .c3-np-stage[data-big] .c3-np-station::before { content: '·'; margin: 0 8px; }
+  /* Letters taken by a fast turn of the wheel: the one it is on large at the left, over whatever
+     the left showed, with the letters either side of it smaller and dimmer. */
+  & .c3-spin { display: contents; }
+  & .c3-oled[data-spinning] .c3-library-body > :not(.c3-letters-rail) { opacity: 0.3; transition: opacity 120ms ease; }
+  & .c3-spin-letters { position: absolute; z-index: 7; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    left: 0; top: 138px; width: 330px; height: 312px; background: var(--c3-ground); }
+  & .c3-spin-now { font-size: 124px; line-height: 1; font-weight: 200; color: var(--c3-accent); animation: c3-fade-in 90ms ease both; }
+  & .c3-spin-near { font-size: 30px; line-height: 1; font-weight: 300; color: var(--c3-faint); min-height: 30px; }
+  /* A service's badge beside its name. */
+  & .c3-svc-badge { flex: none; width: 18px; height: 18px; border-radius: 4px; object-fit: contain; }
+  /* Where the queue's music comes from, at the foot of the left half. */
+  & .c3-queue-from { width: 286px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--c3-dim); white-space: nowrap; pointer-events: none; }
+  & .c3-queue-from span { overflow: hidden; text-overflow: ellipsis; }
+  & .c3-queue-from .c3-svc-badge { width: 20px; height: 20px; }
+  & .c3-queue-do .c3-row-lead { color: var(--c3-dim); }
+  & .c3-np-ratings { display: flex; gap: 6px; opacity: 0; transition: opacity 300ms ease; }
+  & .c3-np-ratings[data-shown] { opacity: 1; }
+  & .c3-np-rating { width: 30px; height: 30px; padding: 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  & .c3-np-rating:active:not(:disabled) { background: color-mix(in srgb, currentColor 16%, transparent); }
+  & .c3-np-rating:disabled { cursor: default; }
+  /* In a row of the list the mark takes the row's color, as the drawn marks do: the screen's
+     color on the line, dim off it. */
+  & .c3-row-lead .c3-rating-img { background: currentColor; }
+  & .c3-rating-img { display: block; width: 22px; height: 22px; background: var(--c3-ink); -webkit-mask: var(--c3-rating-icon) var(--c3-rating-pos, center) / var(--c3-rating-size, contain) no-repeat; mask: var(--c3-rating-icon) var(--c3-rating-pos, center) / var(--c3-rating-size, contain) no-repeat; }
+  & .c3-np-next { margin: 8px 0 0; display: flex; flex-direction: column; gap: 4px; }
+  /* Beside the list they sit at the foot of the screen, where the Lyrics page has them. */
+  & .c3-np-stage:not([data-big]) .c3-np-next { position: absolute; left: 26px; bottom: 22px; width: 286px; margin: 0; }
+  & .c3-np-next p { margin: 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .c3-np-next span { margin-right: 6px; color: var(--c3-faint); }
+  & .c3-np-row:is([aria-pressed='true'], [data-on]) .c3-row-trail { color: var(--c3-accent); }
+
+  /* --- Now Playing, the stage -------------------------------------------------------------
+     The list put away: the cover large at the left, the song in a column beside it (where it
+     comes from, its name on as many as two lines, who it is by and what it is from, its
+     ratings, and at the foot what is next), and the bar across the screen under both. The page
+     moves each part from the one place to the other itself (Player.jsx); these are the places. */
+  & .c3-np-stage[data-big] { width: 800px; padding: 0; display: block; }
+  & .c3-np-stage[data-big]:not([data-still]) { cursor: pointer; }
+  & .c3-np-stage[data-big] .c3-np-art { left: 56px; top: 30px; width: 300px; height: 300px; border-radius: 14px; }
+  & .c3-np-stage[data-big] .c3-np-meta { position: absolute; left: 400px; top: 30px; width: 344px; height: 300px; display: flex; flex-direction: column; justify-content: center; }
+  & .c3-np-stage[data-big] .c3-np-foot { display: contents; }
+  & .c3-np-stage[data-big] .c3-np-source { order: 0; flex: none; margin-bottom: 14px; font-size: 13px; color: var(--c3-dim); }
+  & .c3-np-stage[data-big] .c3-np-lines { margin-top: 0; }
+  & .c3-np-stage[data-big] .c3-np-line[data-n='0'] { font-size: 36px; line-height: 1.12; font-weight: 560; letter-spacing: -0.012em; margin-bottom: 6px; padding-bottom: 4px;
+    white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  & .c3-np-stage[data-big] .c3-np-line[data-n='1'] { font-size: 21px; line-height: 1.25; color: rgba(var(--c3-ink-rgb), 0.86); }
+  & .c3-np-stage[data-big] .c3-np-line[data-n='2'] { margin-top: 5px; font-size: 15.5px; line-height: 1.3; color: var(--c3-dim); }
+  & .c3-np-stage[data-still] .c3-np-line { text-overflow: ellipsis; }
+  /* Room is made for the ratings in a slide, and they then fade in: the song's lines are not
+     jolted aside as they come. */
+  & .c3-np-stage[data-big] .c3-np-ratings { order: 2; flex: none; margin-left: -5px; padding-top: 16px; max-height: 0; overflow: hidden; transition: max-height 300ms ease, opacity 300ms ease; }
+  & .c3-np-stage[data-big] .c3-np-ratings[data-open] { max-height: 46px; }
+  & .c3-np-stage[data-big] .c3-np-next { position: absolute; left: 0; bottom: 0; width: 344px; margin: 0; }
+  & .c3-np-stage[data-big] > .c3-seek { position: absolute; left: 56px; top: 356px; width: 688px; margin: 0; gap: 14px; font-size: 12.5px; }
+  & .c3-np-stage[data-big] .c3-seek-track { height: 4px; }
+  /* What travels between the two places is scaled about its own top left corner. */
+  & :is(.c3-np-line, .c3-np-source, .c3-np-ratings, .c3-np-next) { transform-origin: 0 0; }
+  & .c3-np-stage[data-came-in] :is(.c3-np-line, .c3-np-source, .c3-np-ratings, .c3-np-next, .c3-seek) { animation: c3-np-come-in 360ms cubic-bezier(0.3, 0.7, 0.2, 1) 60ms backwards; }
+  & .c3-np-stage[data-came-in] :is(.c3-np-line:nth-of-type(2), .c3-np-line:nth-of-type(3), .c3-np-next) { animation-delay: 110ms; }
+  & .c3-np-stage[data-came-in] .c3-seek { animation-delay: 150ms; }
+  /* The list, put away: off to the right of the screen, out of sight. */
+  & .c3-np-list[inert] { transform: translateX(480px); opacity: 0; }
+  & .c3-oled[data-stage] .c3-body.c3-lens { overflow-y: hidden; }
+  /* The arc the list hangs on waits at the screen's right edge with its mark, where the list
+     went and where it comes back from; under a window it is the window's, in its own place. */
+  & .c3-oled[data-stage]:has(> .c3-oled-layer:empty) > .c3-rail { transform: translateX(438px); }
+  /* The volume comes up over the cover, on the cover's own middle. */
+  & .c3-oled[data-stage]:has(> .c3-oled-layer:empty) > .c3-volhud { left: 86px; top: 96px; }
+
+  /* --- the queue ------------------------------------------------------------------------ */
+  & .c3-qrow[aria-current] :is(.c3-qrow-title) { color: var(--c3-accent); }
+  & .c3-qrow-state { flex: none; color: var(--c3-accent); display: flex; }
+  & :is(.c3-qrow-del, .c3-qrow-move button) { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(var(--c3-ink-rgb), 0.3); background: var(--c3-face); display: grid; place-items: center; padding: 0; cursor: pointer; }
+  & .c3-qrow-del { color: var(--c3-danger); border-color: var(--c3-danger-line); }
+  & .c3-qrow-move { flex: none; display: flex; gap: 6px; }
+  & .c3-qrow-move button:disabled { opacity: 0.25; }
+
+  /* --- the Music menu and its lists -------------------------------------------------------- */
+  & .c3-letters-rail { position: absolute; left: 772px; top: 40px; width: 24px; height: 406px; z-index: 4; }
+  & .c3-letters { display: flex; flex-direction: column; align-items: stretch; height: 406px !important; }
+  & .c3-letters button { flex: 1; min-height: 0; border: 0; background: none; padding: 0; font-size: 10.5px; line-height: 1; color: var(--c3-dim); cursor: pointer; }
+  & .c3-letters button[data-dim] { color: rgba(var(--c3-ink-rgb), 0.2); }
+  & .c3-letters button[aria-current] { color: var(--c3-accent); font-weight: 700; }
+  & .c3-letter-hud { position: absolute; right: 60px; top: 160px; width: 84px; height: 84px; border-radius: 20px; background: var(--c3-hud); box-shadow: 0 0 0 1px rgba(var(--c3-ink-rgb), 0.2); display: grid; place-items: center; font-size: 44px; font-weight: 300; }
+  & .c3-library-body[data-letters] :is(.c3-row, .c3-li) { padding-right: 40px; }
+  /* A search: what is typed at the left under the page's name, the keyboard across the foot of
+     the screen, and what was found on what is left of the lens above it. */
+  & .c3-library-head { position: absolute; left: 26px; top: 96px; width: 286px; z-index: 3; }
+  & .c3-prompt { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid rgba(var(--c3-ink-rgb), 0.35); }
+  & .c3-prompt-text { flex: 1; min-width: 0; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .c3-prompt-text[data-hint] { color: var(--c3-faint); font-size: 15px; }
+  & .c3-results { display: block; }
+  /* Search All Services: each service's name over its finds. */
+  & .c3-results-head { margin: 14px 18px 4px; font-size: 13.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c3-dim); }
+  & .c3-results > .c3-listing:first-child .c3-results-head { margin-top: 6px; }
+
+  /* --- settings ------------------------------------------------------------------------- */
+  & .c3-stack { display: block; }
+  & .c3-setting { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 30px 0 22px; transform-origin: 0 50%; flex-wrap: wrap; }
+  & .c3-setting-label { flex: 1; min-width: 0; font-size: 23px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .c3-setting-value { flex: none; display: flex; gap: 6px; }
+  & .c3-setting .c3-dim { display: none; }
+  & .c3-inline { display: flex; gap: 8px; padding: 10px 22px; flex-wrap: wrap; }
+  /* The theme in view: its picture and what it says of itself, at the left. */
+  & .c3-theme-preview { position: absolute; left: 26px; top: 96px; width: 286px; margin: 0; z-index: 3; }
+  & .c3-theme-preview img { display: block; width: 100%; height: auto; max-height: 150px; object-fit: cover; border-radius: 9px; box-shadow: 0 0 0 1px rgba(var(--c3-ink-rgb), 0.15); }
+  & .c3-setup-page[data-page='appearance'] .c3-theme-preview .c3-dim { margin: 8px 0 0; padding: 0; font-size: 12.5px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; }
+  & .c3-theme-version { margin-bottom: 0; font-size: 12px; color: var(--c3-faint); padding: 0; }
+  & .c3-theme-noshot { display: none; }
+  /* Managing the themes is a row like the rest: its name, and its two keys at the row's end. */
+  & .c3-theme-manage { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 30px 0 22px; transform-origin: 0 50%; }
+  & .c3-theme-manage h4 { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .c3-theme-manage .c3-inline { padding: 0; flex: none; flex-wrap: nowrap; gap: 6px; }
+  & .c3-theme-manage .c3-error { padding: 0; font-size: 12px; }
+  /* Light, Dark, or System: three keys in one capsule, the one in force filled white with its
+     word in black. */
+  & .c3-tone { cursor: default; }
+  & .c3-tone-label { flex: none; width: 150px; font-size: 20px; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  & .c3-tone-end { flex: none; font-size: 13px; color: var(--c3-faint); }
+  & :is(.c3-toggle[aria-pressed='true'], .c3-setrow[data-on]) .c3-row-trail { color: var(--c3-accent); }
+  /* A slider answers a finger only once its row has been taken hold of (focus.js), or on a page
+     that is one slider and nothing else. */
+  & .c3-bar input { pointer-events: none; }
+  & :is([data-c3-held], [data-c3-wheel='adjust']) .c3-bar input, & .c3-bar[data-c3-held] input { pointer-events: auto; }
+  /* A room's settings: the product it is made of at the left, its picture large and its model
+     and color under it. Two of them stand side by side for a pair. */
+  & .c3-room-pic { position: absolute; left: 26px; top: 104px; width: 286px; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+  & .c3-room-pic-art { display: flex; align-items: center; min-height: 120px; color: rgba(var(--c3-ink-rgb), 0.92); }
+  & .c3-room-pic-art img { display: block; width: 64px; height: auto; animation: c3-fade-in 240ms ease both; }
+  & .c3-room-pic-art img[data-render] { width: 232px; max-height: 150px; object-fit: contain; object-position: 0 50%; }
+  & .c3-room-pic[data-pair] .c3-room-pic-art img[data-render] { width: 150px; max-height: 150px; }
+  & .c3-room-pic[data-pair] .c3-room-pic-art .c3-pic-swap + .c3-pic-swap { margin-left: -18px; }
+  /* A color change: the new picture fades in as the old one, over it, fades out. */
+  & .c3-pic-swap { position: relative; display: block; flex: none; }
+  & .c3-room-pic-art img.c3-pic-out { position: absolute; left: 0; top: 0; animation: c3-fade-out 240ms ease both; pointer-events: none; }
+  & .c3-room-pic-art svg { flex: none; stroke-width: 1.2; margin-left: -18px; }
+  & .c3-room-pic-name { font-size: 13.5px; color: var(--c3-dim); }
+  & .c3-room-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0 0; font-size: 12px; line-height: 1.3; }
+  & .c3-room-facts dt { color: var(--c3-faint); white-space: nowrap; }
+  & .c3-room-facts dd { margin: 0; color: var(--c3-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .c3-initials { width: 40px; height: 40px; border-radius: 50%; background: var(--c3-initials); display: grid; place-items: center; font-size: 15px; color: var(--c3-dim); }
+  & .c3-zone-icon { display: grid; place-items: center; width: 40px; height: 40px; color: var(--c3-dim); }
+  & .c3-zone-icon :is(svg, img) { width: 34px; height: 34px; }
+  & .c3-link-name { font-weight: 560; color: var(--c3-ink); }
+  & .c3-link-art { margin: 0 0 12px; }
+  & .c3-link-art :is(.c3-svcimg, img) { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+  & .c3-link-art[data-side] { float: right; width: 150px; height: 150px; margin: 0 0 12px 28px; }
+  & .c3-about { padding: 0 30px 0 22px; font-size: 14px; line-height: 1.4; color: var(--c3-dim); }
+  & .c3-leaders { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+  & .c3-leaders div { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: baseline; }
+  & .c3-leaders dt { color: var(--c3-faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .c3-leaders dd { margin: 0; color: var(--c3-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* --- pages of words, and pickers -------------------------------------------------------- */
+  /* What a page has to say stands at the left under its name; its choices are the lens. A page
+     that is a list (data-list) puts everything on the lens. */
+  & .c3-scroll { overflow-y: auto; scrollbar-width: none; }
+  & .c3-wiz-body:not([data-list]) { position: absolute; left: 26px; top: 122px; width: 286px; height: 270px; font-size: 14.5px; line-height: 1.36; color: var(--c3-dim); }
+  & .c3-wiz-body p { margin: 0 0 8px; }
+  & .c3-wiz-body[data-list] p { padding: 6px 30px 6px 22px; font-size: 15px; color: var(--c3-dim); }
+  & .c3-wiz-gap { height: 6px; }
+  & .c3-wiz-strong { color: var(--c3-ink); font-weight: 560; }
+  & .c3-wiz-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; overflow-wrap: anywhere; pointer-events: auto; cursor: pointer; }
+  & .c3-wiz-sub { color: var(--c3-faint); font-size: 13px; }
+  & .c3-wiz-code { font-size: 34px; font-weight: 300; letter-spacing: 0.12em; color: var(--c3-accent); margin: 8px 0; }
+  /* A page with nothing to choose has the whole width for its words, and no lens. */
+  & .c3-wiz-wide .c3-wiz-body { width: 740px; }
+  & .c3-oled:has(.c3-wiz-wide) .c3-rail { display: none; }
+  /* A time or a date: a column to each part, a key above and below it. */
+  & .c3-picker .c3-wiz-body { left: 330px; top: 36px; width: 470px; height: 414px; display: grid; place-items: center; align-content: center; gap: 22px; overflow: visible; }
+  /* The column the wheel turns is ringed; its slider is the wheel's alone, never seen. */
+  & .c3-stepper { position: relative; border-radius: 20px; padding: 10px 0; outline: none; }
+  & .c3-stepper-range { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  & .c3-picker-done { height: 38px; padding: 0 28px; border-radius: 19px; font-size: 15px; }
+  & .c3-picker-box { display: flex; gap: 18px; align-items: center; }
+  & .c3-stepper { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 108px; }
+  & .c3-stepper button { width: 64px; height: 44px; border-radius: 22px; border: 1px solid rgba(var(--c3-ink-rgb), 0.28); background: var(--c3-face); color: var(--c3-ink); display: grid; place-items: center; cursor: pointer; padding: 0; }
+  & .c3-stepper button svg { width: 18px; height: 12px; }
+  & .c3-stepper-shown { font-size: 60px; line-height: 1; font-weight: 200; font-variant-numeric: tabular-nums; color: var(--c3-ink); }
+  & .c3-stepper-shown[data-small] { font-size: 34px; font-weight: 300; }
+  /* A level set on a slider of its own: a page like the rest, its name at the left and the slider
+     on the line, where the wheel moves it straight away. */
+  & .c3-sliderpop-layer { background: var(--c3-ground); }
+  /* The lens's arc and its mark at the line are a list's: on this page the mark stood at the
+     slider's end and read as part of it. */
+  & .c3-oled:has(.c3-sliderpop-layer) .c3-rail { display: none; }
+  & .c3-sliderpop { position: static; }
+  & .c3-sliderpop-title { position: absolute; left: 26px; top: 46px; width: 286px; margin: 0; font-size: 29px; line-height: 1.1; font-weight: 300; letter-spacing: -0.01em; }
+  & .c3-sliderpop .c3-bar { position: absolute; left: 358px; top: 226px; width: 404px; }
+  & :is(.c3-sliderpop-min, .c3-sliderpop-max) { position: absolute; top: 264px; font-size: 13px; color: var(--c3-faint); }
+  & .c3-sliderpop-min { left: 358px; }
+  & .c3-sliderpop-max { right: 38px; }
+  /* The keyboard: what is typed at the head of the screen, the keys across its foot. */
+  & .c3-kbpage { z-index: 2; padding-top: 44px; }
+  & .c3-kbfield { position: relative; margin: 0 32px 10px 28px; height: 46px; display: flex; align-items: center; border-bottom: 1px solid rgba(var(--c3-ink-rgb), 0.22); font-size: 22px; cursor: text; }
+  & .c3-kbfield[data-active] { border-bottom-color: var(--c3-accent); }
+  & .c3-kbfield-text { flex: 1; min-width: 0; white-space: pre; overflow: hidden; }
+  & .c3-kbfield-hint { flex: 1; color: var(--c3-faint); font-size: 17px; }
+  & .c3-kbfield-caret { display: inline-block; width: 2px; height: 24px; vertical-align: -4px; margin: 0 1px; background: var(--c3-accent); animation: c3-blink 1.1s steps(1) infinite; }
+  & .c3-kbfield-clear { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c3-kb-clear); color: var(--c3-ink); display: grid; place-items: center; cursor: pointer; }
+  & .c3-kb { position: absolute; left: 0; bottom: 0; width: 800px; padding: 8px 26px 16px; background: var(--c3-ground); z-index: 8; display: flex; flex-direction: column; gap: 6px; }
+  & .c3-kb-keys { display: flex; flex-direction: column; gap: 6px; }
+  & .c3-kb-row { display: flex; justify-content: center; gap: 6px; }
+  & .c3-kb-key, & .c3-kb-bar button { flex: 1; max-width: 69px; height: 40px; border-radius: 10px; border: 0; background: var(--c3-kb-key); color: var(--c3-ink); font-size: 19px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+  & .c3-kb-key:active, & .c3-kb-bar button:active { background: var(--c3-kb-down); }
+  & .c3-kb-wide { max-width: 100px; flex: 1.5; background: var(--c3-kb-wide); }
+  & .c3-kb-wide[aria-pressed='true'] { background: var(--c3-ink); color: var(--c3-ground); }
+  & .c3-kb-key svg, & .c3-kb-bar svg { height: 16px; width: auto; }
+  & .c3-kb-bar { display: flex; gap: 6px; }
+  & .c3-kb-bar button { max-width: none; background: var(--c3-kb-wide); font-size: 15px; }
+  & .c3-kb-bar button:nth-child(3) { flex: 5; }
+  & .c3-kb-bar button:last-child { flex: 1.6; background: var(--c3-accent); color: var(--c3-on-accent); font-weight: 560; }
+  & .c3-kb-bar button:disabled { opacity: 0.4; }
+  & .c3-kb-bar span { display: none; }
+  /* While a search is typed the lens is the part of the screen above the keys. */
+  & .c3-oled:has(.c3-library[data-kb]) :is(.c3-rail, .c3-chips) { display: none; }
+  & .c3-oled:has(.c3-library[data-kb]) .c3-body { height: 190px; padding: 67px 0; }
+
+  /* --- Info & Options, grouping, the volumes ----------------------------------------------- */
+  & .c3-info-head { position: absolute; left: 26px; top: 128px; width: 286px; z-index: 3; display: flex; flex-direction: column; gap: 10px; }
+  & .c3-info-art { width: 112px; height: 112px; border-radius: 8px; overflow: hidden; background: var(--c3-plate); }
+  & .c3-prose { padding: 20px 34px 40px 22px; font-size: 15.5px; line-height: 1.5; color: rgba(var(--c3-ink-rgb), 0.85); }
+  & .c3-prose p { margin: 0 0 10px; }
+  & .c3-window-body.c3-scroll { margin: 36px 0 0 330px; width: 470px; height: 414px; }
+  & .c3-group-track { color: var(--c3-accent) !important; }
+  & .c3-group-row { cursor: pointer; }
+  & .c3-group-row[data-selected] .c3-group-name { color: var(--c3-ink); }
+  & .c3-mixer { display: block; }
+  & .c3-mixer-row { cursor: default; }
+  & .c3-mixer-name { flex: none; width: 150px; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .c3-mixer-row[data-offline] { opacity: 0.4; }
+
+  /* --- scenes ---------------------------------------------------------------------------- */
+  & .c3-scene-row[data-active] :is(.c3-row-lead, .c3-row-trail) { color: var(--c3-accent); }
+  /* A line of words in a list's place is as tall as a row (56), so it stands on the list's line
+     as a row does: at 53.6 it sat a little above the line's middle. */
+  & .c3-lens .c3-announce:not(.c3-lyrics-say) { padding-top: 17.2px; padding-bottom: 17.2px; }
+  & .c3-announce strong { color: var(--c3-ink); font-weight: 540; }
+  /* The editor is a page of the screen's own rows (Scenes.jsx). The scenes list's last row adds one. */
+
+  /* --- the words of the song --------------------------------------------------------------- */
+  /* A line of the song to a row: two lines of it where it is long. Lines sung are dimmer than
+     lines to come, and the one being sung is in the screen's color. */
+  /* Said of the lens's rows, to outrank the rule that keeps every row's title to one line. A
+     line too long for two is set smaller, on three. */
+  & .c3-lens .c3-lyric:not([data-plain]) .c3-row-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; }
+  & .c3-lens .c3-lyric[data-long]:not([data-plain]) .c3-row-title { font-size: 15px; -webkit-line-clamp: 3; }
+  & .c3-lyric[data-at='past'] .c3-row-title { color: var(--c3-dim); }
+  & .c3-lyric[data-at='now'] .c3-row-title { color: var(--c3-accent); font-weight: 560; }
+  & .c3-lyrics-side { top: 128px; }
+  & :is(.c3-lyrics-notice, .c3-lyrics-untimed, .c3-lyrics-credit) { margin: 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); }
+  & .c3-lyrics-notice { white-space: pre-line; max-height: 170px; overflow: hidden; }
+  & .c3-lyrics:has(.c3-lyrics-notice) .c3-info-art { display: none; }
+  & .c3-lyrics-credit { color: var(--c3-faint); }
+  & .c3-lyrics-around { position: absolute; left: 26px; bottom: 22px; width: 286px; z-index: 3; display: flex; flex-direction: column; gap: 4px; }
+  & .c3-lyrics-around p { margin: 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .c3-lyrics-around span { margin-right: 6px; color: var(--c3-faint); }
+  & .c3-lyrics-credit a { color: inherit; }
+  /* Words with no timings: a row to a line as the timed ones are, closer together, with a gap
+     where the verse breaks. */
+  & .c3-lyric[data-plain] { height: 46px; cursor: default; }
+  & .c3-lyric[data-plain] .c3-row-title { -webkit-line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
+  & .c3-lyric-gap { height: 16px; }
+  /* The lens leaves room above its first row and below its last for rows as tall as the line
+     (56). These are shorter, so the first and the last stopped 9 short of its middle. */
+  & .c3-lyrics-plain > :first-child { margin-top: 5px; }
+  & .c3-lyrics-plain > :last-child { margin-bottom: 5px; }
+  /* What is said where there are no words to show: a row of the list in everything but that
+     the wheel has nothing to do on it, its words level with the mark at the line. */
+  & .c3-announce.c3-lyrics-say { display: flex; align-items: center; min-height: 56px; padding-top: 0; padding-bottom: 0; }
+  /* Room icons to choose from: the pictures alone, larger. */
+  & .c3-iconlist .c3-wiz-option .c3-row-lead { flex: none; width: 44px; height: 44px; color: var(--c3-ink); }
+  & .c3-iconlist .c3-wiz-option[data-near] .c3-row-lead { color: var(--c3-accent); }
+
+  /* --- the clock ------------------------------------------------------------------------- */
+  & .c3-oled[data-program='clock'] .c3-body { overflow: hidden; }
+  & .c3-clock { position: absolute; left: 0; top: 36px; width: 800px; height: 414px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  & .c3-clock-ring { position: absolute; inset: 0; width: 800px; height: 414px; pointer-events: none; }
+  & .c3-clock-ring circle { fill: rgba(var(--c3-ink-rgb), 0.14); transition: fill 400ms ease; }
+  & .c3-clock-ring circle[data-on] { fill: var(--c3-accent); }
+  & .c3-clock-ring circle[data-now] { filter: drop-shadow(0 0 4px var(--c3-glow, var(--c3-accent))); }
+  & .c3-clock-time { margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: 150px; line-height: 1; font-weight: 140; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  & .c3-clock-time small { font-size: 30px; font-weight: 300; color: var(--c3-dim); letter-spacing: 0.04em; }
+  & .c3-clock-date { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 18px; color: var(--c3-dim); font-weight: 350; }
+  & .c3-clock-date svg { color: var(--c3-accent); }
+  & .c3-clock-snooze { margin-top: 14px; height: 40px; padding: 0 26px; border-radius: 20px; font-size: 16px; position: relative; z-index: 2; }
+
+  /* A small heading among the rows of a list (S1, S2 at Home). */
+  & .c3-lens-head { margin: 0; height: 20px; padding: 6px 30px 0 22px; font-size: 10.5px; line-height: 14px; font-weight: 600; letter-spacing: 0.14em; color: var(--c3-faint); transform-origin: 0 50%; }
+  & .c3-lens-rule { height: 13px; padding: 0; }
+  & .c3-lens-rule::before { content: ''; position: absolute; left: 22px; right: 30px; top: 6px; height: 1px; background: rgba(var(--c3-ink-rgb), 0.2); }
+  & .c3-lens-head { position: relative; }
+  /* Online Updates: the news at the left, the products as a table on the list. */
+  /* What a page says of itself at the left, under its name (a scene being edited). */
+  & .c3-side-say { position: absolute; left: 26px; top: 122px; width: 286px; z-index: 3; font-size: 14.5px; line-height: 1.36; color: var(--c3-dim); }
+  & .c3-side-say p { margin: 0 0 8px; overflow-wrap: anywhere; }
+  & .c3-side-say .c3-side-say-dim { color: var(--c3-faint); font-size: 12.5px; }
+  & .c3-row-go:not(:disabled) .c3-li-title { color: var(--c3-accent); }
+  & .c3-row-add .c3-row-lead { color: var(--c3-accent); }
+  & .c3-updates-say { position: absolute; left: 26px; top: 122px; width: 286px; font-size: 14.5px; line-height: 1.36; color: var(--c3-dim); }
+  & .c3-updates-say p { margin: 0; overflow-wrap: anywhere; }
+  & .c3-updates-news { margin-top: 14px; }
+  & .c3-updates-news p:first-child { color: var(--c3-accent); }
+  & .c3-updates-sum { color: var(--c3-ink); }
+  /* The checklist: a ticked box for what is current, a caution for what waits. */
+  & .c3-updates-status { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 16px; color: var(--c3-ink); }
+  & .c3-updates-status li { display: flex; align-items: center; gap: 12px; }
+  & .c3-updates-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; }
+  & .c3-updates-status li[data-ok] .c3-updates-mark { border: 1.5px solid rgba(var(--c3-ink-rgb), 0.45); border-radius: 5px; color: #2f9e4f; }
+  & .c3-updates-status li[data-ok] .c3-updates-mark svg { stroke-width: 3; }
+  & .c3-updates-status li:not([data-ok]) .c3-updates-mark { color: #e0a01c; }
+  & .c3-updates-say .c3-updates-app { margin-top: 14px; font-size: 12px; color: var(--c3-faint); }
+  & .c3-updates .c3-li { cursor: default; }
+  & .c3-updates-version { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13.5px; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--c3-dim); }
+  & .c3-updates-version em { font-style: normal; display: flex; align-items: center; gap: 4px; color: var(--c3-accent); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .c3-updates .c3-li[data-due] .c3-li-title { color: var(--c3-accent); }
+  & .c3-updates-go .c3-row-title, & .c3-updates-go .c3-row-lead { color: var(--c3-accent); }
+  /* The theme chooser's Apply key: a theme and its appearance are put on as they are chosen. */
+  & .c3-setup-page .theme-apply { display: none; }
+  /* A question too long for a page's name is set smaller, whole. */
+  & .c3-confirm-long .c3-window-titles h2 { font-size: 19px; line-height: 1.28; letter-spacing: 0; display: block; -webkit-line-clamp: unset; }
+  /* What a page shows at the left for the answer the wheel is on. */
+  & .c3-page-detail { position: absolute; left: 26px; top: 120px; width: 286px; height: 280px; z-index: 3; pointer-events: none; }
+  /* A flag on its pole, seen from a little to one side: the cloth turned away from the pole,
+     light and shade lying across its folds and moving along it. */
+  & .c3-flag { position: absolute; left: 40px; top: 30px; width: 210px; height: 190px; perspective: 520px; animation: c3-fade-in 220ms ease both; }
+  & .c3-flag-pole { position: absolute; left: 0; top: 0; width: 6px; height: 190px; border-radius: 3px; background: linear-gradient(90deg, #7d7e84, #e9eaee 40%, #6c6d72); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+  & .c3-flag-pole::before { content: ''; position: absolute; left: -3px; top: -8px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #a9aab0 55%, #5c5d62); }
+  & .c3-flag-cloth { position: absolute; left: 6px; top: 8px; width: 180px; height: 120px; transform-origin: 0 50%; transform: rotateY(-32deg) rotateX(4deg); overflow: hidden; border-radius: 1px 3px 3px 1px;
+    box-shadow: 0 0 0 1px rgba(var(--c3-ink-rgb), 0.14), 14px 16px 26px rgba(0, 0, 0, 0.6); animation: c3-flag-sway 4.6s ease-in-out infinite; }
+  & .c3-flag-cloth svg { display: block; width: 100%; height: 100%; }
+  & .c3-flag-light { position: absolute; inset: 0 -60px 0 -60px; pointer-events: none; mix-blend-mode: hard-light; opacity: 0.85;
+    background: repeating-linear-gradient(100deg, rgba(0, 0, 0, 0.3) 0px, rgba(255, 255, 255, 0.28) 22px, rgba(0, 0, 0, 0.08) 38px, rgba(255, 255, 255, 0.18) 50px, rgba(0, 0, 0, 0.3) 60px);
+    animation: c3-flag-fold 2.6s linear infinite; }
+  /* Coming on. */
+  & .c3-boot { position: absolute; inset: 0; z-index: 40; background: var(--c3-ground); animation: c3-boot-out 3400ms ease both; pointer-events: none; }
+  & .c3-boot svg { display: block; width: 100%; height: 100%; }
+  & .c3-boot-name { fill: var(--c3-ink); }
+  & .c3-boot text.c3-boot-version { fill: var(--c3-dim); font-size: 15px; font-weight: 400; letter-spacing: 0.08em; opacity: 0; animation: c3-boot-letter 700ms ease 1300ms both; }
+  & .c3-boot-letter { opacity: 0; animation: c3-boot-name 700ms ease both; }
+  & .c3-boot-ring { fill: none; stroke: var(--c3-accent); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transform-origin: 400px 225px; transform: rotate(-220deg);
+    filter: drop-shadow(0 0 8px var(--c3-glow, var(--c3-accent))); animation: c3-boot-ring 1700ms cubic-bezier(0.3, 0.1, 0.2, 1) 150ms both; }
+  & .c3-boot-ring-2 { stroke: rgba(var(--c3-ink-rgb), 0.35); stroke-width: 1; filter: none; animation-delay: 400ms; animation-direction: normal; transform: rotate(40deg); }
+  /* --- dim, locked, and the volume --------------------------------------------------------- */
+  & .c3-asleep { position: absolute; inset: 0; z-index: 12; border: 0; padding: 0; background: #000; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: rgba(255, 255, 255, 0.34); animation: c3-fade-in 600ms ease both; }
+  & .c3-asleep[data-off] { cursor: default; }
+  /* Not the thinnest weight: at this size its level strokes (the foot of a 2) are under a pixel
+     thick, and dimmed as this is they did not show at all. */
+  & .c3-asleep-time { font-size: 96px; line-height: 1; font-weight: 220; font-variant-numeric: tabular-nums; }
+  & .c3-asleep-now { font-size: 15px; max-width: 560px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(255, 255, 255, 0.24); }
+  /* At rest in its cradle while music plays: what plays, as on Now Playing's stage, with the
+     room at the top left and the time at the top right, and the whole screen dimmed to under
+     half of what it is set to. Everything else on the screen is out of sight until it wakes. */
+  & .c3-asleep[data-rest] { display: block; background: none; color: var(--c3-ink); }
+  & .c3-oled[data-rest] > :is(.c3-main, .c3-oled-layer, .c3-status, .c3-rail, .c3-preview, .c3-ticker-host, .c3-volhud, .c3-locked) { visibility: hidden; }
+  & .c3-oled[data-rest]::after { opacity: calc(1 - var(--c3-screen, 1) * 0.45); transition: opacity 900ms ease; }
+  & .c3-rest-room { position: absolute; left: 56px; top: 24px; max-width: 420px; display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--c3-dim); white-space: nowrap; }
+  & .c3-rest-room span { overflow: hidden; text-overflow: ellipsis; }
+  & .c3-rest-room svg { flex: none; color: var(--c3-accent); }
+  & .c3-rest-clock { position: absolute; right: 56px; top: 14px; font-size: 34px; line-height: 1; font-weight: 250; font-variant-numeric: tabular-nums; }
+  /* Doom (Doom.jsx): the whole screen, black, the game's picture four by three in its middle and
+     what the keys of the case do in the strips at either side. */
+  & .c3-doom { position: absolute; inset: 0; z-index: 9; background: #000; display: flex; align-items: stretch; justify-content: center; border-radius: inherit; }
+  /* What the controller asks over a game (leaving it, a save's name) is drawn over the game, and
+     the game steps out of sight for it, still running: the question is then on the controller's
+     own screen, with the arc and the bar every other question has. */
+  &:has(.c3-doom:not([data-covered])) .c3-oled-layer { z-index: 10; }
+  & .c3-doom[data-covered] { visibility: hidden; }
+  & .c3-doom-frame { flex: none; width: 600px; height: 450px; border: 0; background: #000; }
+  & .c3-doom-legend { flex: none; width: 100px; margin: 0; padding: 0 8px; list-style: none; display: flex; flex-direction: column; justify-content: center; gap: 14px; color: rgba(255, 255, 255, 0.42); font-size: 11.5px; line-height: 1.2; }
+  & .c3-doom-legend[data-side="l"] { padding-left: 22px; }
+  & .c3-doom-legend[data-side="r"] { padding-right: 20px; }
+  & .c3-doom-legend li { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  & .c3-doom-legend li > svg, & .c3-doom-dot { flex: none; }
+  & .c3-doom-legend span { min-width: 0; overflow-wrap: anywhere; }
+  & .c3-doom-dot { width: 13px; height: 13px; margin: 0 1px; border-radius: 50%; box-sizing: border-box; border: 2px solid currentColor; }
+  & .c3-doom-dot[data-kind="ok"] { border-width: 0; background: currentColor; transform: scale(0.62); }
+  & .c3-doom-terms a { color: inherit; text-decoration: underline; text-underline-offset: 2px; pointer-events: auto; cursor: pointer; }
+  & .c3-doom-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+  & .c3-locked { position: absolute; inset: 0; z-index: 11; background: rgba(var(--c3-ground-rgb), 0.94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: var(--c3-ink); }
+  & .c3-locked svg { color: var(--c3-accent); }
+  & .c3-locked-head { margin: 6px 0 0; font-size: 26px; font-weight: 300; }
+  & .c3-locked-hint { margin: 0; font-size: 15px; color: var(--c3-dim); max-width: 460px; }
+  /* The volume, over the ring at Home and on the same middle (152 across, 243 down the screen)
+     wherever else it comes up. */
+  & .c3-volhud { position: absolute; left: 32px; top: 123px; width: 240px; height: 240px; z-index: 10; pointer-events: none; border-radius: 50%; background: rgba(var(--c3-ground-rgb), 0.9); box-shadow: 0 0 26px 18px rgba(var(--c3-ground-rgb), 0.9); animation: c3-fade-in 200ms ease backwards; transition: opacity 200ms ease; }
+  /* Its time up, it goes as it came and as fast; asked for again on its way out, it comes back
+     from where it had got to. */
+  & .c3-volhud[data-out] { opacity: 0; }
+  & .c3-volhud[data-out] .c3-volhud-more { pointer-events: none; }
+  /* (The gauge's own drawing only: the muted mark in its middle is a glyph, and drawn with the
+     gauge's heavy stroke it filled in to a blob.) */
+  & .c3-volhud > svg { position: absolute; inset: 0; }
+  & .c3-volhud > svg path { fill: none; stroke-width: 5; stroke-linecap: round; }
+  & .c3-volhud-track { stroke: rgba(var(--c3-ink-rgb), 0.12); }
+  & .c3-volhud-level { stroke: var(--c3-accent); filter: drop-shadow(0 0 6px var(--c3-glow, var(--c3-accent))); transition: stroke-dasharray 120ms ease; }
+  & .c3-volhud[data-muted] .c3-volhud-level { opacity: 0.3; filter: none; }
+  & .c3-volhud-n { position: absolute; left: 0; top: 74px; width: 240px; height: 76px; display: grid; place-items: center; font-size: 68px; line-height: 1; font-weight: 200; font-variant-numeric: tabular-nums; }
+  & .c3-volhud-n > * { grid-area: 1 / 1; transition: opacity 160ms ease; }
+  & .c3-volhud-n > svg, & .c3-volhud[data-muted] .c3-volhud-n > span { opacity: 0; }
+  & .c3-volhud[data-muted] .c3-volhud-n > svg { opacity: 1; }
+  /* Rooms playing together: what the wheel's key does while the gauge is up. */
+  & .c3-volhud-more { position: absolute; left: 56px; top: 177px; width: 128px; border: 0; padding: 0; background: none; color: var(--c3-accent); font-size: 10.5px; line-height: 1.2; text-align: center; white-space: normal; pointer-events: auto; cursor: pointer; }
+  & .c3-volhud-name { position: absolute; left: 44px; top: 160px; width: 152px; text-align: center; font-size: 12.5px; color: var(--c3-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* --- outside the case: the buttons at the window's corner, and the room ----------------- */
+  & .c3-size { position: relative; }
+  & .c3-sizer { width: calc(44px / var(--c3-zoom, 1)); height: calc(44px / var(--c3-zoom, 1)); border: 0; padding: 0; border-radius: 50%; cursor: pointer;
+    background: rgba(40, 44, 50, 0.82); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+  & .c3-sizer svg { width: 60%; height: 60%; }
+  & .c3-sizer[aria-expanded='true'] { background: rgba(20, 22, 26, 0.92); }
+  & .c3-size-menu { position: absolute; right: calc(100% + 10px / var(--c3-zoom, 1)); bottom: 0; width: max-content; display: grid; gap: calc(2px / var(--c3-zoom, 1)); padding: calc(5px / var(--c3-zoom, 1));
+    border-radius: calc(12px / var(--c3-zoom, 1)); background: #282c32; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
+  & .c3-size-pick { min-width: calc(64px / var(--c3-zoom, 1)); padding: calc(7px / var(--c3-zoom, 1)) calc(12px / var(--c3-zoom, 1)); border: 0; border-radius: calc(8px / var(--c3-zoom, 1)); cursor: pointer;
+    background: none; color: #fff; text-align: left; font: 500 calc(14px / var(--c3-zoom, 1))/1.2 system-ui, sans-serif; white-space: nowrap; }
+  & .c3-size-pick:hover { background: rgba(255, 255, 255, 0.12); }
+  & .c3-size-pick[aria-checked='true'] { background: #2f7fd3; }
+  & :is(.c3-sizer, .c3-size-pick):focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; }
+  /* The scene the docked controller stands in (Backdrop.jsx), and its picker: each scene a small
+     picture beside its name. */
+  & .c3-backdrop { position: fixed; left: 0; top: 0; width: calc(var(--c3-vw, 1vw) * 100); height: calc(var(--c3-vh, 1vh) * 100); pointer-events: none;
+    background-repeat: no-repeat; opacity: 0; transition: opacity 600ms ease; }
+  & .c3-backdrop[data-shown] { opacity: 1; }
+  /* Standing in a scene, the room's light on the case: the face warmed throughout, brighter
+     toward the window at the upper left and falling off toward the foot, as the cradle is lit. */
+  & .c3-ambient { position: absolute; inset: 0; z-index: 40; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 600ms ease;
+    mix-blend-mode: multiply; background: linear-gradient(180deg, #fffbf6 0%, #fdf7f0 50%, #f9f2eb 80%, #f3ece3 100%); }
+  & .c3-ambient-hi { z-index: 41; mix-blend-mode: screen;
+    background: radial-gradient(120% 90% at 0% 0%, rgba(255, 228, 190, 0.13) 0%, rgba(255, 228, 190, 0.04) 35%, rgba(255, 228, 190, 0) 60%); }
+  & .c3-ambient[data-on] { opacity: 1; }
+  /* Standing in a scene, what the glass throws back is the room's own warm light. */
+  & .c3-device:has(.c3-ambient[data-on]) .c3-glare { --c3-glare: 255, 236, 208; }
+  & .c3-backdrop[data-fading] { animation: c3-scene-in 600ms ease both; }
+  & .c3-backdrop-gone[data-out] { animation: c3-scene-out 600ms ease both; }
+  & .c3-scene-menu { overflow-y: auto; overscroll-behavior: contain; grid-auto-rows: max-content; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.35) transparent; }
+  & .c3-scene-menu:not([data-settled]) { scrollbar-color: transparent transparent; } /* until it has unfurled */
+  /* Joined to its button, to its left: square at the corner beside the button, a piece of the same
+     gray behind the button filling the curve between them, and the button that gray while the menu
+     is out, the two one shape. */
+  & .c3-scene-menu { right: calc(100% + 8px / var(--c3-zoom, 1)); border-bottom-right-radius: 0; background: rgba(40, 44, 50, 0.82); box-shadow: none; }
+  /* See-through as the zoom is, so no two pieces of the gray may lie over each other: while the menu
+     is out the button's own circle gives way to this, its shape and the piece joining it to the menu
+     in one, with the button's shadow kept off the menu. */
+  & .c3-scene:has(.c3-scene-menu)::after { content: ''; position: absolute; right: 0; bottom: 0; width: 100%; height: 100%; border-radius: 0 calc(22px / var(--c3-zoom, 1)) calc(22px / var(--c3-zoom, 1)) 0;
+    background: rgba(40, 44, 50, 0.82); }
+  & .c3-scener { position: relative; z-index: 1; }
+  /* The piece behind the button comes out with the gray row and goes back with it, and above the
+     button the menu's edge curves into it rather than meeting it at a corner. */
+  & .c3-scene:has(.c3-scene-menu)::after { animation: c3-join-open 250ms var(--c3-join-in, ease) both; }
+  & .c3-scene:has(.c3-scene-menu[data-closing])::after { animation: c3-join-close 250ms var(--c3-join-out, ease) 250ms both; }
+  & .c3-scene:has(.c3-scene-menu)::before { content: ''; position: absolute; left: calc(-8px / var(--c3-zoom, 1)); bottom: 100%; width: calc(12px / var(--c3-zoom, 1)); height: calc(12px / var(--c3-zoom, 1));
+    background: radial-gradient(circle at 100% 0, transparent calc(12px / var(--c3-zoom, 1) - 0.5px), rgba(40, 44, 50, 0.82) calc(12px / var(--c3-zoom, 1))); animation: c3-fillet-open 500ms both; }
+  & .c3-scene:has(.c3-scene-menu[data-closing])::before { animation-name: c3-fillet-close; }
+  & .c3-scene:has(.c3-scene-menu) .c3-scener { background: transparent; box-shadow: none; }
+  /* One shadow for the menu and what joins it to the button, cast by the whole: two of their own
+     met with a lighter seam between them. */
+  & .c3-scene:has(.c3-scene-menu) { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); }
+  /* Opened as the zoom slider is: the row of the background chosen now first, drawn out to the left
+     from the button with its corners rounded as the menu's are; then the rest unfurls from it.
+     Closed the same, the other way round. */
+  & .c3-scene-menu { animation: c3-menu-open 500ms both; }
+  & .c3-scene-menu[data-closing] { animation-name: c3-menu-close; pointer-events: none; }
+  /* The slide's timing (Backdrop.jsx works it out) is given here and not in the keyframes, where Firefox
+     does not take a variable; the keyframes name their own for the unfurling. */
+  & .c3-scene-menu { animation-timing-function: var(--c3-strip-in, ease); }
+  & .c3-scene-menu[data-closing] { animation-timing-function: var(--c3-strip-out, ease); }
+  /* Each background fades in, from the bottom up, as the unfurling reaches it, and out as the folding
+     is about to pass it (Backdrop.jsx works out the times). */
+  & .c3-scene-menu:not([data-closing]) .c3-scene-pick { animation: c3-row-in 140ms ease both; animation-delay: var(--c3-row-in, 0ms); }
+  & .c3-scene-menu[data-closing] .c3-scene-pick { animation: c3-row-out 140ms ease both; animation-delay: var(--c3-row-out, 0ms); }
+  & .c3-scene-pick { display: flex; align-items: center; gap: calc(10px / var(--c3-zoom, 1)); padding: calc(5px / var(--c3-zoom, 1)) calc(12px / var(--c3-zoom, 1)) calc(5px / var(--c3-zoom, 1)) calc(5px / var(--c3-zoom, 1)); }
+  & .c3-scene-thumb { flex: none; width: calc(72px / var(--c3-zoom, 1)); height: calc(40px / var(--c3-zoom, 1)); border-radius: calc(5px / var(--c3-zoom, 1)); background: #3b4048 center / cover no-repeat;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+  & .c3-corner { position: fixed; right: calc(10px / var(--c3-zoom, 1)); bottom: calc(10px / var(--c3-zoom, 1)); z-index: 20;
+    display: flex; flex-direction: column; align-items: flex-end; gap: calc(10px / var(--c3-zoom, 1)); }
+  & .c3-full {
+    width: calc(44px / var(--c3-zoom, 1)); height: calc(44px / var(--c3-zoom, 1)); border: 0; padding: 0; border-radius: 50%; cursor: pointer;
+    background: rgba(40, 44, 50, 0.82); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+  & .c3-full svg { width: 60%; height: 60%; }
+  /* The zoom (index.jsx ZoomSlider): a round button like the ones above it, which opens out to its
+     left into a pill holding the slider, and closes back. Drawn at its own size whatever the case
+     is scaled by. */
+  & .c3-zoom { zoom: calc(1 / var(--c3-zoom, 1)); position: relative; display: flex; align-items: center; height: 44px; border-radius: 22px;
+    background: rgba(40, 44, 50, 0.82); color: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+  & .c3-zoom-pane { display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 0; padding: 0; overflow: hidden; opacity: 0; visibility: hidden;
+    transition: max-width 260ms ease, padding 260ms ease, opacity 200ms ease, visibility 0s linear 260ms; }
+  & .c3-zoom[data-open] .c3-zoom-pane { max-width: 200px; padding: 0 8px 0 14px; opacity: 1; visibility: visible; transition-delay: 0s; }
+  & .c3-zoomer { flex: none; width: 44px; height: 44px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: none; color: inherit; display: grid; place-items: center; }
+  & .c3-zoomer svg { width: 60%; height: 60%; }
+  & .c3-zoomer:focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; }
+  /* How far along it is, above the knob, once it has been moved. The knob's middle is 188px
+     from the pill's right at 0% and 84px at 100% (button 44, pad 8, icon 16, gap 8, track inset 8). */
+  & .c3-zoom-n { position: absolute; bottom: calc(100% + 8px); right: calc(188px - 104px * var(--c3-zoom-at, 0)); transform: translateX(50%);
+    padding: 4px 8px; border-radius: 6px; background: rgba(20, 22, 26, 0.92); color: #fff; font: 700 13px/1 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 160ms ease; }
+  & .c3-zoom[data-told] .c3-zoom-n { opacity: 1; }
+  /* Drawn by the theme, not the browser: a thin track lit up to a white knob. */
+  & .c3-zoom-end { display: block; flex: none; opacity: 0.85; transform: rotate(-90deg); } /* the CR300 lies wide */
+  & .c3-zoom-range { flex: none; position: relative; width: 120px; height: 24px; cursor: pointer; touch-action: none; outline: none; }
+  & .c3-zoom-range:focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; border-radius: 4px; }
+  & .c3-zoom[data-off] .c3-zoom-range { opacity: 0.4; cursor: default; }
+  /* Docked, the scenes' button fades in and then the zoom above it; undocked, the zoom goes first
+     and then the scenes' button, at the same pace (useFadeAway in Backdrop.jsx). */
+  & :is(.c3-zoom, .c3-scene)[data-away] { opacity: 0; visibility: hidden; pointer-events: none; }
+  & .c3-zoom-track { position: absolute; left: 8px; right: 8px; top: 10px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.3); }
+  & .c3-zoom-fill { display: block; height: 100%; border-radius: 2px; background: #2f7fd3; }
+  & .c3-zoom-thumb { position: absolute; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); transform: translateX(-50%); }
+  /* Sonora's own window: at its own size whatever the case is scaled by. */
+  /* Out of the flow: as one more thing in the column it took a share of the gaps between them,
+     and the controller jumped up as it opened. */
+  & .c3-about-host { zoom: calc(1 / var(--c3-zoom, 1)); position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 30; -webkit-user-select: text; user-select: text; }
+  /* The scene and the size are drawn afresh at every frame of a glide only as pictures. */
+  & .c3-root[data-gliding] .c3-oled { will-change: transform; }
+}
+
+@keyframes c3-fade-in { from { opacity: 0; } }
+@keyframes c3-fade-out { to { opacity: 0; } }
+@keyframes c3-blink { 50% { opacity: 0; } }
+@keyframes c3-turn { to { transform: rotate(360deg); } }
+@keyframes c3-bar { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes c3-halo { 0% { transform: scale(0.5); opacity: 0.45; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes c3-flag-sway { 0%, 100% { transform: rotateY(-32deg) rotateX(4deg); } 50% { transform: rotateY(-25deg) rotateX(2deg); } }
+@keyframes c3-flag-fold { to { transform: translateX(60px); } }
+@keyframes c3-boot-letter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes c3-boot-name { from { opacity: 0; } to { opacity: 1; } }
+@keyframes c3-boot-ring { to { stroke-dashoffset: 0; } }
+@keyframes c3-boot-out { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes c3-toast-in { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes c3-toast-drain { to { transform: scaleX(0); } }
+@keyframes c3-ring-flash { 0% { opacity: 0; } 10% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes c3-scene-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes c3-scene-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* The Light appearance: the same controller in white, in a lit room. The glass and the screen
+   behind it are as they were. */
+:root[data-theme='cr300'][data-appearance='light'] {
+  --c3-case: linear-gradient(177deg, #ffffff 0%, #f6f6f4 16%, #ececea 55%, #dededb 100%);
+  --c3-case-edge: inset 0 1.5px 0.5px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(0, 0, 0, 0.16), inset 1.5px 0 1px rgba(255, 255, 255, 0.7), inset -1.5px 0 1px rgba(0, 0, 0, 0.06), 0 0 0 1px #b9b9b5;
+  --c3-key: linear-gradient(160deg, #f8f8f7, #efeeec);
+  --c3-key-edge: 0 0 0 1px rgba(30, 30, 32, 0.28), 0.6px 0.9px 1px 1.2px rgba(30, 30, 32, 0.21), inset 1px 1px 1px rgba(255, 255, 255, 0.95), inset -1.3px -1.3px 2px rgba(0, 0, 0, 0.07);
+  --c3-key-down: linear-gradient(180deg, #dcdcd9 0%, #e8e8e5 100%);
+  --c3-legend: 30, 30, 32;
+  --c3-legend-rest: 0.62;
+  --c3-metal: conic-gradient(from 215deg, #c9cacd 0deg, #ffffff 28deg, #dcdde0 58deg, #9c9da1 112deg, #8a8b90 150deg, #cfd0d3 190deg, #ffffff 214deg, #d2d3d6 244deg, #97989c 300deg, #a9aaae 332deg, #c9cacd 360deg);
+  --c3-well: #a9a9a6;
+  --c3-ok: radial-gradient(120% 120% at 50% 20%, #ffffff 0%, #efefec 55%, #dcdcd9 100%);
+  --c3-mark: rgba(0, 0, 0, 0.62);
+  --c3-hole: #55554f;
+  --c3-hole-lip: rgba(255, 255, 255, 0.9);
+  --c3-room: radial-gradient(120% 90% at 50% 30%, #f6f7f8 0%, #dfe2e6 60%, #c4c8cd 100%);
+  --c3-drop: 0 34px 60px rgba(0, 0, 0, 0.24), 0 10px 20px rgba(0, 0, 0, 0.16);
+  --c3-glare-k: 0.65;
+}
+:root[data-theme='cr300'][data-appearance='light'] {
+  & .c3-wheel-well { box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.9), 0 -1px 0 rgba(0, 0, 0, 0.1); }
+  & .c3-wheel-ring { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22), inset 0 2px 1px rgba(255, 255, 255, 0.9), inset 0 -2px 2px rgba(0, 0, 0, 0.2), 0 3px 6px rgba(0, 0, 0, 0.3); }
+  & .c3-wheel-ring::after { background: radial-gradient(circle, rgba(0, 0, 0, 0.22) 0 49%, rgba(0, 0, 0, 0.12) 52%, rgba(0, 0, 0, 0) 60%, rgba(255, 255, 255, 0.2) 74%, rgba(0, 0, 0, 0) 86%, rgba(0, 0, 0, 0.16) 100%); }
+  & .c3-wheel-face { background: repeating-conic-gradient(rgba(255, 255, 255, 0.35) 0deg, rgba(0, 0, 0, 0.1) calc(var(--c3-groove, 1.2deg) / 2), rgba(255, 255, 255, 0.35) var(--c3-groove, 1.2deg)); }
+  & .c3-ok { box-shadow: inset 0 4px 7px rgba(0, 0, 0, 0.2), inset 0 -1.5px 1px rgba(255, 255, 255, 0.9), 0 0 0 2px #b4b4b1, 0 0 0 3px rgba(255, 255, 255, 0.8), 0 2px 4px rgba(0, 0, 0, 0.2); }
+  & .c3-ok[data-down] { box-shadow: inset 0 7px 11px rgba(0, 0, 0, 0.3), inset 0 -1px 1px rgba(255, 255, 255, 0.7), 0 0 0 2px #b4b4b1, 0 0 0 3px rgba(255, 255, 255, 0.8); filter: brightness(0.94); }
+  & .c3-key[data-down] { box-shadow: 0 0 0 1px rgba(30, 30, 32, 0.28), inset 0.6px 0.9px 1.6px rgba(0, 0, 0, 0.13); }
+  /* On white a light has less to show against. The white one keeps a fine dark rim and a faint
+     shade around it, so the lit slot still reads as a shape; the amber one is deeper, with a rim.
+     Four shadows in each state here, in one order, so these fade as the dark case's do: the
+     slot's shade, the rim, the shade around it, the glow. */
+  & .c3-led:not([data-on], [data-charging]) { background: #c9c9c5; box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.3), 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(255, 255, 255, 0); }
+  & .c3-led[data-on] { background: #fff; box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0), 0 0 0 0.8px rgba(0, 0, 0, 0.34), 0 0 0 2.2px rgba(0, 0, 0, 0.07), 0 0 7px 2px rgba(255, 255, 255, 1); }
+  & .c3-led[data-charging] { background: #ff9a1f; box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0), 0 0 0 1px rgba(150, 80, 0, 0.45), 0 0 0 2.2px rgba(0, 0, 0, 0), 0 0 7px 2px rgba(255, 150, 30, 0.9); opacity: 0.675; }
+  /* The white case's keys are lit from behind after dark as the black one's are. Light through a
+     legend printed dark on white shows as color and a halo round it: the ink gives way to the
+     light as the Button Brightness goes up, bluer at the top of it. */
+  & .c3-device[data-lit] .c3-key { color: color-mix(in srgb, color-mix(in srgb, #86c0ee calc(var(--c3-lit-hot, 0) * 100%), #7f9dbd) calc(25% + 75% * var(--c3-lit-level, 1)), rgba(30, 30, 32, 0.8)); }
+  & .c3-device[data-lit] .c3-key svg { filter: drop-shadow(0 0 calc(1px * var(--c3-lit-level, 1)) rgba(255, 255, 255, calc(0.95 * var(--c3-lit-level, 1))))
+    drop-shadow(0 0 calc(4px * var(--c3-lit-level, 1) + 4px * var(--c3-lit-hot, 0)) rgba(125, 190, 240, calc(0.55 * var(--c3-lit-level, 1) + 0.35 * var(--c3-lit-hot, 0)))); }
+  & .c3-device[data-lit] .c3-key[aria-pressed='true'] { color: var(--c3-accent); }
+  & .c3-root[data-low] .c3-device { box-shadow: var(--c3-case-edge), 0 2px 3px rgba(0, 0, 0, 0.16); }
+}
+/* Less motion asked for: nothing turns, pulses, or fades on the screen. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='cr300'] :is(.c3-bars i, .c3-orbit-halo, .c3-kbfield-caret, .c3-ticker-line, .c3-ticker-line::after, .c3-wheel-light-flash, .c3-flag-cloth, .c3-flag-light) { animation: none; }
+  :root[data-theme='cr300'] :is(.c3-orbit-turn, .c3-orbit-upright) { transition: none; }
+  :root[data-theme='cr300'] .c3-np-stage[data-came-in] :is(.c3-np-line, .c3-np-source, .c3-np-ratings, .c3-np-next, .c3-seek) { animation: none; }
+}
+
+/* === STYLES and the other additions =========================================================
+   Everything from here on was added after the screen above was drawn, and changes none of it:
+   new things have their rules here, and a screen wearing a style (styles.js) has its own. */
+
+/* --- turning a page (fade.js) ------------------------------------------------------------- */
+:root[data-theme='cr300'] {
+  /* The copy of the screen that fades from over the page that takes its place: where the
+     screen is, over it, and deaf to every touch. */
+  & .c3-oled.c3-ghost { position: absolute; z-index: 1; pointer-events: none; }
+  & .c3-oled.c3-ghost[data-fading] { animation: c3-ghost-out 140ms ease both; }
+  /* Nothing in the copy moves: each thing is held where it had got to (fade.js). */
+  & .c3-ghost *, & .c3-ghost *::before, & .c3-ghost *::after { animation: none !important; transition: none !important; }
+  /* A keyboard or a slider that opens under the copy is there at once, as a window is. */
+  & :is(.c3-kbpage, .c3-sliderpop-layer)[data-instant] { animation: none; }
+}
+@keyframes c3-ghost-out { to { opacity: 0; } }
+@keyframes c3-np-come-in { from { opacity: 0; translate: 18px 0; } }
+
+/* --- a page of words ------------------------------------------------------------------------
+   A page with nothing to choose has the whole screen for its words: its name on one line across
+   the top, and the words from just under it to the foot of the screen, or to above its keys
+   where it has any showing. (They had stopped well short of both, in the room a page with a
+   list beside it has to leave.) */
+:root[data-theme='cr300'] {
+  & .c3-wiz-wide .c3-wiz-head { width: 740px; }
+  & .c3-wiz-wide .c3-wiz-body { top: 94px; height: 344px; }
+  & .c3-wiz-wide:has(.c3-window-nav > :not([hidden])) .c3-wiz-body { height: 298px; }
+}
+
+/* --- the screen's styles (styles.js) ---------------------------------------------------------
+   A screen wearing a style carries data-screen-style and the style's colors as its own
+   variables, which everything above already reads. What is left for here is the backdrop: one
+   picture the size of the screen, worn by the screen and by whatever covers the whole of it, each
+   in the same place, so a window opening over a page does not shift what is behind the type.
+   --c3-wall is the backdrop where the screen is a list beside a page; --c3-calm the ground alone,
+   for the pages that are neither (the clock, a page of words, a slider, the keyboard). */
+:root[data-theme='cr300'] {
+  /* --c3-lined: the backdrop and, over it, the row the wheel is on; without that row while the
+     wheel is on something that is no row of the list. */
+  & .c3-oled[data-screen-style] { --c3-lined: var(--c3-band-pic, none), var(--c3-wall); background: var(--c3-ground) none 0 0 / 800px 450px no-repeat; background-image: var(--c3-lined); }
+  & .c3-oled[data-screen-style][data-c3-off] { --c3-lined: var(--c3-wall); }
+  & .c3-oled[data-screen-style]:is([data-program='clock'], :has(.c3-library[data-kb])) { background-image: var(--c3-calm); }
+  & .c3-oled[data-screen-style] :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer, .c3-boot) { background: var(--c3-ground) none 0 0 / 800px 450px no-repeat; background-image: var(--c3-lined); }
+  & .c3-oled[data-screen-style] :is(.c3-kbpage, .c3-sliderpop-layer, .c3-boot, .c3-layer:has(.c3-wiz-wide)) { background-image: var(--c3-calm); }
+  /* The keyboard and the letters of a fast turn stand at the foot of the screen. */
+  & .c3-oled[data-screen-style] .c3-kb { background: var(--c3-ground) var(--c3-calm) 0 100% / 800px 450px no-repeat; }
+  & .c3-oled[data-screen-style] .c3-spin-letters { background: var(--c3-ground) var(--c3-wall) 0 100% / 800px 450px no-repeat; }
+  /* A message covers the rows behind it with the backdrop itself, fading out at its foot. */
+  & .c3-oled[data-screen-style] .c3-ticker { position: relative; }
+  & .c3-oled[data-screen-style] .c3-ticker-line { background: none; }
+  & .c3-oled[data-screen-style] .c3-ticker:not(:empty)::before { content: ''; position: absolute; inset: 0; background: var(--c3-ground) var(--c3-wall) -330px -36px / 800px 450px no-repeat;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 18px), transparent); }
+  & .c3-oled[data-screen-style] .c3-ticker-line { z-index: 1; }
+  /* A cover stands a little off the backdrop: on black it needed nothing round it. */
+  & .c3-oled[data-screen-style] :is(.c3-np-art, .c3-info-art) { box-shadow: var(--c3-art-shadow), 0 0 0 1px var(--c3-art-edge); }
+  /* Asleep or off, the screen is dark whatever it wears. */
+  & .c3-oled[data-screen-style][data-dark] { background: #000; }
+  /* Now Playing's stage, and the screen at rest in its cradle, have no list: the backdrop is
+     then the ground alone, laid over the backdrop of the list (and faded in over it and out
+     again by the page, as its list goes and comes back: Player.jsx). A photograph with a sky
+     brings it in layers, laid where the list's picture lies and panned up into its sky. */
+  & .c3-oled[data-screen-style]:not([data-motion])::before { content: ''; position: absolute; left: 0; top: 0; width: 800px; height: 450px; z-index: -1; pointer-events: none; opacity: 0;
+    background-color: var(--c3-ground); background-image: var(--c3-calm-pic, var(--c3-calm)); background-repeat: no-repeat;
+    background-size: var(--c3-calm-size, 800px 450px); background-position: var(--c3-calm-from, 0 0); }
+  & .c3-oled[data-screen-style]:not([data-motion])[data-c3-off]::before { background-size: var(--c3-calm-size-bare, 800px 450px); }
+  & .c3-oled[data-screen-style]:not([data-motion]):is([data-rest], [data-stage]:has(> .c3-oled-layer:empty))::before { opacity: 1; background-position: var(--c3-calm-to, 0 0);
+    background-size: var(--c3-calm-size-bare, 800px 450px); }
+
+  /* --- Controller Settings > Style ----------------------------------------------------------- */
+  & .c3-style-chip { flex: none; position: relative; width: 26px; height: 26px; margin: 0 7px; border-radius: 50%; background: var(--chip-ground); box-shadow: 0 0 0 1px rgba(var(--c3-ink-rgb), 0.3); }
+  & .c3-style-chip::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--chip-mark); }
+  & .c3-style-detail { top: 104px; }
+  & .c3-style-detail .c3-style-name { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 400; color: var(--c3-ink); }
+  & .c3-style-swatches { display: flex; gap: 9px; margin-top: 16px; }
+  & .c3-style-swatches i { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(var(--c3-ink-rgb), 0.3); }
+  & .c3-style-detail .c3-style-note { margin: 16px 0 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); }
+}
+
+/* --- styles in motion (motion.js, pictures.js) -----------------------------------------------
+   A style in motion has one moving picture behind everything on the screen, drawn on a canvas
+   under all of it. Whatever covers the screen is then glass over that one picture, and has no
+   ground of its own: what a cover would have hidden is taken out of sight instead. The screen's
+   own surfaces lie over the picture, drawn here so that their edges stay sharp however coarsely
+   the picture under them is drawn: the lens as a pane of glass, the row the wheel is on, and the
+   veil that a page of words draws across. motion.js says which are wanted (data-lens,
+   data-band, data-quiet). Until a picture is on the screen (data-motion), and wherever none can
+   be drawn, none of this applies and the style's still picture is worn as any other style's is. */
+:root[data-theme='cr300'] {
+  /* Out of sight by being clear, and never by being hidden: made visible by name, the picture
+     showed by itself through a controller that was still hidden whole (while it waits for its
+     cradle to be drawn), and the rest of the controller arrived round it afterwards. */
+  & .c3-motion { position: absolute; left: 0; top: 0; width: 800px; height: 450px; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0; }
+  & .c3-oled[data-motion] > .c3-motion { opacity: 1; }
+  & .c3-motion canvas { position: absolute; left: 0; top: 0; width: 800px; height: 450px; display: block; }
+  & .c3-motion-was { opacity: 0; }
+  & .c3-motion i { position: absolute; left: 0; top: 0; width: 800px; height: 450px; border-radius: 26px; opacity: 0; transition: opacity 140ms ease; }
+  & .c3-motion-quiet { background: rgba(var(--c3-ground-rgb), var(--c3-quiet, 0.76)); }
+  & .c3-motion-glass { background: var(--c3-glass-pic) 0 0 / 800px 450px no-repeat; }
+  /* The row on the line: a pane of its own, and now and then a light that crosses it. */
+  & .c3-motion i.c3-motion-band { border-radius: 0; left: 332px; top: 215px; width: 468px; height: 56px; overflow: hidden; background: var(--c3-band-pic) -332px -215px / 800px 450px no-repeat; }
+  & .c3-motion-band::after { content: ''; position: absolute; left: 0; top: 0; width: 220px; height: 100%; background: linear-gradient(90deg, transparent, rgba(var(--c3-ink-rgb), 0.075), transparent); transform: translateX(-240px); animation: c3-band-glint 12s ease-in-out infinite; }
+  & .c3-oled[data-tone='light'] .c3-motion-band::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); }
+  & .c3-motion[data-quiet] .c3-motion-quiet, & .c3-motion[data-lens] .c3-motion-glass, & .c3-motion[data-band] .c3-motion-band { opacity: 1; }
+  /* Now Playing's stage: the glass of the lens goes off to the right with the list, and its
+     rim waits at the screen's edge with the arc (the page moves it: Player.jsx). */
+  & .c3-oled[data-stage]:has(> .c3-oled-layer:empty) > .c3-motion > .c3-motion-glass { opacity: 1; transform: translateX(438px); }
+
+  & .c3-oled[data-motion] { background-image: none; }
+  & .c3-oled[data-motion] :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer) { background: none; }
+  /* Under a window, a menu, or a page, what it covers is out of sight. */
+  & .c3-oled[data-motion]:has(> .c3-oled-layer > :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer):not([data-exiting])) > .c3-main { opacity: 0; }
+  & .c3-oled[data-motion] > .c3-oled-layer > :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer):has(~ :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer):not([data-exiting])) { opacity: 0 !important; }
+  /* The keyboard stands on a page the veil is already across. The letters of a fast turn and a
+     message cover part of a page that is not: each is a pane of frosted glass. */
+  & .c3-oled[data-motion] .c3-kb { background: none; }
+  & .c3-oled[data-motion] .c3-spin-letters { background: rgba(var(--c3-ground-rgb), 0.72); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px);
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent), linear-gradient(180deg, transparent, #000 26px); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent), linear-gradient(180deg, transparent, #000 26px); mask-composite: intersect; }
+  /* The message's pane is cut to the lens it lies on (the lens's own circle, from where the message stands). */
+  & .c3-oled[data-motion] .c3-ticker:not(:empty)::before { background: rgba(var(--c3-ground-rgb), 0.78); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); clip-path: circle(652px at 654px 207px); }
+  /* The opening screen keeps its own ground: the picture is found under it when it goes. */
+  & .c3-oled[data-motion] .c3-boot { background: var(--c3-ground) var(--c3-calm) 0 0 / 800px 450px no-repeat; }
+  /* The song's progress has a light that runs along what has played. */
+  & .c3-oled[data-motion] .c3-seek[data-playing] .c3-seek-done { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent) -70px 0 / 60px 100% no-repeat, var(--c3-accent); animation: c3-seek-glint 5.5s ease-in-out infinite; }
+}
+@keyframes c3-band-glint { 0%, 34% { transform: translateX(-240px); } 66%, 100% { transform: translateX(490px); } }
+/* The glint ends just past the bar's right end, however wide a window draws
+   the bar: a fixed end stopped it partway across a wide one. */
+@keyframes c3-seek-glint { 0%, 40% { background-position: -70px 0, 0 0; } 100% { background-position: calc(100% + 70px) 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='cr300'] .c3-motion-band::after, :root[data-theme='cr300'] .c3-oled[data-motion] .c3-seek[data-playing] .c3-seek-done { animation: none; }
+}
+@keyframes c3-join-open { from { width: 100%; border-top-left-radius: calc(22px / var(--c3-zoom, 1)); border-bottom-left-radius: calc(22px / var(--c3-zoom, 1)); } to { width: calc(100% + 8px / var(--c3-zoom, 1)); border-top-left-radius: 0; border-bottom-left-radius: 0; } }
+@keyframes c3-join-close { from { width: calc(100% + 8px / var(--c3-zoom, 1)); border-top-left-radius: 0; border-bottom-left-radius: 0; } to { width: 100%; border-top-left-radius: calc(22px / var(--c3-zoom, 1)); border-bottom-left-radius: calc(22px / var(--c3-zoom, 1)); } }
+@keyframes c3-fillet-open { 0%, 50% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes c3-fillet-close { 0%, 40% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes c3-menu-open {
+  0% { clip-path: inset(var(--c3-menu-top, 0px) 0 var(--c3-menu-bottom, 0px) 100% round var(--c3-menu-round, calc(12px / var(--c3-zoom, 1))) 0 0 var(--c3-menu-round, calc(12px / var(--c3-zoom, 1)))); opacity: 1; }
+  50% { clip-path: inset(var(--c3-menu-top, 0px) 0 var(--c3-menu-bottom, 0px) 0 round var(--c3-menu-round, calc(12px / var(--c3-zoom, 1))) 0 0 var(--c3-menu-round, calc(12px / var(--c3-zoom, 1)))); opacity: 1; animation-timing-function: ease; }
+  100% { clip-path: inset(-40px 0 -40px -40px round var(--c3-menu-round, calc(12px / var(--c3-zoom, 1))) var(--c3-menu-round, calc(12px / var(--c3-zoom, 1))) 0 var(--c3-menu-round, calc(12px / var(--c3-zoom, 1)))); opacity: 1; }
+}
+@keyframes c3-menu-close {
+  0% { clip-path: inset(-40px 0 -40px -40px round var(--c3-menu-round, calc(12px / var(--c3-zoom, 1))) var(--c3-menu-round, calc(12px / var(--c3-zoom, 1))) 0 var(--c3-menu-round, calc(12px / var(--c3-zoom, 1)))); opacity: 1; animation-timing-function: ease; }
+  50% { clip-path: inset(var(--c3-menu-top, 0px) 0 var(--c3-menu-bottom, 0px) 0 round var(--c3-menu-round, calc(12px / var(--c3-zoom, 1))) 0 0 var(--c3-menu-round, calc(12px / var(--c3-zoom, 1)))); opacity: 1; }
+  100% { clip-path: inset(var(--c3-menu-top, 0px) 0 var(--c3-menu-bottom, 0px) 100% round var(--c3-menu-round, calc(12px / var(--c3-zoom, 1))) 0 0 var(--c3-menu-round, calc(12px / var(--c3-zoom, 1)))); opacity: 1; }
+}
+@keyframes c3-row-in { from { opacity: 0; } }
+@keyframes c3-row-out { to { opacity: 0; } }

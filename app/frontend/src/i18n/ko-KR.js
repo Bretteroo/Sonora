@@ -399,6 +399,7 @@ export default {
   'desk.browse.switchAccount': '계정 전환',
   'desk.browse.sleepTimer': '취침 타이머',
   'desk.browse.alarms': '알람',
+  'desk.browse.alarmsTimers': '알람 및 타이머',
   'desk.browse.results': '결과: {query}',
   'desk.search.in': '{service}에서 검색',
   'desk.search.clear': '검색 지우기',

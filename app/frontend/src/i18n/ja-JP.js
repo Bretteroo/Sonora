@@ -393,6 +393,7 @@ export default {
   'desk.browse.switchAccount': 'アカウントを切り替え',
   'desk.browse.sleepTimer': 'スリープタイマー',
   'desk.browse.alarms': 'アラーム',
+  'desk.browse.alarmsTimers': 'アラームとタイマー',
   'desk.browse.results': '検索結果：{query}',
   'desk.search.in': '{service} を検索',
   'desk.search.clear': '検索をクリア',

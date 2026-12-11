@@ -426,6 +426,7 @@ export default {
   'desk.browse.switchAccount': 'Przełącz konto',
   'desk.browse.sleepTimer': 'Wyłącznik czasowy',
   'desk.browse.alarms': 'Alarmy',
+  'desk.browse.alarmsTimers': 'Alarmy i minutniki',
   'desk.browse.results': 'Wyniki: {query}',
   'desk.search.in': 'Szukaj: {service}',
   'desk.search.clear': 'Wyczyść wyszukiwanie',

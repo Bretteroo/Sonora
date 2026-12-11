@@ -420,6 +420,7 @@ export default {
   'desk.browse.switchAccount': 'Skift konto',
   'desk.browse.sleepTimer': 'Sleep-timer',
   'desk.browse.alarms': 'Alarmer',
+  'desk.browse.alarmsTimers': 'Alarmer og timere',
   'desk.browse.results': 'Resultater: {query}',
   'desk.search.in': 'Søg i {service}',
   'desk.search.clear': 'Ryd søgning',

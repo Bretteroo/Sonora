@@ -1,0 +1,1206 @@
+/* CR200: a handheld touch-screen controller of 2009, for Sonora.
+ *
+ * Every rule sits under :root[data-theme='cr200'], so nothing here reaches
+ * another theme.
+ *
+ * Two materials. The case is bead-blasted aluminum with a black glass face
+ * and three pale keys under it. The screen behind the glass is 480 by 640
+ * pixels, and every size on it is in those pixels: a status bar of 24, the
+ * room bar of 44, a body of 506, and a bar of soft buttons of 66. White and
+ * sky-blue type on deep blue, gray soft buttons, list rows 74 pixels tall.
+ * The whole controller is scaled to the window (layout.js); nothing on the
+ * screen reflows. */
+
+/* The backlight behind the case's keys, registered as a number so it can fade. */
+@property --cr-lit { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --cr-dim { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+:root[data-theme='cr200'] {
+  --cr-blue: #0a97ff;
+  --cr-sky: #5ab9ff;
+  --cr-ink: #ffffff;
+  --cr-dim: rgba(255, 255, 255, 0.72);
+  --cr-faint: rgba(255, 255, 255, 0.4);
+  --cr-line: rgba(90, 185, 255, 0.28);
+  --cr-wash: rgba(10, 151, 255, 0.25);
+  --cr-wash-strong: rgba(90, 185, 255, 0.45);
+  --cr-deep: #002c4a;
+  --cr-mid: #08508b;
+  --cr-night: #082039;
+  --cr-gray: #636363;
+  --cr-good: #8ef0a2;
+  --cr-fair: #f2d27a;
+  --cr-poor: #f2a06e;
+  --cr-critical: #ff8a8a;
+  --cr-font: "CR200 Sans", "Arimo", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif;
+  /* The body's ground: deep blue, lightest a little above the middle. */
+  /* Every blue ground on the screen is ruled: one row in six is a shade darker, the lines
+     running unbroken from a header into the page under it. */
+  --cr-rule: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0 1px, transparent 1px 6px);
+  --cr-ground: var(--cr-rule), linear-gradient(180deg, #002c4a 0%, #08406a 17%, #08508b 44%, #084883 58%, #08345a 75%, #002441 84%, #082039 100%);
+  /* A header of 62: a dark hairline, a lit upper half falling to its middle, a flat dark lower
+     half, then a light hairline and a black one. */
+  --cr-header: var(--cr-rule), linear-gradient(180deg, #082e52 0, #082e52 1px, #29618b 1px, #20557b 10px, #184062 18px, #103957 26px, #0a304a 30px, #032036 30px, #04273f 34px, #042841 40px, #062c49 50px, #08304f 60px, #023f6a 60px, #023f6a 61px, #020b10 61px);
+  --cr-darkbar: linear-gradient(180deg, #524c4a 0, #4a484a 8px, #414841 16px, #414041 24px, #413c41 32px, #313431 40px, #292c29 48px, #292829 56px, #202820 66px);
+  --cr-paper: repeating-linear-gradient(180deg, #f9f9f9 0 1px, #efefef 1px 2px, #f9f9f9 2px 6px);
+  --cr-softbar: linear-gradient(180deg, #d5d6d5 0%, #deded8 10%, #dedada 22%, #d5d6d5 30%, #cdc9c8 44%, #b4b8ba 53%, #acaaac 68%, #a4a3a1 82%, #9ca1a4 92%, #a4a1a4 100%);
+  color-scheme: dark;
+}
+:root[data-theme='cr200'], :root[data-theme='cr200'] body { height: 100%; margin: 0; background: #2b2d30; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+/* The page itself never moves under a finger: the controller stays in the middle of the screen,
+   and only the lists on its own screen scroll. */
+:root[data-theme='cr200'] body { position: fixed; left: 0; top: 0; width: 100%; }
+
+:root[data-theme='cr200'] {
+  & .cr-root {
+    position: fixed; inset: 0; width: calc(100 * var(--cr-vw, 1vw)); height: calc(100 * var(--cr-vh, 1vh));
+    display: grid; place-items: center;
+    background: radial-gradient(120% 90% at 50% 30%, #4a4d52 0%, #2b2d30 60%, #1b1c1e 100%);
+    font-family: var(--cr-font); color: var(--cr-ink); -webkit-font-smoothing: antialiased;
+    user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none;
+  }
+  & :is(.cr-body, .cr-window-body, .cr-wiz-body, .cr-wiz-options, .cr-choice-list, .cr-mixer, .cr-menu, .cr-menu-scroll) { touch-action: pan-y; overscroll-behavior: contain; }
+  & .cr-root *, & .cr-lcd-layer * { box-sizing: border-box; }
+
+  /* --- the case ----------------------------------------------------------------------- */
+  /* Bead-blasted aluminum: a fine pebbled grain, about a pixel across at this size, with a
+     scatter of brighter points where a facet catches the light, over a body that is mid gray
+     at the top and the foot and near white across the middle. The grain is
+     noise drawn by the two small SVGs below and blended into the metal's gradient. */
+  & .cr-device {
+    position: relative; width: 624px; height: 988px; flex: none; border-radius: 5px;
+    /* Set down on a whole display pixel when the screen is drawn as true pixels (layout.js). */
+    translate: var(--cr-nudge-x, 0px) var(--cr-nudge-y, 0px);
+    --cr-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.45 0.45 0.1 0 0  0.45 0.45 0.1 0 0  0.45 0.45 0.1 0 0  0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.2' intercept='-0.1'/%3E%3CfeFuncG type='linear' slope='1.2' intercept='-0.1'/%3E%3CfeFuncB type='linear' slope='1.2' intercept='-0.1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+    --cr-glint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='1' seed='23' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.5 1.5 0 0 -1.95'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23s)'/%3E%3C/svg%3E");
+    background:
+      linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0, rgba(255, 255, 255, 0) 3%, rgba(255, 255, 255, 0) 96%, rgba(0, 0, 0, 0.12) 100%),
+      var(--cr-glint),
+      var(--cr-grain),
+      linear-gradient(100deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.1) 100%),
+      linear-gradient(180deg, #898a8b 0%, #a9aaac 22%, #d6d7d8 50%, #a9aaac 78%, #898a8b 100%);
+    background-blend-mode: normal, normal, soft-light, normal, normal;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 2px rgba(0, 0, 0, 0.22), 0 0 0 1px #77787a, 0 18px 40px rgba(0, 0, 0, 0.55);
+  }
+  /* The light sensor, a dark window at the top left. */
+  & .cr-sensor { position: absolute; left: 82px; top: 36px; width: 14px; height: 14px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #4a4a4c, #151516 70%); box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 255, 255, 0.55); }
+  /* The maker's mark, in a lozenge pressed into the metal. */
+  & .cr-logo {
+    position: absolute; left: 223px; top: 21px; width: 183px; height: 43px; border-radius: 21px; border: 0;
+    background: none; padding: 0; cursor: pointer; color: #d8d9db;
+  }
+  & .cr-wordmark { display: block; width: 100%; height: 100%; }
+  & .cr-glass {
+    position: absolute; left: 58px; top: 88px; width: 508px; height: 660px; border-radius: 9px; background: #000;
+    box-shadow: 0 0 0 1px #5d5e60, 0 1px 0 2px rgba(255, 255, 255, 0.5), inset 0 0 0 1px #1c1c1c;
+  }
+  & .cr-lcd { position: absolute; left: 14px; top: 10px; width: 480px; height: 640px; overflow: hidden; background: #000; font-size: 22px; line-height: 1.15; contain: strict; isolation: isolate; }
+  /* The gloss of the glass over the screen. */
+  & .cr-glass::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(118deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 28%, transparent 28.5%); }
+
+  /* --- the three keys ----------------------------------------------------------------- */
+  /* One strip let into the metal, a dark line round it: Mute and Rooms flat at its ends, and
+     between them the volume rocker, whose face stands a little proud and steps down to the
+     strip's level along a bevel at each side (and a narrower one above and below).
+     --cr-lit is the backlight behind the keys, 0 to 1. The light comes through the legends:
+     lit, they are white with a faint warm halo, and the plastic round them reads a shade
+     darker, as it does in the dim room that turns the light on (photo of a lit unit). */
+  & .cr-keys { position: absolute; left: 80px; top: 821px; width: 466px; height: 66px; display: grid; grid-template-columns: 121px 224px 121px; border-radius: 6px; --cr-lit: 0; --cr-dim: 0;
+    box-shadow: 0 0 0 1px #2a2b2d, 0 1px 0 2px rgba(255, 255, 255, 0.45); transition: --cr-lit 0.6s, --cr-dim 0.6s; }
+  /* The original lit its keys by a light sensor, in a dim room. A page has no such sensor, so two
+     things stand for the dim room: the hours between sunset and sunrise in the browser's time zone
+     (worked out on the page), whatever the appearance, and Sonora's Dark appearance by day; the
+     shell marks either as data-night. Button Brightness sets how bright. */
+  & .cr-keys[data-night] { --cr-lit: var(--cr-lit-level, 1); --cr-dim: 1; }
+  /* Lit while Button Brightness is set, by day too: the lights only, the plastic as it is. */
+  & .cr-keys[data-preview] { --cr-lit: var(--cr-lit-level, 1); }
+  & .cr-hkey {
+    position: relative; display: grid; place-items: center; height: 66px; padding: 0; border: 0; cursor: pointer;
+    color: color-mix(in srgb, #ffffff calc(var(--cr-lit) * 100%), #46505a);
+    background: linear-gradient(180deg, #e9e9e9 0%, #e2e2e2 50%, #dadada 100%);
+    box-shadow: inset 0 1px 0 #fafafa, inset 0 -1px 0 rgba(0, 0, 0, 0.12);
+  }
+  /* The plastic, a shade darker in the dim room that lights the legends. --cr-dim is that room,
+     0 or 1: how bright Button Brightness sets the lights does not change the plastic. */
+  & .cr-hkey::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: #3a3d40; opacity: calc(var(--cr-dim) * 0.3); }
+  & .cr-hkey > svg, & .cr-hkey-rocker > button > svg, & .cr-hkey-wedge { position: relative; z-index: 1;
+    filter: drop-shadow(0 0 calc(var(--cr-lit) * 3px) rgba(255, 236, 240, calc(var(--cr-lit) * 0.95))) drop-shadow(0 0 calc(var(--cr-lit) * 8px) rgba(255, 214, 224, calc(var(--cr-lit) * 0.55))); }
+  & .cr-hkey-mute { border-radius: 6px 0 0 6px; box-shadow: inset 0 1px 0 #fafafa, inset 0 -1px 0 rgba(0, 0, 0, 0.12), inset -1px 0 0 #6d6e70; }
+  & .cr-hkey-rooms { border-radius: 0 6px 6px 0; box-shadow: inset 0 1px 0 #fafafa, inset 0 -1px 0 rgba(0, 0, 0, 0.12), inset 1px 0 0 #6d6e70; }
+  /* The rocker: the same flat face as Mute and Rooms, full height and flush with them, and shaped
+     only at its two ends, where the face turns down to the gap over a narrow strip, a fine crease
+     between the strip and the face (photos of units). */
+  & .cr-hkey-rocker { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; cursor: default; padding: 4px 11px; }
+  & .cr-hkey-rocker::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.1) 0, rgba(255, 255, 255, 0.55) 1.5px, rgba(255, 255, 255, 0.3) 6px, rgba(0, 0, 0, 0.2) 7px, rgba(0, 0, 0, 0.06) 8.5px, transparent 9.5px),
+      linear-gradient(270deg, rgba(0, 0, 0, 0.12) 0, rgba(255, 255, 255, 0.4) 1.5px, rgba(255, 255, 255, 0.2) 6px, rgba(0, 0, 0, 0.22) 7px, rgba(0, 0, 0, 0.07) 8.5px, transparent 9.5px);
+  }
+  & .cr-hkey-rocker::after { inset: 0; }
+  & .cr-hkey-rocker > button { position: relative; justify-self: stretch; height: 100%; border: 0; background: none; color: inherit; cursor: pointer; display: grid; place-items: center; padding: 0; }
+  /* Each half of the rocker presses its key, out over the bevels to the edge and in to the
+     middle of the wedge between them. */
+  & .cr-hkey-rocker > button::before { content: ''; position: absolute; top: -4px; bottom: -4px; }
+  & .cr-hkey-rocker > button:first-child::before { left: -11px; right: -15px; }
+  & .cr-hkey-rocker > button:last-child::before { left: -15px; right: -11px; }
+  & .cr-hkey-wedge { opacity: 0.95; }
+  & button.cr-hkey:is(:active, [data-press]):not(:disabled) { background: linear-gradient(180deg, #d2d2d2, #dcdcdc); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3); }
+  & .cr-hkey-rocker > button:is(:active, [data-press]):not(:disabled) { background: rgba(0, 0, 0, 0.08); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22); }
+  & .cr-hkey:disabled, & .cr-hkey-rocker > button:disabled { cursor: default; }
+  & .cr-hkey:disabled > svg, & .cr-hkey-rocker > button:disabled > svg { opacity: 0.45; }
+  & .cr-hkey:focus-visible, & .cr-hkey-rocker > button:focus-visible, & .cr-logo:focus-visible { outline: 2px solid var(--cr-blue); outline-offset: 2px; }
+
+  /* --- the screen's furniture ------------------------------------------------------------ */
+  & .cr-annunciator { position: absolute; left: 0; top: 0; width: 480px; height: 24px; background: #000; color: #fff; font-size: 18px; line-height: 24px; }
+  & .cr-ann-clock { position: absolute; left: 180px; width: 120px; text-align: center; }
+  & .cr-ann-wifi { position: absolute; left: 10px; top: 4px; width: 26px; height: 16px; display: flex; align-items: flex-end; gap: 2px; }
+  & .cr-ann-wifi i { flex: 1; background: #fff; opacity: 0.3; }
+  & .cr-ann-wifi i:nth-child(1) { height: 5px; } & .cr-ann-wifi i:nth-child(2) { height: 8px; } & .cr-ann-wifi i:nth-child(3) { height: 12px; } & .cr-ann-wifi i:nth-child(4) { height: 16px; }
+  & .cr-ann-wifi[data-on] i { opacity: 1; }
+  & .cr-ann-alarm { position: absolute; left: 394px; top: 0; width: 17px; height: 24px; }
+  & .cr-ann-sleep { position: absolute; left: 419px; top: 0; height: 24px; display: grid; place-items: center; }
+  & .cr-ann-battery { position: absolute; left: 442px; top: 6px; width: 28px; height: 12px; border: 1px solid #fff; border-radius: 2px; padding: 1px; }
+  & .cr-ann-battery::after { content: ''; position: absolute; right: -4px; top: 3px; width: 2px; height: 4px; background: #fff; }
+  & .cr-ann-battery i { display: block; height: 100%; background: #fff; }
+  & .cr-ann-battery .cr-plug { display: block; }
+  /* The cradle: where it sits behind the case and round its foot, its wings' tops 402 down the
+     case and 28 out past each side, an unseen box the rendered cradle is drawn over (dock.jsx).
+     The case and the cradle stand together in the middle, the cradle's reach given as the case's
+     margins. */
+  & .cr-rig { position: relative; display: grid; margin: var(--cr-dock-t, 0px) var(--cr-dock-r, 0px) var(--cr-dock-b, 0px) var(--cr-dock-l, 0px); }
+  & .cr-cradle { position: absolute; left: -28px; top: 402px; width: 680px; height: 642px; pointer-events: none; visibility: hidden; }
+  /* The canvas the cradle is rendered into (cradle3d.js): the whole window, under the controller. */
+  & .cr-cradle-gl { position: fixed; left: 0; top: 0; width: calc(100 * var(--cr-vw, 1vw)); height: calc(100 * var(--cr-vh, 1vh)); display: block; pointer-events: none; }
+
+  & .cr-zonebar {
+    position: absolute; left: 0; top: 24px; width: 480px; height: 44px; padding: 0; border: 0; cursor: pointer; color: #fff; text-align: left;
+    background: linear-gradient(180deg, #53d4ff 0%, #52c0fa 14%, #46a9f1 34%, #41a4ec 49%, #0a97ff 50%, #0a97ff 62%, #0c9fff 78%, #10beff 100%);
+    font: 700 18px/44px var(--cr-font);
+  }
+  & .cr-zonebar-icons { position: absolute; left: 8px; top: 6px; display: flex; gap: 7px; }
+  & .cr-zonebar-icon { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; }
+  & .cr-zonebar-names { position: absolute; left: calc(14px + 39px * var(--cr-icons, 3)); width: calc(396px - 39px * var(--cr-icons, 3)); top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 1px rgba(0, 40, 90, 0.5); }
+  & .cr-zonebar-count { position: absolute; left: 420px; width: 50px; top: 0; text-align: right; }
+
+  & .cr-body { position: absolute; left: 0; top: 68px; width: 480px; height: 506px; overflow: hidden auto; background: var(--cr-ground); scrollbar-width: thin; scrollbar-color: #0a97ff rgba(1, 21, 36, 0.7); overscroll-behavior: contain; }
+  & .cr-lcd[data-tall] .cr-body { top: 24px; height: 550px; }
+  & .cr-body::-webkit-scrollbar { width: 6px; background: rgba(1, 21, 36, 0.7); }
+  & .cr-body::-webkit-scrollbar-thumb { background: #0a97ff; border: 1px solid transparent; background-clip: padding-box; }
+  & .cr-program { min-height: 100%; }
+
+  & .cr-navbar { position: absolute; left: 0; top: 574px; width: 480px; height: 66px; background: var(--cr-softbar); }
+  & .cr-nav {
+    position: absolute; top: 0; height: 66px; padding: 0 4px; border: 0; background: none; cursor: pointer; color: #000;
+    font: 700 18px/1.1 var(--cr-font); display: grid; place-items: center; text-align: center;
+    box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.75), inset -1px 0 0 rgba(0, 0, 0, 0.28);
+  }
+  & .cr-nav[data-pos='l'] { left: 0; width: 75px; } & .cr-nav[data-pos='lm'] { left: 77px; width: 162px; }
+  & .cr-nav[data-pos='rm'] { left: 241px; width: 162px; } & .cr-nav[data-pos='r'] { left: 405px; width: 75px; }
+  & .cr-nav[data-pos='m'] { left: 77px; width: 326px; }
+  /* A word too long for its key breaks onto a second line rather than run off the key. */
+  & .cr-nav > span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+  & .cr-nav:is(:active, [data-press]):not(:disabled) { background: var(--cr-sky); }
+  & .cr-nav:disabled { color: rgba(0, 0, 0, 0.35); cursor: default; }
+  & .cr-nav:focus-visible { outline: 2px solid var(--cr-blue); outline-offset: -3px; }
+
+  /* Windows, menus, and the volume: on the screen, over everything else on it. */
+  & .cr-lcd-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  & .cr-lcd-layer > * { pointer-events: auto; }
+  /* The Clock. Its ground is near black with a blue glow at its middle; the date bar is the
+     last 74 of the page. */
+  & .cr-clock { position: relative; height: 506px; overflow: hidden;
+    background: var(--cr-rule), radial-gradient(ellipse 58% 46% at 50% 50%, rgba(5, 74, 124, 0.95) 0%, rgba(4, 50, 86, 0.6) 50%, rgba(2, 20, 34, 0) 100%), linear-gradient(180deg, #021018, #011627 50%, #000a13); }
+  & .cr-clock-digit { position: absolute; top: 142px; filter: drop-shadow(0 2px 0 rgba(0, 20, 40, 0.8)); }
+  & .cr-clock-colon { position: absolute; top: 142px; width: 22px; height: 144px;
+    background: linear-gradient(#0a97ff, #0a97ff) 2px 14px / 18px 18px no-repeat, linear-gradient(#0a97ff, #0a97ff) 2px 111px / 18px 18px no-repeat; }
+  & .cr-clock-half { position: absolute; left: 342px; top: 300px; }
+  & .cr-clock-bell { position: absolute; top: 298px; filter: drop-shadow(0 0 4px rgba(10, 151, 255, 0.9)); }
+  /* An alarm sounding: Snooze across the head of the face, 96 tall, in bold 50. */
+  & .cr-clock-snooze { position: absolute; left: 0; top: 0; width: 480px; height: 96px; border: 0; padding: 0; cursor: pointer; color: #fff; font: 700 50px/96px var(--cr-font);
+    background: linear-gradient(180deg, #33c2ff 0, #2eb4f9 12px, #219df1 36px, #0d8be6 54px, #0a85e0 64px, #088dde 80px, #0faaec 96px); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+  & .cr-clock-snooze:is(:active, [data-press]) { background: var(--cr-sky); }
+  /* Snoozing: "zZZ" growing to the right, bottoms on one line, lit blue round the edges. */
+  & .cr-clock-zzz { position: absolute; top: 294px; width: 66px; height: 36px; display: flex; align-items: baseline; gap: 3px; font: 700 22px/36px var(--cr-font); color: #fff; text-shadow: 0 0 4px rgba(10, 151, 255, 0.9); }
+  & .cr-clock-zzz small { font-size: 15px; color: #c8ddea; } & .cr-clock-zzz big { font-size: 30px; }
+  & .cr-clock-date { position: absolute; left: 0; top: 432px; width: 480px; height: 74px; margin: 0; text-align: center; font: 400 22px/74px var(--cr-font); color: #fff;
+    background: linear-gradient(180deg, #004666 0, #004666 1px, #001a35 2px, #00111a 30px, #000a14 64px, #07090d 74px); }
+  /* About Sonora is not part of the controller: it is Sonora's own window, drawn above the case at
+     its own size whatever the case is scaled by, as in every other theme. */
+  & .cr-pixelfilter { position: absolute; }
+  /* The size the controller is drawn at: a button of its own at the bottom right, above the
+     cradle's, and the sizes opening beside it. A chosen size can be bigger than the window, which
+     then scrolls to the rest of the case. */
+  & .cr-size { position: relative; }
+  & .cr-sizer { width: calc(44px / var(--cr-zoom, 1)); height: calc(44px / var(--cr-zoom, 1)); border: 0; padding: 0; border-radius: 50%; cursor: pointer;
+    background: rgba(40, 44, 50, 0.82); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+  & .cr-sizer svg { width: 60%; height: 60%; }
+  & .cr-sizer[aria-expanded='true'] { background: rgba(20, 22, 26, 0.92); }
+  & .cr-size-menu { position: absolute; right: calc(100% + 10px / var(--cr-zoom, 1)); bottom: 0; width: max-content; display: grid; gap: calc(2px / var(--cr-zoom, 1)); padding: calc(5px / var(--cr-zoom, 1));
+    border-radius: calc(12px / var(--cr-zoom, 1)); background: #282c32; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
+  & .cr-size-pick { min-width: calc(64px / var(--cr-zoom, 1)); padding: calc(7px / var(--cr-zoom, 1)) calc(12px / var(--cr-zoom, 1)); border: 0; border-radius: calc(8px / var(--cr-zoom, 1)); cursor: pointer;
+    background: none; color: #fff; text-align: left; font: 500 calc(14px / var(--cr-zoom, 1))/1.2 system-ui, sans-serif; white-space: nowrap; }
+  & .cr-size-pick:hover { background: rgba(255, 255, 255, 0.12); }
+  & .cr-size-pick[aria-checked='true'] { background: #2f7fd3; }
+  & :is(.cr-sizer, .cr-size-pick):focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; }
+  /* While a change of size zooms (glide.js), the screen is drawn without its pixel blocks. */
+  & .cr-root[data-gliding] .cr-lcd { filter: brightness(var(--cr-screen, 1)) !important; will-change: transform; }
+  /* The same while the view is drawn back for a change of scene (dock.jsx sceneHop): the blocks
+     flickered at a size that is not a whole number of pixels to each. */
+  & .cr-device[data-drawn] .cr-lcd { filter: brightness(var(--cr-screen, 1)) !important; will-change: transform; }
+  /* The scene the docked controller stands in (Backdrop.jsx), and its picker: each scene a small
+     picture beside its name. */
+  & .cr-backdrop { position: fixed; left: 0; top: 0; width: calc(var(--cr-vw, 1vw) * 100); height: calc(var(--cr-vh, 1vh) * 100); pointer-events: none;
+    background-repeat: no-repeat; opacity: 0; transition: opacity 600ms ease; }
+  & .cr-backdrop[data-shown] { opacity: 1; }
+  /* Standing in a scene, the room's light on the case: the face warmed throughout, brighter
+     toward the window at the upper left and falling off toward the foot, as the cradle is lit. */
+  & .cr-ambient { position: absolute; inset: 0; z-index: 40; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 600ms ease;
+    mix-blend-mode: multiply; background: linear-gradient(180deg, #fffbf6 0%, #fdf7f0 50%, #f9f2eb 80%, #f3ece3 100%); }
+  & .cr-ambient-hi { z-index: 41; mix-blend-mode: screen;
+    background: radial-gradient(120% 90% at 0% 0%, rgba(255, 228, 190, 0.13) 0%, rgba(255, 228, 190, 0.04) 35%, rgba(255, 228, 190, 0) 60%); }
+  & .cr-ambient[data-on] { opacity: 1; }
+  & .cr-backdrop[data-fading] { animation: cr-scene-in 600ms ease both; }
+  & .cr-backdrop-gone[data-out] { animation: cr-scene-out 600ms ease both; }
+  & .cr-scene-menu { overflow-y: auto; overscroll-behavior: contain; grid-auto-rows: max-content; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.35) transparent; }
+  & .cr-scene-menu:not([data-settled]) { scrollbar-color: transparent transparent; } /* until it has unfurled */
+  /* Joined to its button, to its left: square at the corner beside the button, a piece of the same
+     gray behind the button filling the curve between them, and the button that gray while the menu
+     is out, the two one shape. */
+  & .cr-scene-menu { right: calc(100% + 8px / var(--cr-zoom, 1)); border-bottom-right-radius: 0; background: rgba(40, 44, 50, 0.82); box-shadow: none; }
+  /* See-through as the zoom is, so no two pieces of the gray may lie over each other: while the menu
+     is out the button's own circle gives way to this, its shape and the piece joining it to the menu
+     in one, with the button's shadow kept off the menu. */
+  & .cr-scene:has(.cr-scene-menu)::after { content: ''; position: absolute; right: 0; bottom: 0; width: 100%; height: 100%; border-radius: 0 calc(22px / var(--cr-zoom, 1)) calc(22px / var(--cr-zoom, 1)) 0;
+    background: rgba(40, 44, 50, 0.82); }
+  & .cr-scener { position: relative; z-index: 1; }
+  /* The piece behind the button comes out with the gray row and goes back with it, and above the
+     button the menu's edge curves into it rather than meeting it at a corner. */
+  & .cr-scene:has(.cr-scene-menu)::after { animation: cr-join-open 250ms var(--cr-join-in, ease) both; }
+  & .cr-scene:has(.cr-scene-menu[data-closing])::after { animation: cr-join-close 250ms var(--cr-join-out, ease) 250ms both; }
+  & .cr-scene:has(.cr-scene-menu)::before { content: ''; position: absolute; left: calc(-8px / var(--cr-zoom, 1)); bottom: 100%; width: calc(12px / var(--cr-zoom, 1)); height: calc(12px / var(--cr-zoom, 1));
+    background: radial-gradient(circle at 100% 0, transparent calc(12px / var(--cr-zoom, 1) - 0.5px), rgba(40, 44, 50, 0.82) calc(12px / var(--cr-zoom, 1))); animation: cr-fillet-open 500ms both; }
+  & .cr-scene:has(.cr-scene-menu[data-closing])::before { animation-name: cr-fillet-close; }
+  & .cr-scene:has(.cr-scene-menu) .cr-scener { background: transparent; box-shadow: none; }
+  /* One shadow for the menu and what joins it to the button, cast by the whole: two of their own
+     met with a lighter seam between them. */
+  & .cr-scene:has(.cr-scene-menu) { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); }
+  /* Opened as the zoom slider is: the row of the background chosen now first, drawn out to the left
+     from the button with its corners rounded as the menu's are; then the rest unfurls from it.
+     Closed the same, the other way round. */
+  & .cr-scene-menu { animation: cr-menu-open 500ms both; }
+  & .cr-scene-menu[data-closing] { animation-name: cr-menu-close; pointer-events: none; }
+  /* The slide's timing (Backdrop.jsx works it out) is given here and not in the keyframes, where Firefox
+     does not take a variable; the keyframes name their own for the unfurling. */
+  & .cr-scene-menu { animation-timing-function: var(--cr-strip-in, ease); }
+  & .cr-scene-menu[data-closing] { animation-timing-function: var(--cr-strip-out, ease); }
+  /* Each background fades in, from the bottom up, as the unfurling reaches it, and out as the folding
+     is about to pass it (Backdrop.jsx works out the times). */
+  & .cr-scene-menu:not([data-closing]) .cr-scene-pick { animation: cr-row-in 140ms ease both; animation-delay: var(--cr-row-in, 0ms); }
+  & .cr-scene-menu[data-closing] .cr-scene-pick { animation: cr-row-out 140ms ease both; animation-delay: var(--cr-row-out, 0ms); }
+  & .cr-scene-pick { display: flex; align-items: center; gap: calc(10px / var(--cr-zoom, 1)); padding: calc(5px / var(--cr-zoom, 1)) calc(12px / var(--cr-zoom, 1)) calc(5px / var(--cr-zoom, 1)) calc(5px / var(--cr-zoom, 1)); }
+  & .cr-scene-thumb { flex: none; width: calc(72px / var(--cr-zoom, 1)); height: calc(40px / var(--cr-zoom, 1)); border-radius: calc(5px / var(--cr-zoom, 1)); background: #3b4048 center / cover no-repeat;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+  /* Out of the flow: as one more thing in the column it took a share of the gaps between them,
+     and the controller jumped up as it opened (the cradle following a moment later). */
+  & .cr-about-host { zoom: calc(1 / var(--cr-zoom, 1)); position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 30; -webkit-user-select: text; user-select: text; }
+  /* On a phone, a button on the glass at the bottom right shows the page full screen, without
+     the browser's address bar and the phone's own bars. Off a phone, one there in the same style
+     puts the controller in its cradle or takes it out, above full screen where both show. Drawn
+     at their own size whatever the case is scaled by. */
+  & .cr-corner { position: fixed; right: calc(10px / var(--cr-zoom, 1)); bottom: calc(10px / var(--cr-zoom, 1)); z-index: 20;
+    display: flex; flex-direction: column; align-items: flex-end; gap: calc(10px / var(--cr-zoom, 1)); }
+  & .cr-full {
+    width: calc(44px / var(--cr-zoom, 1)); height: calc(44px / var(--cr-zoom, 1)); border: 0; padding: 0; border-radius: 50%; cursor: pointer;
+    background: rgba(40, 44, 50, 0.82); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+  & .cr-full svg { width: 60%; height: 60%; }
+  /* The zoom (index.jsx ZoomSlider): a round button like the ones above it, which opens out to its
+     left into a pill holding the slider, and closes back. Drawn at its own size whatever the case
+     is scaled by. */
+  & .cr-zoom { zoom: calc(1 / var(--cr-zoom, 1)); position: relative; display: flex; align-items: center; height: 44px; border-radius: 22px;
+    background: rgba(40, 44, 50, 0.82); color: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+  & .cr-zoom-pane { display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 0; padding: 0; overflow: hidden; opacity: 0; visibility: hidden;
+    transition: max-width 260ms ease, padding 260ms ease, opacity 200ms ease, visibility 0s linear 260ms; }
+  & .cr-zoom[data-open] .cr-zoom-pane { max-width: 200px; padding: 0 8px 0 14px; opacity: 1; visibility: visible; transition-delay: 0s; }
+  & .cr-zoomer { flex: none; width: 44px; height: 44px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: none; color: inherit; display: grid; place-items: center; }
+  & .cr-zoomer svg { width: 60%; height: 60%; }
+  & .cr-zoomer:focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; }
+  /* How far along it is, above the knob, once it has been moved. The knob's middle is 188px
+     from the pill's right at 0% and 84px at 100% (button 44, pad 8, icon 16, gap 8, track inset 8). */
+  & .cr-zoom-n { position: absolute; bottom: calc(100% + 8px); right: calc(188px - 104px * var(--cr-zoom-at, 0)); transform: translateX(50%);
+    padding: 4px 8px; border-radius: 6px; background: rgba(20, 22, 26, 0.92); color: #fff; font: 700 13px/1 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 160ms ease; }
+  & .cr-zoom[data-told] .cr-zoom-n { opacity: 1; }
+  /* Drawn by the theme, not the browser: a thin track lit up to a white knob. */
+  & .cr-zoom-end { display: block; flex: none; opacity: 0.85; }
+  & .cr-zoom-range { flex: none; position: relative; width: 120px; height: 24px; cursor: pointer; touch-action: none; outline: none; }
+  & .cr-zoom-range:focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; border-radius: 4px; }
+  & .cr-zoom[data-off] .cr-zoom-range { opacity: 0.4; cursor: default; }
+  /* Docked, the scenes' button fades in and then the zoom above it; undocked, the zoom goes first
+     and then the scenes' button, at the same pace (useFadeAway in Backdrop.jsx). */
+  & :is(.cr-zoom, .cr-scene)[data-away] { opacity: 0; visibility: hidden; pointer-events: none; }
+  & .cr-zoom-track { position: absolute; left: 8px; right: 8px; top: 10px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.3); }
+  & .cr-zoom-fill { display: block; height: 100%; border-radius: 2px; background: #2f7fd3; }
+  & .cr-zoom-thumb { position: absolute; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); transform: translateX(-50%); }
+  /* Locked: the screen under the status bar goes to near black, the maker's name in the
+     middle of a few blue rings, and two lines say how to unlock it. */
+  & .cr-locked { position: absolute; left: 0; top: 24px; width: 480px; height: 616px; z-index: 8; color: #fff; text-align: center;
+    background: radial-gradient(circle at 240px 264px, transparent 0 96px, rgba(12, 110, 150, 0.5) 97px 99px, transparent 100px 128px, rgba(12, 110, 150, 0.32) 129px 131px, transparent 132px 166px, rgba(12, 110, 150, 0.18) 167px 169px, transparent 170px), #141414; }
+  & .cr-locked-mark { position: absolute; left: 0; top: 240px; width: 480px; font: 400 44px/48px var(--cr-font); letter-spacing: 0.3em; text-indent: 0.3em; text-transform: uppercase; }
+  & .cr-locked-head { position: absolute; left: 30px; top: 361px; width: 420px; height: 97px; margin: 0; display: grid; place-items: center; font: 400 28px/1.2 var(--cr-font); }
+  & .cr-locked-hint { position: absolute; left: 30px; top: 478px; width: 420px; margin: 0; font: 400 22px/1.3 var(--cr-font); }
+  & .cr-locked-arrow { position: absolute; left: 375px; top: 534px; fill: #eaeaea; animation: cr-lock-arrow 1s steps(15, jump-none) infinite; }
+  & .cr-lcd { filter: brightness(var(--cr-screen, 1)); }
+  /* The clock is one fixed face: nothing on it scrolls. */
+  & .cr-root[data-program='clock'] .cr-body { overflow: hidden; }
+  & .cr-announce { margin: 0; padding: 150px 30px 0; text-align: center; font: 400 24px/1.3 var(--cr-font); color: #fff; }
+  & .cr-announce-dark { color: #000; }
+  & .cr-asleep { position: absolute; inset: 0; z-index: 9; border: 0; padding: 0; background: #000; cursor: pointer; }
+  /* The volume panel a press of the rocker brings up: black, 466 wide from 7, 81, under a
+     gloss heading of 87 that says Volume. A row of 100 for each room (and one for the group
+     ahead of them): the name in blue at 69, 5; a mute key of 60 by 46 at 4, 8; a track of 352
+     by 6 from 66, 46; and a dark knob of 39 with a blue eye. More than four rows scroll. */
+  /* The panel: 464 wide at 7, 82, a 2 rim of gray, the title band 84 deep
+     (its words at 25, 100), the rows from 168, a soft shadow under it. */
+  & .cr-volpop { position: absolute; left: 7px; top: 82px; width: 464px; max-height: 488px; z-index: 6; display: flex; flex-direction: column; overflow: hidden;
+    border: 2px solid #626262; border-radius: 7px; background: #101010; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.25); }
+  & .cr-volpop-title { flex: none; margin: 0; height: 84px; padding: 16px 0 0 16px; font: 700 30px/44px var(--cr-font); color: #dadada;
+    background: linear-gradient(180deg, #414841 0, #393839 17px, #292829 27px, #1a1a1a 45px, #101010 56px 61px, #050505 62px, #292429 65px, #101010 67px); }
+  & .cr-volpop .cr-mixer { margin-left: -5px; }
+  & .cr-volpop .cr-mixer { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #636363 rgba(0, 0, 0, 0.4); }
+  & .cr-volpop .cr-mixer-row { position: relative; display: block; height: 100px; padding: 0; }
+  & .cr-volpop .cr-mixer-row > .cr-ibtn { position: absolute; left: 4px; top: 8px; width: 60px; height: 46px; color: #c9c9c9; }
+  /* A muted room: the speaker is struck through and drawn blue (veMuteBtnSel, not red), and
+     the colour leaves its slider -- the fill and the knob's face go gray (veMuteFill_Mid,
+     veMuteScrubber). */
+  & .cr-volpop .cr-mixer-row > .cr-ibtn[aria-pressed='true'] { color: #4a99d3; }
+  & .cr-volpop .cr-mixer-row:has(> .cr-ibtn[aria-pressed='true']) .cr-bar-fill { background: linear-gradient(180deg, #3d3d3d, #737373 40%, #a3a3a3 75%, #c1c1c1); }
+  & .cr-volpop .cr-mixer-row:has(> .cr-ibtn[aria-pressed='true']) .cr-bar-head {
+    background: radial-gradient(circle at 50% 46%, #c6c6c6 0 12%, #a5a5a5 13% 24%, #939393 25% 28%, #303030 30% 62%, #5a5a5a 78%, #6c6c6c 100%); }
+  & .cr-volpop .cr-mixer-name { position: absolute; left: 69px; top: 5px; width: 380px; font: 700 18px/28px var(--cr-font); color: var(--cr-sky); }
+  & .cr-volpop .cr-bar { position: absolute; left: 66px; top: 27px; width: 352px; height: 44px; min-width: 0; }
+  & .cr-volpop .cr-bar-track { height: 6px; border-radius: 3px; background: linear-gradient(180deg, #000 0, #000 4px, #2b2b2b 6px); box-shadow: none; }
+  & .cr-volpop .cr-bar-fill { border-radius: 3px; background: linear-gradient(180deg, #20415a, #3c7baa 40%, #55aff1 75%, #83cbff); box-shadow: none; }
+  & .cr-volpop .cr-bar-head { width: 39px; height: 38px; margin: -19px 0 0 -19px;
+    background: radial-gradient(circle at 50% 46%, #a6dbff 0 12%, #58abe6 13% 24%, #2f6f9e 25% 28%, #303030 30% 62%, #5a5a5a 78%, #6c6c6c 100%); box-shadow: 0 0 0 1px #1a1a1a, 0 2px 4px rgba(0, 0, 0, 0.7); }
+  & .cr-volpop .cr-bar-value { display: none; }
+  & .cr-volpop .cr-bar input { inset: 0 -19px; }
+
+  /* --- what every screen is made of ------------------------------------------------------ */
+  /* The title band: 62 pixels of navy under the room bar, the screen's name in sky blue. */
+  & .cr-header, & .cr-window-bar {
+    position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 62px; padding: 0 10px; flex: none;
+    background: var(--cr-header);
+  }
+  & .cr-header h1, & .cr-window-titles h2 {
+    flex: 1; min-width: 0; margin: 0; font: 400 30px/62px var(--cr-font); color: var(--cr-sky); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  & .cr-window-titles { flex: 1; min-width: 0; }
+  & .cr-window-titles p { display: none; }
+  
+  & .cr-glyph { flex: none; display: block; }
+  & .cr-dim { color: var(--cr-dim); }
+  
+  & .cr-title { margin: 0; font: 400 30px/1.2 var(--cr-font); color: var(--cr-sky); }
+  
+  & .cr-error { margin: 12px 10px; color: var(--cr-critical); font-size: 20px; }
+  
+  & .cr-stack { display: flex; flex-direction: column; }
+  & .cr-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  & .cr-art { display: block; overflow: hidden; background: #5ab4f0; box-shadow: inset 0 0 0 2px #fff; color: #fff; }
+  & .cr-art img, & .cr-art svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+  & .cr-art:has(img) { box-shadow: none; background: #0b2942; }
+  & .cr-svcimg { display: block; width: 100%; height: 100%; }
+  & .cr-svcimg img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  
+  /* A button on the screen: blue gloss, white bold caption. */
+  & .cr-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 5px; cursor: pointer;
+    border: 1px solid #095289; color: #fff; font: 700 16px/1.1 var(--cr-font); text-shadow: 0 -1px 0 rgba(0, 40, 90, 0.5);
+    background: linear-gradient(180deg, #6caad7 0%, #3a94d7 46%, #3291d7 50%, #0e79c9 51%, #166fb2 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  & .cr-btn-s { min-height: 36px; padding: 0 10px; }
+  & .cr-btn-text { background: none; border-color: transparent; box-shadow: none; color: var(--cr-sky); text-shadow: none; }
+  & .cr-btn-solid { background: linear-gradient(180deg, #8fd0ff 0%, #5ab9ff 50%, #2ea2ff 51%, #0a97ff 100%); border-color: #0a6fc0; }
+  & .cr-btn[data-danger] { background: linear-gradient(180deg, #f08a80 0%, #d9483c 50%, #c2281c 51%, #a81c12 100%); border-color: #7a140c; }
+  & .cr-btn[aria-pressed='true'] { background: linear-gradient(180deg, #fff 0%, #cfe9ff 100%); color: #063a66; text-shadow: none; }
+  & .cr-btn:is(:active, [data-press]):not(:disabled), & .cr-ibtn:is(:active, [data-press]):not(:disabled) { filter: brightness(1.25); }
+  & .cr-btn:disabled, & .cr-ibtn:disabled { opacity: 0.4; cursor: default; }
+  & .cr-btn-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-btn-icon { display: grid; place-items: center; }
+  & .cr-btn-img { width: 20px; height: 20px; }
+  & .cr-ibtn { position: relative; display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--cr-sky); cursor: pointer; flex: none; }
+  & .cr-ibtn .cr-glyph { width: 26px; height: 26px; }
+  & .cr-ibtn-s { width: 40px; height: 40px; }
+  & .cr-ibtn[aria-pressed='true'] { color: #fff; }
+  & .cr-badge { position: absolute; right: 0; top: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--cr-blue); color: #fff; font: 700 12px/18px var(--cr-font); }
+  
+  & :is(.cr-btn, .cr-ibtn, .cr-row, .cr-li-action, .cr-mm-btn, .cr-menu-item, .cr-seg button, .cr-select):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+  /* A list row: 74 pixels, white 26 pixel type, a second line in sky blue. */
+  & .cr-listing { display: flex; flex-direction: column; }
+  & .cr-row, & .cr-li {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 74px; padding: 0 12px 0 10px; border: 0; background: none; color: #fff; text-align: left;
+    font: 400 26px/1.15 var(--cr-font);
+  }
+  & .cr-row, & .cr-li-action { cursor: pointer; }
+  & .cr-row:is(:active, [data-press]), & .cr-li-action:is(:active, [data-press]):not(:disabled) { background: var(--cr-sky); }
+  /* The row a panel has come up for is held in the brighter blue. */
+  & .cr-row[data-selected] { background: var(--cr-blue); }
+  & .cr-row[aria-disabled='true'], & .cr-li:disabled { opacity: 0.45; }
+  
+  & .cr-row-art, & .cr-li-lead { position: relative; flex: none; width: 66px; height: 66px; margin-left: -5px; display: grid; place-items: center; color: var(--cr-sky); }
+  & .cr-row-art .cr-art { width: 66px; height: 66px; }
+  /* A cover lies over the controller's own tile, which shows if the cover never arrives. */
+  & .cr-art-over { position: relative; }
+  & .cr-art-over > :not(.cr-defart) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  & .cr-art-over > [data-fallback] { display: none; }
+  & .cr-row-art-round .cr-art { border-radius: 50%; }
+  & .cr-row-art > .cr-glyph, & .cr-li-lead > .cr-glyph { width: 36px; height: 36px; }
+  & .cr-row-num { font: 400 26px/1 var(--cr-font); color: var(--cr-sky); }
+  
+  & .cr-row-text, & .cr-li-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  & .cr-row-title, & .cr-li-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-row-title > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  & .cr-row-sub, & .cr-li-sub, & .cr-li-over { font-size: 18px; line-height: 23px; color: var(--cr-sky); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-row:is(:active, [data-press]) .cr-row-sub, & .cr-row[data-selected] .cr-row-sub, & .cr-row:is(:active, [data-press]) .cr-row-num { color: #fff; }
+   & .cr-li-trail { flex: none; display: flex; align-items: center; gap: 2px; color: var(--cr-sky); font-size: 18px; }
+  & .cr-dirtag { flex: none; width: 14px; height: 22px; font-size: 0; }
+  /* A row that leads further in ends in a thin chevron. */
+  & .cr-dirtag:not(:empty)::after { content: ''; display: block; width: 12px; height: 12px; margin-top: 4px; border-right: 2px solid var(--cr-sky); border-top: 2px solid var(--cr-sky); transform: rotate(45deg); }
+  
+  /* Waiting: a ring with a gap, turning. */
+  & .cr-busy { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 150px 0 0; color: var(--cr-dim); font-size: 18px; }
+  & .cr-busy-blocks { width: 74px; height: 74px; border-radius: 50%; border: 6px solid var(--cr-sky); border-right-color: transparent; animation: cr-turn 0.9s linear infinite; }
+  & .cr-busy-blocks i { display: none; }
+  & .cr-busy-inline { flex-direction: row; padding: 10px; }
+  & .cr-busy-inline .cr-busy-blocks { width: 22px; height: 22px; border-width: 3px; }
+  
+  /* --- the Music Menu ------------------------------------------------------------------- */
+  & .cr-library { min-height: 506px; }
+  /* Buttons of 228 by 78, the first at 9, 64 under the title, every next one 234 across and 84
+     down; the art leaves 3 clear at the sides, 2 above and 4 below (its shadow). */
+  & .cr-mm { display: grid; grid-template-columns: 228px 228px; gap: 6px; padding: 2px 8px 10px 9px; }
+  & .cr-mm-btn {
+    position: relative; display: flex; align-items: center; width: 228px; height: 78px; padding: 0 5px 0 0; border: 3px solid transparent; border-width: 2px 3px 4px; background-clip: padding-box; cursor: pointer; color: #fff; text-align: left;
+    background-image: linear-gradient(180deg, #085d94 0, #085594 9px, #08508b 15px, #084c83 21px, #084473 30px, #084073 35px, #08345a 36px, #083462 39px, #083862 45px, #003c6a 51px, #004473 57px, #00487b 66px, #003862 69px, #003862 72px);
+    box-shadow: inset 0 0 0 1px #088df6;
+    font: 700 18px/1.15 var(--cr-font);
+  }
+  & .cr-mm-btn:is(:active, [data-press]), & .cr-mm-btn[data-selected] { background: linear-gradient(180deg, #52aff4 0%, #52aff4 50%, #7ac2f7 86%, #588bb1 100%); }
+  & .cr-mm-btn[aria-disabled='true'], & .cr-mm-btn[data-dim] { opacity: 0.55; }
+  & .cr-mm-icon { position: relative; flex: none; width: 66px; height: 78px; margin: -2px 0 -4px -3px; display: grid; place-items: center; }
+  /* A Music Menu icon is a white mark on a blue disc of 46: night blue at its top, lit from
+     below, with a pale gloss across its crown. */
+  & .cr-mm-icon > .cr-glyph { box-sizing: content-box; width: 26px; height: 26px; padding: 10px; border-radius: 50%; color: #f4f4f4;
+    background: radial-gradient(ellipse 34px 13px at 50% 7px, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.34) 70%, rgba(255, 255, 255, 0) 100%),
+      linear-gradient(180deg, #012b4a 0%, #02365d 16%, #03497d 34%, #0560a2 50%, #0776c8 66%, #0a91f5 92%);
+    box-shadow: 0 0 0 1px rgba(0, 12, 24, 0.55), 0 1px 2px rgba(0, 0, 0, 0.5); }
+  & .cr-mm-icon > .cr-svcimg { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(0, 12, 24, 0.55), 0 1px 2px rgba(0, 0, 0, 0.5); }
+  & .cr-mm-title { flex: 1; min-width: 0; margin-left: 5px; padding-top: 2px; max-height: 72px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  
+  /* Search: the field is the first thing on the page, white and rounded, 466 by 46 at 7, 14,
+     its words in light 24 and its hint in blue; the list under it; then the keyboard. */
+  & .cr-library-head { padding: 14px 7px 0; height: 60px; background: none; }
+  & .cr-library[data-search] > .cr-header { display: none; }
+  & .cr-library[data-search] { background: var(--cr-rule), radial-gradient(ellipse 60% 40% at 50% 48%, rgba(8, 113, 189, 0.9) 0%, rgba(6, 85, 148, 0.5) 55%, rgba(0, 60, 106, 0) 100%), linear-gradient(180deg, #001e31 0, #00345a 38px, #00406a 76px, #003c6a 380px, #002c4a 418px, #001b2b 506px); min-height: 506px; }
+  & .cr-library[data-kb] { padding-bottom: 245px; }
+  & .cr-library-head .cr-prompt { min-height: 46px; height: 46px; padding: 0 6px 0 10px; border-radius: 9px; box-shadow: inset 0 0 0 1px #8fa2b3, inset 0 2px 4px rgba(0, 0, 0, 0.3); }
+  & .cr-library-head .cr-prompt input { height: 46px; font: 400 24px/1 var(--cr-font); color: #000; }
+  & .cr-library-head .cr-prompt input::placeholder { color: #0a97ff; opacity: 1; }
+  /* The keyboard: 241 of brushed gray over the last of the page, pale keys of 44 by 65 with 4
+     between them, and a dark bar of five keys where the button bar was. */
+  & .cr-kb { position: absolute; left: 0; top: 333px; width: 480px; height: 307px; z-index: 4; }
+  & .cr-kb-keys { height: 241px; padding-top: 10px; display: flex; flex-direction: column; gap: 12px; box-shadow: inset 0 1px 0 #000;
+    background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.04) 0 1px, transparent 1px 3px), linear-gradient(90deg, #8b918b, #9a9a9a 50%, #8b918b); }
+  & .cr-kb-row { display: flex; justify-content: center; gap: 4px; }
+  & .cr-kb-key { width: 44px; height: 65px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; color: #1c1c1c; font: 400 28px/1 var(--cr-font);
+    background: linear-gradient(180deg, #efefef 0, #e6e6e6 20px, #d5d5d5 35px, #cbcbcb 45px, #d7d7d7 65px); box-shadow: 0 0 0 1px rgba(45, 45, 45, 0.3), 0 1px 2px rgba(0, 0, 0, 0.35); display: grid; place-items: center; }
+  & .cr-kb-key:is(:active, [data-press]):not(:disabled) { background: #0a97ff; color: #fff; }
+  & .cr-kb-wide { width: 69px; color: #fff; background: linear-gradient(180deg, #bababa 0, #b4b4b4 25px, #aaaaaa 40px, #a5a5a5 65px); }
+  & .cr-kb-wide:first-child { margin-right: 4px; } & .cr-kb-wide:last-child { margin-left: 4px; }
+  & .cr-kb-wide[aria-pressed='true'] { background: #0a97ff; }
+  & .cr-kb-wide:disabled { opacity: 0.45; cursor: default; }
+  & .cr-kb-back { color: #0a97ff; }
+  & .cr-kb-bar { height: 66px; display: grid; grid-template-columns: 75px 105px 112px 105px 75px; column-gap: 2px; background: #0c0c0c; }
+  & .cr-kb-bar > * { border: 0; padding: 0; color: #fff; font: 700 18px/1 var(--cr-font); display: grid; place-items: center; cursor: pointer;
+    background: linear-gradient(180deg, #524c4a 0, #4a484a 12px, #414441 25px, #393439 35px, #313031 45px, #292829 60px); }
+  & .cr-kb-bar > span { cursor: default; }
+  & .cr-kb-bar > button:is(:active, [data-press]) { background: var(--cr-sky); }
+  & .cr-prompt, & .cr-field-box { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px 0 12px; border-radius: 8px; background: #fff; color: #1b2a38; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35); }
+  
+  & .cr-prompt input, & .cr-field-box input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: #1b2a38; font: 400 22px/1 var(--cr-font); caret-color: var(--cr-blue); }
+  & .cr-prompt input::placeholder, & .cr-field-box input::placeholder { color: #7d93a8; }
+  & .cr-prompt .cr-ibtn, & .cr-field-box .cr-ibtn { color: #51606e; width: 36px; height: 36px; }
+  
+  & .cr-field { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+  & .cr-field-label { font: 700 18px/1.2 var(--cr-font); color: var(--cr-sky); }
+
+  /* --- controls --------------------------------------------------------------------------- */
+  
+  /* A choice is a round box: white while empty, blue with a white tick when taken. */
+   & .cr-tick { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 22px; }
+   & .cr-tick input { position: absolute; opacity: 0; width: 34px; height: 34px; margin: 0; cursor: pointer; }
+   & .cr-tick > span { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2px #9aa7b3, inset 0 2px 4px rgba(0, 0, 0, 0.25); display: grid; place-items: center; }
+  & :is(.cr-toggle, .cr-tick) input:checked + span { background: #1394fc; box-shadow: inset 0 0 0 2px #0a6fc0; }
+  & :is(.cr-toggle, .cr-tick) input:checked + span::after { content: ''; width: 16px; height: 9px; margin-top: -4px; border-left: 3px solid #fff; border-bottom: 3px solid #fff; transform: rotate(-45deg); }
+  & :is(.cr-toggle, .cr-tick) input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+  
+  /* A slider: a thin track, the part taken lit blue, a dark ring for a knob with a blue heart. */
+  & .cr-bar { position: relative; display: flex; align-items: center; gap: 10px; height: 44px; flex: 1; min-width: 120px; }
+  & .cr-bar-track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: #10202e; box-shadow: 0 0 0 1px rgba(90, 185, 255, 0.25); }
+  & .cr-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--cr-pct) * 1%); border-radius: 2px; background: #5bb6ef; box-shadow: 0 0 8px rgba(91, 182, 239, 0.9); }
+  & .cr-bar[data-center] .cr-bar-fill { left: min(50%, calc(var(--cr-pct) * 1%)); width: calc(max(var(--cr-pct), 50) * 1% - min(50%, calc(var(--cr-pct) * 1%))); }
+  & .cr-bar-head { position: absolute; top: 50%; left: calc(var(--cr-pct) * 1%); width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%;
+    background: radial-gradient(circle, #9fdcff 0 18%, #2b95e0 19% 34%, #20262c 36% 62%, #5c666f 64% 78%, #14181c 80%); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6); }
+  & .cr-bar-value { flex: none; min-width: 34px; text-align: right; font-size: 18px; color: var(--cr-sky); font-variant-numeric: tabular-nums; }
+  & .cr-bar input { position: absolute; inset: 0 44px 0 -18px; width: auto; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  & .cr-bar[data-disabled] { opacity: 0.4; }
+  /* A setting's row: 74 tall, its words from 10 in light 26. */
+  & .cr-setrow { display: flex; align-items: center; width: 100%; min-height: 74px; padding: 4px 10px; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; font: 400 26px/1.15 var(--cr-font); }
+  & .cr-setrow:is(:active, [data-press]):not(:disabled) { background: var(--cr-sky); }
+  & .cr-setrow:disabled { opacity: 0.45; cursor: default; }
+  & .cr-setrow-text { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  /* The boxed i at a header's right, 49 by 50 at 424, 5. */
+  & .cr-header-info { position: absolute; left: 424px; top: 5px; width: 49px; height: 50px; padding: 0; display: grid; place-items: center; cursor: pointer; color: #fff;
+    border: 1px solid rgba(160, 205, 240, 0.35); border-radius: 4px; background: rgba(120, 170, 215, 0.3); }
+  & .cr-header-info:is(:active, [data-press]) { background: var(--cr-sky); }
+  /* Rooms comes and goes through black. */
+  & .cr-rooms { animation: cr-fade-in 0.25s ease-out; }
+  /* The box of choices: keys of 78, the one in force with a gray dot at its right. */
+  & .cr-choice-list { max-height: 400px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #e1e1e1 rgba(99, 99, 99, 0.7); background: #d7d7d7; }
+  & .cr-choice-list button { position: relative; display: grid; place-items: center; width: 100%; min-height: 78px; padding: 4px 44px; border: 0; cursor: pointer; color: #000; text-align: center;
+    font: 700 24px/1.1 var(--cr-font); background: linear-gradient(180deg, #f4f4f4 0, #ededed 15px, #e2e2e2 30px, #d7d7d7 45px); box-shadow: inset 0 1px 0 #e6e6e6, 0 -1px 0 #9d9d9d; }
+  & .cr-choice-list button:is(:active, [data-press]):not(:disabled) { background: linear-gradient(180deg, #d1ecff 0, #a6d9ff 20px, #78c6ff 35px, #5ab9ff 45px); }
+  & .cr-choice-list button:disabled { color: #8a8a8a; }
+  & .cr-choice-dot { position: absolute; right: 30px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: linear-gradient(180deg, #393939, #a2a2a2); box-shadow: 0 1px 0 #fff; }
+  & .cr-choice > .cr-window-actions { display: none; }
+  
+  /* A setting: its name over what it is set to, on a row of its own. */
+  & .cr-setting { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; border-bottom: 1px solid var(--cr-line); }
+  & .cr-setting-label { font: 700 18px/1.2 var(--cr-font); color: var(--cr-sky); }
+  & .cr-setting-value { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 22px; min-width: 0; }
+  
+  /* Paired facts: the name in bold sky blue, the fact under it in white. */
+  & .cr-leaders { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  & .cr-leaders > div { min-width: 0; }
+  & .cr-leaders dt { font: 700 16px/1.25 var(--cr-font); color: var(--cr-sky); }
+  & .cr-leaders dd { margin: 0; font-size: 20px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* --- over the screen: messages, sheets, windows ------------------------------------------- */
+  /* A message: a pale rounded slip in the middle of the body. */
+  & .cr-ticker { position: sticky; top: 200px; z-index: 4; height: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+  & .cr-ticker-line { pointer-events: auto; display: flex; align-items: center; gap: 6px; max-width: 400px; margin-bottom: 8px; padding: 12px 16px; border-radius: 8px; background: #dfe3e6; color: #2a2e32; font-size: 18px; line-height: 1.25; text-align: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+  & .cr-ticker-sign { display: none; }
+  & .cr-ticker-text { display: flex; flex-direction: column; }
+  & .cr-ticker-line .cr-ibtn { color: #51606e; width: 30px; height: 30px; }
+  & .cr-ticker-line[data-leaving] { opacity: 0; transition: opacity 0.25s; }
+  /* A menu slides up from the soft buttons: charcoal, its choices in white bold. */
+  & .cr-menu {
+    position: absolute; left: 0 !important; top: auto !important; bottom: 66px; width: 480px; max-height: 480px; overflow: hidden auto; z-index: 3; scrollbar-width: none;
+    background: linear-gradient(180deg, #252525 0, #414441 14px, #555 30px); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55); animation: cr-slide-up 0.18s ease-out;
+  }
+  & .cr-menu-title { margin: 0; padding: 6px 10px 0; height: 30px; font: 700 18px/24px var(--cr-font); color: #c2c2c2; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 0 14px; border: 0; border-top: 1px solid rgba(0, 0, 0, 0.45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); background: none; color: #fff; font: 700 18px/1.15 var(--cr-font); text-align: left; cursor: pointer; }
+  & .cr-menu-item:is(:active, [data-press]):not(:disabled), & .cr-menu-item[aria-checked='true'] { background: var(--cr-blue); }
+  & .cr-menu-item:disabled { color: #8a8a8a; cursor: default; }
+  & .cr-menu-item[data-danger] { color: #ffb0a8; }
+  & .cr-menu-mark { flex: none; width: 24px; display: grid; place-items: center; }
+  & .cr-menu-mark .cr-glyph { width: 20px; height: 20px; }
+  & .cr-menu-label { flex: 1; min-width: 0; }
+  & .cr-menu-trail { color: #c2c2c2; font-weight: 400; }
+  /* The play panel: 182 tall, its name at the left over four keys of 239 by 75, two by two, a
+     line of the ground showing between them. */
+  & .cr-menu[data-kind^='play'] { display: grid; grid-template-columns: 239px 239px; grid-template-rows: 29px 75px 75px; gap: 1px 2px; height: 182px; overflow: visible;
+    background: linear-gradient(90deg, transparent 239px, #1f1f1f 239px 240px, #555 240px 241px, transparent 241px) 0 30px / 100% 152px no-repeat,
+      linear-gradient(180deg, #252525 0 1px, #414341 1px 29px, #252525 29px 30px, #555 30px 31px, #474547 31px, #414441 60px, #3b3a3b 95px, #313431 105px, #111 105px 106px, #555 106px 107px, #393839 107px, #313131 140px, #2a2a2a 182px); }
+  & .cr-menu[data-kind^='play'] .cr-menu-title { grid-column: 1 / 3; height: 30px; padding: 0 10px; font: 700 18px/28px var(--cr-font); text-align: left; }
+  & .cr-menu[data-kind^='play'] .cr-menu-item { min-height: 0; height: 75px; padding: 0 6px; border: 0; justify-content: center; text-align: center; font: 700 18px/1.1 var(--cr-font);
+    background: none; box-shadow: none; }
+  & .cr-menu[data-kind^='play'] .cr-menu-item:is(:active, [data-press]):not(:disabled) { background: linear-gradient(180deg, #52b6ff 0, #52b2f6 5px, #41a1e6 20px, #2989d5 37px, #106db4 55px, #00599c 73px); }
+  & .cr-menu[data-kind^='play'] .cr-menu-mark { display: none; }
+  & .cr-menu[data-kind^='play'] .cr-menu-label { flex: none; }
+  & .cr-menu-item[data-place='now'] { grid-area: 2 / 1; } & .cr-menu-item[data-place='next'] { grid-area: 3 / 1; }
+  & .cr-menu-item[data-place='add'] { grid-area: 2 / 2; } & .cr-menu-item[data-place='replace'] { grid-area: 3 / 2; }
+  & .cr-menu[data-kind^='play'] .cr-menu-item:focus-visible { outline: 0; }
+  /* The boxed i in the header's corner, 49 by 50 at 424, 5. */
+  & .cr-menu-more { position: absolute; left: 424px; bottom: 451px; width: 49px; height: 50px; padding: 0; display: grid; place-items: center; cursor: pointer; color: #fff;
+    border: 1px solid rgba(160, 205, 240, 0.35); border-radius: 4px; background: rgba(120, 170, 215, 0.3); }
+  & .cr-menu-more:is(:active, [data-press]) { background: var(--cr-sky); }
+  
+  /* A window takes the screen under the status bar, soft buttons and all. */
+  & .cr-layer { position: absolute; left: 0; top: 24px; width: 480px; height: 616px; z-index: 2; display: flex; background: rgba(0, 8, 18, 0.55); }
+  & .cr-window { position: relative; display: flex; flex-direction: column; width: 480px; height: 616px; background: var(--cr-ground); color: #fff; outline: 0; overflow: hidden; }
+  & .cr-window-body { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #0a97ff rgba(1, 21, 36, 0.7); padding: 6px 0 12px; font-size: 22px; }
+  & .cr-window-body > p { margin: 10px; line-height: 1.3; }
+  & .cr-window-bar .cr-ibtn { color: var(--cr-sky); }
+  /* The button bar under a full page, with Back at its left. */
+  & .cr-window-panel > .cr-window-bar .cr-window-close, & .cr-window-panel > .cr-window-bar .cr-window-back { display: none; }
+  & .cr-window-actions { flex: none; display: flex; height: 66px; background: var(--cr-softbar); }
+  & .cr-window-actions .cr-btn { flex: 1; min-height: 66px; border: 0; border-radius: 0; background: none; color: #000; text-shadow: none; font-size: 18px; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.75), inset -1px 0 0 rgba(0, 0, 0, 0.28); }
+  & .cr-window-actions .cr-btn:is(:active, [data-press]):not(:disabled) { background: var(--cr-sky); filter: none; }
+  & .cr-window-actions .cr-btn[data-danger] { color: #a81c12; }
+  & .cr-window-tabs { flex: none; display: flex; gap: 6px; padding: 8px 10px; overflow: auto hidden; scrollbar-width: none; }
+  /* A question is a slip over what it asks about: the words, then its answers one under another. */
+  & .cr-layer-dialog { align-items: center; justify-content: center; }
+  /* A question comes up as a pale box of 408: its words in black on a blue-gray heading, and
+     under it one wide key for each answer, 78 tall, black bold on light gray, the last with the
+     box's rounded foot. */
+  & .cr-window-dialog { width: 408px; height: auto; max-height: 560px; border-radius: 9px; background: #d7d7d7; color: #000; overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(102, 102, 102, 0.55), 0 3px 8px rgba(0, 0, 0, 0.55); }
+  & .cr-window-dialog .cr-window-bar { position: static; height: auto; min-height: 80px; padding: 12px 15px; box-shadow: inset 0 -1px 0 #9c9c9c;
+    background: linear-gradient(180deg, #eef3f7 0, #e2ebf1 15px, #d3e0e9 27px, #c6d7e3 39px, #bed1df 42px); }
+  & .cr-window-dialog .cr-window-titles h2 { font: 400 24px/1.2 var(--cr-font); color: #000; white-space: normal; text-align: center; }
+  & .cr-window-dialog .cr-window-bar .cr-ibtn { display: none; }
+  & .cr-window-dialog .cr-window-body { padding: 10px 15px 12px; font: 400 22px/1.25 var(--cr-font); text-align: center; background: #d7d7d7; }
+  & .cr-window-dialog .cr-window-body:empty { display: none; }
+  /* The speaker update's notice: smaller and set flush left, so each build stays on one line and the whole notice fits above the keys. */
+  & .cr-window-dialog .update-notice { font-size: 17px; line-height: 1.3; text-align: left; gap: 10px !important; padding: 2px 4px; }
+  & .cr-window-dialog .cr-field-label { color: #2b4a66; }
+  & .cr-window-dialog .cr-window-actions { height: auto; flex-direction: column-reverse; background: none; }
+  & .cr-window-dialog .cr-window-actions .cr-btn { min-height: 78px; font: 700 24px/1.1 var(--cr-font); color: #000; box-shadow: inset 0 1px 0 #e6e6e6, 0 -1px 0 #9d9d9d;
+    background: linear-gradient(180deg, #f4f4f4 0, #ededed 15px, #e2e2e2 30px, #d7d7d7 45px); }
+  & .cr-window-dialog .cr-window-actions .cr-btn:is(:active, [data-press]):not(:disabled) { background: linear-gradient(180deg, #d1ecff 0, #a6d9ff 20px, #78c6ff 35px, #5ab9ff 45px); }
+  & .cr-layer[data-exiting] { opacity: 0; transition: opacity 0.08s; }
+
+  /* --- Rooms ------------------------------------------------------------------------------- */
+  & .cr-rooms { min-height: 550px; padding-bottom: 28px; }
+  /* A group's card: a sheet of lighter blue with a brighter edge, its corners rounded. */
+  & .cr-zone { position: relative; width: 452px; margin: 28px 14px 0; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(10, 151, 255, 0.85); background: rgba(10, 151, 255, 0.25); overflow: hidden; }
+  & .cr-header + .cr-zone { margin-top: 30px; }
+  & .cr-zone[data-active] { background: rgba(90, 185, 255, 0.5); box-shadow: inset 0 0 0 1px #9fd6ff; }
+  & .cr-zone[data-over] { outline: 3px solid #fff; }
+  & .cr-zone[data-dragging] { opacity: 0.5; }
+  & .cr-zone-rooms { cursor: pointer; }
+  & .cr-zone-room { position: relative; display: flex; align-items: center; height: 70px; }
+  & .cr-zone-room[data-offline] { opacity: 0.5; }
+  & .cr-zone-icon { flex: none; width: 58px; height: 58px; margin: 0 9px 0 6px; border-radius: 50%; border: 3px solid #fff; display: grid; place-items: center; }
+  & .cr-zone-icon .cr-glyph { width: 30px; height: 30px; }
+  & .cr-zone-icon-s { width: 50px; height: 50px; margin: 0; }
+  & .cr-zone-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font: 400 26px/1.1 var(--cr-font); overflow: hidden; white-space: nowrap; }
+  & .cr-zone-name .sn-name-text { overflow: hidden; text-overflow: ellipsis; }
+  & .cr-zone-group {
+    flex: none; width: 118px; height: 40px; margin: 0 10px 0 6px; border: 1px solid #095289; border-radius: 5px; color: #fff; cursor: pointer;
+    font: 700 16px/1 var(--cr-font); text-shadow: 0 -1px 0 rgba(0, 40, 90, 0.5);
+    background: linear-gradient(180deg, #6caad7 0%, #3a94d7 46%, #3291d7 50%, #0e79c9 51%, #166fb2 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  & .cr-zone-group:is(:active, [data-press]) { filter: brightness(1.25); }
+  /* Under a rule, what the group plays, and whether it plays. */
+  & .cr-zone-now { display: flex; align-items: center; width: 100%; height: 36px; padding: 0 12px 0 14px; border: 0; box-shadow: inset 0 1px 0 #022946; background: rgba(90, 185, 255, 0.2); color: #fff; font: 400 18px/36px var(--cr-font); text-align: left; cursor: pointer; }
+  & .cr-zone-now:disabled { cursor: default; }
+  & .cr-zone-now { justify-content: flex-end; padding-right: 14px; }
+  & .cr-zone-state { flex: none; width: 22px; display: grid; place-items: center start; }
+  & .cr-zone-playing { flex: 0 1 auto; max-width: 402px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  
+  /* --- Now Playing --------------------------------------------------------------------------- */
+  & .cr-np { position: relative; height: 506px; overflow: hidden; }
+  /* Now Playing's ground glows from a little above its middle. */
+  & .cr-np-body { background: var(--cr-rule),
+    radial-gradient(ellipse 62% 58% at 50% 46%, rgba(10, 104, 178, 0.92) 0%, rgba(10, 104, 178, 0.5) 45%, rgba(10, 104, 178, 0) 100%),
+    linear-gradient(180deg, #012c4c 0%, #003c68 27%, #024069 50%, #002f53 74%, #00203b 100%); }
+  & .cr-np-body { position: absolute; left: 0; top: 62px; width: 480px; height: 378px; }
+  /* The play-mode button: a faint square of 50 at the header's right, a pale arrow in it that
+     points down while the modes are put away and up while they are out. */
+  & .cr-np-modes { position: absolute; left: 420px; top: 6px; width: 50px; height: 50px; padding: 0; display: grid; place-items: center; cursor: pointer;
+    border: 1px solid rgba(0, 20, 40, 0.5); border-radius: 4px; background: rgba(8, 149, 255, 0.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+  & .cr-np-modes:is(:active, [data-press]) { background: var(--cr-sky); }
+  & .cr-np-modes[aria-expanded='true'] svg { transform: rotate(180deg); }
+  /* The cover stands turned a little toward the lines beside it: a square of 243, its near
+     edge at full height and its far edge drawn back to 207, in a box 216 wide (the layout's
+     216 by 243; the far edge's height measured off a press photo). The matrix is the one
+     that carries the square's corners to those four points, and the reflection's is the same
+     picture hinged down about the cover's foot. */
+  & .cr-np-art { position: absolute; left: 10px; top: 8px; width: 216px; height: 316px; padding: 0; border: 0; background: none; cursor: pointer; overflow: hidden; }
+  & .cr-np-art .cr-art { position: absolute; left: 0; top: 0; width: 243px; height: 243px; transform-origin: 0 0;
+    transform: matrix3d(1.043478, 0.091787, 0, 0.00071569, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); }
+  & .cr-np-art .cr-np-reflect { transform: matrix3d(1.043478, 0.091787, 0, 0.00071569, 0, -1, 0, 0, 0, 0, 1, 0, 0, 486, 0, 1);
+    opacity: 0.55; mask-image: linear-gradient(0deg, rgba(0, 0, 0, 0.75), transparent 34%); -webkit-mask-image: linear-gradient(0deg, rgba(0, 0, 0, 0.75), transparent 34%); }
+  & .cr-np-tv { position: absolute; left: 0; top: 0; width: 216px; height: 216px; display: grid; place-items: center; background: #5ab4f0; box-shadow: inset 0 0 0 2px #fff; color: #fff; }
+  & .cr-np[data-playing] { }
+  & .cr-np-md { position: absolute; left: 237px; top: 37px; width: 233px; margin: 0; cursor: pointer; }
+  & .cr-np-md > div { height: 60px; }
+  & .cr-np-md dt { height: 21px; font: 700 18px/21px var(--cr-font); color: var(--cr-sky); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-np-md dd { margin: 0; height: 26px; font: 400 22px/26px var(--cr-font); color: #fff; overflow: hidden; white-space: nowrap; }
+  /* The service's own buttons: two glossy squares under the lines. */
+  & .cr-np-ratings { position: absolute; left: 234px; top: 222px; display: flex; gap: 18px; opacity: 0; transition: opacity 0.3s; }
+  & .cr-np-ratings[data-shown] { opacity: 1; }
+  & .cr-np-rating { width: 66px; height: 67px; padding: 0; border: 1px solid rgba(90, 185, 255, 0.7); border-radius: 6px; cursor: pointer; color: #fff; display: grid; place-items: center;
+    background: linear-gradient(180deg, #2f8fd6 0%, #0f6db6 49%, #0a5d9f 51%, #0b5490 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+  & .cr-np-rating:is(:active, [data-press]) { background: var(--cr-sky); }
+  & .cr-np-rating[aria-disabled='true'] { cursor: default; }
+  /* A service's own rating mark, cut out of white. */
+  & .cr-rating-img { display: block; width: 34px; height: 34px; background: currentColor;
+    -webkit-mask: var(--cr-rating-icon) var(--cr-rating-pos, center) / var(--cr-rating-size, contain) no-repeat;
+    mask: var(--cr-rating-icon) var(--cr-rating-pos, center) / var(--cr-rating-size, contain) no-repeat; }
+  & .cr-np-next { position: absolute; left: 10px; top: 326px; width: 460px; }
+  & .cr-np-next p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .cr-np-next-label { font: 700 18px/21px var(--cr-font); color: var(--cr-sky); }
+  & .cr-np-next-text { font: 400 18px/26px var(--cr-font); color: #fff; }
+  /* The place in the song and the play modes, come down over the lines: a navy panel 190 deep,
+     nine tenths opaque, a shade darker along its top row, with a short shadow under it. */
+  & .cr-np-drawer { position: absolute; left: 0; top: 0; width: 480px; height: 190px; padding: 0 24px; z-index: 2;
+    background: linear-gradient(180deg, rgba(1, 21, 34, 0.93) 0 1px, rgba(2, 28, 46, 0.9) 1px);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.56), 0 3px 3px rgba(0, 0, 0, 0.18); animation: cr-slide-down 0.16s ease-out; }
+  & .cr-seek { display: flex; align-items: center; gap: 10px; height: 98px; --cr-pct: 0; }
+  & .cr-seek-time { flex: none; min-width: 54px; font: 400 18px/1 var(--cr-font); color: var(--cr-blue); font-variant-numeric: tabular-nums; }
+  & .cr-seek-end { text-align: right; }
+  & .cr-seek-track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: #0c1620; box-shadow: 0 0 0 1px rgba(90, 185, 255, 0.25); }
+  & .cr-seek-done { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--cr-pct) * 1%); border-radius: 2px; background: #5bb6ef; box-shadow: 0 0 8px rgba(91, 182, 239, 0.9); }
+  & .cr-seek-track::after { content: ''; position: absolute; top: 50%; left: calc(var(--cr-pct) * 1%); width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, #9fdcff 0 18%, #2b95e0 19% 34%, #20262c 36% 62%, #5c666f 64% 78%, #14181c 80%); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6); }
+  & .cr-seek:not([data-seekable]) .cr-seek-track::after { display: none; }
+  & .cr-seek-track input { position: absolute; left: -17px; right: -17px; top: -22px; width: auto; height: 48px; margin: 0; opacity: 0; cursor: pointer; }
+  /* In the panel: the times in light 18 at 24 and 402, both set left; a blue groove of 320 by 4
+     from 80, filled in brighter blue; the thumb a white bar of 36 by 7, lit cyan round its edge. */
+  & .cr-np-drawer .cr-seek { position: relative; display: block; }
+  & .cr-np-drawer .cr-seek-time { position: absolute; left: 0; top: 0; width: 54px; line-height: 98px; text-align: left; white-space: nowrap; }
+  & .cr-np-drawer .cr-seek-end { left: 378px; width: 76px; }
+  & .cr-np-drawer .cr-seek-track { position: absolute; left: 56px; top: 47px; width: 320px; border-radius: 2px; box-shadow: none;
+    background: linear-gradient(180deg, #0b3f67 0 1px, #105a92 1px 2px, #186096 2px 3px, #366991 3px); }
+  & .cr-np-drawer .cr-seek-done { border-radius: 2px 0 0 2px; box-shadow: none; background: linear-gradient(180deg, #076bb4 0 1px, #0a97ff 1px 3px, #47b1ff 3px); }
+  & .cr-np-drawer .cr-seek-track::after { width: 36px; height: 7px; margin: -3px 0 0 -18px; border-radius: 3px; box-shadow: 0 0 2px 2px rgba(0, 200, 216, 0.6), 0 0 5px 3px rgba(0, 196, 210, 0.22);
+    background: linear-gradient(180deg, #bee6e8 0 1px, #fff 1px 3px, #ebebeb 3px 4px, #d4d4d4 4px 5px, #cfcbcb 5px 6px, #1db4bd 6px); }
+  & .cr-np-drawer-modes { display: grid; grid-template-columns: 1fr 1fr 1fr; height: 78px; }
+  & .cr-np-drawer .cr-np-drawer-modes { height: 88px; margin-top: 2px; }
+  & .cr-np-drawer-modes button { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; color: var(--cr-blue); font: 700 16px/1.2 var(--cr-font); cursor: pointer; opacity: 0.75; }
+  & .cr-np-drawer-modes button:nth-child(1) { align-items: flex-start; } & .cr-np-drawer-modes button:nth-child(2) { align-items: center; } & .cr-np-drawer-modes button:nth-child(3) { align-items: flex-end; }
+  & .cr-np-drawer-modes button[aria-pressed='true'] { color: #fff; opacity: 1; }
+  & .cr-np-drawer-modes button:disabled { opacity: 0.3; cursor: default; }
+  /* The cover, large: 400 square at 40, 40 of the whole page, on a ground that glows behind
+     it, its name in bold across the foot. */
+  & .cr-np-big { position: absolute; left: 0; top: -62px; width: 480px; height: 506px; z-index: 3; padding: 0; border: 0; cursor: pointer;
+    background: var(--cr-rule), radial-gradient(ellipse 56% 46% at 50% 54%, rgba(8, 111, 188, 0.95) 0%, rgba(6, 90, 155, 0.55) 55%, rgba(4, 40, 70, 0) 100%), linear-gradient(180deg, #021e31 0, #043459 76px, #043f6b 220px, #064271 290px, #043155 364px, #031f34 436px, #012038 506px); }
+  & .cr-np-big .cr-art { position: absolute; left: 40px; top: 40px; width: 400px; height: 400px; }
+  & .cr-np-big-caption { position: absolute; left: 44px; top: 440px; width: 392px; height: 66px; color: #fff; font: 700 18px/66px var(--cr-font); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The transport: a dark glass band, three marks. */
+  /* The transport bar: black gloss, lightest at its top edge, with no lines between its keys. */
+  & .cr-np-transport { position: absolute; left: 0; top: 440px; width: 480px; height: 66px; display: grid; grid-template-columns: 160px 160px 160px;
+    background: linear-gradient(180deg, #626162 0, #525052 3px, #4a484a 9px, #414041 14px, #393839 19px, #313031 25px, #292829 29px, #202020 33px, #101010 36px, #080808 42px, #000 52px); }
+  & .cr-np-transport button { border: 0; background: none; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; }
+  & .cr-np-transport button:is(:active, [data-press]):not(:disabled) { background: var(--cr-sky); }
+  & .cr-np-transport button:disabled { color: #2e2e2e; cursor: default; }
+  & .cr-player-none { display: grid; place-items: center; height: 506px; padding: 30px; text-align: center; }
+  /* The volume, over the screen: the group's level, then each room's. */
+  & .cr-mixer { display: flex; flex-direction: column; }
+  & .cr-mixer-row { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: 22px 44px; column-gap: 6px; align-items: center; padding: 6px 0; }
+  & .cr-mixer-row > .cr-ibtn { grid-row: 1 / 3; color: #fff; }
+  & .cr-mixer-row > .cr-ibtn[aria-pressed='true'] { color: var(--cr-sky); }
+  & .cr-mixer-name { font: 400 16px/22px var(--cr-font); color: #77c8ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-mixer-row[data-offline] { opacity: 0.45; }
+
+
+  /* --- the Queue: a white page with faint rules ---------------------------------------------- */
+  /* The queue is on white paper, ruled a shade grayer one row in six. */
+  & .cr-queue { min-height: 506px; background: repeating-linear-gradient(180deg, #f9f9f9 0 1px, #efefef 1px 2px, #f9f9f9 2px 6px); color: #000; }
+  & .cr-qlist { position: relative; }
+  & .cr-qrow { position: relative; display: flex; align-items: center; gap: 10px; height: 74px; padding: 0 10px 0 5px; cursor: pointer; background: none; }
+  & .cr-qrow:is(:active, [data-press]), & .cr-qrow[data-checked] { background: #5ab9ff; }
+  & .cr-qrow .cr-art { width: 66px; height: 66px; }
+
+  & .cr-art-row { position: relative; flex: none; width: 66px; height: 66px; }
+  & .cr-qrow-state { display: grid; place-items: center; color: #959595; }
+  & .cr-qrow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-self: flex-start; margin-top: 10px; }
+  & .cr-qrow-title { font: 400 26px/33px var(--cr-font); color: #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-qrow-sub { font: 400 18px/23px var(--cr-font); color: #076ab4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Shown only while the queue is being edited. */
+  & .cr-qrow-del { display: none; flex: none; width: 38px; height: 38px; margin: 0 2px 0 6px; padding: 0; border: 2px solid #fff; border-radius: 50%; color: #fff; cursor: pointer; place-items: center;
+    background: radial-gradient(circle at 50% 30%, #ff8a80, #d4261a 60%, #a3140b); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+  & .cr-qrow-handle { display: none; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 60px; color: #7f8890; cursor: grab; touch-action: none; }
+  & .cr-queue[data-edit] .cr-qrow-del { display: grid; }
+  & .cr-queue[data-edit] .cr-qrow-handle { display: flex; }
+  /* Editing the queue: the cover gives way to the delete disc, 38 across centered on 38, 37;
+     the words stay at 81; the handle fills the last 76 with two thick pale chevrons. */
+  & .cr-queue[data-edit] .cr-qrow { padding-right: 80px; }
+  & .cr-queue[data-edit] .cr-qrow > .cr-art-row { display: none; }
+  & .cr-queue[data-edit] .cr-qrow-text { margin-left: 76px; }
+  & .cr-queue[data-edit] .cr-qrow-del { position: absolute; left: 19px; top: 18px; margin: 0; border: 3px solid #cfcfcf; }
+  & .cr-queue[data-edit] .cr-qrow-del svg { width: 22px; height: 22px; stroke-width: 3.6; }
+  & .cr-queue[data-edit] .cr-qrow[aria-current]::before { content: ''; position: absolute; left: 65px; top: 30px; border-style: solid; border-width: 6.5px 0 6.5px 9px; border-color: transparent transparent transparent #959595; }
+  & .cr-queue[data-edit] .cr-qrow-handle { position: absolute; left: 404px; top: 0; width: 76px; height: 74px; }
+  & .cr-queue[data-edit] .cr-qrow-handle > * { display: none; }
+  & .cr-queue[data-edit] .cr-qrow-handle::before { content: ''; position: absolute; left: 22px; top: 15px; width: 31px; height: 45px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 31 45'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 17.5 15.5 5.5l12 12' stroke='%23787878' stroke-width='7.5'/%3E%3Cpath d='M3.5 17.5 15.5 5.5l12 12' stroke='%23e7e7e7' stroke-width='5.5'/%3E%3Cpath d='M3.5 27.5l12 12 12-12' stroke='%23787878' stroke-width='7.5'/%3E%3Cpath d='M3.5 27.5l12 12 12-12' stroke='%23cbcbcb' stroke-width='5.5'/%3E%3C/g%3E%3C/svg%3E") no-repeat; }
+  /* While dragging: the others glide aside; the one in hand rides over them in the touch blue. */
+  & .cr-qlist-dragging .cr-qrow { transition: transform 0.12s ease-out; }
+  & .cr-qlist-dragging .cr-qrow[data-dragging] { transition: none; z-index: 2; background: #5ab9ff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+  
+  
+  /* --- Settings ------------------------------------------------------------------------------ */
+  
+  & .cr-setup-page { font-size: 20px; }
+  /* A setting's row may run to a second line, as the rows that open a box of choices do. */
+  & .cr-setup-page .cr-li-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  
+  & .cr-setup-page > p, & .cr-setup-page > .cr-stack > p { margin: 10px; line-height: 1.3; }
+  
+  /* --- the theme chooser ----------------------------------------------------------------------- */
+  /* Sonora's own page, dressed as the controller's. Language and Theme are the device's settings
+     rows; the appearance buttons sit under their label; and the still of the theme being
+     considered stands over its name, version and description with Apply across the foot. */
+  & .cr-setup-page[data-page='appearance'] .cr-setrow { border-bottom: 1px solid var(--cr-line); }
+  & .cr-setup-page[data-page='appearance'] .cr-setting { gap: 10px; padding: 14px 10px 16px; }
+  & .cr-setup-page[data-page='appearance'] .theme-pill { display: flex; width: 100%; gap: 0; border-radius: 6px; overflow: hidden;
+    box-shadow: 0 0 0 1px #05294a, inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+  & .cr-setup-page[data-page='appearance'] .theme-pill button {
+    flex: 1; min-height: 52px; padding: 0 8px; border: 0; border-left: 1px solid #05294a; border-radius: 0; cursor: pointer;
+    font: 700 20px/1 var(--cr-font); color: #fff; text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.5);
+    background: linear-gradient(180deg, #4c6d8b 0, #2d4f6d 50%, #1d3e5b 51%, #11293f 100%); }
+  & .cr-setup-page[data-page='appearance'] .theme-pill button:first-child { border-left: 0; }
+  & .cr-setup-page[data-page='appearance'] .theme-pill button[aria-pressed='true'] {
+    color: #053a66; text-shadow: none; background: linear-gradient(180deg, #fff 0, #cfe9ff 100%); }
+
+  & .cr-theme-preview { display: block; padding: 14px 10px 16px; border-top: 1px solid var(--cr-line); }
+  /* The stills are drawn 320 wide: shown at that size they are crisp and leave the page room for
+     the words under them, where stretched to the screen they took half of it. */
+  & .cr-theme-preview img { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto;
+    border-radius: 4px; border: 1px solid #05294a; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18); background: #000; }
+  & .cr-theme-noshot { display: grid; place-items: center; height: 180px; border-radius: 4px; border: 1px dashed var(--cr-line);
+    text-align: center; color: var(--cr-dim); font-size: 18px; }
+  & .cr-theme-preview .theme-about { margin-top: 14px; }
+  & .cr-theme-version { margin: 0; font: 400 26px/1.15 var(--cr-font); color: #fff; }
+  & .cr-theme-version em { font-style: normal; font-size: 18px; color: var(--cr-sky); }
+  /* The build is for whoever goes looking, not for whoever is choosing a look. */
+  & .cr-theme-version .theme-version-num { display: block; margin-top: 2px; font-size: 15px; color: var(--cr-dim); overflow-wrap: anywhere; }
+  & .cr-theme-preview .theme-about > .cr-dim { margin: 10px 0 0; font-size: 18px; line-height: 1.3; }
+  & .cr-theme-preview .theme-apply { width: 100%; margin-top: 16px; min-height: 56px; font-size: 22px; }
+
+  & .cr-theme-manage { padding: 14px 10px 18px; border-top: 1px solid var(--cr-line); }
+  & .cr-theme-manage h4 { margin: 0 0 12px; font: 700 18px/1.2 var(--cr-font); color: var(--cr-sky); }
+  & .cr-theme-manage .cr-inline > .cr-btn { flex: 1; min-height: 56px; font-size: 20px; }
+  & .cr-theme-manage .cr-error { margin: 0 0 10px; font-size: 18px; line-height: 1.3; color: #ff9c92; }
+
+  /* --- Group Rooms: what will play over a white list of rooms to tick --------------------------- */
+  /* Group Rooms: a heading of 100 (the name, the instruction, and what will play), the rooms
+     on ruled white paper in rows of 74 with a round check of 40 at 18, 16 and the name at 76,
+     a black gloss bar of 66 for Party Mode, and the button bar. */
+  & .cr-groupwindow .cr-window-body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  & .cr-group-head { flex: none; height: 100px; padding: 0 10px; overflow: hidden;
+    background: var(--cr-rule), linear-gradient(180deg, #24557a 0, #215474 10px, #1a4767 20px, #153d5b 30px, #0f3652 40px, #0c3049 49px, #011e2e 50px, #012138 60px, #08263d 80px, #0a2f4c 100px); }
+  & .cr-group-head h2 { margin: 9px 0 2px; height: 36px; font: 400 30px/36px var(--cr-font); color: var(--cr-sky); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .cr-group-head p { margin: 0; height: 18px; font: 400 18px/18px var(--cr-font); color: #fff; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .cr-group-list { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #e1e1e1 rgba(99, 99, 99, 0.7);
+    background: repeating-linear-gradient(180deg, #f9f9f9 0 1px, #efefef 1px 2px, #f9f9f9 2px 6px); background-attachment: local; }
+  & .cr-group-row { display: flex; align-items: center; height: 74px; padding-left: 18px; color: #000; cursor: pointer; }
+  & .cr-group-row:is(:active, [data-press]) { background: var(--cr-sky); }
+  & .cr-group-row .cr-tick > span { width: 40px; height: 40px; }
+  & .cr-group-name { margin-left: 18px; flex: 1; min-width: 0; font: 400 26px/74px var(--cr-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .cr-group-party { flex: none; height: 66px; border: 0; padding: 0 76px; color: #fff; cursor: pointer; font: 700 18px/1.1 var(--cr-font);
+    background: linear-gradient(180deg, #393839 0, #313431 6px, #313031 12px, #292829 18px, #201c20 30px, #181818 36px, #101010 42px, #080808 54px, #000 62px); }
+  & .cr-group-party:is(:active, [data-press]) { background: var(--cr-sky); }
+  & .cr-group-actions .cr-group-back { flex: none; width: 75px; margin-right: 2px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.75), inset -1px 0 0 rgba(0, 0, 0, 0.28); }
+  & .cr-group-actions .cr-group-back:is(:active, [data-press]) { background: var(--cr-sky); }
+  & .cr-group-actions .cr-group-pad { flex: none; width: 75px; margin-left: 2px; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.75); }
+  
+  /* --- a room's sound ------------------------------------------------------------------------- */
+  & .cr-roomsettings .cr-window-body { padding: 0 0 14px; }
+  /* Music Equalization is on white: each level a band of 140 with its name in gray bold 22 at
+     the top left, a track of 460 across at 47, the dark knob on it, and a minus and a plus under
+     its ends. */
+  & .cr-roomsettings .cr-window-body[data-tab='sound'] { color: #636363; background: repeating-linear-gradient(180deg, #f9f9f9 0 1px, #efefef 1px 2px, #f9f9f9 2px 6px); background-attachment: local; scrollbar-color: #e1e1e1 rgba(99, 99, 99, 0.7); }
+  & .cr-roomsettings [data-tab='sound'] .cr-stack { gap: 0; padding: 0; }
+  & .cr-roomsettings [data-tab='sound'] .cr-tone { position: relative; display: block; height: 140px; box-shadow: inset 0 -1px 0 #aaa; }
+  & .cr-roomsettings [data-tab='sound'] .cr-tone-label { position: absolute; left: 10px; top: 0; font: 700 22px/30px var(--cr-font); color: #636363; }
+  & .cr-roomsettings [data-tab='sound'] .cr-tone-end { position: absolute; top: 73px; width: 50px; text-align: center; font: 700 22px/30px var(--cr-font); color: #636363; }
+  & .cr-roomsettings [data-tab='sound'] .cr-tone-end:nth-of-type(2) { left: 15px; } & .cr-roomsettings [data-tab='sound'] .cr-tone-end:last-of-type { left: 415px; }
+  & .cr-roomsettings [data-tab='sound'] .cr-tone .cr-bar { position: absolute; left: 9px; top: 28px; width: 460px; height: 44px; }
+  & .cr-roomsettings [data-tab='sound'] .cr-bar-track { height: 6px; border-radius: 3px; background: linear-gradient(180deg, #6f6f6f, #949494 1px, #b7b7b7 3px, #c3c3c3); box-shadow: none; }
+  & .cr-roomsettings [data-tab='sound'] .cr-bar-fill { border-radius: 3px; background: linear-gradient(180deg, #20415a, #3c7baa 40%, #55aff1 75%, #83cbff); box-shadow: none; }
+  & .cr-roomsettings [data-tab='sound'] .cr-bar-head { width: 39px; height: 38px; margin: -19px 0 0 -19px;
+    background: radial-gradient(circle at 50% 46%, #a6dbff 0 12%, #58abe6 13% 24%, #2f6f9e 25% 28%, #303030 30% 62%, #5a5a5a 78%, #6c6c6c 100%); box-shadow: 0 0 0 1px #1a1a1a, 0 2px 4px rgba(0, 0, 0, 0.5); }
+  & .cr-roomsettings [data-tab='sound'] .cr-bar-value { display: none; }
+  & .cr-roomsettings [data-tab='sound'] .cr-bar input { inset: 0 -19px; }
+  & .cr-roomsettings [data-tab='sound'] :is(.cr-toggle, .cr-setting, .cr-fieldset) { color: #636363; font: 700 22px/1.2 var(--cr-font); }
+  & .cr-roomsettings [data-tab='sound'] .cr-setrow { min-height: 60px; padding-left: 50px; font: 700 22px/1.15 var(--cr-font); color: #636363; }
+   & .cr-roomsettings [data-tab='sound'] .cr-stack > div:has(> .cr-btn) { min-height: 60px; padding: 0 10px 0 50px; display: flex; align-items: center; }
+  
+  & .cr-tone { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; width: 100%; }
+  & .cr-tone-label { grid-column: 1 / -1; font: 700 18px/1.2 var(--cr-font); color: var(--cr-sky); }
+  & .cr-tone-end { font: 700 15px/1 var(--cr-font); color: var(--cr-dim); }
+
+  /* --- Scenes ---------------------------------------------------------------------------------- */
+  
+  
+  & .cr-subbar { flex: none; height: 66px; padding: 0 76px; display: flex; background: linear-gradient(180deg, #393839 0, #313431 6px, #313031 12px, #292829 18px, #201c20 30px, #181818 36px, #101010 42px, #080808 54px, #000 62px); }
+  & .cr-subbar button { flex: 1; border: 0; padding: 0 6px; background: none; color: #fff; cursor: pointer; font: 700 18px/1.1 var(--cr-font); }
+  & .cr-subbar button:is(:active, [data-press]):not(:disabled) { background: var(--cr-sky); }
+  & .cr-subbar button:disabled { color: #6a6a6a; cursor: default; }
+  
+  /* Settings pages are lists edge to edge. */
+  & .cr-setup-page :is(.cr-stack, .cr-fieldset, .cr-setting-value), & .cr-roomsettings [data-tab='device'] .cr-stack { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; gap: 0; }
+  
+  /* --- the clock, the sleep timer, alarms ------------------------------------------------------ */
+  
+  /* --- Info & Options: the cover and the song's lines over a list of what can be done ------------ */
+  & .cr-info .cr-window-body { padding: 0; }
+  /* Info & Options sits in the page's own place, under the room bar and over the button bar
+     (a touch on the bar under it goes back). Its heading of 136 holds a small turned cover at
+     10, 9 and the lines of what it is about from 126, a blue label and its white value on one
+     line; under it the choices are plain rows of 74, their words at 10. */
+  & .cr-layer:has(> .cr-info) { background: none; }
+  & .cr-window.cr-info { position: absolute; left: 0; top: 44px; height: 506px; }
+  & .cr-info > .cr-window-bar { display: none; }
+  & .cr-info .cr-window-body { background: var(--cr-rule), linear-gradient(180deg, #06406d 0, #064d82 56px, #05508a 108px, #064e86 160px, #044473 212px, #02345a 264px, #022844 316px, #022035 370px); background-attachment: local; }
+  & .cr-info-head { position: sticky; top: 0; z-index: 1; display: block; height: 136px; padding: 0;
+    background: var(--cr-rule), linear-gradient(180deg, #082f52 0, #082f52 1px, #29608a 1px, #235a80 12px, #1c5075 26px, #18486b 38px, #124162 50px, #0e3a5c 62px, #0a3452 68px, #022439 69px, #022c4a 90px, #033052 108px, #04365a 134px, #185988 134px, #185988 135px, #020910 135px); }
+  & .cr-info-art { position: absolute; left: 10px; top: 9px; width: 118px; height: 118px; transform-origin: 0 0;
+    transform: matrix3d(1.043478, 0.091787, 0, 0.00147377, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); }
+  /* The lines 30 apart, the block centered on 75: three of them on 45, 75, 105. */
+  & .cr-info-head .cr-leaders { position: absolute; left: 126px; top: 75px; width: 344px; display: block; transform: translateY(-50%); }
+  & .cr-info-head .cr-leaders > div { display: flex; gap: 6px; height: 30px; }
+  & .cr-info-head .cr-leaders dt { flex: none; font: 400 18px/30px var(--cr-font); color: var(--cr-sky); }
+  & .cr-info-head .cr-leaders dd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 18px/30px var(--cr-font); color: #fff; }
+  & .cr-info .cr-li { padding-left: 10px; }
+  & .cr-info .cr-li .cr-li-lead { display: none; }
+  & .cr-info .cr-li-action:is(:active, [data-press]):not(:disabled) { background: #2e8dd3; }
+  & .cr-prose { padding: 10px; font-size: 17px; line-height: 1.4; white-space: pre-wrap; }
+
+  /* --- lyrics, in the cover's place -------------------------------------------------------------- */
+
+  /* --- the command line, as a search sheet --------------------------------------------------------- */
+
+  /* --- a collection's head, results, and what else the Library shows -------------------------------- */
+  
+  & .cr-results { padding: 0; }
+  
+   & .cr-results > .cr-title { display: none; }
+  
+  & .cr-source-icon { display: block; width: 40px; height: 40px; }
+  & .cr-initials { display: grid; place-items: center; width: 100%; height: 100%; background: var(--cr-blue); color: #fff; font-weight: 700; }
+  /* The letters down the edge of a long list, and the large one shown while a finger is on them. */
+  /* The alphabet down a long list: a faint blue track of 18 from 452, 66, its letters in bold
+     12; the letter under the finger shows large in a dark box of 208 at the page's middle. */
+  & .cr-letters { position: sticky; top: 66px; float: right; z-index: 2; width: 18px; height: 436px; margin: 4px 10px 0 -28px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; border-radius: 4px; background: rgba(10, 150, 255, 0.2); }
+  & .cr-letters button { flex: 1; min-height: 0; padding: 0; border: 0; background: none; color: var(--cr-blue); font: 700 12px/1 var(--cr-font); cursor: pointer; }
+  & .cr-letters-rail { display: contents; }
+  & .cr-letter-hud { position: fixed; left: 136px; top: 199px; width: 208px; height: 208px; border-radius: 12px; display: grid; place-items: center; color: #fff; font: 400 135px/1 var(--cr-font); pointer-events: none;
+    background: linear-gradient(180deg, rgba(8, 101, 164, 0.75) 0, rgba(0, 72, 123, 0.75) 42px, rgba(0, 44, 74, 0.75) 70px, rgba(0, 24, 41, 0.75) 98px, rgba(0, 0, 0, 0.75) 140px); box-shadow: 0 0 0 1px rgba(0, 68, 115, 0.3); }
+  & .cr-library-body[data-letters] .cr-row { padding-right: 34px; }
+  
+  /* Rows are chosen one at a time on this screen; the boxes for ticking several stay away. */
+  & .cr-row .cr-tick { display: none; }
+  /* On a pale slip the type is dark. */
+  & .cr-window-dialog :is(.cr-dim, .cr-sleep-main, .cr-sleep-others, .cr-over, .cr-li, .cr-li-title) { color: #2a2e32; }
+  
+  & .cr-window-dialog .cr-li-sub { color: #0067ba; }
+  /* A room's sound: each level on a row of its own. */
+  & .cr-roomsettings .cr-stack { gap: 6px; padding: 6px 10px; }
+  & .cr-roomsettings .cr-stack > div:has(> .cr-btn) { padding-top: 8px; }
+  & .cr-tone .cr-bar { min-width: 0; }
+
+  /* --- pages of settings ------------------------------------------------------------------ */
+  /* The button bar under a page of settings is charcoal, its Back and its words white. */
+  & .cr-window-nav { position: relative; flex: none; height: 66px; background: var(--cr-softbar); }
+  & .cr-window-nav .cr-nav { color: #3a3a3a; }
+  & .cr-window-nav .cr-nav span { color: #000; }
+  & .cr-window-nav[data-style='settings'], & .cr-navbar[data-style='settings'] { background: var(--cr-darkbar); }
+  & .cr-window-nav[data-style='settings'] .cr-nav, & .cr-navbar[data-style='settings'] .cr-nav { color: #fff; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.16), inset -1px 0 0 rgba(0, 0, 0, 0.5); }
+  & .cr-window-nav[data-style='settings'] .cr-nav span { color: #fff; }
+  & .cr-window-nav[data-style='settings'] .cr-nav:disabled span { color: #8a8a8a; }
+  & .cr-window:has(> .cr-window-actions) > .cr-window-nav, & .cr-info > .cr-window-nav { display: none; }
+  /* A white page: a navy heading of 60 with its name in blue, then black words on ruled white,
+     and its choices along its foot, each a pale key of 74. */
+  & .cr-wiz { background: var(--cr-paper); color: #000; }
+  & .cr-wiz-head { flex: none; height: 60px; padding: 0 10px; background: linear-gradient(180deg, #083052 0, #265f87 4px, #1c4e74 16px, #133f67 28px, #072c48 31px, #06304f 45px, #0a385f 60px); }
+  & .cr-wiz-head h2 { margin: 0; font: 400 30px/60px var(--cr-font); color: #0a97ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-wiz-body { flex: 1; min-height: 0; overflow: hidden auto; padding: 22px 10px 10px; font: 400 22px/1.25 var(--cr-font); color: #000; scrollbar-width: thin; scrollbar-color: #e1e1e1 rgba(99, 99, 99, 0.7); overflow-wrap: anywhere; }
+  & .cr-wiz-body[data-list] { padding: 0; }
+  & .cr-wiz-body > p { margin: 0 0 4px; }
+  & .cr-wiz-body > p.cr-wiz-gap { height: 18px; }
+  & .cr-wiz-body .cr-wiz-strong { font-weight: 700; }
+  /* Online Updates: what runs what, a ruled list. */
+  & .cr-upd { margin-top: 14px; }
+  & .cr-upd-head { margin: 14px 0 2px; font: 700 15px/1.2 var(--cr-font); letter-spacing: 0.08em; color: #5a5a5a; }
+  & .cr-upd-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(0, 0, 0, 0.14); }
+  & .cr-upd-name { flex: 1; min-width: 0; font: 700 19px/1.2 var(--cr-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .cr-upd-name small { display: block; font: 400 15px/1.25 var(--cr-font); color: #4c4c4c; overflow: hidden; text-overflow: ellipsis; }
+  & .cr-upd-ver { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font: 400 15px/1.2 var(--cr-font); color: #333; text-align: right; font-variant-numeric: tabular-nums; }
+  & .cr-upd-ver em { font-style: normal; font-weight: 700; display: flex; align-items: center; gap: 4px; color: #111; }
+  & .cr-wiz-body .cr-wiz-code { margin: 14px 0; font: 400 30px/44px var(--cr-font); letter-spacing: 0.06em; }
+  & .cr-wiz-sub { margin: -22px -10px 0; padding: 26px 10px 8px; background: #fff; box-shadow: 0 1px 0 #000; font: 700 22px/1.2 var(--cr-font); }
+  & .cr-wiz-sub + .cr-wiz-options { margin: 0 -10px; }
+  & .cr-wiz-options { flex: none; display: flex; flex-direction: column; max-height: 444px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #e1e1e1 rgba(99, 99, 99, 0.7); }
+  & .cr-wiz-body[data-list] .cr-wiz-options { max-height: none; overflow: visible; }
+  & .cr-wiz-option { position: relative; flex: none; display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: 74px; padding: 2px 34px 2px 10px; border: 0; cursor: pointer; text-align: left; color: #000;
+    font: 400 24px/1.15 var(--cr-font); background: linear-gradient(180deg, #6a6a6a 0, #eaeaea 1px, #e4e4e4 28px, #dcdcdc 52px, #d7d7d7 74px); }
+  & .cr-wiz-option > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-wiz-option:has(small) > span { font: 700 22px/1.2 var(--cr-font); }
+  & .cr-wiz-option small { font: 400 18px/1.3 var(--cr-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-wiz-option:is(:active, [data-press]):not(:disabled), & .cr-wiz-option[data-selected] { background: var(--cr-sky); }
+  & .cr-wiz-option:disabled { color: #8a8a8a; cursor: default; }
+  & .cr-wiz-option .cr-choice-dot { right: 30px; }
+  & .cr-wiz .cr-busy { padding-top: 90px; color: #636363; }
+  /* The dark bar over the button bar: one key in its middle, two side by side, or three across. */
+  & .cr-subbar[data-n='3'] { padding: 0; }
+  & .cr-subbar button + button { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.14); }
+  & .cr-subbar-float { position: absolute; left: 0; top: 508px; width: 480px; z-index: 1; }
+  & .cr-has-subbar { padding-bottom: 66px; }
+  /* A picker: columns of 118, 110, and 120 in a box of 348 by 282 at 67, 157 of the page; a key
+     of 101 to step up, the value on white in a band of 78, and a key of 103 to step down. */
+  & .cr-picker .cr-wiz-body { padding: 0; position: relative; overflow: hidden; }
+  & .cr-picker-box { position: absolute; left: 67px; top: 97px; width: 348px; height: 282px; display: flex; }
+  & .cr-picker-box[data-two] { left: 122px; width: 238px; }
+  & .cr-stepper { display: flex; flex-direction: column; height: 282px; box-shadow: 0 0 0 1px #8f8f8f; }
+  & .cr-stepper[data-side='l'] { width: 118px; border-radius: 9px 0 0 9px; }
+  & .cr-stepper[data-side='m'] { width: 110px; }
+  & .cr-stepper[data-side='r'] { width: 120px; border-radius: 0 9px 9px 0; }
+  & .cr-stepper button { flex: none; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; color: #9a9a9a; border-radius: inherit; }
+  & .cr-stepper-up { height: 101px; background: linear-gradient(180deg, #c5c2c5 0, #cdcacd 28px, #d5d6d5 52px, #e6e6e6 68px, #f6f6f6 101px); border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+  & .cr-stepper-down { height: 103px; background: linear-gradient(180deg, #fbfbfb 0, #eeeeee 26px, #e0e0e0 50px, #d5d6d5 64px, #c5c6c5 103px); border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+  & .cr-stepper button:is(:active, [data-press]) { background: var(--cr-sky); color: #fff; }
+  & .cr-stepper-shown { flex: none; height: 78px; display: grid; place-items: center; font: 400 36px/1 var(--cr-font); color: #000; background: linear-gradient(180deg, #ccc 0, #f3f3f3 2px, #fff 8px, #fff 40px, #e8e8e8 44px, #dedede 70px, #d2d2d2 78px); }
+  & .cr-stepper-shown[data-small] { font-size: 26px; }
+  /* The slider that comes up over the screen: a black panel of 474 by 171 at 3, 77 with a
+     gloss across its head. */
+  & .cr-sliderpop-layer { position: absolute; inset: 0; z-index: 6; }
+  & .cr-sliderpop { position: absolute; left: 3px; top: 77px; width: 474px; height: 171px; border-radius: 7px; box-shadow: 0 0 0 1px #6f6f6f, 0 6px 22px rgba(0, 0, 0, 0.7);
+    background: linear-gradient(180deg, #454445 0, #393839 20px, #2c2a2c 40px, #201c20 55px, #161516 66px, #050505 67px, #101010 68px); }
+  & .cr-sliderpop-title { position: absolute; left: 19px; top: 4px; width: 430px; margin: 0; font: 400 30px/54px var(--cr-font); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .cr-sliderpop .cr-bar { position: absolute; left: 24px; top: 87px; width: 425px; height: 45px; min-width: 0; }
+  & .cr-sliderpop .cr-bar-track { height: 6px; border-radius: 3px; background: linear-gradient(180deg, #20415a, #3c7baa 40%, #55aff1 75%, #83cbff); box-shadow: none; }
+  & .cr-sliderpop .cr-bar-fill { background: none; box-shadow: none; }
+  & .cr-sliderpop .cr-bar-head { width: 39px; height: 38px; margin: -19px 0 0 -19px;
+    background: radial-gradient(circle at 50% 46%, #a6dbff 0 12%, #58abe6 13% 24%, #2f6f9e 25% 28%, #303030 30% 62%, #5a5a5a 78%, #6c6c6c 100%); box-shadow: 0 0 0 1px #1a1a1a, 0 2px 4px rgba(0, 0, 0, 0.7); }
+  & .cr-sliderpop .cr-bar input { inset: 0 -19px; }
+  & .cr-sliderpop-min, & .cr-sliderpop-max { position: absolute; top: 123px; font: 700 22px/28px var(--cr-font); color: #636363; }
+  & .cr-sliderpop-min { left: 27px; } & .cr-sliderpop-max { right: 27px; }
+  /* A page to type on: white fields of 466 by 46, what is wanted in blue until it is typed. */
+  & .cr-kbpage { position: absolute; left: 0; top: 24px; width: 480px; height: 616px; z-index: 7; background: var(--cr-paper); }
+  & .cr-kbpage .cr-kb { top: 309px; }
+  & .cr-kbfield { position: absolute; left: 7px; width: 466px; height: 46px; padding: 0 40px 0 10px; border-radius: 9px; background: #fff; cursor: text; overflow: hidden; white-space: nowrap;
+    box-shadow: inset 0 0 0 1px #8fa2b3, inset 0 2px 4px rgba(0, 0, 0, 0.3); font: 400 24px/46px var(--cr-font); color: #000; }
+  & .cr-kbfield[data-active] { box-shadow: inset 0 0 0 1px #0a97ff, inset 0 -2px 0 #0a97ff, inset 0 2px 4px rgba(0, 0, 0, 0.3); }
+  & .cr-kbfield-text { display: block; text-align: left; direction: ltr; }
+  & .cr-kbfield-hint { color: #0a97ff; }
+  & .cr-kbfield-caret { display: inline-block; width: 3px; height: 28px; margin: 0 1px; vertical-align: -5px; background: #0a97ff; animation: cr-blink 1.1s steps(1) infinite; }
+  & .cr-kbfield-clear { position: absolute; right: 5px; top: 9px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff; background: #9aa3ab; }
+  & .cr-kb-bar > button:disabled { color: #7a7a7a; cursor: default; }
+
+  /* --- more of the controller's own ----------------------------------------------------------- */
+  /* A soundbar on the television: Night Sound at the left of the transport's place and Speech
+     Enhancement at its right, white while on. */
+  & .cr-np-tvbar button { color: #8a8a8a; }
+  & .cr-np-tvbar button[aria-pressed='true'] { color: #fff; }
+  & .cr-np-tvbar button:disabled { color: #2e2e2e; }
+  /* Loudness, under the equalizer's sliders: its name, then OFF and ON, each with a round lamp. */
+  /* As the controller laid the page out (eq_panels.res): the sliders 140 each from 24 under the
+     title, and Loudness from 487, over the last 17 of Balance's, so that all of it fits on the
+     screen without scrolling. */
+  & .cr-eq-loud { display: flex; align-items: center; height: 60px; margin-top: -17px; padding: 0 10px 0 50px; font: 700 22px/1 var(--cr-font); color: #636363; }
+  & .cr-eq-loud > span { width: 190px; }
+  & .cr-eq-loud button { width: 110px; height: 60px; margin-right: 10px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; gap: 10px; font: 700 18px/1 var(--cr-font); color: #636363; }
+  & .cr-eq-loud button i { width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2px #9aa7b3, inset 0 2px 4px rgba(0, 0, 0, 0.25); }
+  & .cr-eq-loud button[aria-checked='true'] i { background: radial-gradient(circle, #1394fc 0 42%, #fff 46%); }
+  /* The page as the controller drew it (eq_panels.res over eqBG.png): no rules between the
+     sliders, a short upright mark behind the middle of each, and Loudness on a band of its own
+     along the foot, under a gray line, white fading to a pale gray. The paper's lines fall 3
+     pixels down every 6. */
+  & .cr-eq .cr-window-body { padding: 24px 0 0;
+    background: linear-gradient(#ccc, #ccc) 0 424px / 100% 1px no-repeat,
+      linear-gradient(180deg, #fff 0, #fff 12px, #f6f6f6 26px, #f6f6f6 42px, #eee 46px, #eee 100%) 0 425px / 100% 65px no-repeat,
+      linear-gradient(90deg, #555 0 1px, #888 1px 2px) 238px 49px / 2px 50px no-repeat, linear-gradient(#aaa, #aaa) 240px 49px / 2px 2px no-repeat, linear-gradient(90deg, #555 0 1px, #888 1px 2px) 238px 189px / 2px 50px no-repeat, linear-gradient(#aaa, #aaa) 240px 189px / 2px 2px no-repeat,
+      repeating-linear-gradient(180deg, #f9f9f9 0 3px, #efefef 3px 4px, #f9f9f9 4px 6px);
+    background-attachment: local; }
+  & .cr-eq .cr-window-body[data-balance] { background: linear-gradient(#ccc, #ccc) 0 424px / 100% 1px no-repeat,
+      linear-gradient(180deg, #fff 0, #fff 12px, #f6f6f6 26px, #f6f6f6 42px, #eee 46px, #eee 100%) 0 425px / 100% 65px no-repeat,
+      linear-gradient(90deg, #555 0 1px, #888 1px 2px) 238px 49px / 2px 50px no-repeat, linear-gradient(#aaa, #aaa) 240px 49px / 2px 2px no-repeat, linear-gradient(90deg, #555 0 1px, #888 1px 2px) 238px 189px / 2px 50px no-repeat, linear-gradient(#aaa, #aaa) 240px 189px / 2px 2px no-repeat, linear-gradient(90deg, #555 0 1px, #888 1px 2px) 238px 329px / 2px 50px no-repeat, linear-gradient(#aaa, #aaa) 240px 329px / 2px 2px no-repeat,
+      repeating-linear-gradient(180deg, #f9f9f9 0 3px, #efefef 3px 4px, #f9f9f9 4px 6px);
+    background-attachment: local; }
+  & .cr-eq [data-tab='sound'] .cr-tone { box-shadow: none; }
+  /* The slider's ends: the minus or L at the left, set left from 15; the plus or R at the right,
+     set right to 465. */
+  & .cr-eq [data-tab='sound'] .cr-tone-end:nth-of-type(2) { text-align: left; }
+  & .cr-eq [data-tab='sound'] .cr-tone-end:last-of-type { text-align: right; }
+  /* Each choice: its word set right in 50, then the round button from 55, 36 across. */
+  & .cr-eq .cr-eq-loud > span, & .cr-eq .cr-eq-loud button { flex: none; }
+  & .cr-eq .cr-eq-loud button { display: grid; grid-template-columns: 50px 36px; column-gap: 5px; justify-items: end; gap: 0 5px; }
+  & .cr-eq .cr-eq-loud button i { width: 36px; height: 36px; justify-self: start; }
+  /* An account's name under its service's, on a Music Menu button. */
+  & .cr-mm-title small { display: block; font: 400 14px/1.2 var(--cr-font); color: var(--cr-sky); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* What is being searched for, in the search's white field. */
+  & .cr-prompt-text { flex: 1; min-width: 0; height: 46px; font: 400 24px/46px var(--cr-font); color: #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .cr-prompt-text[data-hint] { color: #0a97ff; }
+  & .cr-announce-top { padding-top: 40px; padding-bottom: 20px; }
+  /* A playlist being edited: the queue's red disc and handle on each row. */
+  & .cr-editrow { position: relative; padding-left: 13px; padding-right: 8px; }
+  & .cr-editrow .cr-qrow-del { display: grid; }
+  & .cr-editrow .cr-qrow-handle { display: flex; }
+  & .cr-editrow[data-dragging] { background: var(--cr-blue); opacity: 0.85; }
+  & .cr-editrows .cr-editrow { transition: transform 0.12s; }
+  /* A service being added: its logo and name at the page's head. */
+  & .cr-link-name { display: flex; align-items: center; gap: 10px; min-height: 66px; margin: -10px 0 12px !important; font: 700 22px/1.2 var(--cr-font); }
+  & .cr-link-name .cr-source-icon { width: 60px; height: 60px; }
+  & .cr-about .cr-wiz-body > p { margin: 0 0 2px; }
+  /* A message is a pale box in the middle of the screen: black words, no keys. A touch puts it away. */
+  & .cr-ticker-line { border-radius: 9px; background: #d7d7d7; color: #000; font: 400 22px/1.25 var(--cr-font); box-shadow: 0 0 0 1px rgba(102, 102, 102, 0.55), 0 3px 8px rgba(0, 0, 0, 0.55); cursor: pointer; }
+  & .cr-ticker-line .cr-ibtn { display: none; }
+  /* The alarm music's lists, and the frequency's ticks. */
+  & .cr-musicpicker .cr-window-body { padding: 0; }
+  & .cr-frequency .cr-wiz-body { background: var(--cr-paper); }
+  & .cr-setup-page { min-height: 506px; }
+
+}
+@keyframes cr-fade-in { from { opacity: 0; } }
+@keyframes cr-blink { 50% { opacity: 0; } }
+@keyframes cr-turn { to { transform: rotate(360deg); } }
+@keyframes cr-lock-arrow { from { transform: translateY(0); fill: #eaeaea; } to { transform: translateY(5px); fill: #60bcf1; } }
+/* A panel comes up from behind the button bar: as it rises, only the part of it that has
+   cleared the bar shows. */
+@keyframes cr-slide-up { from { transform: translateY(100%); clip-path: inset(0 0 100% 0); } to { transform: translateY(0); clip-path: inset(0 0 0 0); } }
+@keyframes cr-slide-down { from { transform: translateY(-100%); } }
+
+/* Light and dark: the room the controller is in. Dark is the dim room it was drawn for, its
+   keys lit; Light is a lit room, the table under it pale. The controller itself is the same. */
+:root[data-theme='cr200'][data-appearance='light'], :root[data-theme='cr200'][data-appearance='light'] body { background: #dfe2e6; }
+:root[data-theme='cr200'][data-appearance='light'] .cr-root { background: radial-gradient(120% 90% at 50% 30%, #f6f7f8 0%, #dfe2e6 60%, #c4c8cd 100%); }
+:root[data-theme='cr200'][data-appearance='light'] .cr-device { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 2px rgba(0, 0, 0, 0.22), 0 0 0 1px #77787a, 0 14px 30px rgba(0, 0, 0, 0.3); }
+/* Docked, the case stands in the cradle and throws no drop shadow of its own, only a slight line where
+   the two meet, the same in both appearances (the dark one's, which a case held in the hand throws,
+   lay heavy along the cradle). */
+:root[data-theme='cr200'] .cr-root[data-docked] .cr-device { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 2px rgba(0, 0, 0, 0.22), 0 0 0 1px #77787a, 0 1px 1px rgba(0, 0, 0, 0.28), 0 2px 4px rgba(0, 0, 0, 0.16); }
+/* In the dark appearance the cradle sits back in the dimmer room, as the CR100's does, at 80 percent. */
+:root[data-theme='cr200'][data-appearance='dark'] .cr-cradle-gl { filter: brightness(0.8); }
+/* And the case's aluminum dims in the dark appearance as the CR100's face does, to about 70 percent:
+   the same layers over a darker brushed ground. The screen and the keys keep their own light. */
+:root[data-theme='cr200'][data-appearance='dark'] .cr-device {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0, rgba(255, 255, 255, 0) 3%, rgba(255, 255, 255, 0) 96%, rgba(0, 0, 0, 0.12) 100%),
+    var(--cr-glint),
+    var(--cr-grain),
+    linear-gradient(100deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.1) 100%),
+    linear-gradient(180deg, #606161 0%, #767778 22%, #969798 50%, #767778 78%, #606161 100%);
+  background-blend-mode: normal, normal, soft-light, normal, normal;
+}
+
+
+/* The cross-fade between themes and appearances (fadeThemeChange) shows two pictures of the page.
+   This theme scales the whole page, and Firefox then sizes the frame those pictures hang in at the
+   unscaled window, so the controller flashed up too small (or too large) mid-fade. There the frame
+   is made to fill the fade's own layer. Chrome sizes it right already, and is left alone. */
+@supports (-moz-appearance: none) {
+  :root[data-theme='cr200']::view-transition-group(root) { width: 100% !important; height: 100% !important; }
+  /* Firefox cannot take a picture of the screen through its pixel filter either: the picture
+     came out with the screen black, and the fade blinked. The filter is set aside for the length
+     of the fade. */
+  :root.theme-fading .cr-lcd { filter: brightness(var(--cr-screen, 1)) !important; }
+}
+@keyframes cr-scene-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cr-scene-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes cr-join-open { from { width: 100%; border-top-left-radius: calc(22px / var(--cr-zoom, 1)); border-bottom-left-radius: calc(22px / var(--cr-zoom, 1)); } to { width: calc(100% + 8px / var(--cr-zoom, 1)); border-top-left-radius: 0; border-bottom-left-radius: 0; } }
+@keyframes cr-join-close { from { width: calc(100% + 8px / var(--cr-zoom, 1)); border-top-left-radius: 0; border-bottom-left-radius: 0; } to { width: 100%; border-top-left-radius: calc(22px / var(--cr-zoom, 1)); border-bottom-left-radius: calc(22px / var(--cr-zoom, 1)); } }
+@keyframes cr-fillet-open { 0%, 50% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes cr-fillet-close { 0%, 40% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes cr-menu-open {
+  0% { clip-path: inset(var(--cr-menu-top, 0px) 0 var(--cr-menu-bottom, 0px) 100% round var(--cr-menu-round, calc(12px / var(--cr-zoom, 1))) 0 0 var(--cr-menu-round, calc(12px / var(--cr-zoom, 1)))); opacity: 1; }
+  50% { clip-path: inset(var(--cr-menu-top, 0px) 0 var(--cr-menu-bottom, 0px) 0 round var(--cr-menu-round, calc(12px / var(--cr-zoom, 1))) 0 0 var(--cr-menu-round, calc(12px / var(--cr-zoom, 1)))); opacity: 1; animation-timing-function: ease; }
+  100% { clip-path: inset(-40px 0 -40px -40px round var(--cr-menu-round, calc(12px / var(--cr-zoom, 1))) var(--cr-menu-round, calc(12px / var(--cr-zoom, 1))) 0 var(--cr-menu-round, calc(12px / var(--cr-zoom, 1)))); opacity: 1; }
+}
+@keyframes cr-menu-close {
+  0% { clip-path: inset(-40px 0 -40px -40px round var(--cr-menu-round, calc(12px / var(--cr-zoom, 1))) var(--cr-menu-round, calc(12px / var(--cr-zoom, 1))) 0 var(--cr-menu-round, calc(12px / var(--cr-zoom, 1)))); opacity: 1; animation-timing-function: ease; }
+  50% { clip-path: inset(var(--cr-menu-top, 0px) 0 var(--cr-menu-bottom, 0px) 0 round var(--cr-menu-round, calc(12px / var(--cr-zoom, 1))) 0 0 var(--cr-menu-round, calc(12px / var(--cr-zoom, 1)))); opacity: 1; }
+  100% { clip-path: inset(var(--cr-menu-top, 0px) 0 var(--cr-menu-bottom, 0px) 100% round var(--cr-menu-round, calc(12px / var(--cr-zoom, 1))) 0 0 var(--cr-menu-round, calc(12px / var(--cr-zoom, 1)))); opacity: 1; }
+}
+@keyframes cr-row-in { from { opacity: 0; } }
+@keyframes cr-row-out { to { opacity: 0; } }

@@ -419,6 +419,7 @@ export default {
   'desk.browse.switchAccount': 'Byt konto',
   'desk.browse.sleepTimer': 'Insomningstimer',
   'desk.browse.alarms': 'Väckningar',
+  'desk.browse.alarmsTimers': 'Väckningar och timers',
   'desk.browse.results': 'Resultat: {query}',
   'desk.search.in': 'Sök i {service}',
   'desk.search.clear': 'Rensa sökning',

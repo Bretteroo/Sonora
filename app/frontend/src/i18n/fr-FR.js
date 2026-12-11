@@ -430,6 +430,7 @@ export default {
   'desk.browse.switchAccount': 'Changer de compte',
   'desk.browse.sleepTimer': 'Minuteur de veille',
   'desk.browse.alarms': 'Alarmes',
+  'desk.browse.alarmsTimers': 'Alarmes et minuteurs',
   'desk.browse.results': 'Résultats : {query}',
   'desk.search.in': 'Rechercher dans {service}',
   'desk.search.clear': 'Effacer la recherche',

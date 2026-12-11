@@ -437,6 +437,7 @@ export default {
   'desk.browse.switchAccount': 'Mudar de conta',
   'desk.browse.sleepTimer': 'Temporizador',
   'desk.browse.alarms': 'Despertadores',
+  'desk.browse.alarmsTimers': 'Despertadores e temporizadores',
   'desk.browse.results': 'Resultados: {query}',
   'desk.search.in': 'Pesquisar em {service}',
   'desk.search.clear': 'Limpar pesquisa',

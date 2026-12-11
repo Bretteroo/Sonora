@@ -18,9 +18,10 @@ import { chosenHousehold } from './shellSelection.js'
 // animation runs for this long.
 export const LEAVE_MS = 320
 
-export function useLibrarySettings(households, { section = '' } = {}) {
+export function useLibrarySettings(households, { section = '', initial = null } = {}) {
   const ordered = orderedHouseholds(households)
-  const [tab, setTab] = useState(null)
+  // `initial`: the household to open on, where the page was opened for one.
+  const [tab, setTab] = useState(initial)
   const activeTab = tab && ordered.some((h) => h.id === tab) ? tab : chosenHousehold(ordered)
   const zone = households.find((h) => h.id === activeTab)?.zone_uuids?.[0]
   const [data, setData] = useState(null)
@@ -28,10 +29,15 @@ export function useLibrarySettings(households, { section = '' } = {}) {
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState(null)
 
+  // The household on screen: an answer that comes back after the reader has moved to another
+  // (a theme opening on one system and turning at once to the one asked for) is dropped, or the
+  // slower answer would put the other system's shares on this page.
+  const shownZone = useRef(zone)
+  shownZone.current = zone
   const load = useCallback(() => {
     if (!zone) return
-    api.librarySettings(zone).then((r) => { setData(r); setError('') })
-      .catch((exc) => setError(exc.message))
+    api.librarySettings(zone).then((r) => { if (shownZone.current === zone) { setData(r); setError('') } })
+      .catch((exc) => { if (shownZone.current === zone) setError(exc.message) })
   }, [zone])
   useEffect(() => { setData(null); setSelected(null); load() }, [load])
   // Indexing runs for a while after a change: follow it closely until it is
@@ -50,7 +56,7 @@ export function useLibrarySettings(households, { section = '' } = {}) {
   const apply = async (patch) => {
     setBusy(true); setError('')
     let ok = true
-    try { setData(await api.setLibrary({ zone, ...patch })) } catch (exc) { setError(exc.message); ok = false }
+    try { const r = await api.setLibrary({ zone, ...patch }); if (shownZone.current === zone) setData(r) } catch (exc) { setError(exc.message); ok = false }
     setBusy(false)
     return ok
   }

@@ -388,6 +388,7 @@ export default {
   'desk.browse.switchAccount': 'Cambiar de cuenta',
   'desk.browse.sleepTimer': 'Temporizador',
   'desk.browse.alarms': 'Alarmas',
+  'desk.browse.alarmsTimers': 'Alarmas y temporizadores',
   'desk.browse.results': 'Resultados: {query}',
   'desk.search.in': 'Buscar en {service}',
   'desk.search.clear': 'Borrar búsqueda',

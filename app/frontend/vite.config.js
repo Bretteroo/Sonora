@@ -20,10 +20,11 @@ export default defineConfig({
       '/ws': { target: 'ws://127.0.0.1:50205', ws: true },
     },
   },
-  // The themes import React from outside this directory. Vite 8's bundler
-  // looks for it beside the importing file and finds nothing there, so the
-  // one copy in this directory's node_modules is named for every import.
-  resolve: { dedupe: ['react', 'react-dom', 'hls.js', '@material/material-color-utilities'] },
+  // The themes import React (and the CR themes three.js) from outside this
+  // directory. Vite 8's bundler looks for them beside the importing file and
+  // finds nothing there, so the one copy in this directory's node_modules is
+  // named for every import.
+  resolve: { dedupe: ['react', 'react-dom', 'hls.js', '@material/material-color-utilities', 'three', 'three-bvh-csg', 'three-mesh-bvh'] },
   // Relative, so the page loads its bundle wherever it is served from:
   // at / on its own, or under Home Assistant's ingress path (lib/base.js).
   base: './',

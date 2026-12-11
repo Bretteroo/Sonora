@@ -1,0 +1,865 @@
+/* CR100: the controller of 2005. Everything is drawn at the controller's own size (a case of 727
+   by 427 around a screen of 320 by 240) and scaled as one piece by layout.js. Positions on the
+   screen are the pixels measured from the controller's own layouts; the art is this theme's. */
+
+@property --c1-lit { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; touch-action: none; background: #d5d9de; }
+:root[data-appearance='dark'] body:has(.c1-root) { background: #2b2d30; }
+/* In the dark, the same dim room as the CR200 theme's: charcoal, lightest a little above the middle. */
+:root[data-appearance='dark'] .c1-root { background: radial-gradient(120% 90% at 50% 30%, #4a4d52 0%, #2b2d30 60%, #1b1c1e 100%); }
+
+.c1-root { position: fixed; left: 0; top: 0; width: calc(var(--c1-vw, 1vw) * 100); height: calc(var(--c1-vh, 1vh) * 100); display: grid; place-items: center;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; color: #272727; }
+.c1-root button { font: inherit; color: inherit; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; touch-action: none; }
+.c1-root p, .c1-root h1, .c1-root h2, .c1-root ul { margin: 0; padding: 0; list-style: none; }
+:where(.c1-stage) :where(p, ul, h1, h2) { font: inherit; }
+/* The controller and its cradle, in a layer of their own the dock motion moves the view of. */
+.c1-rig { position: absolute; inset: 0; pointer-events: none; }
+.c1-rig > .c1-case { pointer-events: auto; }
+.c1-root.is-turned .c1-case { left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+
+/* --- the cradle ----------------------------------------------------------------------------- */
+/* Where the cradle sits under the case, 821 by 300 (its wings' tops 178 down the case and 47 out
+   past each side): an unseen box the rendered cradle is drawn over (dock.jsx, cradle3d.js). */
+.c1-cradle { position: absolute; left: calc(var(--c1-left, 0px) - 47px); top: calc(var(--c1-top, 0px) + 178px); width: 821px; height: 300px; pointer-events: none; visibility: hidden; }
+/* The canvas it is rendered into: the whole window, under the controller. */
+.c1-cradle-gl { position: fixed; left: 0; top: 0; width: calc(var(--c1-vw, 1vw) * 100); height: calc(var(--c1-vh, 1vh) * 100); display: block; pointer-events: none; }
+
+/* --- the case ------------------------------------------------------------------------------- */
+/* A white tub with a metal face laid into it: 165 by 97 millimeters, corners of about 12. */
+/* The keys stand off the plate as on the unit, and what shows it is the key's own side: a light
+   ring of plastic round each face, a shade wider at the foot and the right, then a faint dark line
+   where it meets the metal and a soft shade round the opening (photo of a lit unit). Lit, the ring glows brighter than the face. */
+.c1-case {
+  --c1-ring: color-mix(in srgb, #faead6 calc(var(--c1-lit) * 100%), #f6f5f2);
+  --c1-raised:
+    /* Lit, the keys glow through their soft plastic, so their edges soften with the light. */
+    0 0 calc(var(--c1-lit) * 1.4px) 1px var(--c1-ring),
+    0.5px 0.8px calc(var(--c1-lit) * 1.8px) 1.4px var(--c1-ring),
+    /* The gutter between the key and its opening, two pixels wide: darkest against the key and
+       lightening toward the metal. */
+    0.5px 0.8px calc(var(--c1-lit) * 1.2px) 2.4px rgba(28, 28, 30, 0.26),
+    0.5px 0.8px calc(var(--c1-lit) * 1.5px) 3.4px rgba(28, 28, 30, 0.14),
+    0.5px 0.8px 1px 3.9px rgba(28, 28, 30, 0.06),
+    /* A soft shade on the metal round each opening. */
+    0.3px 1px 3px 3.8px rgba(0, 0, 0, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 -2px 3px rgba(0, 0, 0, 0.05) inset, 0 0 0 1.5px rgba(0, 0, 0, 0.045) inset;
+}
+.c1-case { position: absolute; left: var(--c1-left, 0); top: var(--c1-top, 0); border-radius: 49.5px; --c1-lit: 0; transition: --c1-lit 0.6s;
+  background: linear-gradient(180deg, #fbfbfa 0%, #f1f1ef 55%, #dededc 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -2px 3px rgba(0, 0, 0, 0.12) inset, 0 10px 24px rgba(0, 0, 0, 0.28), 0 2px 5px rgba(0, 0, 0, 0.3); }
+/* In the cradle the face sits flush with the cradle's front: no shadow under the case. */
+/* Seated, the case's face is flush with the cradle's front: it casts no shadow there but the slightest
+   line where the two meet, the same in both appearances (the dark one's drop shadow, which a case
+   held in the hand throws, outranked this and lay heavy along the cradle's rim). */
+:is(.c1-root[data-docked] .c1-case, .c1-case[data-seated]) { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -2px 3px rgba(0, 0, 0, 0.12) inset, 0 1px 1px rgba(0, 0, 0, 0.28), 0 2px 4px rgba(0, 0, 0, 0.16); }
+:root[data-appearance='dark'] :is(.c1-root[data-docked] .c1-case, .c1-case[data-seated]) { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -2px 3px rgba(0, 0, 0, 0.2) inset, 0 1px 1px rgba(0, 0, 0, 0.28), 0 2px 4px rgba(0, 0, 0, 0.16); }
+/* The keys light between sunset and sunrise, whatever the appearance, and by day under Sonora's
+   Dark appearance (the shell marks both as data-night); and while the Button Brightness slider
+   is up. */
+.c1-case[data-night], .c1-case[data-bright] { --c1-lit: var(--c1-lit-level, 1); }
+/* The battery light: a slot in the rim above the Back key. */
+.c1-lamp { position: absolute; left: 590px; top: 1px; width: 17px; height: 7px; border-radius: 0 0 3px 3px; background: #e2e2df; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08) inset; }
+.c1-lamp[data-color='red'] { background: #ff4a2e; box-shadow: 0 0 6px #ff4a2e; }
+.c1-lamp[data-color='amber'] { background: #ffa51e; box-shadow: 0 0 6px #ffa51e; }
+.c1-lamp[data-color='green'] { background: #51d84a; box-shadow: 0 0 6px #51d84a; }
+/* The face: metal blasted to a fine pebble, about a pixel across at this size, with a scatter of
+   lighter points where a facet catches the light, the same grain as the CR200's case. An even
+   gray, a little lighter at the left. The grain is
+   noise drawn by the two small SVGs below and blended into the metal's gradient. */
+.c1-plate { position: absolute; left: 5px; top: 6px; right: 5px; bottom: 5px; border-radius: 44px; overflow: hidden;
+  --c1-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.45 0.45 0.1 0 0  0.45 0.45 0.1 0 0  0.45 0.45 0.1 0 0  0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.2' intercept='-0.1'/%3E%3CfeFuncG type='linear' slope='1.2' intercept='-0.1'/%3E%3CfeFuncB type='linear' slope='1.2' intercept='-0.1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+  --c1-glint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='1' seed='23' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.5 1.5 0 0 -1.95'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23s)'/%3E%3C/svg%3E");
+  background:
+    var(--c1-glint),
+    var(--c1-grain),
+    linear-gradient(100deg, #bdbec0 0%, #b1b2b5 45%, #9fa0a3 100%);
+  background-blend-mode: normal, soft-light, normal;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16) inset, 0 1px 1px rgba(255, 255, 255, 0.5) inset; }
+.c1-sensor { position: absolute; left: 125px; top: 24px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a393c, #1e1d1f 60%); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.c1-root .c1-logo { position: absolute; left: 237px; top: 12.2px; width: 115px; height: 26.6px; color: #f6f6f6; }
+.c1-wordmark { display: block; width: 100%; height: 100%; }
+
+/* A key: white plastic standing a little proud in its own cut-out; lit, the whole face glows
+   warm white from behind and the legend stays dark. */
+.c1-root .c1-key-hw { position: absolute; width: 46px; height: 46px; border-radius: 13px; color: #87888b; display: grid; place-items: center;
+  background: linear-gradient(160deg, #f6f6f5, #e9e8e6);
+  box-shadow: var(--c1-raised); }
+.c1-root .c1-key-hw::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: var(--c1-lit);
+  /* The light through a key, measured from the middle of the face to its edge on three lit keys
+     of a real unit: pale cream at the middle, deepening through apricot to a darker amber band
+     just inside the edge (the inner border), which the bright ring of the key's side then frames. */
+  /* The fall-off follows the key's own rounded square, not a circle, so it is drawn from the edge
+     inward with inset shadows over a pale middle. */
+  background: radial-gradient(ellipse farthest-side at 50% 50%, #fdf5e8 0%, #fcecd6 35%, #fae1c3 65%, #f7d3b4 100%);
+  box-shadow: 0 0 calc(var(--c1-lit) * 7px) rgba(248, 213, 182, 0.85),
+    inset 0 0 3px 1px #e1bea9, inset 0 0 4.5px 2px rgba(228, 192, 169, 0.8), inset 0 0 6px 3px rgba(237, 201, 178, 0.62), inset 0 0 12px 4px rgba(245, 212, 190, 0.38); }
+.c1-root .c1-key-hw > * { position: relative; }
+/* Unlit, a key is a flat face, measured on Sonos' straight-on photo of the unit and a close
+   photo of one in use: one even off-white from edge to edge with no rim or ring of its own, a
+   bright line where the top and left edge catch the light, about a thirtieth of the key wide, a
+   short shading-off at the right and foot where the edge rolls over, and round it only the dark
+   line of the gap, a little deeper at the foot and the right. The metal beside it is unshaded.
+   The lit key above is left exactly as it was. */
+.c1-case:not([data-night]):not([data-bright]) {
+  --c1-flat: 0 0 0 0.8px rgba(30, 30, 32, 0.42), 0.5px 0.7px 0.4px 1.1px rgba(30, 30, 32, 0.34),
+    inset 0.8px 0.8px 0.8px rgba(255, 255, 255, 0.95), inset -1px -1px 1.6px rgba(0, 0, 0, 0.09); }
+.c1-case:not([data-night]):not([data-bright]) :is(.c1-plate > .c1-key-hw, .c1-rocker) { background: #f0efed; box-shadow: var(--c1-flat); }
+.c1-case:not([data-night]):not([data-bright]) .c1-plate > .c1-key-hw[data-down] { box-shadow: 0 0 0 0.8px rgba(30, 30, 32, 0.42), inset 0 0.6px 1.2px rgba(0, 0, 0, 0.12); }
+/* Lit, a key's side glows as a ring round its face, a pixel past the box it is drawn in, so a lit
+   key read two pixels wider than the same key unlit. The lit key is drawn in a box a pixel smaller
+   on every side, in the same place, and its glowing ring then ends where the unlit face does. The
+   legends keep their places. */
+:is(.c1-case[data-night], .c1-case[data-bright]) .c1-plate > .c1-key-hw { margin: 1px; width: 44px; height: 44px; border-radius: 12px; }
+:is(.c1-case[data-night], .c1-case[data-bright]) .c1-plate > .c1-k-back { width: 39px; height: 39px; border-radius: 50%; }
+:is(.c1-case[data-night], .c1-case[data-bright]) .c1-rocker { margin: 1px; width: 44px; height: 119px; border-radius: 12px; }
+:is(.c1-case[data-night], .c1-case[data-bright]) .c1-rocker .c1-key-hw { left: -1px; }
+:is(.c1-case[data-night], .c1-case[data-bright]) .c1-rocker .c1-k-volup { top: -1px; }
+:is(.c1-case[data-night], .c1-case[data-bright]) .c1-rocker .c1-k-voldown { bottom: -1px; }
+:is(.c1-case[data-night], .c1-case[data-bright]) .c1-rocker-word { top: 52.5px; }
+.c1-root .c1-key-hw[data-down] { transform: translateY(0.6px); filter: brightness(0.96); box-shadow: 0 0 0 1px var(--c1-ring), 0 0 0 1.8px rgba(119, 119, 121, 0.38); }
+.c1-root .c1-rocker .c1-key-hw[data-down], .c1-root .c1-softkeys .c1-key-hw[data-down] { transform: none; box-shadow: none; }
+.c1-key-hw svg { width: 28px; height: 28px; display: block; }
+/* The words on the keys, at the size printed on units as sold: measured on two photos of
+   production units, one lit and one by day, "zones" and "music" are each about 0.72 of their key
+   wide, loosely spaced, and sit a touch above the key's middle. Sonos' 2004 press photo shows a
+   pre-production unit whose words are a fifth smaller, and is not followed here. */
+.c1-key-word { font: 700 12px/1 "CR100 Sans", "Noto Sans", Verdana, sans-serif; letter-spacing: 0; top: -0.6px; }
+.c1-case[data-night] .c1-key-hw, .c1-case[data-bright] .c1-key-hw { color: #3b2412; }
+.c1-k-mute { left: 33px; top: 50px; }
+.c1-k-zones { left: 504px; top: 50px; }
+.c1-k-music { left: 638px; top: 50px; }
+.c1-root .c1-k-back { left: 574px; top: 53px; width: 41px; height: 41px; border-radius: 50%; }
+.c1-k-prev { left: 504px; top: 322px; }
+.c1-k-play { left: 570px; top: 322px; }
+.c1-k-next { left: 638px; top: 322px; }
+/* The volume rocker: one tall key, plus at the top and minus at the bottom. */
+.c1-rocker { position: absolute; left: 33px; top: 116px; width: 46px; height: 121px; border-radius: 13px; background: linear-gradient(160deg, #f6f6f5, #e9e8e6);
+  box-shadow: var(--c1-raised); }
+.c1-rocker::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: var(--c1-lit);
+  /* Lit from behind by two lamps, one under the plus and one under the minus, so the rocker glows
+     in two pools with the word "vol" between them in a dimmer band (photo of a lit unit). */
+  background:
+    radial-gradient(ellipse 30px 32px at 50% 21%, #fdf5e8 0%, #fcecd6 32%, #fae1c3 58%, rgba(247, 211, 180, 0) 100%),
+    radial-gradient(ellipse 30px 32px at 50% 79%, #fdf5e8 0%, #fcecd6 32%, #fae1c3 58%, rgba(247, 211, 180, 0) 100%),
+    linear-gradient(#edc4a2, #edc4a2);
+  box-shadow: 0 0 calc(var(--c1-lit) * 7px) rgba(248, 213, 182, 0.85),
+    inset 0 0 3px 1px #e1bea9, inset 0 0 4.5px 2px rgba(228, 192, 169, 0.8), inset 0 0 6px 3px rgba(237, 201, 178, 0.62), inset 0 0 12px 4px rgba(245, 212, 190, 0.38); }
+.c1-root .c1-rocker .c1-key-hw { position: absolute; left: 0; width: 46px; height: 50px; background: none; box-shadow: none; border-radius: 13px; }
+.c1-root .c1-rocker .c1-key-hw::before { display: none; }
+.c1-rocker .c1-k-volup { top: 0; }
+.c1-rocker .c1-k-voldown { bottom: 0; }
+/* The plus and the minus stand a little farther apart than the middles of their halves of the rocker. */
+.c1-rocker .c1-k-volup svg { transform: translateY(0.5px); }
+.c1-rocker .c1-k-voldown svg { transform: translateY(4.7px); }
+/* "vol" is printed at the size of the words on the square keys, midway between the plus and the minus. */
+.c1-rocker-word { position: absolute; left: 0; right: 0; top: 53.5px; text-align: center; color: #87888b; font: 700 12px/16px "CR100 Sans", "Noto Sans", Verdana, sans-serif; pointer-events: none; }
+.c1-case[data-night] .c1-rocker-word, .c1-case[data-bright] .c1-rocker-word { color: #3b2412; }
+/* The three soft keys: one bar of silver, split in three. They do not light. */
+.c1-softkeys { position: absolute; left: 130px; top: 344px; width: 322px; height: 23px; display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 8px;
+  /* Nearly flush with the face: a dark line of gap all round and the same tight shadow the other
+     keys cast, with no soft shadow below (photos of units as sold show none). */
+  box-shadow: 0 0 0 1px #3c3c3c, 0.5px 0.7px 0.4px 1.1px rgba(30, 30, 32, 0.34);
+  /* The strip shows dark in the grooves between the keys. */
+  background: #3c3c3c; column-gap: 1.2px; overflow: hidden; }
+.c1-root .c1-softkeys .c1-key-hw { position: static; width: auto; height: auto; border-radius: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1.5px 1px rgba(0, 0, 0, 0.16);
+  /* A lighter, smoother silver than the blasted face they sit in (photos of units as sold). */
+  background: linear-gradient(180deg, #d9d9db 0%, #cbcbcd 45%, #b9b9bc 100%); }
+.c1-root .c1-softkeys .c1-key-hw::before { display: none; }
+.c1-root .c1-softkeys .c1-key-hw[data-down] { filter: brightness(0.92); transform: none; }
+/* The wheel: a flat white ring that is stroked, not turned, with the OK button in its middle. */
+.c1-wheel { position: absolute; left: 505px; top: 119px; width: 177px; height: 177px; border-radius: 50%; touch-action: none; cursor: grab;
+  background: radial-gradient(circle at 42% 36%, #f3f3f1, #e4e3e0 70%, #d7d6d3); box-shadow: 0 0 0 1px #757577, 0 1px 0 1px rgba(255, 255, 255, 0.4), 0 2px 3px rgba(255, 255, 255, 0.8) inset; }
+.c1-root .c1-ok { position: absolute; left: 61px; top: 61px; width: 55px; height: 55px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f7f7f5, #e2e1de);
+  box-shadow: 0 0 0 1px #77777a, 0 1px 0 1px rgba(255, 255, 255, 0.5), 0 1px 1px #fff inset; }
+.c1-root .c1-ok[data-down] { filter: brightness(0.95); }
+/* The screen's frame: silver, with a thin lighter line at its edge, as on the units sold. */
+.c1-bezel { position: absolute; left: 117px; top: 49px; width: 349px; height: 269px; border-radius: 7px; background: linear-gradient(180deg, #b4b4ba, #96959b);
+  box-shadow: 0 0 0 1px #6b6b70, 0 0 0 2px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3) inset; }
+/* Inside the silver frame the panel sits in a black border about as wide as the frame itself
+   (measured on photos of units as sold: frame about 7 of the screen's pixels, black about 8). */
+.c1-bezel::before { content: ''; position: absolute; left: 7px; top: 6px; right: 6px; bottom: 7px; border-radius: 1.5px; background: #0d0d0f; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(255, 255, 255, 0.18); }
+.c1-lcd { position: absolute; left: 15px; top: 14px; width: 320px; height: 240px; background: #000; }
+.c1-stage { position: absolute; inset: 0; overflow: hidden; filter: brightness(var(--c1-screen, 1)); font: 400 10px/16px "CR100 Pixel", "Lucida Console", monospace; color: #003159;
+  -webkit-font-smoothing: none; font-smooth: never; }
+/* Drawn as the panel's own 320 by 240 pixels, each a square block: the filter, and the rule that
+   applies it, are in index.jsx. */
+.c1-pixelfilter { position: absolute; }
+.c1-dark { position: absolute; inset: 0; background: #050607; }
+/* The buttons at the bottom right: into the cradle and out (not on a phone), and the phone's own,
+   full screen, or where a browser has none, the turn; stacked, the cradle's on top. */
+.c1-corner { position: fixed; right: calc(10px / var(--c1-zoom, 1)); bottom: calc(10px / var(--c1-zoom, 1)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(10px / var(--c1-zoom, 1)); z-index: 5; }
+.c1-root :is(.c1-full, .c1-dock) { width: calc(44px / var(--c1-zoom, 1)); height: calc(44px / var(--c1-zoom, 1)); border-radius: 50%; background: rgba(40, 44, 50, 0.82); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+:is(.c1-full, .c1-dock) svg { width: 60%; height: 60%; }
+/* Turned a quarter, the size button turns with the case, its sizes opening the right way up, and
+   it stands below full screen as the turned controller is held, which on the glass is to its left. */
+.c1-root.is-turned .c1-corner { flex-direction: row; }
+.c1-root.is-turned .c1-size { transform: rotate(90deg); }
+/* Held that way the button is at the top right, so the sizes hang down from it rather than rise. */
+.c1-root.is-turned .c1-size-menu { bottom: auto; top: 0; }
+.c1-root .c1-dock { border: 0; padding: 0; cursor: pointer; }
+
+/* About Sonora is not part of the controller: it keeps its own size and is not turned with the case. */
+.c1-about-host { zoom: calc(1 / var(--c1-zoom, 1)); -webkit-user-select: text; user-select: text; }
+/* The size the controller is drawn at: a button of its own at the bottom right, above the cradle's,
+   and the sizes opening beside it. A chosen size can be bigger than the window, which then scrolls
+   to the rest of the case. */
+.c1-root .c1-size { position: relative; }
+.c1-root .c1-sizer { width: calc(44px / var(--c1-zoom, 1)); height: calc(44px / var(--c1-zoom, 1)); border: 0; padding: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(40, 44, 50, 0.82); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+.c1-root .c1-sizer svg { width: 60%; height: 60%; }
+/* The zoom (index.jsx ZoomSlider): a round button like the ones above it, which opens out to its
+   left into a pill holding the slider, and closes back. Drawn at its own size whatever the case
+   is scaled by. */
+.c1-root .c1-zoom { zoom: calc(1 / var(--c1-zoom, 1)); position: relative; display: flex; align-items: center; height: 44px; border-radius: 22px;
+  background: rgba(40, 44, 50, 0.82); color: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+.c1-root .c1-zoom-pane { display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 0; padding: 0; overflow: hidden; opacity: 0; visibility: hidden;
+  transition: max-width 260ms ease, padding 260ms ease, opacity 200ms ease, visibility 0s linear 260ms; }
+.c1-root .c1-zoom[data-open] .c1-zoom-pane { max-width: 200px; padding: 0 8px 0 14px; opacity: 1; visibility: visible; transition-delay: 0s; }
+.c1-root .c1-zoomer { flex: none; width: 44px; height: 44px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: none; color: inherit; display: grid; place-items: center; }
+.c1-root .c1-zoomer svg { width: 60%; height: 60%; }
+.c1-root .c1-zoomer:focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; }
+/* How far along it is, above the knob, once it has been moved. The knob's middle is 188px
+   from the pill's right at 0% and 84px at 100% (button 44, pad 8, icon 16, gap 8, track inset 8). */
+.c1-root .c1-zoom-n { position: absolute; bottom: calc(100% + 8px); right: calc(188px - 104px * var(--c1-zoom-at, 0)); transform: translateX(50%);
+  padding: 4px 8px; border-radius: 6px; background: rgba(20, 22, 26, 0.92); color: #fff; font: 700 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 160ms ease; }
+.c1-root .c1-zoom[data-told] .c1-zoom-n { opacity: 1; }
+/* Drawn by the theme, not the browser: a thin track lit up to a white knob. */
+.c1-root .c1-zoom-end { display: block; flex: none; opacity: 0.85; transform: rotate(-90deg); } /* the CR100 lies wide */
+.c1-root .c1-zoom-range { flex: none; position: relative; width: 120px; height: 24px; cursor: pointer; touch-action: none; outline: none; }
+.c1-root .c1-zoom-range:focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; border-radius: 4px; }
+.c1-root .c1-zoom[data-off] .c1-zoom-range { opacity: 0.4; cursor: default; }
+/* Docked, the scenes' button fades in and then the zoom above it; undocked, the zoom goes first
+   and then the scenes' button, at the same pace (useFadeAway in Backdrop.jsx). */
+.c1-root .c1-zoom[data-away], .c1-root .c1-scene[data-away] { opacity: 0; visibility: hidden; pointer-events: none; }
+.c1-root .c1-zoom-track { position: absolute; left: 8px; right: 8px; top: 10px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.3); }
+.c1-root .c1-zoom-fill { display: block; height: 100%; border-radius: 2px; background: #2f7fd3; }
+.c1-root .c1-zoom-thumb { position: absolute; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); transform: translateX(-50%); }
+.c1-root .c1-sizer[aria-expanded='true'] { background: rgba(20, 22, 26, 0.92); }
+.c1-root .c1-size-menu { position: absolute; right: calc(100% + 10px / var(--c1-zoom, 1)); bottom: 0; width: max-content; display: grid; gap: calc(2px / var(--c1-zoom, 1)); padding: calc(5px / var(--c1-zoom, 1));
+  border-radius: calc(12px / var(--c1-zoom, 1)); background: #282c32; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
+.c1-root .c1-size-pick { min-width: calc(64px / var(--c1-zoom, 1)); padding: calc(7px / var(--c1-zoom, 1)) calc(12px / var(--c1-zoom, 1)); border: 0; border-radius: calc(8px / var(--c1-zoom, 1)); cursor: pointer;
+  background: none; color: #fff; text-align: left; font: 500 calc(14px / var(--c1-zoom, 1))/1.2 system-ui, sans-serif; white-space: nowrap; }
+.c1-root .c1-size-pick:hover { background: rgba(255, 255, 255, 0.12); }
+.c1-root .c1-size-pick[aria-checked='true'] { background: #2f7fd3; }
+.c1-root :is(.c1-sizer, .c1-size-pick):focus-visible { outline: 2px solid #6ab0ff; outline-offset: 2px; }
+/* While a change of size zooms (glide.js), the screen is drawn without its pixel blocks. */
+.c1-root[data-gliding] .c1-stage { filter: brightness(var(--c1-screen, 1)) !important; }
+/* The same while the view is drawn back for a change of scene (dock.jsx sceneHop). */
+.c1-case[data-drawn] .c1-stage { filter: brightness(var(--c1-screen, 1)) !important; }
+/* The scene the docked controller stands in (Backdrop.jsx), and its picker: each scene a small picture beside its name. */
+.c1-root .c1-backdrop { position: fixed; left: 0; top: 0; width: calc(var(--c1-vw, 1vw) * 100); height: calc(var(--c1-vh, 1vh) * 100); pointer-events: none;
+  background-repeat: no-repeat; opacity: 0; transition: opacity 600ms ease; }
+.c1-root .c1-backdrop[data-shown] { opacity: 1; }
+/* Standing in a scene, the room's light on the case: the face warmed throughout, brighter
+   toward the window at the upper left and falling off toward the foot, as the cradle is lit. */
+.c1-root .c1-ambient { position: absolute; inset: 0; z-index: 40; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 600ms ease;
+  mix-blend-mode: multiply; background: linear-gradient(180deg, #fffbf6 0%, #fdf7f0 50%, #f9f2eb 80%, #f3ece3 100%); }
+.c1-root .c1-ambient-hi { z-index: 41; mix-blend-mode: screen;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(255, 228, 190, 0.13) 0%, rgba(255, 228, 190, 0.04) 35%, rgba(255, 228, 190, 0) 60%); }
+.c1-root .c1-ambient[data-on] { opacity: 1; }
+.c1-root .c1-backdrop[data-fading] { animation: c1-scene-in 600ms ease both; }
+.c1-root .c1-backdrop-gone[data-out] { animation: c1-scene-out 600ms ease both; }
+.c1-root .c1-scene-menu { overflow-y: auto; overscroll-behavior: contain; grid-auto-rows: max-content; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.35) transparent; }
+.c1-root .c1-scene-menu:not([data-settled]) { scrollbar-color: transparent transparent; } /* until it has unfurled */
+/* Joined to its button, to its left: square at the corner beside the button, a piece of the same
+   gray behind the button filling the curve between them, and the button that gray while the menu
+   is out, the two one shape. */
+.c1-root .c1-scene-menu { right: calc(100% + 8px / var(--c1-zoom, 1)); border-bottom-right-radius: 0; background: rgba(40, 44, 50, 0.82); box-shadow: none; }
+/* See-through as the zoom is, so no two pieces of the gray may lie over each other: while the menu
+   is out the button's own circle gives way to this, its shape and the piece joining it to the menu
+   in one, with the button's shadow kept off the menu. */
+.c1-root .c1-scene:has(.c1-scene-menu)::after { content: ''; position: absolute; right: 0; bottom: 0; width: 100%; height: 100%; border-radius: 0 calc(22px / var(--c1-zoom, 1)) calc(22px / var(--c1-zoom, 1)) 0;
+  background: rgba(40, 44, 50, 0.82); }
+.c1-root .c1-scener { position: relative; z-index: 1; }
+/* The piece behind the button comes out with the gray row and goes back with it, and above the
+   button the menu's edge curves into it rather than meeting it at a corner. */
+.c1-root .c1-scene:has(.c1-scene-menu)::after { animation: c1-join-open 250ms var(--c1-join-in, ease) both; }
+.c1-root .c1-scene:has(.c1-scene-menu[data-closing])::after { animation: c1-join-close 250ms var(--c1-join-out, ease) 250ms both; }
+.c1-root .c1-scene:has(.c1-scene-menu)::before { content: ''; position: absolute; left: calc(-8px / var(--c1-zoom, 1)); bottom: 100%; width: calc(12px / var(--c1-zoom, 1)); height: calc(12px / var(--c1-zoom, 1));
+  background: radial-gradient(circle at 100% 0, transparent calc(12px / var(--c1-zoom, 1) - 0.5px), rgba(40, 44, 50, 0.82) calc(12px / var(--c1-zoom, 1))); animation: c1-fillet-open 500ms both; }
+.c1-root .c1-scene:has(.c1-scene-menu[data-closing])::before { animation-name: c1-fillet-close; }
+.c1-root .c1-scene:has(.c1-scene-menu) .c1-scener { background: transparent; box-shadow: none; }
+/* One shadow for the menu and what joins it to the button, cast by the whole: two of their own
+   met with a lighter seam between them. */
+.c1-root .c1-scene:has(.c1-scene-menu) { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); }
+/* Opened as the zoom slider is: the row of the background chosen now first, drawn out to the left
+     from the button with its corners rounded as the menu's are; then the rest unfurls from it.
+     Closed the same, the other way round. */
+.c1-root .c1-scene-menu { animation: c1-menu-open 500ms both; }
+.c1-root .c1-scene-menu[data-closing] { animation-name: c1-menu-close; pointer-events: none; }
+/* The slide's timing (Backdrop.jsx works it out) is given here and not in the keyframes, where Firefox
+   does not take a variable; the keyframes name their own for the unfurling. */
+.c1-root .c1-scene-menu { animation-timing-function: var(--c1-strip-in, ease); }
+.c1-root .c1-scene-menu[data-closing] { animation-timing-function: var(--c1-strip-out, ease); }
+/* Each background fades in, from the bottom up, as the unfurling reaches it, and out as the folding
+   is about to pass it (Backdrop.jsx works out the times). */
+.c1-root .c1-scene-menu:not([data-closing]) .c1-scene-pick { animation: c1-row-in 140ms ease both; animation-delay: var(--c1-row-in, 0ms); }
+.c1-root .c1-scene-menu[data-closing] .c1-scene-pick { animation: c1-row-out 140ms ease both; animation-delay: var(--c1-row-out, 0ms); }
+.c1-root .c1-scene-pick { display: flex; align-items: center; gap: calc(10px / var(--c1-zoom, 1)); padding: calc(5px / var(--c1-zoom, 1)) calc(12px / var(--c1-zoom, 1)) calc(5px / var(--c1-zoom, 1)) calc(5px / var(--c1-zoom, 1)); }
+.c1-root .c1-scene-thumb { flex: none; width: calc(72px / var(--c1-zoom, 1)); height: calc(40px / var(--c1-zoom, 1)); border-radius: calc(5px / var(--c1-zoom, 1)); background: #3b4048 center / cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+
+/* --- the screen's type --------------------------------------------------------------------- */
+.c1-stage b, .c1-stage h1, .c1-stage h2 { font-weight: 700; }
+.c1-stage i { font-style: normal; }
+.c1-soft-label, .c1-np-next b, .c1-inqueue b, .c1-strip-artist, .c1-slider-ends, .c1-np-bubble b { font: 700 8px/16px "CR100 Tiny", "CR100 Pixel", monospace; }
+
+
+/* Both status marks in their dark tile, top right of every screen. */
+.c1-status { position: absolute; left: 285px; top: 0; width: 34px; height: 34px; }
+/* Two separate boxes, one behind each icon: 28 by 13 from 3,3 and 3,17 of the 34-pixel square. */
+.c1-status::before, .c1-status::after { content: ''; position: absolute; left: 3px; width: 28px; height: 13px; border-radius: 2px; background: rgba(26, 32, 39, 0.4); box-shadow: 0 0 0 1px rgba(31, 32, 34, 0.2), 0 1px 0 rgba(31, 38, 47, 0.25) inset, 0 -1px 0 rgba(31, 38, 47, 0.25) inset; }
+.c1-status::before { top: 3px; }
+.c1-status::after { top: 17px; }
+.c1-status > * { z-index: 1; }
+.c1-status .c1-battery { position: absolute; left: 8px; top: 4px; }
+.c1-status .c1-signal { position: absolute; left: 8px; top: 18px; }
+
+/* --- the soft-key bar ------------------------------------------------------------------------- */
+.c1-softbar { position: absolute; left: 7px; top: 221px; width: 306px; height: 20px; border-radius: 7px 7px 0 0; background: linear-gradient(180deg, #3b99e6, #1674c0); display: grid; grid-template-columns: 98px 107px 101px; z-index: 6; }
+.c1-softbar::before, .c1-softbar::after { content: ''; position: absolute; top: 6px; width: 1px; height: 9px; background: #b1deff; }
+.c1-softbar::before { left: 98px; }
+.c1-softbar::after { left: 205px; }
+.c1-soft-label { color: #fff; text-align: center; line-height: 18px; white-space: nowrap; overflow: hidden; padding: 0 3px; }
+/* The names fade and drop 9 px as they go (333 ms, the first frame unchanged), and come back the
+   same way in 250 ms; a name that only changes its words does so at once. */
+.c1-softbar.is-out .c1-soft-label { animation: c1-soft-out 333ms step-end both; }
+.c1-softbar.is-in .c1-soft-label { animation: c1-soft-in 250ms step-end both; }
+.c1-softbar.is-gone .c1-soft-label { visibility: hidden; }
+@keyframes c1-soft-out { 0%, 25% { transform: none; opacity: 1; } 50% { transform: translateY(1px); opacity: 0.891; } 75% { transform: translateY(4px); opacity: 0.555; } 100% { transform: translateY(9px); opacity: 0; } }
+@keyframes c1-soft-in { 0% { transform: translateY(9px); opacity: 0; } 33.33% { transform: translateY(4px); opacity: 0.555; } 66.67% { transform: translateY(1px); opacity: 0.891; } 100% { transform: none; opacity: 1; } }
+.c1-softbar-gray { top: 220px; background: linear-gradient(180deg, #929ba0, #707980); z-index: auto; }
+.c1-softbar-gray::before, .c1-softbar-gray::after { background: #e0e0e0; box-shadow: -1px 0 0 #778086, 1px 0 0 #778086; }
+.c1-softbar-gray .c1-soft-label { animation: none; }
+
+/* --- scroll bars ------------------------------------------------------------------------------ */
+.c1-scroll { position: absolute; width: 14px; border-radius: 6px; background: linear-gradient(90deg, #505964, #697584); }
+.c1-scroll { overflow: hidden; }
+.c1-scroll-thumb { position: absolute; left: 4px; width: 8px; min-height: 6px; box-sizing: border-box; border-radius: 1px; border-top: 1px solid #decf7c; border-bottom: 1px solid #decf7c; background: linear-gradient(90deg, #eddc8d 0 1px, #fff0b4 1px 2px, #eddc8d 2px); }
+/* The lists' bar: its picture is 14 pixels wide with 2 of them clear at the left, so what shows
+   is a dark rim of 2 pixels at the left of the handle and none at its right, where the bar runs
+   on past the edge of the screen (measured on a capture of the screen at its own 320 by 240). */
+.c1-rooms-scroll, .c1-browse-scroll, .c1-panel-scroll { margin-left: 2px; width: 12px; border-radius: 6px 0 0 6px; }
+/* In a popup the bar is a groove pressed into the popup's gray (picture 418, 15 by 147): 10 wide,
+   mid gray, shaded toward its left and its ends, with a white edge along the left, top, and
+   bottom. The thumb is the lists' own. */
+.c1-about-scroll, .c1-picker-scroll, .c1-volume-scroll { width: 15px; border-radius: 0; background: none; }
+.c1-about-scroll::before, .c1-picker-scroll::before, .c1-volume-scroll::before { content: ''; position: absolute; left: 3px; top: 3px; bottom: 3px; width: 10px; border-radius: 1.5px 0 0 1.5px;
+  background: linear-gradient(90deg, #b1b1b1 0, #b8b8b8 1px, #bebebe 2px, #c1c1c1 3px, #c3c3c3 4px);
+  box-shadow: inset 0 3px 3px -2px rgba(0, 0, 0, 0.14), inset 0 -3px 3px -2px rgba(0, 0, 0, 0.14), -1px 0 0 #f9f9f9, 0 -1px 0 #f9f9f9, 0 1px 0 #f9f9f9; }
+.c1-about-scroll .c1-scroll-thumb, .c1-picker-scroll .c1-scroll-thumb, .c1-volume-scroll .c1-scroll-thumb { left: 4px; }
+.c1-rooms-scroll .c1-scroll-thumb, .c1-browse-scroll .c1-scroll-thumb, .c1-panel-scroll .c1-scroll-thumb { left: 2px; }
+
+/* --- the Rooms menu ------------------------------------------------------------------------- */
+.c1-rooms { position: absolute; inset: 0; z-index: 1;
+  background:
+    radial-gradient(ellipse 260px 200px at 8% 108%, rgba(255, 255, 255, 0.2) 0 99%, transparent 100%),
+    radial-gradient(ellipse 330px 240px at 96% 128%, rgba(255, 255, 255, 0.16) 0 99%, transparent 100%),
+    linear-gradient(180deg, #3f8fd8 0, #5ba6e4 42px, #b5dcf5 43px, #79b9ea 44px, #a8d3f3 150px, #cfe7f9 240px); }
+.c1-rooms[hidden] { display: none; }
+.c1-rooms-title { position: absolute; left: 19px; top: 10px; font: 700 19px/28px "CR100 Sans", "Noto Sans", sans-serif; color: #fff; }
+.c1-rooms-searching { position: absolute; left: 17px; top: 46px; width: 288px; height: 158px; display: grid; place-content: center; text-align: center; white-space: pre-line; font-weight: 700; color: #00418b; }
+.c1-rooms-scroll { left: 308px; top: 39px; height: 173px; }
+/* While a panel is up over the Rooms menu, or on its way up or down, the menu's scroll bar is away. */
+.c1-rooms:has(.c1-slidein) .c1-rooms-scroll, .c1-stage:has(> .c1-slidein) .c1-rooms-scroll { visibility: hidden; }
+.c1-roomlist { position: absolute; left: 14px; top: 45px; width: 292px; }
+.c1-room { position: relative; height: 40px; }
+/* The slate tile behind a room's name; the rooms of a group join into one. */
+/* The name label from 7 in the tile: the picture centered on 17.5 of it, the name from 39 of it
+   (ZoneListEntry, and the script that places the picture). */
+.c1-room-tile { position: absolute; left: 5px; top: 2px; width: 102px; height: 37px; display: flex; align-items: center; gap: 0; padding: 0 0 0 2px; box-sizing: border-box; color: #f0f1f5; z-index: 1; }
+/* The slate itself (GroupBackground): a lone room's from 4 to 37 of its 40-pixel row and 5 to 107
+   across; a group's tiles run on into each other, the first from 4 down, the last to 37. The
+   highlighted group gets a 2-pixel white edge outside the slate and the slate a tenth darker. */
+.c1-room-tile::before { content: ''; position: absolute; left: 0; right: 0; top: 2px; height: 33px; border-radius: 6px; background: #697584; z-index: -1; }
+.c1-room.is-first .c1-room-tile::before { height: 36px; border-radius: 6px 6px 0 0; }
+.c1-room.is-middle .c1-room-tile::before { top: -2px; height: 40px; border-radius: 0; }
+.c1-room.is-last .c1-room-tile::before { top: -2px; height: 37px; border-radius: 0 0 6px 6px; }
+.c1-room.is-group .c1-room-tile::before { background: #5f6a79; box-shadow: 0 0 0 2px #fff; }
+.c1-room.is-group.is-first .c1-room-tile::before { clip-path: inset(-2px -2px 0 -2px); }
+.c1-room.is-group.is-middle .c1-room-tile::before { clip-path: inset(0 -2px); }
+.c1-room.is-group.is-last .c1-room-tile::before { clip-path: inset(0 -2px -2px -2px); }
+.c1-roommark { flex: none; display: grid; align-items: center; justify-items: start; }
+.c1-roommark svg { display: block; }
+/* Room_txt: 62 wide from x 60 with the firmware's 2 px margins, so the text keeps to 62..120 and wraps past 58.
+   Our pixel face runs about 0.3 px a letter narrower than the firmware's, so the letters are spaced out by that
+   much to make the same names wrap. */
+.c1-room-name { flex: 1; min-width: 0; padding: 0 1px 0 2px; letter-spacing: 0.3px; line-height: 13px; max-height: 26px; overflow: hidden; overflow-wrap: anywhere; }
+.c1-room-music { position: absolute; left: 110px; top: 3px; width: 180px; height: 34px; border-top: 1px solid #dbeefb; border-bottom: 1px solid #dbeefb; box-sizing: border-box; }
+.c1-room.is-group .c1-room-music { background: linear-gradient(180deg, #bde6f6, #d2edf3); border: 1px solid #94caee; box-shadow: 0 0 0 1px #fff inset; }
+.c1-room-music .c1-badge { position: absolute; left: 4px; top: 5px; }
+.c1-room-lines { position: absolute; left: 32px; top: 1px; right: 4px; color: #003158; }
+.c1-room.is-group .c1-room-lines, .c1-room.is-group .c1-room-none { color: #0c7eb4; }
+/* A room waiting on a software update: the offer in the controller's gray, lit or not. */
+.c1-room .c1-room-lines.is-late .c1-room-track { color: #48505a; }
+.c1-room-artist { display: block; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; line-height: 11px; height: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c1-room-track { display: block; font-weight: 700; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c1-room-none { position: absolute; left: 32px; top: 8px; font-weight: 700; color: #003158; }
+
+/* --- panels that slide up -------------------------------------------------------------------- */
+.c1-slidein { position: absolute; left: 5px; top: 43px; width: 310px; height: 197px; border-radius: 12px 12px 0 0; z-index: 4;
+  background: linear-gradient(180deg, #3f8fd9, #57a4e6 60%, #6bb2ec); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35) inset; }
+.c1-slidein.is-in { animation: c1-up 583ms step-end both; }
+.c1-slidein.is-out { animation: c1-down 583ms step-end both; }
+/* The Queue closes from the curve's third frame: it starts 16 px down and is gone in five frames. */
+.c1-queue.is-out { animation: c1-down-queue 417ms step-end both; }
+/* The firmware's frames, 83 ms apart: the panel's distance below its place. */
+@keyframes c1-up { 0% { transform: translateY(195px); } 14.29% { transform: translateY(143.25px); } 28.57% { transform: translateY(99.5px); } 42.86% { transform: translateY(63.65px); } 57.14% { transform: translateY(35.8px); } 71.43% { transform: translateY(15.9px); } 85.71% { transform: translateY(4px); } 100% { transform: none; } }
+@keyframes c1-down { 0% { transform: none; } 14.29% { transform: translateY(4px); } 28.57% { transform: translateY(15.9px); } 42.86% { transform: translateY(35.8px); } 57.14% { transform: translateY(63.65px); } 71.43% { transform: translateY(99.5px); } 85.71% { transform: translateY(143.25px); } 100% { transform: translateY(197px); } }
+@keyframes c1-down-queue { 0% { transform: translateY(15.9px); } 20% { transform: translateY(35.8px); } 40% { transform: translateY(63.65px); } 60% { transform: translateY(99.5px); } 80% { transform: translateY(143.25px); } 100% { transform: translateY(197px); } }
+.c1-panel-title { position: absolute; left: 20px; top: 9px; font: 700 19px/28px "CR100 Sans", "Noto Sans", sans-serif; color: #fff; }
+/* The Settings slide-in alone heads in the regular weight (Luxi 19, where Queue is Luxi B 19). */
+.c1-panel-title.is-regular { font-weight: 400; }
+.c1-link-head { position: absolute; left: 18px; top: 4px; width: 273px; height: 39px; display: flex; align-items: center; font-weight: 700; color: #fff; line-height: 14px; white-space: pre-line; }
+.c1-slidein .c1-panel-rows { position: absolute; left: 12px; top: 46px; width: 281px; }
+/* The Link and Drop list starts three pixels lower than the Settings one (89 against 86). */
+.c1-linkpanel .c1-panel-rows { top: 49px; }
+.c1-queue-frame { position: absolute; left: 13px; top: 40px; width: 279px; height: 122px; border-top: 1px solid #337cb9; border-bottom: 1px solid #569dd6; }
+.c1-queue-frame .c1-panel-rows { left: -2px; top: 5px; }
+/* The Queue's highlight sits half a pixel above its text box, where Browse's sits half below. */
+.c1-queue-frame .c1-rows-empty { top: 0; left: 0; width: 279px; height: 122px; }
+.c1-panel-scroll { left: 296px; top: 42px; height: 118px; }
+/* While a track is moved: two orange arrows at the right end of the row (x 271.5 of the stage),
+   the up one 15 above the row's middle, the down one 3 below it. */
+.c1-rows li > .c1-grab { position: absolute; right: 6.5px; top: 50%; margin-top: -15px; display: grid; gap: 6px; pointer-events: none; }
+.c1-grab i { display: block; width: 19px; height: 12px; }
+.c1-grab svg { display: block; }
+
+/* --- lists ------------------------------------------------------------------------------------ */
+.c1-rows { position: absolute; left: 0; top: 37px; width: 289px; }
+.c1-rows li { position: relative; height: 16px; line-height: 16px; padding-left: 15px; font-weight: 700; color: #003159; white-space: nowrap; }
+/* The firmware's list field neither wraps nor marks a cut: a long row stops at the field's
+   edge (x 281). Only the Link and Drop Room list is told to end in an ellipsis. */
+.c1-rows li > span:not(.c1-row-icon):not(.c1-grab) { display: block; overflow: hidden; text-overflow: clip; margin-right: 22px; }
+.c1-linkpanel .c1-rows li > span:not(.c1-row-icon):not(.c1-grab) { text-overflow: ellipsis; }
+.c1-rows li.is-on::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 20px; box-sizing: border-box; background: linear-gradient(180deg, #cdeaf6 0 6px, #bde6f6 6px); border: 1px solid #94caee; box-shadow: 0 0 0 1px #fff inset; }
+.c1-rows li > * { position: relative; }
+.c1-row-half { display: inline-block; max-width: 50%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.c1-row-icon { position: absolute !important; left: 4px; top: 4px; width: 9px; height: 8px; color: #003159; }
+.c1-row-icon svg { display: block; }
+.c1-rows .c1-row-icon .c1-badge { position: absolute; left: -12px; top: -7px; }
+.c1-more { position: absolute !important; right: 0; top: -2px; }
+.c1-rows-empty { position: absolute; left: 14px; top: 36px; width: 272px; height: 112px; display: grid; place-content: center; text-align: center; white-space: pre-line; font-weight: 700; color: #003159; }
+
+/* --- the music side ----------------------------------------------------------------------------- */
+.c1-music { position: absolute; inset: 0; z-index: 2; }
+/* The firmware's two stages, 83 ms a frame. In: the sheet and what it holds rise from under the
+   screen, gathering speed (500 ms); then the room header comes up from behind the sheet's top
+   edge, slowing (to 917 ms). Out: the header goes back down behind the sheet (250 ms), then the
+   sheet falls away, what it holds a little ahead of it (to 833 ms). */
+.c1-music.is-in .c1-sheet { animation: c1-sheet-in 500ms step-end both; }
+.c1-music.is-in .c1-roombar { animation: c1-header-in 917ms step-end both; }
+.c1-music.is-out .c1-sheet { animation: c1-sheet-out 833ms step-end both; }
+.c1-music.is-out .c1-holder { animation: c1-holder-out 833ms step-end both; }
+.c1-music.is-out .c1-roombar { animation: c1-header-out 833ms step-end both; }
+@keyframes c1-sheet-in { 0% { transform: translateY(211px); } 16.67% { transform: translateY(210px); } 33.33% { transform: translateY(201.6px); } 50% { transform: translateY(176.4px); } 66.67% { transform: translateY(134.4px); } 83.33% { transform: translateY(75.6px); } 100% { transform: none; } }
+@keyframes c1-header-in { 0% { visibility: hidden; } 63.64% { visibility: visible; transform: translateY(54px); } 72.73% { transform: translateY(30.4px); } 81.82% { transform: translateY(13.5px); } 90.91% { transform: translateY(3.4px); } 100% { transform: none; } }
+@keyframes c1-header-out { 0% { transform: translateY(3.4px); } 10% { transform: translateY(13.5px); } 20% { transform: translateY(30.4px); } 30% { transform: translateY(54px); } 40%, 100% { visibility: hidden; } }
+@keyframes c1-sheet-out { 0%, 20% { transform: none; } 30% { transform: translateY(1px); } 40% { transform: translateY(6.85px); } 50% { transform: translateY(24.35px); } 60% { transform: translateY(53.5px); } 70% { transform: translateY(141px); } 80% { transform: translateY(193.5px); } 90%, 100% { transform: translateY(211px); } }
+@keyframes c1-holder-out { 0%, 30% { transform: none; } 40% { transform: translateY(4.8px); } 50% { transform: translateY(22.3px); } 60% { transform: translateY(51.5px); } 70% { transform: translateY(22.35px); } 80% { transform: translateY(4.85px); } 90%, 100% { transform: none; } }
+.c1-roombar { position: absolute; left: 0; top: 0; width: 320px; height: 46px; background: #697585; color: #f0f1f5; }
+/* As the controller set them out (ZoneGroupHdr_mc, and the user guide's own screen): a slot every
+   92 pixels from 2, the picture from 3 and no wider than 28, the name's letters from 34. */
+.c1-roombar-room { position: absolute; top: 2px; width: 90px; height: 33px; display: flex; align-items: center; gap: 3px; padding-left: 3px; box-sizing: border-box; }
+.c1-roombar-room:nth-child(1) { left: 2px; }
+.c1-roombar-room:nth-child(2) { left: 94px; }
+.c1-roombar-room:nth-child(3) { left: 186px; }
+.c1-roombar-room > span:not(.c1-roommark) { flex: 1; min-width: 0; line-height: 13px; max-height: 26px; overflow: hidden; overflow-wrap: anywhere; }
+.c1-roombar-more { position: absolute; left: 254px; top: 9px; width: 31px; text-align: right; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; }
+.c1-sheet { position: absolute; left: -2px; top: 35px; width: 324px; height: 208px; border-radius: 13px 13px 0 0;
+  background:
+    radial-gradient(ellipse 300px 220px at 100% 120%, rgba(255, 255, 255, 0.22) 0 99%, transparent 100%),
+    radial-gradient(ellipse 220px 190px at 12% 118%, rgba(255, 255, 255, 0.2) 0 99%, transparent 100%),
+    linear-gradient(180deg, #cfe7fa, #b4d9f6 55%, #a3d0f3); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7) inset; }
+.c1-holder { position: absolute; left: 16px; top: 9px; width: 300px; height: 190px; }
+.c1-browse, .c1-np { position: absolute; inset: 0; }
+.c1-slide { position: absolute; inset: 0; }
+/* Into a list: the old one leaves to the left and fades, then the new comes in from the right
+   in even steps. Back: the mirror, the new one easing to rest. Seven frames at twelve a second. */
+.c1-slide.is-out-right { animation: c1-out-right 583ms step-end both; }
+.c1-slide.is-out-left { animation: c1-out-left 583ms step-end both; }
+.c1-slide.is-in-right { animation: c1-in-right 583ms step-end both; }
+.c1-slide.is-in-left { animation: c1-in-left 583ms step-end both; }
+.c1-browse > .c1-slide.is-out-right { animation-name: c1-text-out-right; }
+.c1-browse > .c1-slide.is-out-left { animation-name: c1-text-out-left; }
+.c1-np > .c1-slide.is-out-left { animation-name: c1-out-left-np; }
+/* The lists and Now Playing changing places: the whole of each moves, the lists' scroll bar and
+   the cover out of sight until the move is over. */
+.c1-swap { position: absolute; inset: 0; }
+.c1-swap[hidden] { display: none; }
+.c1-swap.is-out-right { animation: c1-out-right 583ms step-end both; }
+.c1-swap.is-in-left { animation: c1-in-left 583ms step-end both; }
+/* While a list moves, only its words do: the scroll bar, the row marks, the highlight, and the
+   strip over the title are away until it lands. Now Playing's cover is away too, and a pale square
+   rides in its place. Under the rising music panel only the Rooms title is left. */
+.c1-swap[class*="is-"] .c1-browse-scroll,
+.c1-browse:has(> .c1-slide[class*="is-"]) .c1-browse-scroll,
+:is(.c1-swap[class*="is-"], .c1-browse > .c1-slide[class*="is-"]) :is(.c1-row-icon, .c1-more, .c1-strip),
+.c1-np > .c1-slide[class*="is-"] .c1-np-art > *,
+.c1-rooms.is-under > :not(.c1-rooms-title):not(.c1-status) { visibility: hidden; }
+:is(.c1-swap[class*="is-"], .c1-browse > .c1-slide[class*="is-"]) .c1-rows li.is-on::before { visibility: hidden; }
+.c1-np > .c1-slide[class*="is-"] .c1-np-art { background: #a9d3f3; box-shadow: none; }
+@keyframes c1-out-right { 0% { transform: translateX(-10px); opacity: 1; } 14% { transform: translateX(-14px); opacity: 0.94; } 28% { transform: translateX(-27px); opacity: 0.78; } 43% { transform: translateX(-49px); opacity: 0.5; } 57%, 100% { opacity: 0; visibility: hidden; } }
+@keyframes c1-out-left { 0% { transform: translateX(10px); opacity: 1; } 14.29% { transform: translateX(27.5px); opacity: 0.777; } 28.57% { transform: translateX(45px); opacity: 0.551; } 42.86% { transform: translateX(62.5px); opacity: 0.328; } 57.14%, 100% { opacity: 0; visibility: hidden; } }
+/* Now Playing alone is still seen on its fifth frame as it leaves. */
+@keyframes c1-out-left-np { 0% { transform: translateX(10px); opacity: 1; } 14.29% { transform: translateX(27.5px); opacity: 0.777; } 28.57% { transform: translateX(45px); opacity: 0.551; } 42.86% { transform: translateX(62.5px); opacity: 0.328; } 57.14% { transform: translateX(80px); opacity: 0.102; } 71.43%, 100% { opacity: 0; visibility: hidden; } }
+/* A list's words, leaving for another list, start at half strength. */
+@keyframes c1-text-out-right { 0% { transform: translateX(-10px); opacity: 0.5; } 14.29% { transform: translateX(-14.35px); opacity: 0.477; } 28.57% { transform: translateX(-27.5px); opacity: 0.402; } 42.86% { transform: translateX(-49.35px); opacity: 0.277; } 57.14%, 100% { opacity: 0; visibility: hidden; } }
+@keyframes c1-text-out-left { 0% { transform: translateX(10px); opacity: 0.5; } 14.29% { transform: translateX(27.5px); opacity: 0.402; } 28.57% { transform: translateX(45px); opacity: 0.301; } 42.86% { transform: translateX(62.5px); opacity: 0.203; } 57.14%, 100% { opacity: 0; visibility: hidden; } }
+@keyframes c1-in-right { 0% { opacity: 0; } 43% { transform: translateX(80px); opacity: 0.1; } 57% { transform: translateX(60px); opacity: 0.33; } 71% { transform: translateX(40px); opacity: 0.55; } 86% { transform: translateX(20px); opacity: 0.78; } 100% { transform: none; opacity: 1; } }
+@keyframes c1-in-left { 0% { opacity: 0; } 43% { transform: translateX(-80px); opacity: 0.1; } 57% { transform: translateX(-45px); opacity: 0.5; } 71% { transform: translateX(-20px); opacity: 0.78; } 86% { transform: translateX(-5px); opacity: 0.94; } 100% { transform: none; opacity: 1; } }
+.c1-browse-badge { position: absolute; left: 0; top: 2px; }
+.c1-browse-title, .c1-np-title { position: absolute; left: 24px; top: 0; width: 264px; font: 700 19px/28px "CR100 Sans", "Noto Sans", sans-serif; color: #1d6db4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c1-browse-rule { position: absolute; left: 1px; width: 287px; height: 1px; background: #63a2d5; }
+.c1-browse-rule-top { top: 32px; }
+.c1-browse-rule-bottom { top: 153px; }
+.c1-browse-scroll { left: 294px; top: 35px; height: 118px; }
+/* The busy mark: a pale blue ring seventeen across whose tail fades out behind its head, turned an
+   eighth at a time. */
+.c1-spinner-mark { position: absolute; left: 263px; top: 6px; width: 17px; height: 17px; border-radius: 50%; background: conic-gradient(from 0deg, rgba(64, 192, 254, 0) 0 20%, #40c0fe 85%, #40c0fe); -webkit-mask: radial-gradient(closest-side, transparent 6px, #000 6.5px); mask: radial-gradient(closest-side, transparent 6px, #000 6.5px); animation: c1-spin 667ms steps(8) 500ms infinite, c1-spin-wait 500ms step-end both; }
+@keyframes c1-spin { to { transform: rotate(360deg); } }
+@keyframes c1-spin-wait { 0% { visibility: hidden; } 100% { visibility: visible; } }
+.c1-inqueue { position: absolute; right: 8px; top: 156px; height: 16px; display: flex; align-items: center; gap: 2px; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; color: #00438c; }
+.c1-inqueue b { min-width: 10px; }
+.c1-queuemark { display: block; margin-right: 1px; }
+/* The strip over the title: the lit track's cover, artist, and album. */
+.c1-strip { position: absolute; left: 128px; top: -4px; width: 164px; height: 35px; border-radius: 5px; background: #96c5e7; }
+.c1-strip-art { position: absolute; left: 2px; top: 2px; width: 31px; height: 31px; background: #fff; overflow: hidden; display: block; }
+.c1-strip-art img, .c1-strip-art svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.c1-strip-lines { position: absolute; left: 36px; top: 4px; right: 3px; color: #003159; }
+.c1-strip-lines span { display: block; line-height: 12px; height: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c1-strip-album { font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; }
+.c1-queue-strip { left: 150px; top: 4px; width: 142px; }
+.c1-queue .c1-panel-title { max-width: 126px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- Now Playing --------------------------------------------------------------------------------- */
+.c1-np-badge { position: absolute; left: 6px; top: 2px; }
+.c1-np-title { left: 31px; width: 258px; }
+.c1-np-marks > span { position: absolute; top: 9px; display: block; }
+.c1-np-marks svg { display: block; }
+.c1-np-fade { left: 192px; top: 10px !important; }
+.c1-np-shuffle { left: 220px; }
+.c1-np-repeat { left: 249px; }
+.c1-np-timer { left: 278px; top: 6px !important; }
+.c1-np-bubble { position: absolute; left: 152px; top: 2px; width: 126px; height: 24px; border-radius: 5px; background: #a5cbef; padding: 0 3px; box-sizing: border-box; }
+.c1-np-bubble span, .c1-np-bubble b { display: block; line-height: 11px; height: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; }
+.c1-np-bubble b { font-weight: 700; }
+.c1-np-bubble span { color: #00438c; margin-top: 1px; }
+.c1-np-bubble b { color: #003159; }
+.c1-np-art { position: absolute; left: 8px; top: 40px; width: 108px; height: 108px; background: #0562ad; box-shadow: 0 0 0 1px #0a4f8a, 3px 4px 6px rgba(0, 40, 90, 0.35); display: grid; place-items: center; overflow: hidden; }
+.c1-np-art img, .c1-np-art svg, .c1-largeart-cover img, .c1-largeart-cover svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.c1-np-fields > * { position: absolute; left: 131px; }
+.c1-cap { top: 36px; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; line-height: 16px; color: #00438c; white-space: nowrap; }
+.c1-val { top: 47px; width: 160px; font-weight: 700; color: #003159; white-space: nowrap; overflow: hidden; }
+.c1-roll { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.c1-roll.is-rolling { text-overflow: clip; }
+.c1-roll.is-rolling > span { display: inline-block; }
+@keyframes c1-roll { to { transform: translateX(var(--c1-roll)); } }
+.c1-np-bar { left: 134px !important; top: 69px; width: 160px; height: 10px; box-sizing: border-box; border: 1px solid #0e63a4; border-radius: 1px; background: linear-gradient(180deg, #1d79bd, #2188d5 35%, #2188d5 65%, #1d79bd); }
+.c1-np-bar i { position: absolute; left: 1px; top: 1px; height: 6px; background: linear-gradient(180deg, #f9f0c0, #cfbc50); }
+.c1-np-time { left: 194px !important; top: 79px; width: 101px; text-align: right; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; color: #00438c; }
+.c1-np-artisthdr { top: 87px; }
+.c1-np-artist { top: 98px; }
+.c1-np-rule { left: 132px !important; top: 119px; width: 162px; height: 1px; background: #63a2d5; }
+.c1-np-albumhdr { top: 120px; }
+.c1-np-album { top: 131px; }
+.c1-np-onnowhdr { top: 65px; }
+.c1-np-onnow { top: 76px; }
+.c1-np-rule-radio { top: 97px; }
+.c1-np-infohdr { top: 101px; }
+.c1-np-info { top: 113px; width: 166px; white-space: normal; line-height: 16px; max-height: 32px; }
+.c1-np-rule-source { top: 71px; }
+.c1-np-roomhdr { top: 76px; }
+.c1-np-room { top: 88px; }
+.c1-np-foot { position: absolute; left: -4px; right: 8px; top: 156px; height: 16px; display: flex; gap: 8px; justify-content: space-between; }
+.c1-np-foot .c1-inqueue { position: static; flex: none; }
+.c1-np-next { flex: 1; min-width: 0; height: 16px; display: flex; gap: 3px; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; color: #00438c; white-space: nowrap; overflow: hidden; }
+.c1-np-next b { overflow: hidden; text-overflow: ellipsis; color: #003159; }
+/* The cover, filling the screen. */
+.c1-stage .c1-largeart { position: absolute; left: -14px; top: -44px; width: 320px; height: 240px; background: linear-gradient(180deg, #5aa5e4, #a8d3f3 80%, #c4e1f7); }
+.c1-largeart-cover { position: absolute; left: 55px; top: 3px; width: 210px; height: 210px; background: #3470ab; box-shadow: 0 0 0 1px #2a5c8e, 3px 4px 8px rgba(0, 40, 90, 0.4); display: block; overflow: hidden; }
+.c1-largeart-caption { position: absolute; left: 0; top: 216px; width: 320px; height: 21px; text-align: center; }
+/* The pad runs from 15 pixels left of the text to 14 past its end. */
+.c1-largeart-caption .c1-roll { display: inline-block; max-width: 278px; padding: 0 14px 0 15px; line-height: 21px; border-radius: 8px; background: #c9e4f8; font-weight: 700; color: #003159; vertical-align: top; }
+
+/* --- boxes ------------------------------------------------------------------------------------ */
+.c1-pop-layer { position: absolute; inset: 0; display: grid; place-items: center; z-index: 10; pointer-events: none; }
+.c1-pop { position: relative; box-sizing: border-box; background: #e0e0e0; border: 4px solid #fff; border-radius: 13px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.125); padding: 15px; color: #272727; }
+.c1-pop-layer.c1-full .c1-pop { width: 320px; height: 240px; padding: 0; }
+/* A centered box is placed by script on whole pixels (left and top); grid centering lands on halves. */
+.c1-pop-layer:not(.c1-full) > .c1-pop:not(.c1-scrollmenu) { position: absolute; }
+/* The firmware's message field is 240 wide with Flash's 2 px margin inside each side: 236 of text. */
+.c1-pop-text { width: 236px; max-width: 236px; text-align: center; white-space: pre-line; line-height: 15px; overflow-wrap: break-word; }
+.c1-msg { max-width: 290px; }
+.c1-pop-prompt { max-width: 225px; margin: 0 auto 6px !important; text-align: center; white-space: pre-line; font-weight: 700; color: #000; line-height: 15px; }
+.c1-menu-rows { min-width: 120px; max-width: 250px; text-align: center; margin: 0 auto !important; }
+.c1-menu-rows li { line-height: 15px; height: 15px; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c1-menu-rows li.is-on { background: #fff; }
+/* In the menu popup the highlight runs to 3 pixels from the gray's sides, the text 14 in from it. */
+.c1-menu { padding-left: 3px; padding-right: 3px; }
+.c1-menu .c1-menu-rows li { padding: 0 14px; }
+/* Under a question the choices shrink to their own width and the bar is that plus 8, as the firmware sizes it. */
+.c1-menu.c1-ask .c1-menu-rows { min-width: 0; width: max-content; }
+/* A question keeps the full border: its 225-wide prompt (221 of text) makes a 259-wide frame, as a
+   photo of the final firmware's Turn Off dialog measures. */
+.c1-menu.c1-ask { padding-left: 15px; padding-right: 15px; }
+.c1-menu.c1-ask .c1-pop-prompt { width: 221px; max-width: 221px; }
+.c1-menu.c1-ask .c1-menu-rows li { padding: 0 6px; }
+.c1-menu-rows.c1-bold li { font-weight: 700; }
+/* Sonos Update, from the firmware's OnlineUpdatePanel: a full-screen card, the title over each page.
+   Places are the firmware's, less the 4 px border; a text field's words start 2 px inside it. */
+.c1-update p { position: absolute; margin: 0; box-sizing: border-box; padding: 0 2px; color: #272727; white-space: pre-line; }
+.c1-ou-header { left: 28px; top: 17px; width: 255.5px; text-align: center; font: 400 17px/24px "CR100 Sans", "Noto Sans", sans-serif; color: #0e4c92 !important; white-space: nowrap !important; overflow: hidden; }
+.c1-ou-prompt { left: 28px; top: 69px; width: 260px; line-height: 18px; }
+.c1-ou-sub { left: 36px; top: 117px; width: 237px; line-height: 18px; white-space: nowrap !important; overflow: hidden; }
+.c1-ou-caution { left: 28px; top: 155px; width: 259px; line-height: 16px; }
+/* The trough is the volume bar's art at half again its size: a blue rim, a gray shadow, the gold fill. */
+.c1-ou-trough { position: absolute; left: 36px; top: 99px; width: 241.5px; height: 18px; box-sizing: border-box; border: 1.5px solid #6590ac; background: #e8e8e8; box-shadow: 2px 2px 0 rgba(102, 102, 102, 0.153); }
+.c1-ou-bar { position: absolute; left: 0; top: 0; height: 13.5px; max-width: 237px; background: linear-gradient(#fff6d2, #f1d27c 30%, #daaa1b 70%, #c99a14); }
+.c1-ou-message { left: 19px; top: 48.5px; width: 275px; text-align: center; line-height: 17px; }
+.c1-ou-menu { position: absolute; left: 64px; top: 177.5px; width: 184px; margin: 0 !important; font-weight: 700; }
+.c1-ou-menu li { line-height: 17px; height: 17px; width: max-content; margin: 0 auto; padding: 0 4px; }
+.c1-ou-done { left: 28px; top: 64px; width: 256px; text-align: center; font-weight: 700; line-height: 18px; }
+.c1-ou-then { left: 28px; top: 126px; width: 256px; text-align: center; line-height: 18px; }
+.c1-ou-errtitle { left: 28px; top: 53px; width: 256px; text-align: center; font-weight: 700; line-height: 18px; }
+.c1-ou-errtext { left: 28px; top: 97.5px; width: 256px; text-align: center; line-height: 17px; }
+.c1-ou-info { left: 19px; top: 48.5px; width: 275px; text-align: center; line-height: 17px; }
+/* Low Battery, from the firmware's BatteryWarning: a 212x151 card, the cell over the words. */
+.c1-battcard { width: 212px; height: 151px; padding: 0; }
+.c1-lowcell { position: absolute; left: 75px; top: 27px; }
+.c1-battcard-header { position: absolute; left: 4px; top: 65px; width: 200px; margin: 0; text-align: center; font: 400 17.2px/24px "CR100 Sans", "Noto Sans", sans-serif; color: #0e4c92; white-space: nowrap; overflow: hidden; }
+.c1-battcard-rule { position: absolute; left: 25px; top: 94px; width: 155px; height: 1px; background: #a0c1db; }
+.c1-battcard-text { position: absolute; left: 20px; top: 101px; width: 168px; box-sizing: border-box; margin: 0; padding: 0 2px; text-align: center; white-space: pre-line; line-height: 18px; color: #272727; }
+/* Save Queue, from the firmware's SaveAsDlg: a 225-wide column 19 px in from the left edge and 17
+   from the right, the frame 261 wide; the line under the title wraps and pushes the rest down. */
+.c1-menu.c1-saveas { width: 261px; padding: 10px 13px 11px 15px; }
+.c1-saveas p { width: 225px; margin: 0 !important; text-align: center; }
+.c1-saveas-title { font: 700 17px/24px "CR100 Sans", "Noto Sans", sans-serif; color: #0e4c92; white-space: nowrap; overflow: hidden; }
+.c1-saveas-sub, .c1-saveas-name { box-sizing: border-box; padding: 0 2px; font-weight: 700; line-height: 18px; color: #000; }
+.c1-saveas .c1-saveas-sub { margin-top: 3px !important; overflow-wrap: break-word; }
+.c1-saveas .c1-saveas-name { margin-top: 8px !important; white-space: nowrap; overflow: hidden; }
+/* The choices are 183 wide; the bar is that plus 18, both on the column's center. */
+.c1-saveas .c1-menu-rows { width: 201px; min-width: 0; margin: 6px 12px 0 !important; }
+.c1-saveas .c1-menu-rows li { padding: 0 9px; }
+.c1-pop-layer:has(.c1-scrollmenu) { place-items: start; }
+/* Placed at 6,42 by the firmware, whose frame shows from 2 px in: 164 tall, the letters from
+   y 70 at 15 px apart, the arrows' tips at y 57 and 198. */
+.c1-scrollmenu { margin: 44px 0 0 8px; padding: 8px 0 0; width: 52px; height: 164px; }
+.c1-scrollmenu .c1-menu-rows { min-width: 34px; width: 34px; }
+.c1-scrollmenu .c1-arrow-up { margin: 1px auto 5px; }
+.c1-scrollmenu .c1-arrow-down { margin: 5px auto 1px; }
+/* The firmware's scroll arrows: an 11x6 #555 triangle with a flat 1 px tip, in a 13x8 picture. */
+.c1-arrow { display: block; width: 11px; height: 6px; background: #555; }
+.c1-arrow-up { margin: 1px auto 3px; clip-path: polygon(45.45% 0, 54.55% 0, 100% 100%, 0 100%); }
+.c1-arrow-down { margin: 3px auto 1px; clip-path: polygon(0 0, 100% 0, 54.55% 100%, 45.45% 100%); }
+.c1-arrow.is-off { visibility: hidden; }
+/* The slider. */
+/* The firmware draws the slider's frame from 4 px inside its 184x94 sprite: 176x86 shows. */
+.c1-slider { width: 176px; height: 86px; padding: 0; }
+.c1-slider-title { position: absolute; left: 22px; top: 6px; right: 6px; font: 700 15px/21px "CR100 Sans", "Noto Sans", sans-serif; color: #0e4c92; white-space: nowrap; overflow: hidden; }
+.c1-slider.is-centered .c1-slider-title { left: 6px; right: 9px; text-align: center; }
+/* The centered slider has a faint hairline under the middle of its track. */
+.c1-slider.is-centered .c1-slider-track::after { content: ''; position: absolute; left: 57px; top: 14px; width: 1px; height: 7px; background: rgba(181, 181, 181, 0.6); }
+.c1-slider-track { position: absolute; left: 24px; top: 39px; width: 117px; height: 7px; box-sizing: border-box; border: 1px solid #6f7276; border-radius: 1px; background: linear-gradient(#95d9f9, #95d9f9) 1px 1px / 113px 3px no-repeat, #86c3e0; }
+/* The knob is a narrow amber pill, nine pixels by twenty-one, in a gray line: paler down its left
+   side, darker down its right, with a faint shadow below and to the right. */
+.c1-slider-knob { position: absolute; top: -8px; width: 9px; height: 21px; margin-left: -2px; box-sizing: border-box; border: 1px solid #6f7276; border-radius: 2px;
+  background: linear-gradient(90deg, transparent 1px, rgba(255, 255, 255, 0.4) 1px 2px, transparent 2px calc(100% - 1px), rgba(150, 100, 0, 0.3) calc(100% - 1px)), linear-gradient(180deg, #ffe97a, #ffc74a 50%, #ffa304);
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.1); }
+.c1-slider-ends { position: absolute; left: 22px; top: 52px; width: 121px; display: flex; justify-content: space-between; color: #397fb5; }
+/* Full-screen lists. */
+.c1-picker-title { position: absolute; left: 19px; top: 14px; width: 281px; font: 700 16px/23px "CR100 Sans", "Noto Sans", sans-serif; color: #084d94; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The list stands between two hairlines; nothing closes its sides. */
+.c1-picker-box { position: absolute; left: 22px; top: 47px; width: 268px; height: 163px; box-sizing: border-box; border: solid #a0c1db; border-width: 1px 0; padding: 0 1px; }
+.c1-picker-box li { position: relative; height: 18px; line-height: 18px; padding: 0 8px 0 15px; color: #333; white-space: nowrap; margin: 0 2px; }
+.c1-picker-box ul { padding-top: 8px; }
+.c1-picker-box li > span { display: block; overflow: hidden; text-overflow: clip; }
+.c1-picker-box li.is-on { background: #fff; box-shadow: 0 -2px 0 #fff; }
+/* The time zone and alarm room choosers: box 27,55 and the list at x 34. */
+.c1-picker.is-zone .c1-picker-box { left: 23px; top: 51px; }
+.c1-picker.is-zone .c1-picker-box li { padding-left: 6px; }
+.c1-picker.is-zone .c1-picker-scroll { top: 58px; }
+/* The check box list: box 20,51 280 wide, boxes at x 33, text at x 55. */
+.c1-checks .c1-picker-box { left: 16px; width: 280px; }
+.c1-checks .c1-picker-box li { padding-left: 10px; z-index: 0; }
+/* The check list's highlight is 261 wide and 20 high, a pixel over the row above and below. */
+.c1-checks .c1-picker-box li.is-on { background: none; box-shadow: none; }
+.c1-checks .c1-picker-box li.is-on::before { content: ''; position: absolute; left: 10.500px; top: -1px; width: 261px; height: 20px; background: #fff; z-index: -1; }
+.c1-picker-empty { height: 100%; display: grid; place-content: center; text-align: center; color: #333; }
+.c1-picker-scroll { left: 297px; top: 56px; height: 147px; }
+.c1-checks .c1-picker-box li { display: flex; align-items: center; gap: 8px; }
+/* The theme chooser wears the device's picker: the list keeps the left of the box, on the
+   popup's own rule, and the still of the row the wheel is on stands in the right. */
+.c1-picker-box.has-still { display: flex; align-items: stretch; }
+.c1-picker-box.has-still > ul { flex: none; box-sizing: border-box; width: 152px; height: 100%; border-right: 1px solid #cfe0ee; }
+.c1-picker-still { flex: 1; min-width: 0; display: grid; place-items: center; padding: 0 6px; }
+.c1-picker-still img { display: block; width: 100px; height: 63px; object-fit: contain; background: #fff; border: 1px solid #a0c1db; }
+.c1-picker-still p { margin: 0; width: 100px; text-align: center; color: #5f7a90; font-size: 10px; line-height: 13px; }
+/* The firmware's check box: a 14 px gray outline, clear inside, a pale line under it, and a
+   blue check with a pale edge. Drawn here to those measurements. */
+.c1-check { flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 1px solid #636363; border-radius: 3px; box-shadow: 0 1px 0 #f4f4f4, 0 1px 1px rgba(45, 45, 45, 0.25) inset; }
+.c1-check.is-checked { background: #ececec url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.500 6.500l2.500 2.500 4.500-6' fill='none' stroke='%23e7e7e7' stroke-width='3.800'/%3E%3Cpath d='M2.500 6.500l2.500 2.500 4.500-6' fill='none' stroke='%231d6dbc' stroke-width='2.400'/%3E%3C/svg%3E") center / 12px no-repeat; box-shadow: 0 1px 0 #f4f4f4, 0 0 0 1px #b0b0b0 inset; }
+/* The time and date setter. */
+/* The time and date setter, from the firmware's layout: 74 tall, fields 20 tall at y 25 inside
+   the border, arrows 8 above and below, and the white bar 16 tall, 5 narrower and 1 right. */
+.c1-spinner { height: 74px; padding: 0; }
+.c1-spin { position: absolute; top: 16px; display: block; width: 30px; text-align: center; }
+.c1-spin.is-wide { width: 37px; }
+.c1-spin .c1-arrow-up { margin: 1px auto 2px; }
+.c1-spin .c1-arrow-down { margin: 2px auto 1px; }
+.c1-spin-value { display: block; height: 20px; line-height: 20px; font-weight: 700; }
+.c1-spin.is-on .c1-spin-value { background: linear-gradient(#fff, #fff) 1px 2px / calc(100% - 5px) 16px no-repeat; }
+/* The keyboard. */
+.c1-kb-prompt { position: absolute; left: 21px; top: 4px; width: 270px; font: 700 14px/20px "CR100 Sans", "Noto Sans", sans-serif; color: #084d94; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c1-kb-entry { position: absolute; left: 19px; top: 29px; width: 274px; height: 26px; box-sizing: border-box; border: 1px solid #a9bed0; border-radius: 4px; background: #eef3fa; box-shadow: 0 0 0 2px #fff inset; overflow: hidden; text-align: center; line-height: 24px; color: #000; white-space: pre; padding: 0 5px; }
+.c1-kb-entry.is-long { display: flex; justify-content: flex-end; }
+.c1-kb-keys { position: absolute; left: 18px; top: 60px; width: 280px; display: grid; grid-template-columns: repeat(10, 25px); gap: 4px 3px; }
+.c1-key { display: block; width: 25px; height: 24px; box-sizing: border-box; border-radius: 4px; background: #fff; border: 1px solid #c3c8cd; text-align: center; line-height: 22px; font-weight: 700; color: #333; }
+.c1-key.is-gap { visibility: hidden; }
+.c1-key.is-on { background: #f8e36a; border-color: #cdb22c; }
+.c1-key.is-pressed { color: #ff6531; }
+.c1-kb-fkeys { position: absolute; left: 130px; top: 172px; display: flex; gap: 3px; }
+.c1-kb:not(:has(.c1-kb-states)) .c1-kb-fkeys { top: 88px; left: 18px; }
+.c1-fkey { width: 81px; }
+.c1-kb-states { position: absolute; left: 6px; top: 203px; display: flex; gap: 0; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; }
+.c1-kb-states span { width: 37px; height: 12px; line-height: 12px; text-align: center; border-radius: 2px; color: #272727; }
+.c1-kb .c1-key:not(.is-gap), .c1-kb-states span { pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.c1-kb-states span.is-on { background: #6d757b; color: #fff; }
+/* About. */
+/* The box that shows is 261 by 199: the art it is cut from has a clear margin, four pixels at the
+   left and top, and the fields inside are placed from the art's corner, not the box's. */
+.c1-about { width: 261px; height: 199px; padding: 0; margin: 3px 0 0 3px; }
+.c1-about-title { position: absolute; left: 22px; top: 13px; font: 700 19px/28px "CR100 Sans", "Noto Sans", sans-serif; color: #0e4c92; }
+.c1-about-title::after { content: ''; position: absolute; left: -2px; top: 29px; width: 213px; height: 1px; background: #a0c1db; }
+.c1-about-text { position: absolute; left: 22px; top: 46px; width: 217px; color: #000; }
+.c1-about-text p { height: 16px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c1-about-scroll { left: 238px; top: 34px; height: 137px; }
+/* The Volume panel. */
+.c1-volume { width: 261px; padding: 0; margin: -1px 0 0 1px; }
+.c1-volume-title { position: absolute; left: 22px; top: 13px; font: 700 19px/28px "CR100 Sans", "Noto Sans", sans-serif; color: #0e4c92; }
+.c1-volume ul { position: absolute; left: 20px; top: 42px; width: 213px; border-top: 1px solid #a0c1db; border-bottom: 1px solid #a0c1db; }
+.c1-volume li { position: relative; height: 32px; border-top: 1px solid #f3f3f3; box-sizing: border-box; }
+/* Rows are 32 apart from 47 with their rules one pixel below each row's start (80, 112, 144), so
+   the first row, under the top rule at 48, is a pixel shorter. */
+.c1-volume li:first-child { border-top: 0; height: 31px; }
+.c1-volume li.is-on::before { content: ''; position: absolute; left: 0; right: 0; top: 2px; height: 26px; background: #fff; }
+.c1-voltile { position: absolute; left: 2px; top: 5px; }
+.c1-volume-name { position: absolute; left: 27px; top: 2px; width: 63px; height: 26px; display: flex; align-items: center; line-height: 13px; overflow: hidden; overflow-wrap: anywhere; }
+/* The bar: a gray trough, glossy from pale at the top, and an orange fill glossed the same way;
+   three short ticks near the quarters lie over both. */
+.c1-volume-bar { position: absolute; left: 92px; top: 11px; width: 117px; height: 11px; box-sizing: border-box; border: 1px solid #707070; background: linear-gradient(180deg, #e2e4e1, #eaeae8 12%, #d5d5d3 25%, #cdcfcc 37%, #c3c3c1 75%, #b9b9b7); }
+.c1-volume-bar i { position: absolute; left: 0; top: 0; height: 9px; background: linear-gradient(180deg, #fbe6cc, #f3c9a4 22%, #e99a68 40%, #e58435 62%, #e76817); }
+.c1-volume-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(70, 70, 70, 0.3), rgba(70, 70, 70, 0.3)) 26px 3px / 2px 4px no-repeat, linear-gradient(rgba(70, 70, 70, 0.3), rgba(70, 70, 70, 0.3)) 56px 3px / 2px 4px no-repeat, linear-gradient(rgba(70, 70, 70, 0.3), rgba(70, 70, 70, 0.3)) 85px 3px / 2px 4px no-repeat; }
+.c1-volume-fixed { position: absolute; left: 92px; top: 7px; width: 119px; height: 16px; line-height: 16px; background: #c9c9c9; font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; color: #000; padding-left: 5px; box-sizing: border-box; }
+.c1-volume-scroll { left: 238px; top: 34px; bottom: 10px; }
+
+/* --- the clock --------------------------------------------------------------------------------- */
+.c1-clock { position: absolute; left: 0; top: 37px; width: 320px; height: 203px; z-index: 8; background: linear-gradient(180deg, #4d9de2, #5eabe8); }
+.c1-clock .c1-softbar { top: 183px; }
+.c1-clock-card { position: absolute; left: 28px; top: 25px; width: 264px; height: 137px; border-radius: 9px; background: linear-gradient(180deg, #f3f6fb, #e2e9f3); border: 2px solid #fff; box-sizing: border-box; box-shadow: 0 0 0 3px #c4ccd6 inset; color: #000; }
+/* Children are placed in the card's inner box, which starts at 30,64 on the screen. */
+.c1-clock-time { position: absolute; left: 0; top: 18px; width: 100%; height: 83px; margin: 0; font: 400 70px/83px "CR100 Sans", "Noto Sans", sans-serif; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.c1-clock-time > * { position: absolute; top: 0; }
+.c1-clock-hr { width: 84px; text-align: right; }
+.c1-clock-min { width: 80px; text-align: left; }
+.c1-clock-time i { width: 24px; text-align: center; top: -6px; font-style: normal; }
+.c1-clock-ampm { position: absolute; left: 213px; top: 42px; width: 40px; margin: 0; text-align: center; font-weight: 700; }
+.c1-clock-ampm span { display: block; line-height: 20px; color: #94b7d7; }
+.c1-clock-ampm span:first-child { padding-bottom: 2px; border-bottom: 1px solid #94b7d7; margin: 0 11px; }
+.c1-clock-ampm span + span { margin-top: 3px; }
+.c1-clock-ampm span.is-on { color: #000; }
+.c1-clock-date { position: absolute; left: 41px; top: 94px; width: 180px; margin: 0; text-align: center; font-weight: 700; line-height: 32px; }
+.c1-clock-msg { position: absolute; left: 18px; top: 44px; width: 223px; margin: 0; text-align: center; font-weight: 700; line-height: 32px; }
+.c1-clock-bell { position: absolute; left: 8px; top: 100px; }
+/* The ringing bell is four pictures of five frames: still, still with a pale echo at its left,
+   swung to the right, still with the echo at its right. Snoozed, three "z"s come up one above the
+   other and pale away, six steps of five frames. */
+.c1-clock-bell .c1-bell-ghost { position: absolute; left: 0; top: 0; opacity: 0; transform-origin: 50% 10%; animation: c1-ring-ghost 1667ms step-end infinite; }
+.c1-clock-bell.is-ringing .c1-bell:not(.c1-bell-ghost) { position: relative; transform-origin: 50% 10%; animation: c1-ring 1667ms step-end infinite; }
+@keyframes c1-ring { 0% { transform: rotate(0); } 50% { transform: rotate(-25deg); } 75% { transform: rotate(0); } }
+@keyframes c1-ring-ghost { 0% { opacity: 0; } 25% { opacity: 0.3; transform: rotate(18deg); } 50% { opacity: 0.3; transform: rotate(8deg); } 75% { opacity: 0.3; transform: rotate(-18deg); } }
+.c1-zeds svg { position: absolute; left: 12px; display: block; opacity: 0; animation-duration: 2500ms; animation-timing-function: step-end; animation-iteration-count: infinite; }
+.c1-zeds svg:nth-child(1) { top: -8px; animation-name: c1-zed-1; }
+.c1-zeds svg:nth-child(2) { top: -20px; animation-name: c1-zed-2; }
+.c1-zeds svg:nth-child(3) { top: -32px; animation-name: c1-zed-3; }
+@keyframes c1-zed-1 { 0% { opacity: 0; } 16.67% { opacity: 1; } 33.33% { opacity: 0.4; } 50% { opacity: 0.15; } 66.67% { opacity: 0; } }
+@keyframes c1-zed-2 { 0% { opacity: 0; } 33.33% { opacity: 1; } 50% { opacity: 0.4; } 66.67% { opacity: 0.15; } 83.33% { opacity: 0; } }
+@keyframes c1-zed-3 { 0% { opacity: 0; } 50% { opacity: 1; } 66.67% { opacity: 0.4; } 83.33% { opacity: 0.15; } }
+
+/* --- starting ------------------------------------------------------------------------------- */
+.c1-splash { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 46px; padding-top: 36px;
+  background: radial-gradient(ellipse 300px 260px at 100% 110%, rgba(255, 255, 255, 0.16) 0 99%, transparent 100%), linear-gradient(160deg, #1b63c4, #2f86dc 60%, #4a9ce6); color: #fff; }
+/* One wider than the mark, so on a screen 320 across it is centered on whole pixels. */
+.c1-splash-mark { width: 122px; height: 28px; }
+.c1-splash-mark svg { display: block; }
+.c1-splash-line { font-size: 8px; font-family: "CR100 Tiny", "CR100 Pixel", monospace; font-weight: 400; }
+
+/* --- light and dark ---------------------------------------------------------------------------- */
+/* The room the controller is in. Light is a lit room. Dark is a dim one: the table under it
+   dark, the case and its unlit parts in shadow, the keys and the screen glowing. The screen and
+   what it shows are the same in both. */
+:root[data-appearance='dark'] .c1-case { background: linear-gradient(180deg, #b9b9b6 0%, #a9a9a6 55%, #8f8f8c 100%); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -2px 3px rgba(0, 0, 0, 0.2) inset, 0 12px 30px rgba(0, 0, 0, 0.6), 0 2px 5px rgba(0, 0, 0, 0.5); }
+/* The cradle dimmed with the case, a little less than the face (about 70 percent of the light one):
+   its white plastic reads right at 80. */
+:root[data-appearance='dark'] .c1-cradle-gl { filter: brightness(0.8); }
+:root[data-appearance='dark'] .c1-plate { background: var(--c1-glint), var(--c1-grain), linear-gradient(100deg, #77787b 0%, #6d6e71 45%, #5f6063 100%); }
+/* The grain is a picture 240 pixels square. Scaled up with the case, it went soft, so each tile is
+   made smaller by the case's scale and the display's density: the grain stays a pixel across on
+   the glass, as sharp on a big screen as on a small one. */
+:root .c1-root .c1-plate { --c1-tile: calc(240px / (var(--c1-zoom, 1) * var(--c1-dpr, 1)));
+  background-size: var(--c1-tile) var(--c1-tile), var(--c1-tile) var(--c1-tile), 100% 100%; }
+/* In the dim room the face is darker, and the same grain on it reads much stronger than on the
+   lit face; a veil of the face's own gray over it brings it back to about the lit face's look. */
+:root[data-appearance='dark'] .c1-root .c1-plate {
+  background: linear-gradient(100deg, rgba(142, 143, 146, 0.55) 0%, rgba(132, 133, 136, 0.55) 45%, rgba(118, 119, 122, 0.55) 100%),
+    var(--c1-glint), var(--c1-grain), linear-gradient(100deg, #77787b 0%, #6d6e71 45%, #5f6063 100%);
+  background-size: 100% 100%, var(--c1-tile) var(--c1-tile), var(--c1-tile) var(--c1-tile), 100% 100%;
+  background-blend-mode: normal, normal, soft-light, normal; }
+:root[data-appearance='dark'] .c1-root .c1-softkeys .c1-key-hw { background: linear-gradient(180deg, #a2a2a5 0%, #939396 45%, #828286 100%); }
+:root[data-appearance='dark'] .c1-wheel { background: radial-gradient(circle at 42% 36%, #b4b4b1, #a5a4a1 70%, #979693); box-shadow: 0 0 0 1px #4c4c4e, 0 1px 0 1px rgba(255, 255, 255, 0.15), 0 2px 3px rgba(255, 255, 255, 0.35) inset; }
+:root[data-appearance='dark'] .c1-root .c1-ok { background: radial-gradient(circle at 40% 35%, #b8b8b5, #a3a29f); box-shadow: 0 0 0 1px #4f4f52, 0 1px 0 1px rgba(255, 255, 255, 0.2), 0 1px 1px rgba(255, 255, 255, 0.5) inset; }
+:root[data-appearance='dark'] .c1-bezel { background: linear-gradient(180deg, #6f6f75, #5b5a60); box-shadow: 0 0 0 1px #3d3d41, 0 0 0 2px rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.4) inset; }
+:root[data-appearance='dark'] .c1-root .c1-logo { color: #cfcfcf; }
+:root[data-appearance='dark'] .c1-lamp:not([data-color]) { background: #8d8d8a; }
+
+
+/* The cross-fade between themes and appearances (fadeThemeChange) shows two pictures of the page.
+   This theme scales the whole page, and Firefox then sizes the frame those pictures hang in at the
+   unscaled window, so the controller flashed up too small (or too large) mid-fade. There the frame
+   is made to fill the fade's own layer. Chrome sizes it right already, and is left alone. */
+@supports (-moz-appearance: none) {
+  :root[data-theme='cr100']::view-transition-group(root) { width: 100% !important; height: 100% !important; }
+  /* Firefox also cannot take a picture of the screen through its pixel filter: the picture came out
+     with the screen black and the keys dark, so the fade blinked rather than crossfaded. The filter
+     is set aside for the length of the fade, and comes back as the fade ends. */
+  :root.theme-fading .c1-stage { filter: brightness(var(--c1-screen, 1)) !important; }
+}
+@keyframes c1-scene-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes c1-scene-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes c1-join-open { from { width: 100%; border-top-left-radius: calc(22px / var(--c1-zoom, 1)); border-bottom-left-radius: calc(22px / var(--c1-zoom, 1)); } to { width: calc(100% + 8px / var(--c1-zoom, 1)); border-top-left-radius: 0; border-bottom-left-radius: 0; } }
+@keyframes c1-join-close { from { width: calc(100% + 8px / var(--c1-zoom, 1)); border-top-left-radius: 0; border-bottom-left-radius: 0; } to { width: 100%; border-top-left-radius: calc(22px / var(--c1-zoom, 1)); border-bottom-left-radius: calc(22px / var(--c1-zoom, 1)); } }
+@keyframes c1-fillet-open { 0%, 50% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes c1-fillet-close { 0%, 40% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes c1-menu-open {
+  0% { clip-path: inset(var(--c1-menu-top, 0px) 0 var(--c1-menu-bottom, 0px) 100% round var(--c1-menu-round, calc(12px / var(--c1-zoom, 1))) 0 0 var(--c1-menu-round, calc(12px / var(--c1-zoom, 1)))); opacity: 1; }
+  50% { clip-path: inset(var(--c1-menu-top, 0px) 0 var(--c1-menu-bottom, 0px) 0 round var(--c1-menu-round, calc(12px / var(--c1-zoom, 1))) 0 0 var(--c1-menu-round, calc(12px / var(--c1-zoom, 1)))); opacity: 1; animation-timing-function: ease; }
+  100% { clip-path: inset(-40px 0 -40px -40px round var(--c1-menu-round, calc(12px / var(--c1-zoom, 1))) var(--c1-menu-round, calc(12px / var(--c1-zoom, 1))) 0 var(--c1-menu-round, calc(12px / var(--c1-zoom, 1)))); opacity: 1; }
+}
+@keyframes c1-menu-close {
+  0% { clip-path: inset(-40px 0 -40px -40px round var(--c1-menu-round, calc(12px / var(--c1-zoom, 1))) var(--c1-menu-round, calc(12px / var(--c1-zoom, 1))) 0 var(--c1-menu-round, calc(12px / var(--c1-zoom, 1)))); opacity: 1; animation-timing-function: ease; }
+  50% { clip-path: inset(var(--c1-menu-top, 0px) 0 var(--c1-menu-bottom, 0px) 0 round var(--c1-menu-round, calc(12px / var(--c1-zoom, 1))) 0 0 var(--c1-menu-round, calc(12px / var(--c1-zoom, 1)))); opacity: 1; }
+  100% { clip-path: inset(var(--c1-menu-top, 0px) 0 var(--c1-menu-bottom, 0px) 100% round var(--c1-menu-round, calc(12px / var(--c1-zoom, 1))) 0 0 var(--c1-menu-round, calc(12px / var(--c1-zoom, 1)))); opacity: 1; }
+}
+@keyframes c1-row-in { from { opacity: 0; } }
+@keyframes c1-row-out { to { opacity: 0; } }
+
+/* Some letters reach a pixel left of where the line starts (a bracket, a J, an 8). A line cut to
+   fit would shave that pixel off, so each one starts a pixel early and is pushed back by as much. */
+.c1-room-artist, .c1-room-track, .c1-rows li > span:not(.c1-row-icon):not(.c1-grab), .c1-strip-lines span,
+.c1-np-bubble span, .c1-np-bubble b, .c1-val, .c1-roll, .c1-np-next, .c1-picker-box li > span, .c1-about-text p { padding-left: 1px; margin-left: -1px; }
+.c1-largeart-caption .c1-roll { margin-left: 0; }
+/* A panel going back down over the Rooms menu shows the bare menu behind it: the rows return once it has gone. */
+.c1-rooms:has(> .c1-slidein.is-out) > :not(.c1-rooms-title):not(.c1-status):not(.c1-slidein) { visibility: hidden; }

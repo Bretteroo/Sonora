@@ -4510,8 +4510,6 @@ async def search_service(
         # pane could be played or saved.
         sn = "0"
     term = term.strip()
-    if not term:
-        return payload
     # The service's presentation map is the apps' source for the scope bar:
     # it names Sonos' own category ids (the controller labels those --
     # "podcasts" reads "Podcasts & Shows" even though TuneIn's SMAPI tree
@@ -4553,6 +4551,10 @@ async def search_service(
             return payload
     payload["available"] = [{"id": cat_id, "title": title, "custom": cat_id in custom_ids}
                             for cat_id, title, _ in categories]
+    # With nothing to look for, the categories alone: a controller that asks
+    # what to search by before a word is typed draws its list from these.
+    if not term:
+        return payload
     # The apps search one category at a time: the scope bar names them all
     # and asks for the one whose tab is showing. Without a category named,
     # the service's own "all" answers if it has one, and every category is

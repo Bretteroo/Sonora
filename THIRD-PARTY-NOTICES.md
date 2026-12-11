@@ -17,23 +17,32 @@ Bundled into the JavaScript every browser loads:
 | [scheduler](https://react.dev/) | 0.28.0 | MIT | React DOM's task scheduler, bundled with it. |
 | [hls.js](https://github.com/video-dev/hls.js) | 1.7.3 | Apache-2.0 | Plays HLS radio streams in the "This browser" room. |
 | [@material/material-color-utilities](https://github.com/material-foundation/material-color-utilities) | 0.4.0 | Apache-2.0 | Material Girl's dynamic color: picks the seed from the playing cover and builds the Material scheme from it. |
+| [three](https://threejs.org/) | 0.187.0 | MIT | Renders CR100's, CR200's, and CR300's cradles in 3D, lit and shaded, with its room environment, rounded box geometry, and creased-normals helper; loaded only when a cradle is shown. |
+| [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) | 0.0.19 | MIT | Cuts the hollows, the indents, and the thumb scoop out of the cradles' solid blocks when their models are built. |
+| [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.10.0 | MIT | three-bvh-csg's spatial index, bundled with it. |
 | [vite](https://vite.dev) | 8.3.0 | MIT | The build tool; only its small module-preload helper is in the page. |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/), "speaker-multiple" | 7.x | Apache-2.0 | The room-speaker glyph (`RoomSpeaker` in `app/frontend/src/components/Icons.jsx`). |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/), "link-off" | 7.x | Apache-2.0 | Sonofuture's and Liquid Glass's leave-group glyph (`LeaveGroup` in each theme's `icons.jsx`). |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/), "movie-open" | 7.x | Apache-2.0 | The Scenes glyph (`Scenes` in `app/frontend/src/components/Icons.jsx` and `app/themes/hifi/glyphs.jsx`). |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/), "movie-open-outline" | 7.x | Apache-2.0 | Sonofuture's, Liquid Glass's and Material Girl's Scenes glyph (`Clapper` in each theme's `icons.jsx`), and Hi-Fi's function key (`ScenesOutline` in `app/themes/hifi/glyphs.jsx`). |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/), "infinity" | 7.x | Apache-2.0 | A scene that plays until it is ended (`Infinity` in `app/frontend/src/components/Icons.jsx`, in Sonofuture's, Liquid Glass's and Material Girl's `icons.jsx`, and in `app/themes/hifi/glyphs.jsx`). |
-| [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex), by Font Bureau and Google | v30 | OFL-1.1 | Material Girl's typeface (`app/themes/materialgirl/fonts/`), its Latin and Cyrillic subsets as Google Fonts serves them, WOFF2. |
+| [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex), by Font Bureau and Google | v30 | OFL-1.1 | Material Girl's typeface (`app/themes/materialgirl/fonts/`), and the type on CR300's screen (`app/themes/cr300/fonts/`, the same files), its Latin and Cyrillic subsets as Google Fonts serves them, WOFF2. |
+| [Jost](https://fonts.google.com/specimen/Jost), by Owen Earl | 3.710 | OFL-1.1 | The name on CR300's case and on its screen as it comes on (`Wordmark` and `NAME_LETTERS` in `app/themes/cr300/glyphs.jsx`): six capitals at weight 370, kept as outlines. No font file is shipped. |
 | [Roboto Condensed](https://fonts.google.com/specimen/Roboto+Condensed), by Christian Robertson and Google | 5.1.0 (Fontsource) | OFL-1.1 | The song titles in Karaoke Machine's songbook (`app/themes/karaoke/fonts/robotocondensed-*.woff2`), weights 400 and 500, its Latin and Cyrillic subsets as Fontsource packages them, WOFF2. |
 | [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker), by Font Diner | 1.0 | Apache-2.0 | Hi-Fi's cassette label (`app/themes/hifi/permanent-marker.woff2`), its Latin letters, converted to WOFF2. |
 | [VT323](https://fonts.google.com/specimen/VT323), by Peter Hull | v18 | OFL-1.1 | Severed's screen type (`app/themes/severed/fonts/vt323-*.woff2`), its Latin subsets as Google Fonts serves them, WOFF2. |
 | [Michroma](https://fonts.google.com/specimen/Michroma), by Vernon Adams | v21 | OFL-1.1 | The lettering on Severed's console (`app/themes/severed/fonts/michroma-*.woff2`), its Latin subsets as Google Fonts serves them, WOFF2. |
 | [Noto Emoji](https://fonts.google.com/noto/specimen/Noto+Emoji), by Google | 3.002 | OFL-1.1 | The emoji on Severed's screen, drawn in one color (`app/themes/severed/fonts/noto-emoji.woff2`): its outlines at weight 700 redrawn as squares on the grid of the screen's type, thirteen pixels a side, WOFF2. |
+| [Arimo](https://fonts.google.com/specimen/Arimo), by Steve Matteson | 1.33 | Apache-2.0 | CR200's screen type (`app/themes/cr200/fonts/arimo-*.woff2`), its Latin subsets as Google Fonts serves them, WOFF2. |
+| [Galmuri](https://github.com/quiple/galmuri), by Lee Minseo | 2.40.4 | OFL-1.1 | CR100's screen type: Galmuri9 and Galmuri7 (`app/themes/cr100/fonts/galmuri9-*.woff2`, `galmuri7-*.woff2`), their Latin and Cyrillic subsets, WOFF2, with bold weights made from them by widening each glyph's pixels one to the right (`galmuri*-bold-*.woff2`), and in every face each glyph's touching pixels redrawn as one outline, so no seams show between them at sizes between whole pixels. |
+| [Tiny5](https://fonts.google.com/specimen/Tiny5), by Stefan Schmidt | v4 | OFL-1.1 | The small Cyrillic captions on CR100's screen (`app/themes/cr100/fonts/tiny5-cyrillic.woff2`), its Cyrillic subset as Google Fonts serves it, WOFF2. |
+| [Noto Sans](https://fonts.google.com/noto/specimen/Noto+Sans), by Google | v42 | OFL-1.1 | The titles and clock figures on CR100's screen and the lettering on its case (`app/themes/cr100/fonts/notosans-*.woff2`), its Latin and Cyrillic subsets as Google Fonts serves them, WOFF2; the same Latin subset sets the lettering on CR200's case (`app/themes/cr200/fonts/notosans-latin.woff2`). |
 | [Black Han Sans](https://fonts.google.com/specimen/Black+Han+Sans), by Zess Type | 1.001 | OFL-1.1 | Karaoke Machine's display lettering (`app/themes/karaoke/fonts/blackhansans-*.woff2`): the Latin letters and the syllables on its keys and nameplate as one small subset and the rest of its Hangul as another, WOFF2. |
 | [Bungee](https://fonts.google.com/specimen/Bungee), by David Jonathan Ross | 2.000 | OFL-1.1 | The lettering on the cover of Karaoke Machine's songbook, set into the picture of the binder (`app/themes/karaoke/img/book-cover.webp`); the font itself is not shipped. |
 | [Keyboard Soundpack #1](https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes), by unicaegames | 1.0 | CC0-1.0 | Severed's key sounds (`app/themes/severed/sounds/keys.ogg`): eight of its single keystrokes, each cut into its press and its release, joined into one file, Opus. |
 | [WPF](https://github.com/dotnet/wpf), Aero2 theme | main | MIT | The Windows theme's checkbox tick (`app/frontend/src/parts/window-chrome.css`), the path from `Aero2.NormalColor.xaml`. |
 | [SoCo](https://github.com/SoCo/SoCo), `AUDIO_INPUT_FORMATS` | master, 18effdc | MIT | The names of the audio formats a soundbar reports on its TV input, by HTAudioIn code (`app/frontend/src/lib/tvFormat.js` and the `tvFormat.*` strings). |
+| [IANA Time Zone Database](https://www.iana.org/time-zones), `zone.tab` and `zone1970.tab` | 2026f | Public domain | The place each time zone is named for, to a tenth of a degree (`app/frontend/src/lib/sunZones.js`), from which the CR200 and CR300 themes work out sunset and sunrise to light their keys. |
 
 Sedona's header photograph of the Sonoran Desert (`app/themes/sedona/landscape.webp`) was generated by Bretteroo with ChatGPT on 2026-10-04 and cropped for the theme.
 
@@ -222,6 +231,84 @@ SOFTWARE.
 MIT License
 
 Copyright (c) 2019-present, VoidZero Inc. and Vite contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### three 0.187.0
+
+```
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### three-bvh-csg 0.0.19
+
+```
+MIT License
+
+Copyright (c) 2022 Garrett Johnson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### three-mesh-bvh 0.10.0
+
+```
+MIT License
+
+Copyright (c) 2018 Garrett Johnson
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -487,6 +574,46 @@ https://creativecommons.org/publicdomain/zero/1.0/
 Copyright (c) 2010 by Font Diner, Inc. All rights reserved.
 
 Licensed under the Apache License, Version 2.0; the text is below.
+```
+
+### Arimo
+
+```
+Digitized data copyright (c) 2010-2012 Google Corporation.
+
+Licensed under the Apache License, Version 2.0; the text is below.
+```
+
+### Galmuri
+
+```
+Copyright (c) 2019-2025 Lee Minseo (quiple@quiple.dev)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1; the text is under Roboto Flex, above.
+```
+
+### Tiny5
+
+```
+Copyright 2022-2024 The Tiny5 Project Authors (https://github.com/Gissio/font_tiny5)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1; the text is under Roboto Flex, above.
+```
+
+### Noto Sans
+
+```
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1; the text is under Roboto Flex, above.
+```
+
+### Jost
+
+```
+Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1; the text is under Roboto Flex, above.
 ```
 
 ### Apache License 2.0

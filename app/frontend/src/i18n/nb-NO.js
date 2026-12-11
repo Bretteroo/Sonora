@@ -423,6 +423,7 @@ export default {
   'desk.browse.switchAccount': 'Bytt konto',
   'desk.browse.sleepTimer': 'Dvaletimer',
   'desk.browse.alarms': 'Alarmer',
+  'desk.browse.alarmsTimers': 'Alarmer og tidtakere',
   'desk.browse.results': 'Resultater: {query}',
   'desk.search.in': 'Søk i {service}',
   'desk.search.clear': 'Tøm søk',

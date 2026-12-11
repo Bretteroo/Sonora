@@ -385,6 +385,7 @@ export default {
   'desk.browse.switchAccount': '切換帳號',
   'desk.browse.sleepTimer': '睡眠定時器',
   'desk.browse.alarms': '鬧鐘',
+  'desk.browse.alarmsTimers': '鬧鐘與計時器',
   'desk.browse.results': '結果：{query}',
   'desk.search.in': '在 {service} 中搜尋',
   'desk.search.clear': '清除搜尋',

@@ -41,6 +41,9 @@ import materialgirl from './materialgirl/index.jsx'
 import hifi from './hifi/index.jsx'
 import severed from './severed/index.jsx'
 import karaoke from './karaoke/index.jsx'
+import cr100 from './cr100/index.jsx'
+import cr200 from './cr200/index.jsx'
+import cr300 from './cr300/index.jsx'
 
 export const THEMES = {
   [coromar.id]: coromar,
@@ -58,6 +61,9 @@ export const THEMES = {
   [hifi.id]: hifi,
   [severed.id]: severed,
   [karaoke.id]: karaoke,
+  [cr100.id]: cr100,
+  [cr200.id]: cr200,
+  [cr300.id]: cr300,
 }
 
 export const DEFAULT_THEME = coromar.id

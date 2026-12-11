@@ -17,7 +17,10 @@ import { chosenHousehold } from './shellSelection.js'
 // skips the catalog and starts that one service at once, which is how a
 // service the Sonos app already has gets linked in Sonora too.
 
-export function useServiceLink({ preset = null, initialTab = null, onLinked } = {}) {
+// `openBrowser`: whether the provider's sign-in page is opened as soon as it is
+// known. A theme that shows the address and the code for the reader to take to
+// a browser of their own choosing turns it off.
+export function useServiceLink({ preset = null, initialTab = null, onLinked, openBrowser = true } = {}) {
   // servicesEpoch bumps when the speakers report a service added or removed in
   // another app, so every view on this hook updates live, without a reload.
   const { households, zones, servicesEpoch } = useSystem()
@@ -134,11 +137,11 @@ export function useServiceLink({ preset = null, initialTab = null, onLinked } = 
       // Open the provider's sign-in at once, so the person does not have to
       // click through. A browser may block a popup this long after the click;
       // the "Open in browser" button stays as the fallback.
-      if (r.reg_url) window.open(r.reg_url, '_blank', 'noopener')
+      if (r.reg_url && openBrowser) window.open(r.reg_url, '_blank', 'noopener')
     } catch (exc) {
       setStatus('failed'); setError(exc instanceof ApiError ? exc.message : String(exc))
     }
-  }, [activeTab, zoneForHousehold, onLinked, refresh])
+  }, [activeTab, zoneForHousehold, onLinked, refresh, openBrowser])
 
   const reset = useCallback(() => {
     setChosen(null); setStatus('idle'); setLink(null); setError('')

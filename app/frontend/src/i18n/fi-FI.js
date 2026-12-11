@@ -423,6 +423,7 @@ export default {
   'desk.browse.switchAccount': 'Vaihda tiliä',
   'desk.browse.sleepTimer': 'Uniajastin',
   'desk.browse.alarms': 'Hälytykset',
+  'desk.browse.alarmsTimers': 'Hälytykset ja ajastimet',
   'desk.browse.results': 'Tulokset: {query}',
   'desk.search.in': 'Etsi: {service}',
   'desk.search.clear': 'Tyhjennä haku',

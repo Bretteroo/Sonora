@@ -91,6 +91,11 @@ def test_no_picture_is_in_the_repository_that_is_not_accounted_for():
     # Karaoke Machine's hardware, in both its designs, and its songbook binder: renders of scenes
     # modeled for the theme, with nothing in them traced or taken from a photograph.
     renders = {f for f in pictures if re.fullmatch(r"app/themes/karaoke/img/[a-z]+(-[a-z]+)*\.webp", f)}
+    # The desks the CR themes' docked controllers stand on, and CR300's Linen, Rain on Glass, and
+    # Dune screens (Dune's sky, sun, and land are cut from its picture): made with an image
+    # generator for the themes.
+    renders |= {f for f in pictures if re.fullmatch(r"app/themes/cr[123]00/backdrops/[a-z]+\.webp", f)}
+    renders |= {f for f in pictures if re.fullmatch(r"app/themes/cr300/screens/(linen|rain-garden|dune(-[a-z]+)?)\.webp", f)}
     assert pictures - thumbnails - screenshots - renders - set(THIRD_PARTY_FILES) == OWN_PICTURES
 
 
@@ -107,6 +112,27 @@ THIRD_PARTY_FILES = {
     "app/themes/severed/fonts/michroma-latin.woff2": "Michroma",
     "app/themes/severed/fonts/michroma-latin-ext.woff2": "Michroma",
     "app/themes/severed/fonts/noto-emoji.woff2": "Noto Emoji",
+    "app/themes/cr200/fonts/arimo-latin.woff2": "Arimo",
+    "app/themes/cr200/fonts/arimo-latin-ext.woff2": "Arimo",
+    "app/themes/cr200/fonts/notosans-latin.woff2": "Noto Sans",
+    "app/themes/cr100/fonts/galmuri9-latin.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri9-latin-ext.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri9-cyrillic.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri9-bold-latin.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri9-bold-latin-ext.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri9-bold-cyrillic.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri7-latin.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri7-latin-ext.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri7-bold-latin.woff2": "Galmuri",
+    "app/themes/cr100/fonts/galmuri7-bold-latin-ext.woff2": "Galmuri",
+    "app/themes/cr100/fonts/tiny5-cyrillic.woff2": "Tiny5",
+    "app/themes/cr100/fonts/notosans-latin.woff2": "Noto Sans",
+    "app/themes/cr100/fonts/notosans-latin-ext.woff2": "Noto Sans",
+    "app/themes/cr100/fonts/notosans-cyrillic.woff2": "Noto Sans",
+    "app/themes/cr300/fonts/roboto-flex-latin.woff2": "Roboto Flex",
+    "app/themes/cr300/fonts/roboto-flex-latin-ext.woff2": "Roboto Flex",
+    "app/themes/cr300/fonts/roboto-flex-cyrillic.woff2": "Roboto Flex",
+    "app/themes/cr300/fonts/roboto-flex-cyrillic-ext.woff2": "Roboto Flex",
     "app/themes/severed/sounds/keys.ogg": "Keyboard Soundpack #1",
     "app/themes/karaoke/fonts/blackhansans-keys.woff2": "Black Han Sans",
     "app/themes/karaoke/fonts/blackhansans-hangul.woff2": "Black Han Sans",

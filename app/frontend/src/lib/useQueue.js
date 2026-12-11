@@ -50,3 +50,27 @@ export function useQueue(zone, { count = 500, onItems = null } = {}) {
   const reload = useCallback(() => setTick((v) => v + 1), [])
   return { ...state, reload }
 }
+
+// How long the room's queue is, which is not the same as the transport's track
+// count: a room playing a station reports one track while its queue may hold
+// dozens. Asks for a single row and keeps the container's total, and asks again
+// on the same signals as the queue itself.
+export function useQueueLength(zone) {
+  const { queueEpochs } = useSystem()
+  const [total, setTotal] = useState(0)
+  const uuid = zone?.uuid
+  const epoch = queueEpochs[uuid] || 0
+  const stamp = `${uuid}|${zone?.transport?.queue_length}`
+
+  useEffect(() => {
+    if (!uuid) { setTotal(0); return undefined }
+    let canceled = false
+    api.queue(uuid, { count: 1 })
+      .then((result) => { if (!canceled) setTotal(result.total || 0) })
+      .catch(() => { if (!canceled) setTotal(0) })
+    return () => { canceled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stamp, uuid, epoch])
+
+  return total
+}

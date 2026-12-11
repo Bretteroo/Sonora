@@ -390,6 +390,7 @@ export default {
   'desk.browse.switchAccount': 'Switch account',
   'desk.browse.sleepTimer': 'Sleep Timer',
   'desk.browse.alarms': 'Alarms',
+  'desk.browse.alarmsTimers': 'Alarms & Timers',
   'desk.browse.results': 'Results: {query}',
   'desk.search.in': 'Search {service}',
   'desk.search.clear': 'Clear search',

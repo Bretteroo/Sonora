@@ -450,6 +450,24 @@ A web recreation of the Sonos desktop controller for Windows.
 <img src="docs/screenshots/windows/spread-mobile.webp" width="45%" alt="Sonos Windows Desktop theme on a phone: Home and the full-screen player">
 </details>
 
+<details>
+<summary><b>CR100</b></summary>
+<br>
+Available 2005-2009. The original hardware controller. A plastic body with backlit buttons and a touch-sensitive scroll wheel. 3.5" 320x240 screen. Much loved by all who used it. Reconstructed from artifacts online.
+</details>
+
+<details>
+<summary><b>CR200</b></summary>
+<br>
+Available 2009-2012. An aluminum body paired a vertical 3.5" 640x480 touchscreen with physical buttons. Mostly loved by all who used it. Reconstructed from artifacts online.
+</details>
+
+<details>
+<summary><b>CR300</b></summary>
+<br>
+The future we deserve. A virtual controller representing what dedicated, handheld Sonos control could look like today. Equally functional via touchscreen actions alone or through physical button and clickwheel control.
+</details>
+
 ## Three generations of hardware
 
 Sonos launched its first devices in 2005. They were, and still are, awesome.

@@ -420,6 +420,7 @@ export default {
   'desk.browse.switchAccount': 'Ander account',
   'desk.browse.sleepTimer': 'Slaaptimer',
   'desk.browse.alarms': 'Wekkers',
+  'desk.browse.alarmsTimers': 'Wekkers en timers',
   'desk.browse.results': 'Resultaten: {query}',
   'desk.search.in': 'Zoeken in {service}',
   'desk.search.clear': 'Zoekopdracht wissen',

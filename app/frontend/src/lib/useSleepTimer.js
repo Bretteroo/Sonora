@@ -55,6 +55,28 @@ export function minutesToDuration(minutes) {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:00`
 }
 
+// The seconds left on a room's timer, drawn again every second: a countdown that moves, from the
+// readings the page already has (useSleepTimer reads the speakers; this asks them nothing).
+export function useSecondsLeft(zoneUuid) {
+  const [tick, setTick] = useState(0)
+  const left = secondsLeft(zoneUuid)
+  useEffect(() => {
+    const hear = (e) => { if (e.zoneUuid === zoneUuid) setTick((v) => v + 1) }
+    readingChanged.addEventListener('reading', hear)
+    return () => readingChanged.removeEventListener('reading', hear)
+  }, [zoneUuid])
+  useEffect(() => {
+    if (!left) return undefined
+    // On the second as the reading counts them, so the figure turns over evenly; asked again
+    // after every drawing, not only when the figure changed, since a timer that woke a moment
+    // early left the figure as it was and nothing asked again for seconds.
+    const since = (Date.now() - (readings.get(zoneUuid)?.at || 0)) % 1000
+    const id = setTimeout(() => setTick((v) => v + 1), 1000 - since + 20)
+    return () => clearTimeout(id)
+  }, [left, zoneUuid, tick])
+  return left
+}
+
 // The sleep timer of the group a zone belongs to: what remains, and a setter
 // taking minutes (or null to clear). Read once, again whenever a player
 // announces its timer changed (a controller elsewhere set or cleared one,

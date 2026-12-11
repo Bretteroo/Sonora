@@ -386,6 +386,7 @@ export default {
   'desk.browse.switchAccount': 'Fiókváltás',
   'desk.browse.sleepTimer': 'Elalvásidőzítő',
   'desk.browse.alarms': 'Ébresztések',
+  'desk.browse.alarmsTimers': 'Ébresztések és időzítők',
   'desk.browse.results': 'Találatok: {query}',
   'desk.search.in': 'Keresés: {service}',
   'desk.search.clear': 'Keresés törlése',

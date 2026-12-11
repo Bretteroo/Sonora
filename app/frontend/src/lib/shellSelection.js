@@ -62,12 +62,19 @@ export function writeStored(key, value) {
  * `byMember` resolves a room to its group even when the uuid names a member
  * rather than the coordinator. Sonofuture wants that and the desktop shells
  * do not, because there a member's tile is not selectable in the first place.
+ *
+ * `everySystem` is for a theme with no system picker, whose room lists show
+ * every system's rooms: a room is chosen from all of them, and a system chosen
+ * in another theme is left stored for that theme but not followed. Followed,
+ * a room of another system could not be chosen: the room in view fell back to
+ * the first of the chosen system's.
  */
 export function useShellSelection({ onSelect = null, byMember = false,
-                                   preferAllWhenMany = false } = {}) {
+                                   preferAllWhenMany = false, everySystem = false } = {}) {
   const { zones, groups, households, zoneList } = useSystem()
   const [activeId, setActiveId] = useState(() => readStored(GROUP_KEY))
-  const [systemFilter, setSystemFilter] = useState(() => readStored(SYSTEM_KEY))
+  const [storedFilter, setSystemFilter] = useState(() => readStored(SYSTEM_KEY))
+  const systemFilter = everySystem ? 'all' : storedFilter
 
   // A filter naming a household that is no longer here shows nothing at all,
   // which reads as "Sonora has lost my speakers" rather than as a stale

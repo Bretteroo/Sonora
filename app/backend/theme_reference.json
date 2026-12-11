@@ -466,6 +466,7 @@
  "tokens": {
   "all": [
    "accent",
+   "accent-2",
    "accent-dim",
    "accent-fg",
    "back-arrow",
@@ -481,6 +482,7 @@
    "fg-muted",
    "focus",
    "font",
+   "glass",
    "good",
    "header-bottom",
    "header-rule",
@@ -532,6 +534,7 @@
   ],
   "core": [
    "accent",
+   "accent-2",
    "accent-dim",
    "accent-fg",
    "bg",
@@ -546,6 +549,7 @@
    "fg-muted",
    "focus",
    "font",
+   "glass",
    "good",
    "header-bottom",
    "header-rule",

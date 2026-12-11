@@ -385,6 +385,7 @@ export default {
   'desk.browse.switchAccount': '切换账号',
   'desk.browse.sleepTimer': '睡眠定时',
   'desk.browse.alarms': '闹钟',
+  'desk.browse.alarmsTimers': '闹钟和定时器',
   'desk.browse.results': '结果：{query}',
   'desk.search.in': '在 {service} 中搜索',
   'desk.search.clear': '清除搜索',

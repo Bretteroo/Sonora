@@ -425,6 +425,7 @@ export default {
   'desk.browse.switchAccount': 'Přepnout účet',
   'desk.browse.sleepTimer': 'Časovač vypnutí',
   'desk.browse.alarms': 'Budíky',
+  'desk.browse.alarmsTimers': 'Budíky a časovače',
   'desk.browse.results': 'Výsledky: {query}',
   'desk.search.in': 'Vyhledat v {service}',
   'desk.search.clear': 'Vymazat hledání',

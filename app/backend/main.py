@@ -95,6 +95,7 @@ async def lifespan(app: FastAPI):
 
     controller.podcast_show = _podcast_show
     controller.track_details = _track_details
+    controller.recording_for = _recording_instead
     controller.dropouts.log.path = settings.data_dir / "dropouts.json"
     controller.dropouts.log.load()
     state["session"] = session
@@ -2143,6 +2144,48 @@ async def _variant_protected(url: str) -> bool:
         log.info("could not read the variant %s: %s", url, exc)
         return False
     return localplay.hls_is_protected(body)
+
+
+#: The most a recording sent in place of a broadcast may weigh. A notice is a
+#: few seconds (Virgin Radio UK's is 58 KB); a broadcast has no length at all.
+RECORDING_MAX_BYTES = 4 * 1024 * 1024
+
+
+async def _recording_instead(uri: str, zone: str) -> str | None:
+    """Where the station a speaker could not play sent a recording instead.
+
+    Resolved as "This browser" resolves it (the household's own getMediaURI,
+    or the address behind a radio scheme), then fetched: a short, whole audio
+    file -- an audio type and a stated length under RECORDING_MAX_BYTES --
+    comes back as the address it was finally found at, for the speaker to
+    play. A live stream (no length), a playlist, or anything else is None.
+    See SonosController._play_recording_instead.
+    """
+    answer = localplay.browser_url(uri)
+    if not answer["url"] and answer["reason"] in ("needs-speaker", "needs-queue"):
+        answer = await _service_stream(uri, zone) or answer
+    url = answer.get("url") or ""
+    if not url or not fetchguard.safe_to_fetch(url):
+        return None
+    try:
+        async with state["outward"].get(url, headers={"Range": "bytes=0-1"},
+                                        timeout=aiohttp.ClientTimeout(total=10)) as reply:
+            where = str(reply.url)
+            kind = (reply.headers.get("Content-Type", "") or "").split(";")[0].strip().lower()
+            total = 0
+            if reply.status == 206:
+                spread = reply.headers.get("Content-Range", "")
+                total = int(spread.rsplit("/", 1)[1]) if "/" in spread and spread.rsplit("/", 1)[1].isdigit() else 0
+            elif reply.status == 200 and reply.headers.get("Content-Length", "").isdigit():
+                total = int(reply.headers["Content-Length"])
+    except Exception as exc:
+        log.info("could not look at %s for a recording: %s", url, exc)
+        return None
+    if not kind.startswith("audio/") or localplay.looks_like_playlist(kind, where):
+        return None
+    if not 0 < total <= RECORDING_MAX_BYTES or not fetchguard.safe_to_fetch(where):
+        return None
+    return where
 
 
 async def _followed(url: str, depth: int = 2) -> dict:

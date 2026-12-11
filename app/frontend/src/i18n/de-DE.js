@@ -940,6 +940,8 @@ export default {
   'notice.cannotPlay.missing': 'Es ist nicht mehr vorhanden.',
   'notice.cannotPlay.streamLimit': 'Dieses Konto spielt schon auf so vielen Geräten, wie sein Dienst erlaubt. Stopp es auf einem davon und versuch es dann noch einmal.',
   'notice.cannotPlay.permission': 'Dieses Konto darf es nicht abspielen.',
+  'notice.cannotPlay.corrupt': 'Der Lautsprecher konnte das gesendete Audio nicht lesen. Ein Sender schickt womöglich etwas anderes, wenn er dort, wo du bist, nicht verfügbar ist.',
+  'notice.cannotPlay.empty': 'Darin war nichts, was der Lautsprecher abspielen konnte.',
   'notice.notPlaying.title': 'Es hat nichts begonnen',
   'notice.notPlaying.detail':
     '{room} hat die Wiedergabe angenommen und dann wieder gestoppt. Die '

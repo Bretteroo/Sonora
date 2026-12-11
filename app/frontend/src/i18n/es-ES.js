@@ -834,6 +834,8 @@ export default {
   'notice.cannotPlay.missing': 'Ya no est\u00e1 ah\u00ed.',
   'notice.cannotPlay.streamLimit': 'Esta cuenta ya está sonando en tantos dispositivos como permite su servicio. Detenla en alguno de ellos y vuelve a intentarlo.',
   'notice.cannotPlay.permission': 'Esta cuenta no puede reproducirlo.',
+  'notice.cannotPlay.corrupt': 'El altavoz no pudo leer el audio que recibió. Una emisora puede enviar otra cosa cuando no está disponible donde te encuentras.',
+  'notice.cannotPlay.empty': 'No había nada que el altavoz pudiera reproducir.',
   'notice.notPlaying.title': 'No empezó a sonar nada',
   'notice.notPlaying.detail': '{room} aceptó Reproducir pero volvió a detenerse. No se pudo reproducir su fuente actual; elige otra cosa en el panel de música.',
   'notice.notPlaying.stream': '{room} aceptó Reproducir pero volvió a detenerse. Su fuente es un flujo de {host}, que parece estar apagado.',

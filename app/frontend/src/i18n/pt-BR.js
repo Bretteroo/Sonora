@@ -934,6 +934,8 @@ export default {
   'notice.cannotPlay.refused': 'O serviço recusou a reprodução.',
   'notice.cannotPlay.missing': 'Não está mais lá.',
   'notice.cannotPlay.streamLimit': 'Esta conta já está tocando no máximo de dispositivos que o serviço permite. Pare em um deles e tente de novo.',
+  'notice.cannotPlay.corrupt': 'O alto-falante não conseguiu ler o áudio recebido. Uma estação pode enviar outra coisa quando não está disponível onde você está.',
+  'notice.cannotPlay.empty': 'Não havia nada que o alto-falante pudesse tocar.',
   'notice.cannotPlay.permission':
     'Esta conta não tem permissão para reproduzir isso.',
   'notice.notPlaying.title': 'Nada começou a tocar',

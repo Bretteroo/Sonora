@@ -323,6 +323,8 @@ const PLAYBACK_REASONS = {
   ERROR_CANNOT_PLAY: 'notice.cannotPlay.refused',
   ERROR_NOT_FOUND: 'notice.cannotPlay.missing',
   ERROR_NO_PERMISSION: 'notice.cannotPlay.permission',
+  ERROR_CORRUPT_FILE: 'notice.cannotPlay.corrupt',
+  ERROR_NO_PLAYABLE_CONTENT: 'notice.cannotPlay.empty',
 }
 
 // What to call a room in a message about it: the group's name when it is in

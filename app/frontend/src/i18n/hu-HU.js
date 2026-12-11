@@ -832,6 +832,8 @@ export default {
   'notice.cannotPlay.missing': 'M\u00e1r nincs ott.',
   'notice.cannotPlay.streamLimit': 'Ez a fiók már annyi eszközön szól, amennyit a szolgáltatása enged. Állítsd le valamelyiken, majd próbáld újra.',
   'notice.cannotPlay.permission': 'Ez a fi\u00f3k nem j\u00e1tszhatja le.',
+  'notice.cannotPlay.corrupt': 'A hangszóró nem tudta értelmezni a kapott hangot. Egy állomás mást küldhet, ha ott, ahol vagy, nem érhető el.',
+  'notice.cannotPlay.empty': 'Nem volt benne semmi, amit a hangszóró le tudott volna játszani.',
   'notice.notPlaying.title': 'Semmi nem indult el',
   'notice.notPlaying.detail': '{room} elfogadta a Lejátszást, de újra leállt. A jelenlegi forrását nem lehetett lejátszani; válassz mást a zene panelen.',
   'notice.notPlaying.stream': '{room} elfogadta a Lejátszást, de újra leállt. A forrása egy adatfolyam innen: {host}, ami úgy tűnik, nem érhető el.',

@@ -168,3 +168,121 @@ def test_an_old_failure_sent_again_with_later_events_is_told_once():
             module.monotonic = real
     asyncio.run(run())
     assert told == ["Gone", "Gone"]
+
+
+def test_the_empty_report_after_a_failure_is_not_told_in_its_place():
+    """A failure is echoed at once by a report naming no source; only the
+    failure is told."""
+    lead = SimpleNamespace(uuid="RINCON_P", name="Terrace", transport=SimpleNamespace(
+        state="STOPPED", media_uri="x-sonosapi-stream:s1?sid=336", track_uri=""))
+    sent = []
+    ctl = SonosController.__new__(SonosController)
+    ctl.PLAYBACK_RECOVERY = 0.01
+    ctl.PLAYBACK_SETTLING = 0.02
+    ctl._last_play_error = {}
+    ctl.zones = {"RINCON_P": lead}
+    group = SimpleNamespace(coordinator_uuid="RINCON_P", zone_uuids=["RINCON_P"])
+    ctl.household_of = lambda uuid: SimpleNamespace(group_for_zone=lambda u: group)
+
+    async def broadcast(message):
+        sent.append(message)
+    ctl._broadcast = broadcast
+
+    async def failed(state, **kw):
+        return None
+    ctl.dropouts = SimpleNamespace(failed=failed)
+
+    async def run():
+        failure = SimpleNamespace(properties={
+            "TransportStatus": "ERROR_CORRUPT_FILE",
+            "TransportErrorURI": "x-sonosapi-stream:s1?sid=336",
+            "TransportErrorDescription": "8,0,A Station,A Service,https://example.test/a.aac,",
+        })
+        echo = SimpleNamespace(properties={
+            "TransportStatus": "ERROR_NO_PLAYABLE_CONTENT", "TransportErrorURI": "",
+            "TransportErrorDescription": "8,0,,,,",
+        })
+        await ctl._note_playback_error(failure, lead)
+        await ctl._note_playback_error(echo, lead)
+        await asyncio.sleep(0.1)
+    asyncio.run(run())
+    assert [m["status"] for m in sent] == ["ERROR_CORRUPT_FILE"]
+    assert sent[0]["title"] == "A Station"
+
+
+def _failing_station(find):
+    lead = SimpleNamespace(uuid="RINCON_P", name="Terrace", host="10.0.0.9", transport=SimpleNamespace(
+        state="STOPPED", media_uri="x-sonosapi-hls:station?sid=336&flags=8224&sn=68", track_uri="",
+        title="", album_art_uri="https://example.test/art.png"))
+    sent, calls = [], []
+    ctl = SonosController.__new__(SonosController)
+    ctl.PLAYBACK_RECOVERY = 0.01
+    ctl.PLAYBACK_SETTLING = 0.02
+    ctl._last_play_error = {}
+    ctl.zones = {"RINCON_P": lead}
+    group = SimpleNamespace(coordinator_uuid="RINCON_P", zone_uuids=["RINCON_P"])
+    ctl.household_of = lambda uuid: SimpleNamespace(group_for_zone=lambda u: group)
+    ctl.recording_for = find
+
+    async def broadcast(message):
+        sent.append(message)
+    ctl._broadcast = broadcast
+
+    async def failed(state, **kw):
+        return None
+    ctl.dropouts = SimpleNamespace(failed=failed)
+
+    async def call(host, service, action, args=None):
+        calls.append((action, args))
+        return {}
+    ctl.soap = SimpleNamespace(call=call)
+
+    async def run():
+        await ctl._note_playback_error(SimpleNamespace(properties={
+            "TransportStatus": "ERROR_CORRUPT_FILE",
+            "TransportErrorURI": lead.transport.media_uri,
+            "TransportErrorDescription": "8,0,A Station,A Service,https://example.test/live,",
+        }), lead)
+        await asyncio.sleep(0.1)
+    asyncio.run(run())
+    return sent, calls
+
+
+def test_a_recording_sent_in_place_of_a_station_is_played_on_the_speaker():
+    """A station that answers with a short recording (a region notice) has the
+    speaker play that file, under the station's name, and no failure is told."""
+    async def find(uri, zone):
+        assert uri.startswith("x-sonosapi-hls:") and zone == "RINCON_P"
+        return "https://example.test/notice.mp3"
+    sent, calls = _failing_station(find)
+    assert sent == []
+    assert [a for a, _ in calls] == ["SetAVTransportURI", "Play"]
+    given = calls[0][1]
+    assert given["CurrentURI"] == "https://example.test/notice.mp3"
+    assert "<dc:title>A Station</dc:title>" in given["CurrentURIMetaData"]
+
+
+def test_a_station_that_sent_no_recording_is_told_as_a_failure():
+    async def find(uri, zone):
+        return None
+    sent, calls = _failing_station(find)
+    assert calls == []
+    assert [m["status"] for m in sent] == ["ERROR_CORRUPT_FILE"]
+
+
+def test_the_recording_keeps_the_stations_name_and_picture():
+    """The speaker titles a plain file after its file name; the room shows the
+    station it stands in for."""
+    from backend.sonos import controller as c
+    url = "https://example.test/notice.mp3"
+    c._RECORDING_NAMES[url] = ("A Station", "/getaa?s=1&u=x")
+    try:
+        transport = c.TransportState(track_uri=url)
+        meta = ('<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
+                'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="-1" parentID="-1" restricted="true">'
+                '<dc:title>notice</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class></item></DIDL-Lite>')
+        SonosController._apply_track_metadata(transport, meta)
+        assert transport.title == "A Station"
+        assert transport.album_art_uri == "/getaa?s=1&u=x"
+    finally:
+        c._RECORDING_NAMES.pop(url, None)

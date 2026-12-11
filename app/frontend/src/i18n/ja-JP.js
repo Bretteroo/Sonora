@@ -866,6 +866,8 @@ export default {
   'notice.cannotPlay.refused': 'サービスが再生を拒否しました。',
   'notice.cannotPlay.missing': 'すでに存在しません。',
   'notice.cannotPlay.streamLimit': 'このアカウントは、サービスが許可する台数のデバイスですでに再生中です。どれかで停止してから、もう一度お試しください。',
+  'notice.cannotPlay.corrupt': 'スピーカーは送られてきた音声を読み取れませんでした。お住まいの地域で利用できない放送局は、別のものを送ってくることがあります。',
+  'notice.cannotPlay.empty': 'スピーカーが再生できるものが含まれていませんでした。',
   'notice.cannotPlay.permission': 'このアカウントには再生の許可がありません。',
   'notice.notPlaying.title': '再生が始まりませんでした',
   'notice.notPlaying.detail':

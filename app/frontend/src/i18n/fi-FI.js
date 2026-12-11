@@ -936,6 +936,8 @@ export default {
   'notice.cannotPlay.refused': 'Palvelu kieltäytyi toistamasta sitä.',
   'notice.cannotPlay.missing': 'Sitä ei ole enää olemassa.',
   'notice.cannotPlay.streamLimit': 'Tällä tilillä toistetaan jo niin monella laitteella kuin palvelu sallii. Pysäytä toisto jollakin niistä ja yritä uudelleen.',
+  'notice.cannotPlay.corrupt': 'Kaiutin ei pystynyt lukemaan sille lähetettyä ääntä. Asema voi lähettää jotain muuta, kun se ei ole saatavilla sijainnissasi.',
+  'notice.cannotPlay.empty': 'Siinä ei ollut mitään, mitä kaiutin olisi voinut toistaa.',
   'notice.cannotPlay.permission': 'Tällä tilillä ei ole lupaa toistaa sitä.',
   'notice.notPlaying.title': 'Mitään ei alkanut soida',
   'notice.notPlaying.detail':

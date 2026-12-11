@@ -936,6 +936,8 @@ export default {
   'notice.cannotPlay.refused': 'Tjenesten nektet å spille det av.',
   'notice.cannotPlay.missing': 'Det finnes ikke lenger.',
   'notice.cannotPlay.streamLimit': 'Denne kontoen spiller allerede på så mange enheter som tjenesten tillater. Stopp den på én av dem, og prøv igjen.',
+  'notice.cannotPlay.corrupt': 'Høyttaleren kunne ikke lese lyden den fikk. En stasjon kan sende noe annet når den ikke er tilgjengelig der du er.',
+  'notice.cannotPlay.empty': 'Det var ingenting i den som høyttaleren kunne spille av.',
   'notice.cannotPlay.permission':
     'Denne kontoen har ikke lov til å spille det av.',
   'notice.notPlaying.title': 'Ingenting startet',

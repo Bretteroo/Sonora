@@ -949,6 +949,8 @@ export default {
   'notice.cannotPlay.refused': 'Serwis odmówił odtworzenia.',
   'notice.cannotPlay.missing': 'Tego już tam nie ma.',
   'notice.cannotPlay.streamLimit': 'To konto gra już na tylu urządzeniach, na ile pozwala jego serwis. Zatrzymaj odtwarzanie na jednym z nich i spróbuj ponownie.',
+  'notice.cannotPlay.corrupt': 'Głośnik nie mógł odczytać otrzymanego dźwięku. Stacja może wysyłać coś innego, gdy nie jest dostępna w Twojej okolicy.',
+  'notice.cannotPlay.empty': 'Nie było w tym nic, co głośnik mógłby odtworzyć.',
   'notice.cannotPlay.permission':
     'To konto nie ma uprawnień do odtwarzania tej pozycji.',
   'notice.notPlaying.title': 'Nic nie zaczęło grać',

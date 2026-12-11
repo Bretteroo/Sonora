@@ -243,6 +243,14 @@ def left_a_halt(before: str, after: str) -> bool:
     return before in ("PAUSED_PLAYBACK", "STOPPED") and after in ("PLAYING", "TRANSITIONING")
 
 
+#: Recordings a station sent in place of its broadcast, which a speaker has
+#: been given to play (SonosController._play_recording_instead): the file's
+#: address -> the station's name and picture. The speaker titles a plain file
+#: after its own name ("virgin-stations") whatever it is told, so the room is
+#: given the station's back here.
+_RECORDING_NAMES: dict[str, tuple[str, str]] = {}
+
+
 @dataclass(slots=True)
 class ZoneState:
     """Everything a user interface needs about one room."""
@@ -1815,6 +1823,10 @@ class SonosController:
             transport.artist = PODCAST_SHOWS.get(transport.track_uri, "")
         transport.narrator = item.narrator
         transport.book = item.book
+        named = _RECORDING_NAMES.get(transport.track_uri)
+        if named:
+            transport.title = named[0] or transport.title
+            transport.album_art_uri = named[1] or transport.album_art_uri
 
     async def _transport_actions(self, host: str) -> tuple[bool, bool, bool, bool, bool]:
         """What the player will take for what it plays now: pause, seek, next,
@@ -2022,6 +2034,16 @@ class SonosController:
         self._last_play_error[state.uuid] = (signature, now)
         if before == signature and now - when < 3.0:
             return
+        # A failure is followed at once by a second report naming no source
+        # (ERROR_NO_PLAYABLE_CONTENT, with no URI and no title): the player
+        # saying it was left with nothing to play. Region-locked Virgin Radio
+        # UK failed as ERROR_CORRUPT_FILE and the echo came 50 ms behind it,
+        # and the page showed the echo in place of the failure it followed.
+        description = event.properties.get("TransportErrorDescription", "") or ""
+        if (not signature[1] and before is not None and before[1] and now - when < 10.0
+                and not "".join(description.split(",")[2:4]).strip()):
+            log.info("%s reports nothing left to play after %s (%s)", state.name, before[0], status)
+            return
         # A speaker keeps the last failure in its status long after it has
         # gone on to play other things, and sends it again with every later
         # event: a seek, a change of play mode, the next song. Office told of
@@ -2095,8 +2117,19 @@ class SonosController:
         music did not start, which is what the warning is for. The rule is the
         transport's, so it holds for every service.
         """
-        await asyncio.sleep(self.PLAYBACK_RECOVERY)
         where, reason = message["room"], message["status"]
+        # A station that has stopped on a source it could not read is not going
+        # to get past it, and a recording it sent instead is played as soon as
+        # it has stopped rather than after the whole wait.
+        if reason in self.RECORDING_STATUSES and getattr(self, "recording_for", None) is not None:
+            # Looked at every fifth of a second instead: the speaker drops
+            # to STOPPED a moment after it reports the fault.
+            waited = 0.0
+            while lead.transport.state != "STOPPED" and waited < self.PLAYBACK_RECOVERY:
+                await asyncio.sleep(0.2)
+                waited += 0.2
+        else:
+            await asyncio.sleep(self.PLAYBACK_RECOVERY)
         # TRANSITIONING does not count: a source that cannot open sits there
         # before it drops to STOPPED. It is given a while longer to turn
         # into one or the other, since a player still fetching the next
@@ -2119,6 +2152,8 @@ class SonosController:
         if carried_on:
             log.info("%s could not play %r (%s): %s, and carried on playing",
                      where, item, message["service"], reason)
+            return
+        if await self._play_recording_instead(lead, message, reason):
             return
         log.warning("%s could not play %r (%s): %s", where, item, message["service"], reason)
         message["service_text"] = await self._service_fault_text(lead, message.get("sid"), reason)
@@ -2148,6 +2183,65 @@ class SonosController:
         if service is None:
             return ""
         return await self.presentation.error_message(service.manifest_uri, int(code.group(1)))
+
+    #: Failures where a station may have answered with a recording of its own
+    #: (a notice that it is not available where the listener is) rather than
+    #: its broadcast, which a speaker expecting the broadcast cannot read.
+    RECORDING_STATUSES = frozenset({"ERROR_CORRUPT_FILE", "ERROR_UNSUPPORTED_FORMAT"})
+
+    async def _play_recording_instead(self, lead: ZoneState, message: dict, reason: str) -> bool:
+        """Play the recording a station sent in place of its broadcast.
+
+        Region-locked Virgin Radio UK answers a listener outside the UK with a
+        redirect to a few seconds of MP3 saying so. A speaker given the station
+        expects an HLS stream there, cannot read a plain file in its place, and
+        stops with ERROR_CORRUPT_FILE; a browser plays the file. So when a
+        station fails that way, Sonora fetches the station's address itself
+        (``recording_for``, set by the app) and, where what comes back is one
+        short, whole audio file, has the speaker play that file once under the
+        station's name. Whether it applies is read from what the station's
+        server sends, never from which service or station it is.
+        """
+        find = getattr(self, "recording_for", None)
+        source = getattr(lead.transport, "media_uri", "") or ""
+        if find is None or reason not in self.RECORDING_STATUSES or not source:
+            return False
+        # Never for a file handed over this way (or any plain address): its own
+        # failure would send Sonora back for the same file.
+        if source.startswith(("x-rincon-queue:", "x-file-cifs:", "x-rincon-stream:", "x-sonos-htastream:", "http://", "https://")):
+            return False
+        try:
+            url = await find(source, lead.uuid)
+        except Exception as exc:
+            log.info("no recording in place of %s: %s", source, exc)
+            return False
+        if not url:
+            return False
+        title = message.get("title") or getattr(lead.transport, "title", "") or ""
+        art = getattr(lead.transport, "album_art_uri", "") or ""
+        _RECORDING_NAMES[url] = (title, art)
+        while len(_RECORDING_NAMES) > 32:
+            _RECORDING_NAMES.pop(next(iter(_RECORDING_NAMES)))
+        metadata = (
+            '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
+            'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
+            'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
+            '<item id="-1" parentID="-1" restricted="true">'
+            f'<dc:title>{escape(title)}</dc:title>'
+            '<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>'
+            + (f'<upnp:albumArtURI>{escape(art)}</upnp:albumArtURI>' if art.startswith("http") else '')
+            + f'<res protocolInfo="http-get:*:audio/mpeg:*">{escape(url)}</res>'
+            '</item></DIDL-Lite>')
+        try:
+            await self.soap.call(lead.host, const.AV_TRANSPORT, "SetAVTransportURI",
+                                 {"InstanceID": 0, "CurrentURI": url, "CurrentURIMetaData": metadata})
+            await self.soap.call(lead.host, const.AV_TRANSPORT, "Play", {"InstanceID": 0, "Speed": "1"})
+        except Exception as exc:
+            log.info("%s could not be given the recording %s: %s", lead.name, url, exc)
+            return False
+        log.info("%s could not play %r (%s); playing the recording the station sent instead: %s",
+                 message["room"], title, reason, url)
+        return True
 
     async def _note_recently_played(self, state: ZoneState, catch_up: bool = False) -> None:
         """Put what this room has started playing on its household's list.

@@ -847,6 +847,8 @@ export default {
   'notice.cannotPlay.refused': '服務拒絕播放。',
   'notice.cannotPlay.missing': '它已經不在了。',
   'notice.cannotPlay.streamLimit': '這個帳號已在其服務允許的最多裝置上播放。請在其中一台裝置上停止播放後再試一次。',
+  'notice.cannotPlay.corrupt': '揚聲器無法讀取收到的音訊。電台在你所在地區無法使用時，可能會傳送其他內容。',
+  'notice.cannotPlay.empty': '其中沒有揚聲器可以播放的內容。',
   'notice.cannotPlay.permission': '這個帳號沒有播放權限。',
   'notice.notPlaying.title': '沒有開始播放',
   'notice.notPlaying.detail': '{room} 接受了播放指令後又停了下來。目前的來源無法播放；請在音樂面板中換一個。',

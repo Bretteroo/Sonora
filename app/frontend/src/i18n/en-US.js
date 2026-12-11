@@ -848,6 +848,8 @@ export default {
   'notice.cannotPlay.missing': 'It is no longer there.',
   'notice.cannotPlay.streamLimit': 'This account is already playing on as many devices as its service allows. Stop it on one of them, then try again.',
   'notice.cannotPlay.permission': 'This account is not allowed to play it.',
+  'notice.cannotPlay.corrupt': 'The speaker could not read the audio it was sent. A station may send something else when it is not available where you are.',
+  'notice.cannotPlay.empty': 'There was nothing in it the speaker could play.',
   'notice.notPlaying.title': 'Nothing started playing',
   'notice.notPlaying.detail': '{room} accepted Play but stopped again. Its current source could not be played; choose something else from the music pane.',
   'notice.notPlaying.stream': '{room} accepted Play but stopped again. Its source is a stream from {host}, which appears to be offline.',

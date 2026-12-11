@@ -938,6 +938,8 @@ export default {
   'notice.cannotPlay.refused': 'Il servizio ne ha rifiutato la riproduzione.',
   'notice.cannotPlay.missing': 'Non è più disponibile.',
   'notice.cannotPlay.streamLimit': 'Questo account sta già suonando su tutti i dispositivi consentiti dal suo servizio. Interrompilo su uno di essi, poi riprova.',
+  'notice.cannotPlay.corrupt': 'Il diffusore non è riuscito a leggere l’audio ricevuto. Una stazione può inviare altro quando non è disponibile nella tua zona.',
+  'notice.cannotPlay.empty': 'Non c’era nulla che il diffusore potesse riprodurre.',
   'notice.cannotPlay.permission':
     'Questo account non è autorizzato a riprodurlo.',
   'notice.notPlaying.title': 'Non è partito nulla',

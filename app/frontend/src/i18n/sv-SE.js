@@ -934,6 +934,8 @@ export default {
   'notice.cannotPlay.refused': 'Tjänsten vägrade spela upp det.',
   'notice.cannotPlay.missing': 'Det finns inte längre kvar.',
   'notice.cannotPlay.streamLimit': 'Det här kontot spelar redan på så många enheter som tjänsten tillåter. Stoppa det på någon av dem och försök igen.',
+  'notice.cannotPlay.corrupt': 'Högtalaren kunde inte läsa ljudet den fick. En station kan skicka något annat när den inte är tillgänglig där du är.',
+  'notice.cannotPlay.empty': 'Det fanns inget i den som högtalaren kunde spela upp.',
   'notice.cannotPlay.permission': 'Det här kontot får inte spela upp det.',
   'notice.notPlaying.title': 'Ingenting började spelas',
   'notice.notPlaying.detail':

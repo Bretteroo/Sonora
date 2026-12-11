@@ -939,6 +939,8 @@ export default {
   'notice.cannotPlay.refused': 'Služba přehrání odmítla.',
   'notice.cannotPlay.missing': 'Už to není k dispozici.',
   'notice.cannotPlay.streamLimit': 'Tento účet už hraje na tolika zařízeních, kolik jeho služba dovoluje. Zastavte ho na jednom z nich a zkuste to znovu.',
+  'notice.cannotPlay.corrupt': 'Reproduktor nedokázal přečíst přijatý zvuk. Stanice může posílat něco jiného, když není dostupná tam, kde jste.',
+  'notice.cannotPlay.empty': 'Nebylo v tom nic, co by reproduktor mohl přehrát.',
   'notice.cannotPlay.permission': 'Tento účet nemá oprávnění to přehrát.',
   'notice.notPlaying.title': 'Nic se nezačalo přehrávat',
   'notice.notPlaying.detail':

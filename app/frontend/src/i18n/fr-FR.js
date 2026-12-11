@@ -947,6 +947,8 @@ export default {
   'notice.cannotPlay.missing': 'Ce contenu n’existe plus.',
   'notice.cannotPlay.streamLimit': 'Ce compte joue déjà sur autant d’appareils que son service le permet. Arrêtez-le sur l’un d’eux, puis réessayez.',
   'notice.cannotPlay.permission': 'Ce compte n’est pas autorisé à le lire.',
+  'notice.cannotPlay.corrupt': 'L’enceinte n’a pas pu lire l’audio reçu. Une station peut envoyer autre chose lorsqu’elle n’est pas disponible là où vous êtes.',
+  'notice.cannotPlay.empty': 'Il n’y avait rien que l’enceinte puisse lire.',
   'notice.notPlaying.title': 'Rien ne s’est lancé',
   'notice.notPlaying.detail':
     '{room} a accepté la lecture puis s’est arrêtée. Sa source actuelle n’a '

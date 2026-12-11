@@ -85,7 +85,7 @@ def test_no_picture_is_in_the_repository_that_is_not_accounted_for():
     # The README's screenshots of Sonora itself: each theme in light, in dark,
     # and on a phone.
     screenshots = {f for f in pictures
-                   if re.fullmatch(r"docs/screenshots/[a-z]+/((mobile-)?(home|nowplaying|service|player)(-dark)?|spread(-dark|-mobile)?)\.webp", f)}
+                   if re.fullmatch(r"docs/screenshots/[a-z0-9]+/((mobile-)?(home|nowplaying|service|player)(-dark)?|spread(-dark|-mobile)?)\.webp", f)}
     # The still laid behind the Karaoke Machine's lyrics in its screenshots, chosen by the author.
     screenshots |= {f for f in pictures if f == "docs/screenshots/karaoke/backdrop.webp"}
     # Karaoke Machine's hardware, in both its designs, and its songbook binder: renders of scenes

@@ -79,9 +79,12 @@ function sameHousehold(a, b) {
  * The virtual zone, filled in from the page's own output.
  *
  * `out` is localOut's state. `name` comes from the interface so the room is
- * named in the reader's language.
+ * named in the reader's language. `system` is S1 or S2 where both are found:
+ * the system whose account the music comes from, which the service's name
+ * then carries ("SoundCloud (S2)"), since a service can be signed in to a
+ * different account on each.
  */
-export function browserZone(out, name) {
+export function browserZone(out, name, system = '') {
   const playing = out.state === 'PLAYING'
   return {
     uuid: BROWSER_UUID,
@@ -108,7 +111,7 @@ export function browserZone(out, name) {
     group_members: [BROWSER_UUID],
     group_volume: out.volume,
     group_muted: out.muted,
-    transport: browserTransport(out),
+    transport: browserTransport(out, system),
     radio: {},
     ht_audio_in: 0,
     last_play_state: `${out.state},,,`,
@@ -210,8 +213,8 @@ export function browserTransport(out) {
     service: out.service,
     // The service's name under the key a speaker's transport uses, which is
     // what every theme reads; without it Hi-Fi's display read "Radio" over
-    // AccuRadio.
-    service_name: out.service || '',
+    // AccuRadio. `service` keeps the bare name for whatever matches on it.
+    service_name: out.service && system ? `${out.service} (${system})` : out.service || '',
     // The service's id and the item's, as a speaker's transport gives them:
     // the panes ask for the item's rating buttons by these, and api.js
     // answers for this room from the service itself (browserItem.js). Null
@@ -237,7 +240,7 @@ export function browserTransport(out) {
   }
 }
 
-export function browserGroup(out, name) {
+export function browserGroup(out, name, system = '') {
   return {
     id: BROWSER_GROUP_ID,
     household: '',
@@ -245,6 +248,6 @@ export function browserGroup(out, name) {
     coordinator: BROWSER_UUID,
     members: [BROWSER_UUID],
     name,
-    transport: browserTransport(out),
+    transport: browserTransport(out, system),
   }
 }

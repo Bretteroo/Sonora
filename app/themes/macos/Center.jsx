@@ -66,7 +66,7 @@ export function NowPlaying({ zone, onInfo, onMessage, groupLabel = '', onArt, ne
   // The built-in TuneIn, sid 254. S2's "TuneIn (New)" is a different service
   // (333) and the app's own badge is bound to the old one.
   const tuneIn = transport.service_id === 254
-    || /^tunein$/i.test(transport.service_name || transport.service || '')
+    || /^tunein$/i.test(transport.service || transport.service_name || '')
   // What the provider says the playing item is. The apps take their three
   // labels from here, not from the DIDL: Pocket Casts answers
   // getMediaMetadata with semanticType "episode.podcast" plus the show and a

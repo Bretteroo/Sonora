@@ -1155,7 +1155,12 @@ export function SystemProvider({ children }) {
   // brought back from the last visit, so a station's song read "Live".
   useEffect(() => { if (!offerLocal && localOut.state.url) localOut.stop() }, [offerLocal])
   const value = useMemo(() => {
-    const zones = offerLocal ? { ...state.zones, [BROWSER_UUID]: browserZone(out, browserName) } : state.zones
+    // With S1 and S2 both found, which system's account the browser is playing from: the system of
+    // the speaker the item was browsed through.
+    const households = state.households || []
+    const mixed = new Set(households.map((h) => h.generation)).size > 1
+    const system = mixed && out.fromZone ? households.find((h) => (h.zone_uuids || []).includes(out.fromZone))?.generation || '' : ''
+    const zones = offerLocal ? { ...state.zones, [BROWSER_UUID]: browserZone(out, browserName, system) } : state.zones
     const zoneOrder = offerLocal
       ? [...state.zoneOrder.filter((uuid) => uuid !== BROWSER_UUID), BROWSER_UUID]
       : state.zoneOrder
@@ -1175,7 +1180,7 @@ export function SystemProvider({ children }) {
       const lead = state.zones[group.coordinator]
       return lead?.transport ? { ...group, transport: lead.transport } : group
     })
-    const groups = offerLocal ? [...fromZones, browserGroup(out, browserName)] : fromZones
+    const groups = offerLocal ? [...fromZones, browserGroup(out, browserName, system)] : fromZones
     return {
       ...state,
       zones,

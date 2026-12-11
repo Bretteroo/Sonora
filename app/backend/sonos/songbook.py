@@ -615,7 +615,15 @@ def lead_of(ids: Iterable[str]) -> str:
     ids = [ident for ident in ids if ident]
     if len(ids) < 2:
         return ""
-    shared = os.path.commonprefix(ids)
+    # What all of them open with is what the first and the last of them open
+    # with, taken in sorted order.
+    low, high = min(ids), max(ids)
+    same = 0
+    for ours, theirs in zip(low, high):
+        if ours != theirs:
+            break
+        same += 1
+    shared = low[:same]
     cut = max((n for n, ch in enumerate(shared) if not (ch.isalnum() or ch.isspace())),
               default=-1)
     return shared[:cut + 1]

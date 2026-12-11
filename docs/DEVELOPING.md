@@ -163,6 +163,10 @@ suite passes against it. Regenerate both with
 `uv pip compile app/pyproject.toml --generate-hashes -o app/requirements.lock`
 (add `--extra dev` for the second).
 
+Do that whenever a minimum in `app/pyproject.toml` is raised: the container
+installs what the lock pins, whatever `pyproject.toml` says, and
+`app/tests/test_lock_files.py` fails while either file is behind.
+
 Sonora then listens on port 50205 on every interface, so it is at
 `http://localhost:50205/` on the machine running it and at
 `http://<that machine's address>:50205/` from anything else on the network.

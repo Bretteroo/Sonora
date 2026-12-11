@@ -18,10 +18,14 @@ WORKDIR /src
 COPY app/pyproject.toml app/requirements.lock ./
 COPY app/backend ./backend
 # The same hash-pinned versions the tests ran against, then Sonora itself.
+# Sonora goes in without its dependencies, which the lock has already
+# supplied, so pip check is what compares the two: it fails the build when
+# the lock pins something below what pyproject.toml asks for.
 RUN python -m venv /venv \
  && /venv/bin/pip install --upgrade pip wheel \
  && /venv/bin/pip install --require-hashes -r requirements.lock \
- && /venv/bin/pip install --no-deps .
+ && /venv/bin/pip install --no-deps . \
+ && /venv/bin/pip check
 
 # ---- runtime --------------------------------------------------------------
 FROM python:3.14-slim AS runtime

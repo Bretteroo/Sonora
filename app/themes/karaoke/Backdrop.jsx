@@ -201,11 +201,18 @@ function videoFor(song, ids) {
 // videos the room has not yet shown, so every one plays once before any plays again, and the same
 // answer for every browser showing the room. Where the server cannot be asked, the song's own
 // video as above, which every browser still agrees on.
+//
+// A song is named to the server by its address and title, and the server takes no name longer
+// than 512 characters. A station's stream address alone can pass that (one ran to 821), and the
+// song was then refused and never dealt. A long name is sent as its mark and its last stretch,
+// which every browser makes alike from the same song.
+const LONGEST_NAME = 256
+const nameFor = (song) => (song.length <= LONGEST_NAME ? song : `${mark(song).toString(36)}|${song.slice(-(LONGEST_NAME - 8))}`)
 async function dealt(room, song, ids, skip) {
   try {
     const answer = await fetch('/api/karaoke/video', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room: room || '', song, pool: ids, skip }),
+      body: JSON.stringify({ room: room || '', song: nameFor(song), pool: ids, skip }),
     })
     if (answer.ok) {
       const { video } = await answer.json()

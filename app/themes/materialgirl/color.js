@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import {
   Hct, MaterialDynamicColors, QuantizerCelebi, SchemeTonalSpot, Score, argbFromRgb, hexFromArgb,
 } from '@material/material-color-utilities'
+import { FADE_MS } from '../../frontend/src/lib/crossfade.js'
 
 // Dynamic color, the Material You way: the playing artwork picks the seed every role in the
 // scheme is built from.
@@ -13,6 +14,15 @@ import {
 // switch in mg.css keeps working. mg.css carries an OKLCH approximation of the same scheme for the
 // moment before this runs. It used to be the scheme: hue and chroma from an average of the cover,
 // tones by OKLCH lightness, tertiary turned the wrong way round the wheel.
+//
+// A change of scheme is faded, never made at once: every role moves from the color it shows to
+// its new one over the time a cover takes to fade across to the next (FADE_MS), so the colors and
+// the picture change together. The browser does the fading. Each role is registered as a color (a
+// custom property it holds only as text jumps from one value to the next), and a transition on the
+// root carries all of them. Writing the in-between colors from script, a new sheet every frame,
+// had every rule matched again each time and took a frame from about 16 ms to about 40 for as
+// long as the fade ran; under the transition a frame takes about 20 (Firefox 153, 1043 elements
+// on the page).
 
 export const DYNAMIC_KEY = 'sonora.mg.dynamic'
 // Material's baseline seed, the purple of the reference scheme.
@@ -45,19 +55,66 @@ export function checkGlyph(hex) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
-function declarations(seed, dark) {
-  const scheme = new SchemeTonalSpot(Hct.fromInt(seed), dark, 0, '2025')
-  const roles = ROLES.map((role) => `${cssName(role)}: ${hexFromArgb(MaterialDynamicColors[role].getArgb(scheme))};`).join(' ')
-  return `${roles} --mg-check-glyph: ${checkGlyph(hexFromArgb(MaterialDynamicColors.onPrimary.getArgb(scheme)))};`
+// Every role's color for a seed, light and dark, each as [red, green, blue].
+const tables = new Map()
+function rolesOf(seed) {
+  if (!tables.has(seed)) {
+    const of = (dark) => {
+      const scheme = new SchemeTonalSpot(Hct.fromInt(seed), dark, 0, '2025')
+      return ROLES.map((role) => {
+        const argb = MaterialDynamicColors[role].getArgb(scheme)
+        return [(argb >> 16) & 255, (argb >> 8) & 255, argb & 255]
+      })
+    }
+    tables.set(seed, { light: of(false), dark: of(true) })
+  }
+  return tables.get(seed)
 }
 
-const sheets = new Map()
-function schemeCss(seed) {
-  if (!sheets.has(seed)) {
-    sheets.set(seed, `:root[data-theme='materialgirl'] { ${declarations(seed, false)} }\n`
-      + `:root[data-theme='materialgirl'][data-variant='dark'] { ${declarations(seed, true)} }`)
+const hex = (color) => `#${color.map((v) => v.toString(16).padStart(2, '0')).join('')}`
+const ON_PRIMARY = ROLES.indexOf('onPrimary')
+const declarations = (colors) => `${colors.map((color, i) => `${cssName(ROLES[i])}: ${hex(color)};`).join(' ')} --mg-check-glyph: ${checkGlyph(hex(colors[ON_PRIMARY]))};`
+const schemeCss = ({ light, dark }) => `:root[data-theme='materialgirl'] { ${declarations(light)} }\n`
+  + `:root[data-theme='materialgirl'][data-variant='dark'] { ${declarations(dark)} }`
+
+// The roles as colors. The registration lives in the scheme's own style element, so it comes and
+// goes with dynamic color, and the sheet it sits in gives every role a value, so the initial one
+// here is never seen.
+const REGISTERED = ROLES.map((role) => `@property ${cssName(role)} { syntax: '<color>'; inherits: true; initial-value: #000; }`).join('\n')
+// The fade, eased as a cover's is. It is in the sheet only while one scheme gives way to another:
+// left there it would also fade the switch between light and dark, which is made at once.
+const FADE = `:root[data-theme='materialgirl'] { transition: ${ROLES.map((role) => `${cssName(role)} ${FADE_MS}ms ease-in-out`).join(', ')}; }`
+
+// The scheme the style element holds, and the timer that takes the fade's rule out again.
+let shown = null
+let settle = 0
+
+function show(seed) {
+  let el = document.getElementById('mg-scheme')
+  const first = !el || !shown
+  if (!el) {
+    el = document.createElement('style')
+    el.id = 'mg-scheme'
+    document.head.appendChild(el)
   }
-  return sheets.get(seed)
+  const to = rolesOf(seed)
+  if (!first && shown === to) return
+  clearTimeout(settle)
+  shown = to
+  const plain = `${REGISTERED}\n${schemeCss(to)}`
+  // The first scheme of a visit has nothing to fade from.
+  if (first) {
+    el.textContent = plain
+    return
+  }
+  el.textContent = `${REGISTERED}\n${FADE}\n${schemeCss(to)}`
+  settle = setTimeout(() => { el.textContent = plain }, FADE_MS + 200)
+}
+
+function clear() {
+  clearTimeout(settle)
+  shown = null
+  document.getElementById('mg-scheme')?.remove()
 }
 
 const seeds = new Map()
@@ -101,20 +158,10 @@ export function seedFromImage(src) {
 export function useDynamicColor(src, enabled) {
   useEffect(() => {
     let canceled = false
-    const apply = (seed) => {
-      if (canceled) return
-      let el = document.getElementById('mg-scheme')
-      if (!el) {
-        el = document.createElement('style')
-        el.id = 'mg-scheme'
-        document.head.appendChild(el)
-      }
-      const css = schemeCss(seed || BASELINE)
-      if (el.textContent !== css) el.textContent = css
-    }
+    const apply = (seed) => { if (!canceled) show(seed || BASELINE) }
     if (!enabled || !src) apply(null)
     else seedFromImage(src).then(apply)
     return () => { canceled = true }
   }, [src, enabled])
-  useEffect(() => () => { document.getElementById('mg-scheme')?.remove() }, [])
+  useEffect(() => clear, [])
 }

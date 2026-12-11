@@ -20,8 +20,9 @@ import { playTarget } from '../../frontend/src/lib/browserRoom.js'
 import { readLibraryPrefs, libraryRows } from '../../frontend/src/lib/libraryPrefs.js'
 import { useBrowsePage, useSources, searchScopesOf, playItems, isQueueable, genericArt, describeFavorite, serviceLabelFor,
          TUNEIN_ICONS, readStored, writeStored, VIEW_KEY, householdOf, useSpeakerUpdates, favoriteTarget, favoriteKey } from './house.js'
-import { updateBody } from '../../frontend/src/lib/version.js'
+import { updateTitle } from '../../frontend/src/lib/version.js'
 import { pt, viewW, viewH } from './scale.js'
+import SpeakerUpdateNotice from '../../frontend/src/components/SpeakerUpdateNotice.jsx'
 
 // The source tuner: every source of music the systems hold, as a bank of lit
 // selector keys down the left, and what the chosen one holds on the screen
@@ -223,7 +224,7 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
   const push = (next) => setStack((prev) => [...prev, next])
   const openRoot = (item, force = false, event = null) => {
     if (item.disabled && !force) return
-    if (item.id === 'update') { setSourcesOpen(false); setUpdateAsk({ hh: item.hh, version: item.version }); return }
+    if (item.id === 'update') { setSourcesOpen(false); setUpdateAsk({ hh: item.hh, update: speakerUpdates.updates[item.hh] }); return }
     if (!item.hzone) return
     setSourcesOpen(false)
     // A root row that plays rather than opens -- the television input. Its menu
@@ -850,14 +851,16 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
       {/* The speakers' own update, confirmed first: music stops in each room
           while it installs. */}
       {updateAsk && (
-        <Confirm title={t('desk.update.title')} body={updateBody(t, households, updateAsk.hh, updateAsk.version)}
+        <Confirm title={updateTitle(t, [{ household: updateAsk.hh, update: updateAsk.update }])}
                  action={t('desk.update.start')} cancelLabel={t('desk.update.notNow')} onClose={() => setUpdateAsk(null)}
                  onConfirm={async () => {
                    const ask = updateAsk
                    setUpdateAsk(null)
                    const done = await api.startSoftwareUpdate(ask.hh).catch(() => null)
                    if (done?.started?.length) { onMessage?.(t('desk.update.started')); speakerUpdates.clear(ask.hh) }
-                 }} />
+                 }}>
+          <SpeakerUpdateNotice households={households} pending={[{ household: updateAsk.hh, update: updateAsk.update }]} />
+        </Confirm>
       )}
       {replaceAsk && (
         <Confirm title={t('desk.queue.editedTitle')} body={t('desk.queue.editedBody')} action={t('desk.queue.playAnyway')} onClose={() => setReplaceAsk(null)}

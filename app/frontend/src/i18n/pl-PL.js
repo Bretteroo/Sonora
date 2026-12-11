@@ -403,16 +403,18 @@ export default {
   'desk.browse.favorites': 'Ulubione Sonos',
   'desk.browse.updateNow': 'Aktualizuj teraz',
   'desk.update.title': 'Dostępna aktualizacja',
-  'desk.update.body':
-    'Dla głośników Sonos jest gotowa aktualizacja: wersja {version}. '
-    + 'Podczas instalacji muzyka w każdym pomieszczeniu zostanie zatrzymana; '
-    + 'może to potrwać kilka minut.',
-  'desk.update.bodySystem':
-    'Dla głośników Sonos {system} jest gotowa aktualizacja: wersja {version}. '
-    + 'Podczas instalacji muzyka w każdym pomieszczeniu zostanie zatrzymana; '
-    + 'może to potrwać kilka minut.',
   'desk.update.start': 'Aktualizuj',
   'desk.update.notNow': 'Nie teraz',
+  'desk.update.titleMany': 'Dostępne aktualizacje',
+  'desk.update.lead.one': 'Aktualizacja urządzenia Sonos jest gotowa:',
+  'desk.update.lead.other': 'Aktualizacja urządzeń Sonos jest gotowa:',
+  'desk.update.line.one': 'Wersja {version} dla {count} urządzenia',
+  'desk.update.line.other': 'Wersja {version} dla {count} urządzeń',
+  'desk.update.interrupt': 'Odtwarzanie zostanie chwilowo przerwane w każdym pomieszczeniu podczas jego aktualizacji. Może to potrwać kilka minut.',
+  'desk.update.version': 'Wersja {version}',
+  'desk.update.interruptOne': 'Odtwarzanie na tym urządzeniu zostanie chwilowo przerwane podczas aktualizacji. Może to potrwać kilka minut.',
+  'desk.update.notes': 'Zobacz, co nowego w tej aktualizacji.',
+  'desk.update.all': 'Aktualizuj wszystko',
   'desk.update.started':
     'Aktualizacja się rozpoczęła. Każde pomieszczenie uruchomi się ponownie '
     + 'po jej zakończeniu.',

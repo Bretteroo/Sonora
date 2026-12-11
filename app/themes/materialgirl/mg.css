@@ -152,6 +152,10 @@
   & .mg-muted { color: var(--mg-on-surface-variant); font-size: 14px; line-height: 20px; margin: 0; }
   & .mg-error { color: var(--mg-error); font-size: 14px; margin: 8px 0; }
   & .mg-mono { font-family: var(--t-mono); font-size: 0.92em; }
+  /* A speaker's own update, under its version in the speaker table: the build takes
+   the room, so every row's key lines up at the column's right edge. */
+  & .mg-speaker-update { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  & .mg-speaker-update > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .mg-grow { flex: 1; }
   & .mg-inline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   & .mg-stack { display: flex; flex-direction: column; gap: 16px; }

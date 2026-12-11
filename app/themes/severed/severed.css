@@ -1540,6 +1540,10 @@
     & .sv-table th, & .sv-table td { padding: 4px 8px; text-align: left; border-bottom: 1px dashed var(--sv-ph-faint); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     & .sv-table thead th { color: var(--sv-ph-dim); text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 2px solid var(--sv-ph-line); }
     & .sv-table tr[data-offline] { opacity: 0.5; }
+    /* A speaker's own update, under its version in the speaker table: the build takes
+   the room, so every row's key lines up at the column's right edge. */
+    & .sv-speaker-update { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+    & .sv-speaker-update > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     & .sv-log td { white-space: normal; vertical-align: top; }
     & .sv-log { table-layout: auto; }
     & .sv-level { text-transform: uppercase; }

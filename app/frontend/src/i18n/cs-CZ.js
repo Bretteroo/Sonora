@@ -403,16 +403,18 @@ export default {
   'desk.browse.favorites': 'Oblíbené Sonos',
   'desk.browse.updateNow': 'Aktualizovat nyní',
   'desk.update.title': 'Je k dispozici aktualizace',
-  'desk.update.body':
-    'Pro reproduktory Sonos je připravena aktualizace: verze {version}. '
-    + 'Během instalace se v každé místnosti zastaví hudba; může to trvat '
-    + 'několik minut.',
-  'desk.update.bodySystem':
-    'Pro reproduktory Sonos {system} je připravena aktualizace: verze {version}. '
-    + 'Během instalace se v každé místnosti zastaví hudba; může to trvat '
-    + 'několik minut.',
   'desk.update.start': 'Aktualizovat',
   'desk.update.notNow': 'Nyní ne',
+  'desk.update.titleMany': 'Jsou k dispozici aktualizace',
+  'desk.update.lead.one': 'Aktualizace pro vaše zařízení Sonos je připravena:',
+  'desk.update.lead.other': 'Aktualizace pro vaše zařízení Sonos je připravena:',
+  'desk.update.line.one': 'Verze {version} pro {count} zařízení',
+  'desk.update.line.other': 'Verze {version} pro {count} zařízení',
+  'desk.update.interrupt': 'Přehrávání bude v každé místnosti během aktualizace dočasně přerušeno. Tento proces může trvat několik minut.',
+  'desk.update.version': 'Verze {version}',
+  'desk.update.interruptOne': 'Přehrávání bude na tomto zařízení během aktualizace dočasně přerušeno. Tento proces může trvat několik minut.',
+  'desk.update.notes': 'Podívejte se, co je v této aktualizaci nového.',
+  'desk.update.all': 'Aktualizovat vše',
   'desk.update.started':
     'Aktualizace začala. Každá místnost se po dokončení restartuje.',
   'desk.browse.library': 'Hudební knihovna',

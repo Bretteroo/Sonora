@@ -830,6 +830,8 @@
    could override. */
 :where(:root[data-theme='windows91']) .dk-confirm { width: 380px; padding: 16px; font-size: 12px; }
 :where(:root[data-theme='windows91']) .dk-confirm p { margin: 0; }
+/* The speaker update's notice ends on a line of its own, so it keeps the dialog's padding above the buttons. */
+:where(:root[data-theme='windows91']) .dk-confirm .update-notice { padding-bottom: 16px; }
 :where(:root[data-theme='windows91']) .dk-confirm-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
 /* The swirl beside a share that is still being mounted. */

@@ -3,12 +3,13 @@ import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { orderedHouseholds } from '../../frontend/src/lib/format.js'
 import { playersOf, playerLabel } from '../../frontend/src/lib/players.js'
-import { versionLabel, updateBody } from '../../frontend/src/lib/version.js'
+import { versionLabel, updateBuildsLabel, updateTitle } from '../../frontend/src/lib/version.js'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
 import { useContentFiltering } from '../../frontend/src/lib/useContentFiltering.js'
 import { api } from '../../frontend/src/lib/api.js'
 import { Toggle } from './SettingsPage.jsx'
 import Overlay from './Overlay.jsx'
+import SpeakerUpdateNotice from '../../frontend/src/components/SpeakerUpdateNotice.jsx'
 
 // Settings > View System Details, as the product lays it out (play.sonos.com,
 // 2026-09-14, again 2026-09-24): a 40px title, a 12px line under it, an
@@ -115,12 +116,12 @@ export default function SystemDetailsPage({ onClose, systemFilter = 'all' }) {
               <span className="wb-sysdetails-text">
                 <span className="wb-sysdetails-filter-label">{t('desk.browse.updateNow')}</span>
                 <span className="wb-sysdetails-product">
-                  {updates[household.id].started || updates[household.id].updating?.length > 0 ? t('desk.update.started') : versionLabel(updates[household.id].display, updates[household.id].version)}
+                  {updates[household.id].started || updates[household.id].updating?.length > 0 ? t('desk.update.started') : updateBuildsLabel(updates[household.id])}
                 </span>
               </span>
               {updates[household.id].pending && (
                 <button type="button" className="wb-btn"
-                        onClick={() => setUpdateAsk({ hh: household.id, version: versionLabel(updates[household.id].display, updates[household.id].version) })}>
+                        onClick={() => setUpdateAsk({ hh: household.id, update: updates[household.id] })}>
                   {t('desk.update.start')}
                 </button>
               )}
@@ -163,12 +164,12 @@ export default function SystemDetailsPage({ onClose, systemFilter = 'all' }) {
       })()}
 
       {updateAsk && (
-        <Overlay onClose={() => setUpdateAsk(null)} label={t('desk.update.title')} variant="dialog">
+        <Overlay onClose={() => setUpdateAsk(null)} label={updateTitle(t, [{ household: updateAsk.hh, update: updateAsk.update }])} variant="dialog">
           <button type="button" className="wb-dialog-close" title={t('common.close')} onClick={() => setUpdateAsk(null)}>
             <Icon.Close width={10} height={10} />
           </button>
-          <h2>{t('desk.update.title')}</h2>
-          <p>{updateBody(t, households, updateAsk.hh, updateAsk.version)}</p>
+          <h2>{updateTitle(t, [{ household: updateAsk.hh, update: updateAsk.update }])}</h2>
+          <SpeakerUpdateNotice households={households} pending={[{ household: updateAsk.hh, update: updateAsk.update }]} />
           <div className="wb-dialog-actions">
             <button type="button" className="wb-dialog-btn" onClick={() => setUpdateAsk(null)}>{t('desk.update.notNow')}</button>
             <button type="button" className="wb-dialog-btn" onClick={startUpdate}>{t('desk.update.start')}</button>

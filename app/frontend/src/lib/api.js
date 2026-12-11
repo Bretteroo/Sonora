@@ -331,8 +331,9 @@ export const api = {
   advancedSettings: (household) => request(`/api/households/${encodeURIComponent(household)}/advanced`),
   setAdvancedSetting: (household, key, value) =>
     request(`/api/households/${encodeURIComponent(household)}/advanced`, { method: 'POST', body: { key, value } }),
-  startSoftwareUpdate: (household) =>
-    request(`/api/households/${encodeURIComponent(household)}/software-update`, { method: 'POST' }),
+  // `player`, a uuid, updates that player alone; without it every player that is behind.
+  startSoftwareUpdate: (household, player = '') =>
+    request(`/api/households/${encodeURIComponent(household)}/software-update`, { method: 'POST', body: { player } }),
   recent: (zone) => (zone === 'SONORA_BROWSER' ? Promise.resolve({ items: [] }) : request(`/api/recent?zone=${encodeURIComponent(zone)}`)),
   cloudStatus: () => request('/api/cloud/status'),
   cloudLogin: (email, password) =>

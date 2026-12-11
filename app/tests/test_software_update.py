@@ -139,7 +139,7 @@ S2_ITEM = ('&lt;UpdateItem xmlns="urn:schemas-rinconnetworks-com:update-1-0" Typ
 # 86.10-81100, with milestones for players coming from far back.
 MANIFEST = """<?xml version="1.0"?>
 <update_manifest version="1.1" revision="0652fb08" system_version="97.2-81220" default_version="97.2-81220"
-                 base_url="http://update-firmware.sonos.com/firmware/Prod/97.2-81220-x/^97.2-81220" swgen="2">
+                 base_url="http://update-firmware.sonos.com/firmware/Prod/97.2-81220-x/^97.2-81220" swgen="2" sonos_version="27.1">
   <update_list>
     <image model="8" fromver_min="57.19-46310" fromver_max="57.99-99999" version="86.10-81100">http://f/86.10-81100/^86.10-81100</image>
     <image model="8" fromver_min="73.0-42060" version="86.10-81100">http://f/86.10-81100/^86.10-81100</image>
@@ -158,6 +158,7 @@ def test_the_manifest_is_read():
     assert item["manifest"].endswith("update.upm")
     manifest = parse_update_manifest(MANIFEST)
     assert manifest["default"] == "97.2-81220" and manifest["url"].endswith("^97.2-81220")
+    assert manifest["display"] == "27.1"
     assert len(manifest["images"]) == 7
     assert parse_update_manifest("<html>no</html>") == {} and parse_update_manifest("") == {}
     assert version_key("86.10-81100") < version_key("97.2-81220") < version_key("100.0-1")
@@ -218,7 +219,7 @@ def test_a_legacy_player_behind_on_its_line_is_updated_to_that_line():
     status = asyncio.run(ctl.software_update(hh))
     assert status["pending"] is True and [p["uuid"] for p in status["players"]] == ["P2"]
     # The row names the build that player is going to, not the system's.
-    assert status["version"] == "86.10-81100" and status["display"] == ""
+    assert status["version"] == "86.10-81100" and status["display"] == "27.1"
     result = asyncio.run(ctl.begin_software_update(hh))
     assert result["started"] == ["P2"]
     begun = [c for c in calls if c[1] == "BeginSoftwareUpdate"]
@@ -232,16 +233,33 @@ def test_a_modern_player_behind_names_the_system_build():
                                  _s2_player("P2", "1.20.1.6-1.1", "86.10-81100")], calls)
     status = asyncio.run(ctl.software_update(hh))
     assert status["pending"] is True and [p["uuid"] for p in status["players"]] == ["P1"]
-    assert status["version"] == "97.2-81220"
+    # The speakers' item names only the build; the release comes from the manifest.
+    assert status["version"] == "97.2-81220" and status["display"] == "27.1"
 
 
-def test_without_the_manifest_the_item_stands_for_every_player():
+def test_without_the_manifest_the_item_stands_for_its_own_line_only():
+    """A Play:1 current on S2's legacy line is not offered the modern build
+    because the manifest could not be read."""
     calls = []
     ctl, hh, _ = _s2_controller([_s2_player("P1", "1.23.1.1-1.0", "97.2-81220"),
                                  _s2_player("P2", "1.20.1.6-1.1", "86.10-81100")], calls, manifest="")
     status = asyncio.run(ctl.software_update(hh))
-    assert status["pending"] is True and [p["uuid"] for p in status["players"]] == ["P2"]
+    assert status["pending"] is False and status["players"] == []
+    ctl._software_updates = {}
+    ctl2, hh2, _ = _s2_controller([_s2_player("P1", "1.23.1.1-1.0", "97.1-80312"),
+                                   _s2_player("P2", "1.20.1.6-1.1", "86.10-81100")], calls, manifest="")
+    status = asyncio.run(ctl2.software_update(hh2))
+    assert status["pending"] is True and [p["uuid"] for p in status["players"]] == ["P1"]
     assert status["version"] == "97.2-81220"
+
+
+def test_a_player_that_is_not_online_is_never_offered_an_update():
+    calls = []
+    roam = _s2_player("P2", "1.38.1.1-1.0", "96.1-80000")
+    roam.online = False
+    ctl, hh, _ = _s2_controller([_s2_player("P1", "1.36.1.8-1.2", "97.2-81220"), roam], calls)
+    status = asyncio.run(ctl.software_update(hh))
+    assert status["pending"] is False and status["players"] == []
 
 
 # --- an update that is installing -----------------------------------------------------------
@@ -272,3 +290,35 @@ def test_an_update_that_never_finishes_is_offered_again(monkeypatch):
     later = module.monotonic() + SonosController.UPDATE_INSTALL_LIMIT + 1
     monkeypatch.setattr(module, "monotonic", lambda: later)
     assert ctl.updating_players(hh) == {}
+
+
+def test_each_player_behind_is_named_its_own_target():
+    """A Ray and a Play:1 both behind: each to its own line's build, both
+    builds of the one release."""
+    calls = []
+    ctl, hh, _ = _s2_controller([_s2_player("P1", "1.36.1.8-1.2", "96.1-80000"),
+                                 _s2_player("P2", "1.20.1.6-1.1", "86.9-80000")], calls)
+    status = asyncio.run(ctl.software_update(hh))
+    targets = {p["uuid"]: (p["to"], p["display"]) for p in status["players"]}
+    assert targets == {"P1": ("97.2-81220", "27.1"), "P2": ("86.10-81100", "27.1")}
+    assert status["version"] == "97.2-81220" and status["display"] == "27.1"
+
+
+def test_a_milestone_belongs_to_no_release():
+    """A Play:1 far back steps through 73.0-42060 first: that build is no
+    release's."""
+    calls = []
+    ctl, hh, _ = _s2_controller([_s2_player("P1", "1.8.3.7-1.0", "60.1-10000")], calls)
+    status = asyncio.run(ctl.software_update(hh))
+    assert [(p["to"], p["display"]) for p in status["players"]] == [("73.0-42060", "")]
+
+
+def test_one_player_can_be_updated_alone():
+    calls = []
+    ctl, hh, _ = _s2_controller([_s2_player("P1", "1.36.1.8-1.2", "96.1-80000"),
+                                 _s2_player("P2", "1.20.1.6-1.1", "86.9-80000")], calls)
+    result = asyncio.run(ctl.begin_software_update(hh, only="P2"))
+    assert result["started"] == ["P2"]
+    begun = [c for c in calls if c[1] == "BeginSoftwareUpdate"]
+    assert begun == [("10.0.0.2", "BeginSoftwareUpdate",
+                      {"UpdateURL": "http://f/86.10-81100/^86.10-81100", "Flags": 0, "ExtraOptions": ""})]

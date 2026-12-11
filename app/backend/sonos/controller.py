@@ -198,9 +198,13 @@ def parse_update_manifest(xml: str) -> dict:
         images.append({"model": image.get("model", ""),
                        "submodel_min": image.get("submodel_min"), "submodel_max": image.get("submodel_max"),
                        "fromver_min": image.get("fromver_min", ""), "fromver_max": image.get("fromver_max", ""),
-                       "version": image.get("version", ""), "url": (image.text or "").strip()})
+                       "version": image.get("version", ""), "url": (image.text or "").strip(),
+                       # A stepping stone on the way up from far back, not a build to stay on.
+                       "milestone": bool(int(image.get("flags", "0") or "0", 0) & 0x4) or image.get("milestone_index") is not None})
+    # ``sonos_version`` is the release the default build belongs to, the
+    # number the Sonos apps and release notes give ("27.5" for 98.1-83231).
     return {"revision": root.get("revision", ""), "default": root.get("default_version", "") or root.get("system_version", ""),
-            "url": root.get("base_url", ""), "images": images}
+            "display": root.get("sonos_version", ""), "url": root.get("base_url", ""), "images": images}
 
 
 def player_update_target(manifest: dict, hardware_version: str, software_version: str) -> tuple[str, str]:
@@ -236,6 +240,21 @@ def player_update_target(manifest: dict, hardware_version: str, software_version
         return manifest.get("default", ""), manifest.get("url", "")
     step = min(found, key=lambda image: version_key(image["version"]))
     return step["version"], step["url"]
+
+
+def release_of(manifest: dict, build: str, release: str) -> str:
+    """The release number a build of this manifest belongs to. The manifest
+    names one (``sonos_version``) beside its default build only, but a model
+    held on a line of its own ships in the same release: the S2 legacy
+    players report the system's release (27.3) on their own build
+    (86.11-82170), and Sonos' notes list the two builds together. A
+    milestone, a step on the way up from far back, belongs to no release."""
+    if not build or not release:
+        return ""
+    if not manifest or build == manifest.get("default"):
+        return release
+    images = [image for image in manifest.get("images", []) if image["version"] == build]
+    return release if images and not any(image["milestone"] for image in images) else ""
 
 
 def left_a_halt(before: str, after: str) -> bool:
@@ -4228,9 +4247,9 @@ class SonosController:
         item names is read, once per revision, and each player is compared
         with the build it names for that player's model; a player is
         behind when it runs something else. Without the manifest (Sonora
-        cut off from update.sonos.com) the item's Version stands for every
-        player, as before, and the read is tried again next time.
-        """
+        cut off from update.sonos.com) the item's Version stands for the
+        players on its own line only, and the read is tried again next
+        time. A player that is not online is never counted."""
         cached = self._software_updates.get(household.id)
         if cached and not fresh and monotonic() - cached[0] < self.SOFTWARE_UPDATE_TTL:
             return cached[1]
@@ -4254,8 +4273,15 @@ class SonosController:
                 for p in household.players.values():
                     if not (p.online and p.software_version):
                         continue
-                    to, url = (player_update_target(manifest, p.hardware_version, p.software_version)
-                               if manifest else (version, item["url"]))
+                    if manifest:
+                        to, url = player_update_target(manifest, p.hardware_version, p.software_version)
+                    elif p.software_version.split(".", 1)[0] == version.split(".", 1)[0]:
+                        to, url = version, item["url"]
+                    else:
+                        # Without the manifest a player on another line (a
+                        # Play:1 on S2's legacy 86.x beside 98.x) cannot be
+                        # judged, and is not offered an update it may not get.
+                        continue
                     if to and url and version_key(p.software_version) != version_key(to):
                         behind.append({"uuid": p.uuid, "name": p.name, "host": p.host,
                                        "from": p.software_version, "to": to, "url": url})
@@ -4263,8 +4289,14 @@ class SonosController:
                 # behind is going somewhere else (the legacy line's build).
                 targets = {b["to"] for b in behind}
                 named = targets.pop() if len(targets) == 1 and version not in targets else version
+                # The release, from the item or else from the manifest: the
+                # speakers' item carries only the build. Each player's own
+                # target, a legacy line's build included, carries it too.
+                release = item.get("display", "") or (manifest or {}).get("display", "")
+                for b in behind:
+                    b["display"] = release_of(manifest, b["to"], release)
                 answer = {"pending": bool(behind), "version": named, "url": item["url"],
-                          "display": item.get("display", "") if named == version else "",
+                          "display": release_of(manifest, named, release),
                           "players": behind}
         self._software_updates[household.id] = (monotonic(), answer)
         return answer
@@ -4325,15 +4357,16 @@ class SonosController:
             self._updates_started.pop(household.id, None)
         return {uuid: entry[0] for uuid, entry in still.items()}
 
-    async def begin_software_update(self, household: "Household") -> dict:
+    async def begin_software_update(self, household: "Household", only: str = "") -> dict:
         """Start the speaker update the household has waiting: each player
         that is behind is told to fetch and install the build the manifest
         names for its model (ZoneGroupTopology#BeginSoftwareUpdate with
-        that image's URL, or the item's UpdateURL without a manifest)."""
+        that image's URL, or the item's UpdateURL without a manifest).
+        With ``only``, a player's uuid, that player alone is told."""
         status = await self.software_update(household, fresh=True)
         # A player already installing is not told twice.
         updating = self.updating_players(household)
-        waiting = [p for p in status["players"] if p["uuid"] not in updating]
+        waiting = [p for p in status["players"] if p["uuid"] not in updating and (not only or p["uuid"] == only)]
         if not waiting:
             return {"started": [], "pending": False}
         started, failed = [], []

@@ -1807,6 +1807,10 @@
 :where(:root[data-theme='hotdog']) .win-root .dk-window.win-textdialog:has(.dk-confirm) { width: 344px; }
 :where(:root[data-theme='hotdog']) .win-root .win-textdialog .dk-confirm { padding: 20px 20px 40px; }
 :where(:root[data-theme='hotdog']) .win-root .dk-rename-input { width: 100%; height: 25px; margin-top: 12px; box-sizing: border-box; }
+/* The content keeps its 20px from the button strip as it does from the other
+   three sides: the strip's own margin is all slack, and a dialog with none
+   (a name field) had the field sitting on the strip's line. */
+:where(:root[data-theme='hotdog']) .win-root .dk-confirm > :nth-last-child(2) { margin-bottom: 20px; }
 
 /* The app's own controls, drawn here rather than left to the browser, which
    on Linux draws them GTK's way. Measured off the app's Add Alarm and Group

@@ -927,6 +927,10 @@
 :where(:root[data-theme='liquidglass']) .sf-clock small { color: var(--t-fg-dim); font-size: 11px; margin-top: 4px; }
 :where(:root[data-theme='liquidglass']) .sf-status-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 :where(:root[data-theme='liquidglass']) .sf-system-update { margin-bottom: 10px; }
+/* A speaker's own update, under its version in the speaker table: the build takes
+   the room, so every row's key lines up at the column's right edge. */
+:where(:root[data-theme='liquidglass']) .sf-speaker-update { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+:where(:root[data-theme='liquidglass']) .sf-speaker-update > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :where(:root[data-theme='liquidglass']) .sf-table-wrap { overflow-x: auto; border: 1px solid var(--t-border); border-radius: 12px; background: var(--t-surface); }
 :where(:root[data-theme='liquidglass']) .sf-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 /* Columns where the markup puts them, so two tables of the same shape

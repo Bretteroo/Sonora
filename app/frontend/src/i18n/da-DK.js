@@ -398,16 +398,18 @@ export default {
   'desk.browse.favorites': 'Sonos-favoritter',
   'desk.browse.updateNow': 'Opdater nu',
   'desk.update.title': 'Opdatering tilgængelig',
-  'desk.update.body':
-    'Der er en opdatering klar til dine Sonos-højttalere: version '
-    + '{version}. Musikken stopper i hvert rum under installationen, som kan '
-    + 'tage flere minutter.',
-  'desk.update.bodySystem':
-    'Der er en opdatering klar til dine Sonos {system}-højttalere: version '
-    + '{version}. Musikken stopper i hvert rum under installationen, som kan '
-    + 'tage flere minutter.',
   'desk.update.start': 'Opdater',
   'desk.update.notNow': 'Ikke nu',
+  'desk.update.titleMany': 'Opdateringer tilgængelige',
+  'desk.update.lead.one': 'En opdatering til din Sonos-enhed er klar:',
+  'desk.update.lead.other': 'En opdatering til dine Sonos-enheder er klar:',
+  'desk.update.line.one': 'Version {version} til {count} enhed',
+  'desk.update.line.other': 'Version {version} til {count} enheder',
+  'desk.update.interrupt': 'Afspilningen afbrydes midlertidigt i hvert rum, mens det opdateres. Det kan tage flere minutter.',
+  'desk.update.version': 'Version {version}',
+  'desk.update.interruptOne': 'Afspilningen afbrydes midlertidigt på denne enhed, mens den opdateres. Det kan tage flere minutter.',
+  'desk.update.notes': 'Se, hvad der er nyt i denne opdatering.',
+  'desk.update.all': 'Opdater alle',
   'desk.update.started':
     'Opdateringen er startet. Hvert rum genstarter, når det er færdigt.',
   'desk.browse.library': 'Musikbibliotek',

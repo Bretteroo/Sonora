@@ -14,7 +14,8 @@ import { canEnqueue, isPlayableLeaf, providerIdOf } from '../lib/items.js'
 import Art, { nowPlayingArt } from '../components/Art.jsx'
 import { Confirm } from './Dialogs.jsx'
 import { itemAccount } from '../lib/itemAccount.js'
-import { versionLabel, updateBody } from '../lib/version.js'
+import { updateTitle } from '../lib/version.js'
+import SpeakerUpdateNotice from '../components/SpeakerUpdateNotice.jsx'
 
 // Whether a service can be searched: its capabilities carry the search bit.
 const canSearch = (svc) => ((svc.capabilities ?? 0) & 1) === 1
@@ -609,7 +610,7 @@ export default function Browse({
   const open = (item) => {
     if (item.disabled) return
     if (node.id === '__root') {
-      if (item.id === 'update') { setUpdateAsk({ hh: item.hh, version: versionLabel(updatesByHh[item.hh]?.display, updatesByHh[item.hh]?.version) }); return }
+      if (item.id === 'update') { setUpdateAsk({ hh: item.hh, update: updatesByHh[item.hh] }); return }
       if (!item.playable) setLastRoot({ id: item.id, hh: item.hh })
       // Root rows carry their own household room; deeper items inherit the
       // node's room, since API items don't know which system they belong to.
@@ -1487,7 +1488,7 @@ export default function Browse({
       {/* "Update Now": the speakers' own update, confirmed first, since
           music stops in each room while it installs. */}
       {updateAsk && (
-        <Confirm title={t('desk.update.title')} body={updateBody(t, households, updateAsk.hh, updateAsk.version)}
+        <Confirm title={updateTitle(t, [{ household: updateAsk.hh, update: updateAsk.update }])}
                  action={t('desk.update.start')} cancelLabel={t('desk.update.notNow')}
                  onClose={() => setUpdateAsk(null)}
                  onConfirm={async () => {
@@ -1498,7 +1499,9 @@ export default function Browse({
                      onMessage?.(t('desk.update.started'))
                      setUpdatesByHh((prev) => ({ ...prev, [ask.hh]: { ...prev[ask.hh], pending: false } }))
                    }
-                 }} />
+                 }}>
+          <SpeakerUpdateNotice households={households} pending={[{ household: updateAsk.hh, update: updateAsk.update }]} />
+        </Confirm>
       )}
       {replaceAsk && (
         <Confirm title={t('desk.queue.editedTitle')} body={t('desk.queue.editedBody')} action={t('desk.queue.playAnyway')}

@@ -397,16 +397,18 @@ export default {
   'desk.browse.favorites': 'Sonos-favoriter',
   'desk.browse.updateNow': 'Uppdatera nu',
   'desk.update.title': 'Uppdatering tillgänglig',
-  'desk.update.body':
-    'En uppdatering är klar för dina Sonos-högtalare: version {version}. '
-    + 'Musiken stoppas i varje rum medan den installeras, vilket kan ta flera '
-    + 'minuter.',
-  'desk.update.bodySystem':
-    'En uppdatering är klar för dina Sonos {system}-högtalare: version {version}. '
-    + 'Musiken stoppas i varje rum medan den installeras, vilket kan ta flera '
-    + 'minuter.',
   'desk.update.start': 'Uppdatera',
   'desk.update.notNow': 'Inte nu',
+  'desk.update.titleMany': 'Uppdateringar tillgängliga',
+  'desk.update.lead.one': 'En uppdatering för din Sonos-enhet är klar:',
+  'desk.update.lead.other': 'En uppdatering för dina Sonos-enheter är klar:',
+  'desk.update.line.one': 'Version {version} för {count} enhet',
+  'desk.update.line.other': 'Version {version} för {count} enheter',
+  'desk.update.interrupt': 'Uppspelningen avbryts tillfälligt i varje rum medan det uppdateras. Det kan ta flera minuter.',
+  'desk.update.version': 'Version {version}',
+  'desk.update.interruptOne': 'Uppspelningen avbryts tillfälligt på den här enheten medan den uppdateras. Det kan ta flera minuter.',
+  'desk.update.notes': 'Se vad som är nytt i den här uppdateringen.',
+  'desk.update.all': 'Uppdatera alla',
   'desk.update.started':
     'Uppdateringen har startat. Varje rum startar om när det är klart.',
   'desk.browse.library': 'Musikbibliotek',

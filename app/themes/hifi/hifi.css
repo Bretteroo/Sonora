@@ -189,6 +189,10 @@
 :root[data-theme='hifi'] .hf-muted { color: var(--hf-engrave-dim); }
 :root[data-theme='hifi'] .hf-hint { margin: 0; font-size: 11.5px; color: var(--hf-engrave-dim); font-style: italic; }
 :root[data-theme='hifi'] .hf-mono { font-family: var(--t-mono); }
+/* A speaker's own update, under its version in the speaker table: the build takes
+   the room, so every row's key lines up at the column's right edge. */
+:root[data-theme='hifi'] .hf-speaker-update { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+:root[data-theme='hifi'] .hf-speaker-update > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-theme='hifi'] .hf-error { color: var(--t-critical); margin: 8px 0; }
 :root[data-theme='hifi'] .hf-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :root[data-theme='hifi'] .hf-glyph { width: 18px; height: 18px; flex: none; }

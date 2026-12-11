@@ -400,16 +400,18 @@ export default {
   'desk.browse.favorites': 'Sonos-suosikit',
   'desk.browse.updateNow': 'Päivitä nyt',
   'desk.update.title': 'Päivitys saatavilla',
-  'desk.update.body':
-    'Sonos-kaiuttimille on valmiina päivitys: versio {version}. Musiikki '
-    + 'pysähtyy jokaisessa huoneessa asennuksen ajaksi, ja se voi kestää '
-    + 'useita minuutteja.',
-  'desk.update.bodySystem':
-    'Sonos {system} -kaiuttimille on valmiina päivitys: versio {version}. Musiikki '
-    + 'pysähtyy jokaisessa huoneessa asennuksen ajaksi, ja se voi kestää '
-    + 'useita minuutteja.',
   'desk.update.start': 'Päivitä',
   'desk.update.notNow': 'Ei nyt',
+  'desk.update.titleMany': 'Päivityksiä saatavilla',
+  'desk.update.lead.one': 'Sonos-laitteellesi on päivitys valmiina:',
+  'desk.update.lead.other': 'Sonos-laitteillesi on päivitys valmiina:',
+  'desk.update.line.one': 'Versio {version} {count} laitteelle',
+  'desk.update.line.other': 'Versio {version} {count} laitteelle',
+  'desk.update.interrupt': 'Toisto keskeytyy hetkeksi kussakin huoneessa sen päivittyessä. Tämä voi kestää useita minuutteja.',
+  'desk.update.version': 'Versio {version}',
+  'desk.update.interruptOne': 'Toisto keskeytyy hetkeksi tässä laitteessa sen päivittyessä. Tämä voi kestää useita minuutteja.',
+  'desk.update.notes': 'Katso, mitä uutta tässä päivityksessä on.',
+  'desk.update.all': 'Päivitä kaikki',
   'desk.update.started':
     'Päivitys on alkanut. Jokainen huone käynnistyy uudelleen, kun se on '
     + 'valmis.',

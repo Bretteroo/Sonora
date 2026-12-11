@@ -3205,19 +3205,31 @@ async def software_update(household_id: str) -> dict:
     # Players an update was started on are installing, not waiting: they
     # are named apart so a page can say so for as long as it lasts.
     updating = ctl.updating_players(household)
-    waiting = [p["name"] for p in status.get("players", []) if p["uuid"] not in updating]
+    behind = [p for p in status.get("players", []) if p["uuid"] not in updating]
+    waiting = [p["name"] for p in behind]
+    # What each waiting player goes to: not always the system's version, since
+    # a legacy player (Play:1, Play:3) stays on a line of its own. By player,
+    # since the two of a stereo pair share their room's name.
+    targets = [{"uuid": p["uuid"], "name": p["name"], "version": p.get("to", ""), "display": p.get("display", "")}
+               for p in behind]
     return {"pending": bool(waiting), "version": status.get("version"), "display": status.get("display"),
-            "players": waiting, "updating": list(updating.values())}
+            "players": waiting, "targets": targets, "updating": list(updating.values())}
+
+
+class SoftwareUpdateBody(BaseModel):
+    #: One player to update alone; none updates every player that is behind.
+    player: str = ""
 
 
 @app.post("/api/households/{household_id}/software-update")
-async def start_software_update(household_id: str) -> dict:
-    """Start the speaker update ("Update Now", once confirmed)."""
+async def start_software_update(household_id: str, body: SoftwareUpdateBody | None = None) -> dict:
+    """Start the speaker update ("Update Now", once confirmed), on every
+    player that is behind or on the one named."""
     ctl = controller()
     household = ctl.households.get(household_id)
     if household is None:
         raise HTTPException(404, f"unknown household {household_id}")
-    return await ctl.begin_software_update(household)
+    return await ctl.begin_software_update(household, only=(body.player if body else "") or "")
 
 
 @app.get("/api/radio-location")

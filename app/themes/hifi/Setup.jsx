@@ -22,8 +22,9 @@ import NetworkMap, { HealthDonut, MeshGuidance, forSystem } from '../../frontend
 import Swirl from '../../frontend/src/components/Swirl.jsx'
 import ParentalControls from '../../frontend/src/components/ParentalControls.jsx'
 import { chosenHousehold } from '../../frontend/src/lib/shellSelection.js'
-import { versionLabel, updateBody } from '../../frontend/src/lib/version.js'
+import { versionLabel, updateBuildsLabel, updateTitle, updateForPlayer, speakerUpdateTitle } from '../../frontend/src/lib/version.js'
 import { useSpeakerUpdates } from './house.js'
+import SpeakerUpdateNotice from '../../frontend/src/components/SpeakerUpdateNotice.jsx'
 
 // The rear panel: the settings, reached by turning the function selector to
 // SETUP, as the connections and service switches of a component are round
@@ -544,23 +545,53 @@ function SystemUpdate({ household, households, update, onStarted }) {
     <div className="hf-status-row">
       <G.Update />
       {installing ? <span>{t('desk.update.started')}</span> : (
-        <span><strong>{t('desk.update.title')}</strong> <span className="hf-muted">{versionLabel(update.display, update.version)}</span></span>
+        <span><strong>{updateTitle(t, [{ update }])}</strong> <span className="hf-muted">{updateBuildsLabel(update)}</span></span>
       )}
       <span className="hf-grow" />
-      {!installing && <Button primary small onClick={() => setAsk(true)}>{t('desk.update.start')}</Button>}
+      {!installing && <Button primary small onClick={() => setAsk(true)}>{t('desk.update.all')}</Button>}
       {ask && (
-        <Confirm title={t('desk.update.title')} body={updateBody(t, households, household.id, versionLabel(update.display, update.version))}
-                 action={t('desk.update.start')} cancelLabel={t('desk.update.notNow')} onClose={() => setAsk(false)}
+        <Confirm title={updateTitle(t, [{ household: household.id, update }])}
+                 action={t('desk.update.all')} cancelLabel={t('desk.update.notNow')} onClose={() => setAsk(false)}
                  onConfirm={async () => {
                    setAsk(false)
                    const done = await api.startSoftwareUpdate(household.id).catch(() => null)
                    if (done?.started?.length) { setStarted(true); onStarted() }
-                 }} />
+                 }}>
+          <SpeakerUpdateNotice households={households} pending={[{ household: household.id, update }]} />
+        </Confirm>
       )}
     </div>
   )
 }
 
+
+// One speaker's own update, on its row of the table: the build it would go to
+// and a key to update it alone. Update All, above, stays for the whole system.
+function SpeakerUpdate({ household, households, player, update }) {
+  const { t } = useI18n()
+  const [ask, setAsk] = useState(false)
+  const [started, setStarted] = useState(false)
+  const one = update?.pending ? updateForPlayer(update, player.uuid) : null
+  if (!one || started) return null
+  const target = one.targets[0]
+  return (
+    <span className="hf-speaker-update">
+      <span className="hf-muted">{versionLabel(target.display, target.version)}</span>
+      <Button small quiet onClick={() => setAsk(true)}>{t('desk.update.start')}</Button>
+      {ask && (
+        <Confirm title={speakerUpdateTitle(households, household.id, playerLabel(player))}
+                 action={t('desk.update.start')} cancelLabel={t('desk.update.notNow')} onClose={() => setAsk(false)}
+                 onConfirm={async () => {
+                   setAsk(false)
+                   const done = await api.startSoftwareUpdate(household.id, player.uuid).catch(() => null)
+                   if (done?.started?.length) setStarted(true)
+                 }}>
+          <SpeakerUpdateNotice households={households} pending={[{ household: household.id, update: one }]} one />
+        </Confirm>
+      )}
+    </span>
+  )
+}
 function SystemsPage({ households, zones }) {
   const { t } = useI18n()
   const { actions, scanning, lastScan, connected } = useSystem()
@@ -602,7 +633,7 @@ function SystemsPage({ households, zones }) {
                 {speakers.map((p) => (
                   <tr key={p.uuid} data-offline={p.online === false || undefined}>
                     <th>{playerLabel(p)}{p.online === false && <small> · {t('desk.rooms.offline')}</small>}</th>
-                    <td>{p.model}</td><td>{versionLabel(p.display_version, p.software_version)}</td><td className="hf-mono">{p.host}</td>
+                    <td>{p.model}</td><td>{versionLabel(p.display_version, p.software_version)}<SpeakerUpdate household={h} households={households} player={p} update={speakerUpdates.updates[h.id]} /></td><td className="hf-mono">{p.host}</td>
                   </tr>
                 ))}
                 {/* A player the household lost stays listed until three months after it was

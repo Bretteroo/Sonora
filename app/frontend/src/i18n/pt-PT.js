@@ -415,16 +415,18 @@ export default {
   'desk.browse.favorites': 'Favoritos Sonos',
   'desk.browse.updateNow': 'Atualizar agora',
   'desk.update.title': 'Atualização disponível',
-  'desk.update.body':
-    'Há uma atualização pronta para os teus altifalantes Sonos: versão '
-    + '{version}. A música para em cada divisão durante a instalação, o que '
-    + 'pode demorar alguns minutos.',
-  'desk.update.bodySystem':
-    'Há uma atualização pronta para os teus altifalantes Sonos {system}: versão '
-    + '{version}. A música para em cada divisão durante a instalação, o que '
-    + 'pode demorar alguns minutos.',
   'desk.update.start': 'Atualizar',
   'desk.update.notNow': 'Agora não',
+  'desk.update.titleMany': 'Atualizações disponíveis',
+  'desk.update.lead.one': 'Está pronta uma atualização para o seu dispositivo Sonos:',
+  'desk.update.lead.other': 'Está pronta uma atualização para os seus dispositivos Sonos:',
+  'desk.update.line.one': 'Versão {version} para {count} dispositivo',
+  'desk.update.line.other': 'Versão {version} para {count} dispositivos',
+  'desk.update.interrupt': 'A reprodução será interrompida temporariamente em cada divisão enquanto é atualizada. O processo pode demorar vários minutos.',
+  'desk.update.version': 'Versão {version}',
+  'desk.update.interruptOne': 'A reprodução será interrompida temporariamente neste dispositivo enquanto é atualizado. O processo pode demorar vários minutos.',
+  'desk.update.notes': 'Veja as novidades desta atualização.',
+  'desk.update.all': 'Atualizar tudo',
   'desk.update.started':
     'A atualização começou. Cada divisão reinicia quando terminar.',
   'desk.browse.library': 'Biblioteca de música',

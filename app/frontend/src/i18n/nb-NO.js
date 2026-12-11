@@ -400,16 +400,18 @@ export default {
   'desk.browse.favorites': 'Sonos-favoritter',
   'desk.browse.updateNow': 'Oppdater nå',
   'desk.update.title': 'Oppdatering tilgjengelig',
-  'desk.update.body':
-    'En oppdatering er klar for Sonos-høyttalerne dine: versjon {version}. '
-    + 'Musikken stopper i hvert rom mens den installeres, og det kan ta flere '
-    + 'minutter.',
-  'desk.update.bodySystem':
-    'En oppdatering er klar for Sonos {system}-høyttalerne dine: versjon {version}. '
-    + 'Musikken stopper i hvert rom mens den installeres, og det kan ta flere '
-    + 'minutter.',
   'desk.update.start': 'Oppdater',
   'desk.update.notNow': 'Ikke nå',
+  'desk.update.titleMany': 'Oppdateringer tilgjengelig',
+  'desk.update.lead.one': 'En oppdatering for Sonos-enheten din er klar:',
+  'desk.update.lead.other': 'En oppdatering for Sonos-enhetene dine er klar:',
+  'desk.update.line.one': 'Versjon {version} for {count} enhet',
+  'desk.update.line.other': 'Versjon {version} for {count} enheter',
+  'desk.update.interrupt': 'Avspillingen avbrytes midlertidig i hvert rom mens det oppdateres. Dette kan ta flere minutter.',
+  'desk.update.version': 'Versjon {version}',
+  'desk.update.interruptOne': 'Avspillingen avbrytes midlertidig på denne enheten mens den oppdateres. Dette kan ta flere minutter.',
+  'desk.update.notes': 'Se hva som er nytt i denne oppdateringen.',
+  'desk.update.all': 'Oppdater alle',
   'desk.update.started':
     'Oppdateringen har startet. Hvert rom starter på nytt når det er '
     + 'ferdig.',

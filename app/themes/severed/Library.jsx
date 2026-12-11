@@ -21,7 +21,8 @@ import { rectOf, pt, viewW, viewH } from './layout.js'
 import { Btn, IconBtn, Menu, MenuItem, MenuSep, Confirm, Empty, Busy, Window, WindowBar, Prompt, Field, Row, SystemPicker, Tick, SvcImg, cx } from './kit.jsx'
 import { useBrowsePage, useSources, searchScopesOf, playItems, isQueueable, genericArt, describeFavorite, serviceLabelFor,
          TUNEIN_ICONS, readStored, writeStored, VIEW_KEY, householdOf, useSpeakerUpdates, favoriteTarget } from './house.js'
-import { updateBody } from '../../frontend/src/lib/version.js'
+import { updateTitle } from '../../frontend/src/lib/version.js'
+import SpeakerUpdateNotice from '../../frontend/src/components/SpeakerUpdateNotice.jsx'
 
 // The Library program: every source of music the systems hold, as a disk
 // would be listed on a terminal.
@@ -208,7 +209,7 @@ export default function Library({ households, zones, roomGroups, onSelectRoom, s
   const push = (next) => setStack((prev) => [...prev, next])
   const openRoot = (item, force = false, event = null) => {
     if (item.disabled && !force) return
-    if (item.id === 'update') { setUpdateAsk({ hh: item.hh, version: item.version }); return }
+    if (item.id === 'update') { setUpdateAsk({ hh: item.hh, update: speakerUpdates.updates[item.hh] }); return }
     if (!item.hzone) return
     if (item.playable) {
       event?.preventDefault?.()
@@ -748,14 +749,16 @@ export default function Library({ households, zones, roomGroups, onSelectRoom, s
                  }} />
       )}
       {updateAsk && (
-        <Confirm title={t('desk.update.title')} body={updateBody(t, households, updateAsk.hh, updateAsk.version)} icon={<G.Update size={48} />}
+        <Confirm title={updateTitle(t, [{ household: updateAsk.hh, update: updateAsk.update }])} icon={<G.Update size={48} />}
                  action={t('desk.update.start')} cancelLabel={t('desk.update.notNow')} onClose={() => setUpdateAsk(null)}
                  onConfirm={async () => {
                    const ask = updateAsk
                    setUpdateAsk(null)
                    const done = await api.startSoftwareUpdate(ask.hh).catch(() => null)
                    if (done?.started?.length) { onMessage?.(t('desk.update.started')); speakerUpdates.clear(ask.hh) }
-                 }} />
+                 }}>
+          <SpeakerUpdateNotice households={households} pending={[{ household: updateAsk.hh, update: updateAsk.update }]} />
+        </Confirm>
       )}
       {replaceAsk && (
         <Confirm title={t('desk.queue.editedTitle')} body={t('desk.queue.editedBody')} action={t('desk.queue.playAnyway')} icon={<G.Queue size={48} />} onClose={() => setReplaceAsk(null)}

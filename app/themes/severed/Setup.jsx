@@ -18,13 +18,14 @@ import ThemeChooser from '../../frontend/src/components/ThemeChooser.jsx'
 import S2Upgrade from '../../frontend/src/components/S2Upgrade.jsx'
 import NetworkMap, { HealthDonut, MeshGuidance, forSystem } from '../../frontend/src/components/NetworkMap.jsx'
 import ParentalControls from '../../frontend/src/components/ParentalControls.jsx'
-import { versionLabel, updateBody } from '../../frontend/src/lib/version.js'
+import { versionLabel, updateBuildsLabel, updateTitle, updateForPlayer, speakerUpdateTitle } from '../../frontend/src/lib/version.js'
 import * as G from './glyphs.jsx'
 import { Window, WindowBar, Btn, IconBtn, Toggle, Confirm, Empty, Busy, Menu, MenuItem, MenuSep, Select, Field, Row, Seg, SystemPicker, Kbd, SvcImg, cx } from './kit.jsx'
 import { ServiceGrid } from './Library.jsx'
 import { useSpeakerUpdates } from './house.js'
 import { PHOSPHORS, usePrefs, writePref } from './prefs.js'
 import { keySound } from './sound.js'
+import SpeakerUpdateNotice from '../../frontend/src/components/SpeakerUpdateNotice.jsx'
 
 // The Setup program: the settings as a numbered menu, as a terminal's setup
 // screen would have them, and the chosen page beside it -- or, on a phone,
@@ -490,23 +491,53 @@ function SystemUpdate({ household, households, update, onStarted }) {
     <div className="sv-toolrow sv-box">
       <G.Update size={24} />
       {installing ? <span>{t('desk.update.started')}</span> : (
-        <span><strong>{t('desk.update.title')}</strong> <span className="sv-dim">{versionLabel(update.display, update.version)}</span></span>
+        <span><strong>{updateTitle(t, [{ update }])}</strong> <span className="sv-dim">{updateBuildsLabel(update)}</span></span>
       )}
       <span className="sv-grow" />
-      {!installing && <Btn variant="solid" size="s" onClick={() => setAsk(true)}>{t('desk.update.start')}</Btn>}
+      {!installing && <Btn variant="solid" size="s" onClick={() => setAsk(true)}>{t('desk.update.all')}</Btn>}
       {ask && (
-        <Confirm title={t('desk.update.title')} body={updateBody(t, households, household.id, versionLabel(update.display, update.version))} icon={<G.Update size={48} />}
-                 action={t('desk.update.start')} cancelLabel={t('desk.update.notNow')} onClose={() => setAsk(false)}
+        <Confirm title={updateTitle(t, [{ household: household.id, update }])} icon={<G.Update size={48} />}
+                 action={t('desk.update.all')} cancelLabel={t('desk.update.notNow')} onClose={() => setAsk(false)}
                  onConfirm={async () => {
                    setAsk(false)
                    const done = await api.startSoftwareUpdate(household.id).catch(() => null)
                    if (done?.started?.length) { setStarted(true); onStarted() }
-                 }} />
+                 }}>
+          <SpeakerUpdateNotice households={households} pending={[{ household: household.id, update }]} />
+        </Confirm>
       )}
     </div>
   )
 }
 
+
+// One speaker's own update, on its row of the table: the build it would go to
+// and a key to update it alone. Update All, above, stays for the whole system.
+function SpeakerUpdate({ household, households, player, update }) {
+  const { t } = useI18n()
+  const [ask, setAsk] = useState(false)
+  const [started, setStarted] = useState(false)
+  const one = update?.pending ? updateForPlayer(update, player.uuid) : null
+  if (!one || started) return null
+  const target = one.targets[0]
+  return (
+    <span className="sv-speaker-update">
+      <span className="sv-dim">{versionLabel(target.display, target.version)}</span>
+      <Btn variant="line" size="s" onClick={() => setAsk(true)}>{t('desk.update.start')}</Btn>
+      {ask && (
+        <Confirm title={speakerUpdateTitle(households, household.id, playerLabel(player))} icon={<G.Update size={48} />}
+                 action={t('desk.update.start')} cancelLabel={t('desk.update.notNow')} onClose={() => setAsk(false)}
+                 onConfirm={async () => {
+                   setAsk(false)
+                   const done = await api.startSoftwareUpdate(household.id, player.uuid).catch(() => null)
+                   if (done?.started?.length) setStarted(true)
+                 }}>
+          <SpeakerUpdateNotice households={households} pending={[{ household: household.id, update: one }]} one />
+        </Confirm>
+      )}
+    </span>
+  )
+}
 function SystemsPage({ households, zones }) {
   const { t } = useI18n()
   const { actions, scanning, lastScan, connected } = useSystem()
@@ -540,7 +571,7 @@ function SystemsPage({ households, zones }) {
                   {speakers.map((p) => (
                     <tr key={p.uuid} data-offline={p.online === false || undefined}>
                       <th>{playerLabel(p)}{p.online === false && <small> · {t('desk.rooms.offline')}</small>}</th>
-                      <td>{p.model}</td><td>{versionLabel(p.display_version, p.software_version)}</td><td>{p.host}</td>
+                      <td>{p.model}</td><td>{versionLabel(p.display_version, p.software_version)}<SpeakerUpdate household={h} households={households} player={p} update={speakerUpdates.updates[h.id]} /></td><td>{p.host}</td>
                     </tr>
                   ))}
                   {/* A player the household lost stays listed until three months after it was

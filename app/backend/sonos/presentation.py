@@ -208,6 +208,17 @@ class Presentation:
                 return swapped
         return url
 
+    def sized_by_any(self, url: str, want: int) -> str:
+        """``sized`` for a picture whose service is not named, by the size maps
+        of the services already read: a suffix in one of them marks the URL as
+        that service's. Nothing is fetched. "" when no map knows the URL."""
+        for _at, view in list(self._cache.values()):
+            for table in ("art_sizes", "icon_sizes"):
+                swapped = _swap_size(view.get(table) or [], url, want)
+                if swapped:
+                    return swapped
+        return ""
+
     async def error_message(self, manifest_uri: str, sonos_error: int | None,
                             language: str = "") -> str:
         """The service's own words for a fault's SonosError, or "".

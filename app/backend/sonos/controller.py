@@ -1734,6 +1734,13 @@ class SonosController:
         """The picture a service's own list showed for ``item_id``, if one was browsed."""
         return (getattr(self, "_pictures", None) or {}).get(f"{endpoint}|{item_id}", "")
 
+    def picture_endpoint(self, url: str) -> str:
+        """The endpoint of the service whose list showed the picture at ``url``, or ""."""
+        for key, art in (getattr(self, "_pictures", None) or {}).items():
+            if art == url:
+                return key.split("|", 1)[0]
+        return ""
+
     def _known_picture(self, state: ZoneState) -> str:
         """The picture a browse showed for the station a room has loaded."""
         pictures = getattr(self, "_pictures", None)

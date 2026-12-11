@@ -38,7 +38,7 @@ from .sonos.products import (ColorChoices, ProductPictures, color_name, colors_f
 from .sonos.network import RadioFacts
 from .sonos.accounts import account_udn
 from .sonos.soundcloud_art import soundcloud_ref
-from .sonos.artcache import upsized
+from .sonos.artcache import longer_side, upsized
 from .sonos import audiofacts
 from .sonos import content as content_mod
 from .sonos import const
@@ -2836,7 +2836,7 @@ _NO_STORE = {"Cache-Control": "no-store"}
 @app.get("/api/art")
 async def art(request: Request, u: str, s: int = Query(default=0, ge=0, le=4096),
               best: int = Query(default=0, ge=0, le=4096), sid: int = 0,
-              zone: str = "") -> Response:
+              zone: str = "", d: int = Query(default=0, ge=0, le=4096)) -> Response:
     """A picture, fetched once and kept: the speaker's /getaa copy of the
     playing track's art, or a provider URL Sonora recorded for it.
 
@@ -2882,8 +2882,79 @@ async def art(request: Request, u: str, s: int = Query(default=0, ge=0, le=4096)
     picture = await (ctl.art_cache.sized(u, s, wanted=wanted) if s else ctl.art_cache.get(u, wanted=wanted))
     if picture is None:
         raise HTTPException(404, "no picture there", headers=_NO_STORE)
+    # ``d``: the size the page draws it at, exactly, where ``s`` is only the
+    # cache size that covers it.
+    if s:
+        picture = await _larger_copy(ctl, u, picture, s, sid, zone, drawn=d or s) or picture
     return Response(content=picture.body, media_type=picture.content_type,
                     headers={"Cache-Control": "public, max-age=1800"})
+
+
+#: (url, size asked) -> the address of a larger copy of the picture, or ""
+#: where there is none, so each picture is looked into once.
+_LARGER: dict[tuple[str, int], str] = {}
+_LARGER_KEPT = 4000
+
+
+async def _larger_copy(ctl, url: str, picture, size: int, sid: int, zone: str, drawn: int = 0):
+    """The picture from a larger copy of it, where the one at ``url`` is
+    smaller than the page draws it (``drawn``, in device pixels) and its
+    source offers more. The copy is asked for at ``size``, the cache size
+    that covers the drawing, and served no larger.
+
+    Services hand out pictures small -- Pandora's station list names its
+    stations' pictures at 90px, which the tiles drew soft at 156 -- and the
+    ways of asking for more are the ones ``_best_art`` uses, the service's
+    own size map first. A page that names the service passes ``sid``;
+    otherwise the size maps already read are matched against the URL. None
+    of it is written for any one service.
+    """
+    drawn = drawn or size
+    key = (url, drawn)
+    if key not in _LARGER:
+        _LARGER[key] = ""
+        while len(_LARGER) > _LARGER_KEPT:
+            del _LARGER[next(iter(_LARGER))]
+        have = await asyncio.to_thread(longer_side, picture)
+        if have and have < drawn:
+            for candidate in await _bigger_urls(ctl, url, size, sid, zone):
+                found = await ctl.art_cache.get(candidate)
+                if found is not None and await asyncio.to_thread(longer_side, found) > have:
+                    _LARGER[key] = candidate
+                    break
+    if not _LARGER[key]:
+        return None
+    return await ctl.art_cache.sized(_LARGER[key], size)
+
+
+async def _bigger_urls(ctl, url: str, want: int, sid: int, zone: str) -> list[str]:
+    """Addresses that may hold ``url``'s picture at up to ``want`` px, best first."""
+    tries: list[str] = []
+    household = (ctl.household_of(zone) if zone
+                 else next(iter(ctl.ordered_households()), None))
+    if not sid and household is not None:
+        # A picture kept from a service's list names that service.
+        endpoint = ctl.picture_endpoint(url)
+        if endpoint:
+            try:
+                directory = await ctl.service_directory(household)
+                sid = next((svc.id for svc in directory.services if svc.endpoint == endpoint), 0)
+            except Exception as exc:  # noqa: BLE001 - the maps already read still serve
+                log.info("no service for a picture's endpoint: %s", exc)
+    if sid:
+        service = await _cached_service(ctl, household, sid) if household is not None else None
+        if service is not None and service.manifest_uri:
+            try:
+                tries.append(await ctl.presentation.sized(service.manifest_uri, url, want))
+            except Exception as exc:  # noqa: BLE001 - the URL as given still serves
+                log.info("no art sizes for %s: %s", service.name, exc)
+    else:
+        tries.append(ctl.presentation.sized_by_any(url, want))
+    for base in [*tries, url]:
+        raised = upsized(base, want)
+        if raised != base:
+            tries.append(raised)
+    return list(dict.fromkeys(t for t in tries if t and t != url))
 
 
 async def _best_art(ctl, url: str, want: int, sid: int, zone: str):
@@ -2896,21 +2967,7 @@ async def _best_art(ctl, url: str, want: int, sid: int, zone: str):
     ``_500W_500H.jpg``). Then the URL's own size parameters, raised
     (artcache.upsized). Neither is written for any one service.
     """
-    tries: list[str] = []
-    if sid:
-        household = (ctl.household_of(zone) if zone
-                     else next(iter(ctl.ordered_households()), None))
-        service = await _cached_service(ctl, household, sid) if household is not None else None
-        if service is not None and service.manifest_uri:
-            try:
-                tries.append(await ctl.presentation.sized(service.manifest_uri, url, want))
-            except Exception as exc:  # noqa: BLE001 - the URL as given still serves
-                log.info("no art sizes for %s: %s", service.name, exc)
-    for base in [*tries, url]:
-        raised = upsized(base, want)
-        if raised != base:
-            tries.append(raised)
-    for candidate in dict.fromkeys(t for t in tries if t and t != url):
+    for candidate in await _bigger_urls(ctl, url, want, sid, zone):
         picture = await ctl.art_cache.get(candidate)
         if picture is not None:
             return picture

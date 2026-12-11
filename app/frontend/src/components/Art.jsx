@@ -45,7 +45,9 @@ export function sizedArtUrl(url, px) {
   }
   const bucket = bucketFor(px)
   if (!bucket || typeof url !== 'string' || !url.startsWith('/api/art?')) return url
-  return `${url}&s=${bucket}`
+  // The size drawn as well, to the next 16px, so Sonora can tell a picture smaller than that and
+  // fetch a larger copy of it.
+  return `${url}&s=${bucket}&d=${Math.ceil(px / 16) * 16}`
 }
 
 // A picture that would not load is asked for again after these waits, the

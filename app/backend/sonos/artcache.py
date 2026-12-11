@@ -389,6 +389,19 @@ def _sniff(body: bytes) -> str:
     return ""
 
 
+def longer_side(picture: Picture) -> int:
+    """The picture's longer side in pixels, or 0 for one Pillow cannot read (an SVG,
+    which draws at any size)."""
+    if picture.content_type == "image/svg+xml":
+        return 0
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(picture.body)) as image:
+            return max(image.size)
+    except Exception:  # noqa: BLE001 - unreadable is "size unknown"
+        return 0
+
+
 def _shrink(picture: Picture, size: int) -> Picture:
     """A copy no larger than ``size`` px on its longer side: JPEG for an opaque
     picture, PNG where it has transparency. The original when it is already

@@ -463,7 +463,8 @@ export function PlayerProgram({ zone: room, group, zones, queue, onMessage, onGr
   const values = shown ? lines.map(([, value]) => value) : [t('desk.now.noMusic')]
   const logo = tr.service_id != null ? serviceLogo?.(tr.service_id, zone.uuid) || '' : ''
   const source = tr.service_name || (tr.source ? t(`source.${tr.source}`) : '')
-  const place = shown && tr.source === 'queue' && tr.track_number > 0 && tr.queue_length > 0 ? `${tr.track_number} / ${tr.queue_length}` : ''
+  // A Spotify Connect session's queue is Spotify's, and the speaker counts it as one song.
+  const place = shown && tr.source === 'queue' && !isConnectSession(tr) && tr.track_number > 0 && tr.queue_length > 0 ? `${tr.track_number} / ${tr.queue_length}` : ''
   const station = shown ? stationOf(tr, [source, ...values]) : ''
   const members = group?.members?.length || 1
   const level = (members > 1 ? zone.group_volume : zone.volume) ?? 0

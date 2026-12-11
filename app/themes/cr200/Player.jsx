@@ -293,7 +293,8 @@ export function PlayerProgram({ zone, group, zones, queue, onMessage }) {
   // A song of the room's own queue carries its place in it after the label, the way the
   // controller wrote it (WSTKSTR_TrackCountFormat, "Song [%1$d/%2$d]"); the word is each
   // language's own, so it is put together here rather than written out again per language.
-  const place = shown && tr.source === 'queue' && tr.track_number > 0 && tr.queue_length > 0
+  // Not for a Spotify Connect session, whose queue is Spotify's and which the speaker counts as one song.
+  const place = shown && tr.source === 'queue' && !isConnectSession(tr) && tr.track_number > 0 && tr.queue_length > 0
     ? ` [${tr.track_number}/${tr.queue_length}]` : ''
   const pairs = (shown ? lines : [[t('desk.now.noMusic'), '']]).slice(0, 3)
     .map(([label, value], i) => (i === 0 && place ? [label + place, value] : [label, value]))

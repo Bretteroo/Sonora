@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
 import { streamText, positionNow, parseDuration, isLiveStream } from '../../frontend/src/lib/format.js'
+import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { useSleepTimer } from '../../frontend/src/lib/useSleepTimer.js'
 import { useProviderItem } from '../../frontend/src/lib/useProviderItem.js'
 import { useKeys } from './engine.js'
@@ -231,7 +232,7 @@ export default function NowPlaying({ coordinator, actions, t, active, motion = '
           <span className="c1-np-art"><Cover zone={zone} tr={tr} layout={layout} /></span>
           {(layout === 'queue' || layout === 'direct') && (
             <div className="c1-np-fields">
-              <span className="c1-cap">{layout === 'queue' && loaded ? t('c1.trackCount', { n: tr.track_number || 0, total: tr.queue_length || 0 }) : layout === 'queue' ? t('c1.trackCount', { n: 0, total: 0 }) : t('c1.track')}</span>
+              <span className="c1-cap">{layout === 'queue' && loaded && isConnectSession(tr) ? t('c1.track') : layout === 'queue' && loaded ? t('c1.trackCount', { n: tr.track_number || 0, total: tr.queue_length || 0 }) : layout === 'queue' ? t('c1.trackCount', { n: 0, total: 0 }) : t('c1.track')}</span>
               <Rolling className="c1-val" text={loaded ? (tr.title || t('c1.noInfo')) : t('c1.noMusic')} />
               <span className="c1-np-bar"><i style={{ width: `${share * 156}px` }} /></span>
               <span className="c1-np-time">{`${clock(shown)}/${clock(duration)}`}</span>

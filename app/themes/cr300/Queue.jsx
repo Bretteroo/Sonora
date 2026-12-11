@@ -184,7 +184,8 @@ function QueueFrom({ zone, serviceLogo }) {
   const [host, setHost] = useState(null)
   useEffect(() => { setHost(document.getElementById('c3-chips')) }, [])
   const name = tr.service_name || (tr.source ? t(`source.${tr.source}`) : '')
-  const place = tr.track_number > 0 && tr.queue_length > 0 ? `${tr.track_number} / ${tr.queue_length}` : ''
+  // A Spotify Connect session's queue is Spotify's, and the speaker counts it as one song.
+  const place = !isConnectSession(tr) && tr.track_number > 0 && tr.queue_length > 0 ? `${tr.track_number} / ${tr.queue_length}` : ''
   if ((!name && !place) || !host) return null
   const logo = tr.service_id != null ? serviceLogo?.(tr.service_id, zone.uuid) || '' : ''
   return createPortal(

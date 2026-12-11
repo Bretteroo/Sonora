@@ -7,6 +7,7 @@ import { api } from '../../frontend/src/lib/api.js'
 import { orderedHouseholds, parseDuration, isLiveStream, formatDuration } from '../../frontend/src/lib/format.js'
 import { tvSignalLine } from '../../frontend/src/lib/tvFormat.js'
 import { useElapsed } from '../../frontend/src/lib/useElapsed.js'
+import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import AboutSonora, { useAboutRequest } from '../../frontend/src/components/AboutSonora.jsx'
 import UpdateNotice from '../../frontend/src/components/UpdateNotice.jsx'
 import { useShellSelection } from '../../frontend/src/lib/shellSelection.js'
@@ -856,7 +857,7 @@ export function Shell() {
   // --- songs by number ----------------------------------------------------------------
   // The number in the window: the one being typed, or the place in the queue of the song
   // that is playing.
-  const queueNumber = tr.source === 'queue' && tr.track_number > 0 && tr.state !== 'STOPPED' ? pad(tr.track_number) : ''
+  const queueNumber = tr.source === 'queue' && !isConnectSession(tr) && tr.track_number > 0 && tr.state !== 'STOPPED' ? pad(tr.track_number) : ''
   const entryMatch = entry ? lookUp(Number(entry), { queueItems: queue.items, queueTotal: queue.total, favorites: favorites.items, numbers: favoriteNumbers }) : null
   const typeDigit = (digit) => setEntry((prev) => (prev.length >= DIGITS ? digit : prev + digit))
   useEffect(() => {
@@ -1249,7 +1250,8 @@ export function Shell() {
   // The window over the queue key: the place in the queue of the song playing or paused, and
   // how many the queue holds, "07/43". Dashes stand for a place when the room is not playing
   // from its queue, and for both when the queue is empty.
-  const inQueue = (tr.source === 'queue' || tr.source === 'external_session') && tr.track_number > 0 && queueTotal > 0
+  // A Spotify Connect session plays Spotify's queue, not this one, so it has no place in it.
+  const inQueue = tr.source === 'queue' && !isConnectSession(tr) && tr.track_number > 0 && queueTotal > 0
   const countWidth = Math.max(2, String(queueTotal).length)
   const countPad = (n) => String(n).padStart(countWidth, '0')
   // A stopped room shows no place: no song is in hand, though Prev and Next still go by the

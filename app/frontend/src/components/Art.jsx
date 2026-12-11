@@ -66,15 +66,26 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
   const [loaded, setLoaded] = useState(() => new Set())
   const timers = useRef(new Set())
   useEffect(() => () => { for (const id of timers.current) clearTimeout(id) }, [])
+  // How often each picture has failed, kept outside render so a retry that fails out of sight
+  // counts on from the try before it.
+  const tried = useRef(new Map())
   const fail = (url) => {
-    const tries = (failed.get(url)?.tries || 0) + 1
+    const tries = (tried.current.get(url) || 0) + 1
+    tried.current.set(url, tries)
     setFailed((prev) => new Map(prev).set(url, { tries, down: true }))
     // Only Sonora's own picture URLs are retried: they take a cache-busting
     // parameter, and the backend holds a failure for only a few seconds.
     if (tries > RETRY_MS.length || !url.startsWith('/api/art?')) return
+    // The retry is fetched out of sight, the stand-in staying up meanwhile: drawing the <img>
+    // again to fetch it put the picture's loading state on screen for a frame at every try. Only
+    // a picture that came is drawn, and then from the browser's cache.
     const id = setTimeout(() => {
       timers.current.delete(id)
-      setFailed((prev) => new Map(prev).set(url, { tries, down: false }))
+      const probe = new Image()
+      probe.referrerPolicy = 'no-referrer'
+      probe.onload = () => setFailed((prev) => new Map(prev).set(url, { tries, down: false }))
+      probe.onerror = () => fail(url)
+      probe.src = withRetry(sizedArtUrl(url, wantRef.current), tries)
     }, RETRY_MS[tries - 1])
     timers.current.add(id)
   }
@@ -104,6 +115,10 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
     if (el && !el.isConnected && !el.complete) el.removeAttribute('src')
   }, [])
   const want = Math.ceil(Math.max(size, drawn) * dpr)
+  // Whether this picture has been drawn at all yet.
+  const drew = useRef(false)
+  const wantRef = useRef(want)
+  wantRef.current = want
   const candidates = (Array.isArray(src) ? src : [src]).filter(Boolean)
   // The app decodes art as a bitmap, so SVG art never shows there: it draws
   // browse_missing_album_art (the disc) for such a row. Amazon Music's
@@ -181,6 +196,15 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
   // has arrived, so a stand-in named after the first drawing still shows.
   const held = !hold || (!fade && arrived.key === wanted.key) ? wanted : arrived
   const view = useCrossfade(ref, held, fade)
+  // A picture the browser already has is complete as soon as it is drawn: it counts as loaded
+  // before the first paint, so it is not held out of sight for a frame.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el?.tagName === 'IMG' && el.complete && el.naturalWidth && view.usable && !loaded.has(view.usable)) {
+      drew.current = true
+      setLoaded((prev) => (prev.has(view.usable) ? prev : new Set(prev).add(view.usable)))
+    }
+  })
 
   // A list's cover takes a turn before it is fetched (lib/artTurns.js). The covers fetched out of
   // sight above, a room's now-playing picture among them, do not wait: they are few and wanted now.
@@ -226,12 +250,20 @@ export default function Art({ src, size = 16, alt = '', className, fallback = 'n
       className={className}
       src={waitsTurn ? undefined : view.key}
       alt={alt}
+      // Not yet loaded: a theme may keep it out of sight until it has, since a picture that then
+      // fails is drawn as the browser's broken-image glyph for a frame or two in Chromium.
+      data-loading={view.standIn || loaded.has(view.usable) ? undefined : ''}
       // One that took a turn is by the window already, and must not sit on the turn unfetched.
       loading={takesTurn ? undefined : 'lazy'}
       referrerPolicy="no-referrer"
       style={view.behind && !loaded.has(view.usable) ? { backgroundImage: `url("${view.behind}")`,
-                             backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
-      onLoad={() => { noteArt(view.key); giveBack.current?.(); if (!view.standIn) setLoaded((prev) => (prev.has(view.usable) ? prev : new Set(prev).add(view.usable))) }}
+                             backgroundSize: 'cover', backgroundPosition: 'center' }
+        // Nothing drawn yet and nothing standing in: out of sight until it has loaded, since one
+        // that then fails is drawn as the browser's broken-image glyph for a frame in Chromium.
+        // A picture that replaces another is left alone: the browser keeps the last one up
+        // until the next has come.
+        : !view.standIn && !loaded.has(view.usable) && !drew.current ? { opacity: 0 } : undefined}
+      onLoad={() => { drew.current = true; noteArt(view.key); giveBack.current?.(); if (!view.standIn) setLoaded((prev) => (prev.has(view.usable) ? prev : new Set(prev).add(view.usable))) }}
       onError={() => { giveBack.current?.(); if (!view.standIn) fail(view.usable) }}
     />
   )

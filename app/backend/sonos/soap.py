@@ -157,6 +157,10 @@ FAULT_MEANINGS = {
     "800": "command not supported by this device",
     "801": "a group member did not answer",
     "806": "invalid or expired credentials",
+    # Both from a stereo pair's first speaker, two seconds after a SetVolume
+    # (2026-12-10); the Sonos apps print the same numbers for a time-out.
+    "1001": "the player gave up on something it was waiting for",
+    "1002": "the player gave up on something it was waiting for",
 }
 
 

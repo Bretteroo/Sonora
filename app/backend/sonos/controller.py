@@ -4486,6 +4486,9 @@ class Commands:
         self._group_volume_wanted: dict[str, int] = {}
         self._group_volume_locks: dict[str, asyncio.Lock] = {}
         self._group_volume_sent: dict[str, float] = {}
+        #: Per room: how many levels have been asked for, which tells a level
+        #: the speaker gave up on from one that has been replaced since.
+        self._volume_asked: dict[str, int] = {}
 
     @property
     def soap(self) -> SoapClient:
@@ -4677,13 +4680,56 @@ class Commands:
 
     # -- volume --------------------------------------------------------------
 
+    #: What a stereo pair's first speaker answers when a level did not reach
+    #: its other speaker in time; see set_volume.
+    VOLUME_NOT_PASSED_ON = frozenset({"1001", "1002"})
+    #: How long to leave it before each time a level given up on is sent
+    #: again. The stretches that lose a level run longer than a moment: one
+    #: sent again at once was given up on as well (2026-12-10).
+    VOLUME_SENT_AGAIN_AFTER = (0.5, 1.5)
+
     async def set_volume(self, zone_uuid: str, level: int) -> None:
+        """Set a room's volume.
+
+        A stereo pair takes the level at its first speaker, which passes it to
+        the other and gives up on that after two seconds, answering UPnP error
+        1001 or 1002 with no description (measured 2026-12-10 on a pair whose
+        second speaker's Wi-Fi was losing packets: 2 of 465 sets of the level
+        it already had, each refused after 2.0 s, where a single speaker on
+        the same software refused none of 465). By then the notches turned
+        after it have been taken, so the notice for it came up over a volume
+        that was where it had been put. A level given up on that a later one
+        has replaced is let go: sending it again would put the volume back.
+        The latest level is sent again after a pause, twice at most, and only
+        the last of those failing is reported.
+        """
         state = self._c.zone(zone_uuid)
         low, high = const.VOLUME_RANGE
         level = max(low, min(high, int(level)))
-        await self.soap.call(state.host, const.RENDERING_CONTROL, "SetVolume",
-                             {"InstanceID": 0, "Channel": "Master",
-                              "DesiredVolume": level})
+        asked = self._volume_asked[zone_uuid] = self._volume_asked.get(zone_uuid, 0) + 1
+        replaced = lambda: self._volume_asked.get(zone_uuid) != asked
+        args = {"InstanceID": 0, "Channel": "Master", "DesiredVolume": level}
+        for pause in (*self.VOLUME_SENT_AGAIN_AFTER, None):
+            try:
+                await self.soap.call(state.host, const.RENDERING_CONTROL, "SetVolume", args,
+                                     quiet_codes=self.VOLUME_NOT_PASSED_ON)
+                return
+            except SoapFault as exc:
+                if exc.code not in self.VOLUME_NOT_PASSED_ON:
+                    raise
+                if replaced():
+                    log.info("%s gave up on volume %s (UPnP %s); a later level has replaced it",
+                             state.name, level, exc.code)
+                    return
+                if pause is None:
+                    log.warning("%s gave up on volume %s each time it was sent (UPnP %s)",
+                                state.name, level, exc.code)
+                    raise
+                log.info("%s gave up on volume %s (UPnP %s); sending it again in %s s",
+                         state.name, level, exc.code, pause)
+            await asyncio.sleep(pause)
+            if replaced():
+                return
 
     async def adjust_volume(self, zone_uuid: str, delta: int) -> None:
         state = self._c.zone(zone_uuid)

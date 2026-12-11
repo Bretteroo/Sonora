@@ -165,7 +165,10 @@ export default function SearchResults({ term, groups, nav, onPlay, onClose, onBu
           .finally(settle)
       }
     }, 350)
-    return () => { canceled = true; clearTimeout(timer) }
+    // The page says it is no longer working as this search is dropped: when the box is emptied
+    // these results leave the page, and answers still on their way would otherwise never be
+    // counted in, leaving the pill turning for good. A new term says it is working again at once.
+    return () => { canceled = true; clearTimeout(timer); onBusy?.(false) }
   }, [term, targetsKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The household's own music library comes last, as it does in the

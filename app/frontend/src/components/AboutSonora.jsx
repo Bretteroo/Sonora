@@ -108,9 +108,11 @@ export default function AboutSonora({ onClose }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [])
   // Five taps on the icon within a few seconds do the same, for a phone
-  // with no arrow keys to type the code on.
+  // with no arrow keys to type the code on. Only a finger's taps count: a
+  // mouse has the keyboard's code to find.
   const taps = useRef([])
-  const tapIcon = () => {
+  const tapIcon = (event) => {
+    if (event.pointerType !== 'touch') return
     const now = Date.now()
     taps.current = [...taps.current.filter((at) => now - at < 3000), now]
     if (taps.current.length < 5) return
@@ -134,7 +136,7 @@ export default function AboutSonora({ onClose }) {
           </svg>
         </button>
 
-        <img className="about-icon" src={icon} width="88" height="88" alt="" draggable="false" onClick={tapIcon} />
+        <img className="about-icon" src={icon} width="88" height="88" alt="" draggable="false" onPointerUp={tapIcon} />
         <h1 className="about-name" data-about-text>{APP.name}</h1>
         <p className="about-version" data-about-text>{t('about.version', { version: APP.version })}</p>
         {latest && (

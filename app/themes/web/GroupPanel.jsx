@@ -1,4 +1,5 @@
 import React from 'react'
+import { isSounding } from '../../frontend/src/lib/grouping.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
@@ -101,8 +102,7 @@ export default function GroupPanel({ zone, onClose }) {
                 <span className="wb-group-line">
                   {/* The same four bars the room's card carries, ahead of the
                       name of a room that is playing (2026-09-21). */}
-                  {(room.transport?.state === 'PLAYING'
-                    || room.transport?.state === 'TRANSITIONING') && (
+                  {isSounding(room.transport) && (
                     <span className="wb-room-bars wb-group-bars" role="img"
                           aria-label={t('web.queue.playing')}><i /><i /><i /><i /></span>
                   )}

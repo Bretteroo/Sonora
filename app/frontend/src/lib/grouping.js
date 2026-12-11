@@ -23,6 +23,14 @@ export function isPlaying(tr) {
   return tr?.state === 'PLAYING' || tr?.state === 'TRANSITIONING'
 }
 
+// Whether sound is coming out: playing, except a soundbar on its TV input with
+// no signal. The speaker calls that playing (its input stays the source while
+// the TV is off), and play.sonos.com draws no playing bars over it. For the
+// marks that say a room is sounding; play, pause and grouping keep isPlaying.
+export function isSounding(tr) {
+  return isPlaying(tr) && !(tr?.source === 'tv' && tr?.tv_signal === false)
+}
+
 // Which room leads a room's current group.
 export function leaderOf(zones, uuid) {
   const zone = zones[uuid]

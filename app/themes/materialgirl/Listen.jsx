@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
+import { isSounding } from '../../frontend/src/lib/grouping.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
@@ -28,7 +29,8 @@ function HeroItem({ group, zones, active, onSelect, onPlayer, onMenu }) {
   // The hero draws the cover across most of the page, so it asks for the
   // largest copy the source has rather than the one the URL names.
   const art = tr.source !== 'tv' ? nowPlayingArt(zone.host, tr, { best: true, zone: zone.uuid }) : ''
-  const playing = tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'
+  // Its bars while sound comes out: a soundbar on TV with no signal is silent.
+  const playing = isSounding(tr)
   return (
     <div className="mg-hero-item" data-active={active || undefined} data-playing={playing || undefined}
          role="button" tabIndex={0} aria-pressed={active} title={groupTitle(group, zones, t)}
@@ -194,7 +196,7 @@ export default function Listen({ groups, zones, households, activeId, activeZone
   // The hero holds the rooms that are playing, and the room in view. A paused
   // room waits with the quiet ones (a paused room had shared the hero
   // with the chosen one).
-  const sounding = (g) => ['PLAYING', 'TRANSITIONING'].includes(zones[g.coordinator]?.transport?.state)
+  const sounding = (g) => isSounding(zones[g.coordinator]?.transport)
   const live = groups.filter((g) => sounding(g) || g.coordinator === activeId)
   const quiet = groups.filter((g) => !live.includes(g))
   const playing = groups.filter(sounding).length

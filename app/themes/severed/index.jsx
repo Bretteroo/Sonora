@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { isSounding } from '../../frontend/src/lib/grouping.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useOneAlert } from '../../frontend/src/lib/oneAlert.js'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
@@ -1067,7 +1068,8 @@ function Bins({ groups, zones, activeId, onSelect, onMenu, onMessage, t }) {
         const many = g.members.length > 1
         const level = (many ? zone.group_volume : zone.volume) ?? 0
         const muted = many ? zone.group_muted : zone.muted
-        const playing = zone.transport?.state === 'PLAYING' || zone.transport?.state === 'TRANSITIONING'
+        // Lit while sound comes out: a soundbar on TV with no signal is silent.
+        const playing = isSounding(zone.transport)
         return (
           <button key={g.id} type="button" className="sv-binbtn" data-bin={g.coordinator} aria-pressed={g.coordinator === activeId} data-playing={playing || undefined}
                   data-over={over === g.coordinator || undefined} data-muted={muted || undefined}

@@ -1,4 +1,5 @@
 import React from 'react'
+import { isSounding } from '../../frontend/src/lib/grouping.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx'
 import { describeNowPlaying, sourceKey } from '../../frontend/src/lib/format.js'
@@ -113,7 +114,7 @@ export default function RoomCard({ zone, members, active, onSelect, onGroup }) {
           play.sonos.com 2026-09-19 and 2026-09-22). */}
       {/* None for a soundbar on TV with no signal: the speaker says it is
           playing, and the product draws no bars over it (2026-10-27). */}
-      {playing && !(transport.source === 'tv' && transport.tv_signal === false) && (
+      {isSounding(transport) && (
         <span className="wb-room-bars" role="img" aria-label={t('web.queue.playing')}>
           <i /><i /><i /><i />
         </span>

@@ -5,7 +5,7 @@ import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
 import { orderedHouseholds, twoLineMetadata } from '../../frontend/src/lib/format.js'
 import { roomSections, canStereoPair } from '../../frontend/src/lib/rooms.js'
-import { proposedGroups, groupingPlan, runPlan, leaderOf as groupLeader } from '../../frontend/src/lib/grouping.js'
+import { proposedGroups, groupingPlan, runPlan, leaderOf as groupLeader, isSounding } from '../../frontend/src/lib/grouping.js'
 import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
 import * as G from './glyphs.jsx'
 import { Unit, Display, Key, IconKey, Knob, Fader, Lever, Led, Panel, PanelHead, Button, Confirm, Menu, MenuItem, MenuSep, Select, Field, Empty, KeyBank } from './controls.jsx'
@@ -27,7 +27,8 @@ function ZoneModule({ group, lead, members, active, showSystem, onSelect, onLink
   const summary = nowSummary(tr, t)
   const what = nextTransport(tr)
   const loaded = isLoaded(tr)
-  const playing = tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'
+  // Lit while sound comes out: a soundbar on TV with no signal is silent.
+  const playing = isSounding(tr)
   const [over, setOver] = useState(false)
   const [menu, setMenu] = useState(null)
   const grouped = members.length > 1

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { isSounding } from '../../frontend/src/lib/grouping.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
@@ -22,7 +23,8 @@ function GroupCard({ group, zones, active, onSelect, onGroupSheet, onRoomSetting
   const summary = nowSummary(tr, t)
   const members = group.members.map((u) => zones[u]).filter(Boolean)
   const loaded = isLoaded(tr)
-  const playing = tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'
+  // Its bars while sound comes out: a soundbar on TV with no signal is silent.
+  const playing = isSounding(tr)
   const what = nextTransport(tr)
   const [menu, setMenu] = useState(null)
   if (!zone) return null
@@ -124,7 +126,7 @@ export default function Home({ groups, zones, households, systemFilter, onSystem
   const [busy, setBusy] = useState(false)
   const visible = orderedHouseholds(households).filter((h) => !systemFilter || systemFilter === 'all' || h.id === systemFilter)
   const showSystem = visible.length > 1
-  const playingCount = groups.filter((g) => zones[g.coordinator]?.transport?.state === 'PLAYING').length
+  const playingCount = groups.filter((g) => isSounding(zones[g.coordinator]?.transport)).length
   const rooms = groups.reduce((n, g) => n + g.members.length, 0)
   const household = activeZone ? householdOf(households, activeZone.uuid) : null
   const greeting = t(`sf.greeting.${dayPart()}`)

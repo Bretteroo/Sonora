@@ -1067,9 +1067,10 @@
   & .mg-player-buttons { display: flex; align-items: center; justify-content: center; gap: 24px; flex-wrap: wrap; }
   & .mg-player-modes { display: flex; justify-content: center; }
   & .mg-player-foot { display: flex; flex-direction: column; gap: inherit; }
-  /* A wide player under 960px tall has no room for the volume's own line
-     without shrinking the cover, so the volume moves up beside the modes. */
-  @media (max-height: 959px) {
+  /* A wide player under 1080px tall has no room for the volume's own line
+     without shrinking the cover once a song brings its Artist and Album lines
+     and a service's ratings, so the volume moves up beside the modes. */
+  @media (max-height: 1079px) {
     & .mg-player-wide .mg-player-foot { flex-direction: row; align-items: center; justify-content: center; gap: 24px; }
     & .mg-player-wide .mg-player-foot .mg-player-volume { flex: 1 1 0; min-width: 0; }
   }
@@ -1130,6 +1131,13 @@
   & .mg-player-wide .mg-player-main { gap: clamp(12px, 1.6vh, 24px); padding-bottom: 0; }
   & .mg-player-wide .mg-player-body { padding-bottom: clamp(16px, 2.4vh, 32px); }
   & .mg-player-wide .mg-player-controls { gap: clamp(8px, 1.4vh, 16px); }
+  /* The cover keeps its 420px while the column has room for it, and gives up
+     only what the lines and controls under it need, so the wide player never
+     scrolls either. */
+  & .mg-player-wide .mg-player-art { flex: 0 1 420px; min-height: 64px; width: 100%; container-type: size; }
+  & .mg-player-wide .mg-player-art > * { width: min(100cqw, 100cqh, 420px); height: min(100cqw, 100cqh, 420px); }
+  & .mg-player-wide .mg-player-art[data-lyrics] > * { width: 100%; height: 100cqh; }
+  & .mg-player-wide :is(.mg-player-lines, .mg-player-controls) { flex: none; }
   & .mg-player-volume-slider { position: relative; display: flex; flex: 1; min-width: 0; }
   /* The group's rooms, above the volume they follow: a menu-like surface anchored to the row. */
   & .mg-player-volume { position: relative; }

@@ -83,3 +83,24 @@ def test_an_account_rename_goes_to_a_player_that_answers():
     commands._c = ctl
     asyncio.run(commands.rename_account("RINCON_GUEST", "SA_RINCON48135_x", "Alex"))
     assert sent == ["192.168.0.105"]
+
+
+def test_the_alarm_list_opens_from_a_room_whose_speaker_is_silent():
+    """The list is the household's, and was asked of the room's own speaker
+    alone: with that one off the network, a page on its room waited out the
+    timeout and showed no alarms, each time it asked."""
+    import asyncio
+
+    from backend.sonos.controller import Commands
+
+    asked = []
+
+    async def call(host, service, action, args=None, **_kwargs):
+        asked.append((host, action))
+        return SimpleNamespace(get=lambda key, default="": default)
+
+    fake = _controller({"10.0.0.1"})
+    fake.soap.call = call
+    fake._alarm_version = {}
+    asyncio.run(Commands(fake)._list_alarms_settled("A"))
+    assert asked == [("10.0.0.2", "ListAlarms")]

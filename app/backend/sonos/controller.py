@@ -6091,13 +6091,14 @@ class Commands:
         read is repeated a few times while it lags (an alarm deleted in the
         Windows app was "sometimes" still listed).
         """
-        state = self._c.zone(zone_uuid)
         household = self._c.household_of(zone_uuid)
         wanted = self._c._alarm_version.get(household.id) if household else None
         raw = ""
         for attempt in range(4):
+            # Any of the household's players, so the list still opens from a
+            # room whose own speaker has stopped answering.
             result = await self.soap.call(
-                state.host, const.ALARM_CLOCK, "ListAlarms")
+                self._c.household_host(zone_uuid), const.ALARM_CLOCK, "ListAlarms")
             raw = result.get("CurrentAlarmList", "")
             version = str(result.get("CurrentAlarmListVersion", "") or "")
             count = version.rpartition(":")[2]

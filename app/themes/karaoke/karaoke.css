@@ -3361,6 +3361,11 @@
   & .km-cap[data-km-press]:not(:disabled)::after { opacity: 0; }
   & .km-cap > * { position: relative; z-index: 1; }
   & .km-cap[data-km-press]:not(:disabled) > :is(.km-cap-digit, .km-cap-legend) { translate: 0 1px; }
+  /* A name printed on the key itself goes down with it, as its sign does: the tall transport keys
+     carry theirs on the short upper face, and on a phone every key carries its own. A name printed
+     on the panel over a key stays where it is. The lamp let into a key's face goes down too. */
+  & .ld-tall[data-km-press]:not(:disabled) > .km-words, & .km-size-compact .km-cap[data-km-press]:not(:disabled) > .km-words,
+  & .km-cap[data-km-press]:not(:disabled) > .km-cap-strip { translate: 0 1px; }
   & .km-cap:focus-visible { outline: 2px solid var(--km-focus); outline-offset: 3px; }
   /* Cancel's name is printed on the panel and stays as bright as the rest when the key has nothing
      to cancel: only the key itself is dimmed. */

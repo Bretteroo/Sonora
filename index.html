@@ -96,6 +96,7 @@ a:hover { text-decoration: underline; }
 .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--peach), var(--orange)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero p.lede { max-width: 640px; margin: 20px auto 0; font-size: clamp(17px, 2vw, 20px); color: var(--ink-soft); }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 34px; }
+.hero-actions.hero-demo { margin-top: 14px; }
 .btn {
   display: inline-flex; align-items: center; gap: 9px;
   padding: 14px 24px; border-radius: 999px; font-weight: 600; font-size: 16px;
@@ -364,6 +365,12 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
         <a class="btn btn-ghost" href="https://github.com/Bretteroo/Sonora">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
           View on GitHub
+        </a>
+      </div>
+      <div class="hero-actions hero-demo">
+        <a class="btn btn-ghost" href="demo/">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>
+          Try the demo
         </a>
       </div>
       <p class="hero-note">Sonora is free software. Not affiliated with Sonos™.</p>
@@ -723,6 +730,9 @@ const THEMES = [
   { id: 'windows', name: 'Windows Desktop', dark: false, blurb: "A web recreation of the Sonos desktop controller for Windows." },
   { id: 'macos', name: 'macOS Desktop', dark: false, blurb: "A web recreation of the Sonos desktop controller for macOS." },
   { id: 'web', name: 'Web Player', dark: false, blurb: "A recreation of Sonos' own web player, brought into the future (or is it the past?) with support for S1." },
+  { id: 'cr100', name: 'CR100', dark: true, blurb: "Available 2005-2009. The original hardware controller. A plastic body with backlit buttons and a touch-sensitive scroll wheel. 3.5\" 320x240 screen. Much loved by all who used it. Reconstructed from artifacts online." },
+  { id: 'cr200', name: 'CR200', dark: true, blurb: "Available 2009-2012. An aluminum body paired a vertical 3.5\" 640x480 touchscreen with physical buttons. Mostly loved by all who used it. Reconstructed from artifacts online." },
+  { id: 'cr300', name: 'CR300', dark: true, blurb: "The future we deserve. A virtual controller representing what dedicated, handheld Sonos control could look like today. Equally functional via touchscreen actions alone or through physical button and clickwheel control." },
 ]
 
 const picker = document.querySelector('.theme-picker')
@@ -800,7 +810,7 @@ for (const theme of THEMES) {
   b.textContent = theme.name
   b.addEventListener('click', () => show(theme, look))
   picker.append(b)
-  if (theme.id === 'hotdog') picker.append(Object.assign(document.createElement('span'), { className: 'break' }))
+  if (theme.id === 'hotdog' || theme.id === 'web') picker.append(Object.assign(document.createElement('span'), { className: 'break' }))
 }
 for (const b of lookButtons) b.addEventListener('click', () => show(current, b.dataset.look))
 show(THEMES[0], 'light')

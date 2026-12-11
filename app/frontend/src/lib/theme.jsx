@@ -39,6 +39,21 @@ const BUILT_IN = Object.fromEntries(Object.entries(THEMES).map(([id, entry]) => 
 // transitions (the lyrics art) are unnamed while it runs, or they would fly
 // from where one theme draws them to where the other does. Without view
 // transitions, or with reduced motion asked for, the change is immediate.
+// A theme that cannot be shown whole the moment it is put on says so as it first draws, with a
+// promise that settles once it can (CR300 keeps its controller out of sight until the cradle it
+// stands in has been drawn). The change of theme then waits for it, for no longer than
+// HOLD_MS, before the new theme's picture is taken: the theme being left stays up meanwhile,
+// and the fade is to the new one whole, where it used to be to a part of it with the rest
+// arriving afterwards.
+const HOLD_MS = 1500
+const holds = new Set()
+export function holdThemeFade(promise) {
+  if (!promise || typeof promise.then !== 'function') return
+  holds.add(promise)
+  const drop = () => { holds.delete(promise) }
+  promise.then(drop, drop)
+}
+
 export function fadeThemeChange(change) {
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if (!document.startViewTransition || still || document.visibilityState !== 'visible') { change(); return }
@@ -52,6 +67,8 @@ export function fadeThemeChange(change) {
       // not for long, though: a font still on its way after a quarter of a
       // second (one took ten in Firefox) loads in place after the fade
       await Promise.race([document.fonts?.ready, new Promise((done) => setTimeout(done, 250))])
+      // and the theme itself, where it has asked for a moment (holdThemeFade, above)
+      if (holds.size) await Promise.race([Promise.allSettled([...holds]), new Promise((done) => setTimeout(done, HOLD_MS))])
     })
     fade.finished.then(done, done)
   } catch {

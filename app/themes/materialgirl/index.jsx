@@ -9,6 +9,7 @@ import UpdateNotice from '../../frontend/src/components/UpdateNotice.jsx'
 import { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
 import { useFirstPicture } from '../../frontend/src/lib/crossfade.js'
 import { useShellSelection } from '../../frontend/src/lib/shellSelection.js'
+import { holdThemeFade } from '../../frontend/src/lib/theme.jsx'
 import { isTyping, isCommand, keyOf, shuffleToggled, repeatCycled } from '../../frontend/src/lib/keys.js'
 import logo from '../../frontend/src/assets/sonora.png'
 import * as I from './icons.jsx'
@@ -348,9 +349,16 @@ export function Shell() {
   // keep their natural width in the open rail, again whenever the language or the fonts change.
   const rootRef = useRef(null)
   const railOpenNow = (!compact && railOpen && wide) || modal
+  // The columns ease from one width to another only once the rail has first been measured: the
+  // first measure, and the second once the fonts are in, had the page come in at the sheet's
+  // 240px rail and slide left under the fade as the measured width eased in.
+  const [measured, setMeasured] = useState(false)
+  const firstFit = useRef(true)
   useLayoutEffect(() => {
     const root = rootRef.current
-    if (!root || !railOpenNow) return undefined
+    const first = firstFit.current
+    firstFit.current = false
+    if (!root || !railOpenNow) { if (first) setMeasured(true); return undefined }
     let live = true
     const fit = () => {
       if (!live) return
@@ -366,12 +374,19 @@ export function Shell() {
       root.style.setProperty('--mg-rail-open', `${Math.min(360, Math.max(140, Math.ceil(widest + 24)))}px`)
     }
     fit()
-    document.fonts?.ready?.then(fit)
+    const fonts = Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((done) => setTimeout(done, 500))]).then(fit)
+    if (first) {
+      // A change of theme waits for that second measure (lib/theme.jsx, holdThemeFade), so the
+      // page it fades to is the one that stays.
+      // Not a frame later: the browser draws no frames while a change of theme waits on it.
+      holdThemeFade(fonts)
+      fonts.then(() => requestAnimationFrame(() => setMeasured(true)))
+    }
     return () => { live = false }
   }, [railOpenNow, language, size])
 
   return (
-    <div ref={rootRef} className={cx('mg-root', `mg-size-${size}`)} data-rail={!compact && railOpen && wide ? 'open' : modal ? 'modal' : undefined}
+    <div ref={rootRef} className={cx('mg-root', `mg-size-${size}`)} data-measured={measured || undefined} data-rail={!compact && railOpen && wide ? 'open' : modal ? 'modal' : undefined}
          data-queue={dockQueue || undefined} data-section={section}>
       {modal && <div className="mg-rail-scrim" aria-hidden="true" onClick={() => setModalRail(false)} />}
       {!compact && (

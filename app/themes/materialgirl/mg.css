@@ -194,8 +194,9 @@
     grid-template-columns: var(--mg-rail-w) minmax(0, 1fr) var(--mg-queue-w);
     grid-template-areas: 'rail main queue';
     background: var(--mg-surface);
-    transition: grid-template-columns 500ms var(--mg-spring);
   }
+  /* Eased only once the rail has first been measured (index.jsx), so a first width is not slid into. */
+  & .mg-root[data-measured] { transition: grid-template-columns 500ms var(--mg-spring); }
   & .mg-root[data-rail='open'] { --mg-rail-w: var(--mg-rail-open, 240px); }
   & .mg-root[data-rail='modal'] .mg-rail { position: fixed; top: 0; bottom: 0; left: 0; width: var(--mg-rail-open, 240px); z-index: 60; background: var(--mg-surface-container);
     border-radius: 0 16px 16px 0; box-shadow: var(--mg-elev-2); animation: mg-rail-in 500ms var(--mg-spring) both; }

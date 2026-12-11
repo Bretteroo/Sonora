@@ -444,6 +444,7 @@ class SonosController:
         self._filtering: dict[str, bool] = {}
         self.smapi = SmapiClient(session)
         self.smapi.content_filtering = self.filtering
+        self.smapi.on_page = self._note_pictures
         # Pictures fetched once from the speakers or the providers and served
         # to every window from here (see artcache.py).
         # ``outward`` is fetchguard's session, as provider art is a URL a
@@ -532,6 +533,21 @@ class SonosController:
         #: the bar showed a gray disc.
         self._vouched_path = settings.data_dir / "vouched_art.json"
         self._vouched_art: dict[str, None] = self._read_vouched()
+        #: Each room's last station cover, by room: the station it came with
+        #: and the speaker's and the provider's picture. A paused Pandora
+        #: station is stopped by the speaker after a while, which then reports
+        #: no track and no art, and the room lost its cover where the station
+        #: was still loaded. Kept on disk, so a restart does not forget it.
+        self._covers_path = settings.data_dir / "station_covers.json"
+        self._covers: dict[str, list[str]] = self._read_covers()
+        #: Every browsed item's picture, by service endpoint and item id, so a
+        #: station can wear its own: Pandora answers ItemNotFound when asked
+        #: about a station, and names its picture only in its station list.
+        #: Kept on disk, the oldest dropped first.
+        self._pictures_path = settings.data_dir / "station_pictures.json"
+        self._pictures: dict[str, str] = self._read_pictures()
+        #: When each station was last looked for in its service's lists.
+        self._picture_hunts: dict[str, float] = {}
         self.zones: dict[str, ZoneState] = {}
         #: Music-service credentials Sonora obtained itself by linking an
         #: account, keyed by (household id, service id). Held in memory only;
@@ -1482,11 +1498,20 @@ class SonosController:
         # faults on its station ids yet answers for every track
         # (2026-11-11), and one window for both left a station's tracks
         # without covers for six hours after it was started.
+        # A station whose picture a browse already showed wears it, with no
+        # question to the service.
+        if asks_station:
+            known = self._known_picture(state)
+            if known:
+                self._wear_station_picture(transport, known)
+                await self._publish_zone(state)
+                return
         media = transport.media_uri or ""
         fault_key = (sid, track_uri if not media or media.startswith("x-rincon-queue:") else media,
                      asks_station)
         if self._art_faults.get(fault_key, 0) > monotonic():
             return
+        service, creds = None, {}
         try:
             service = await self._service_by_id(household, sid)
             if service is None:
@@ -1507,6 +1532,8 @@ class SonosController:
                     self._art_faults.clear()
                 self._art_faults[fault_key] = monotonic() + ART_FAULT_QUIET_S
             log.info("no provider art for %s (sid %s): %s", state.name, sid, exc)
+            if asks_station and service is not None:
+                await self._station_picture_from_lists(state, service, item_id, household, creds, track_uri)
             return
         if item is None or transport.track_uri != track_uri:
             return
@@ -1516,10 +1543,29 @@ class SonosController:
         transport.explicit = item.explicit
         self._note_service_audio(transport, item)
         if not item.art:
+            if asks_station:
+                await self._station_picture_from_lists(state, service, item_id, household, creds, track_uri)
+                return
             await self._publish_zone(state)
             return
         transport.provider_art_uri = item.art
         await self._publish_zone(state)
+
+    async def _station_picture_from_lists(self, state: ZoneState, service, station: str,
+                                          household, creds: dict, track_uri: str) -> None:
+        """A station the service will not describe, looked for in its lists."""
+        picture = await self._hunt_picture(service, station, household, creds)
+        transport = state.transport
+        if picture and transport.track_uri == track_uri and _station_id(transport.media_uri or "") == station:
+            self._wear_station_picture(transport, picture)
+        await self._publish_zone(state)
+
+    @staticmethod
+    def _wear_station_picture(transport: TransportState, picture: str) -> None:
+        """The station's own picture, in place of a track's where it has none."""
+        if not transport.track_uri:
+            transport.album_art_uri = ""
+        transport.provider_art_uri = picture
 
     @staticmethod
     def speaker_art_url(state: ZoneState) -> str:
@@ -1597,6 +1643,134 @@ class SonosController:
                 path.write_text(json.dumps(list(self._vouched_art)), encoding="utf-8")
             except OSError as exc:
                 log.info("could not keep the vouched art list: %s", exc)
+
+    def _read_covers(self) -> dict[str, list[str]]:
+        try:
+            kept = json.loads(self._covers_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return {room: entry for room, entry in kept.items()
+                if isinstance(entry, list) and len(entry) == 3 and all(isinstance(x, str) for x in entry)} \
+            if isinstance(kept, dict) else {}
+
+    def _read_pictures(self) -> dict[str, str]:
+        try:
+            kept = json.loads(self._pictures_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        if not isinstance(kept, dict):
+            return {}
+        return {k: v for k, v in kept.items() if isinstance(k, str) and isinstance(v, str)
+                and v.startswith(("http://", "https://"))}
+
+    #: How many browsed pictures are kept.
+    PICTURES_KEPT = 4000
+
+    def _note_pictures(self, endpoint: str, items) -> None:
+        """Keep the pictures of the items a service just listed."""
+        pictures = getattr(self, "_pictures", None)
+        if pictures is None:
+            return
+        fresh = False
+        for item in items:
+            art = getattr(item, "art", "") or ""
+            if not item.id or not art.startswith(("http://", "https://")):
+                continue
+            key = f"{endpoint}|{item.id}"
+            if pictures.get(key) != art:
+                pictures.pop(key, None)
+                pictures[key] = art
+                fresh = True
+        if not fresh:
+            return
+        while len(pictures) > self.PICTURES_KEPT:
+            del pictures[next(iter(pictures))]
+        try:
+            self._pictures_path.parent.mkdir(parents=True, exist_ok=True)
+            self._pictures_path.write_text(json.dumps(pictures), encoding="utf-8")
+        except OSError as exc:
+            log.info("could not keep the station pictures: %s", exc)
+
+    def _known_picture(self, state: ZoneState) -> str:
+        """The picture a browse showed for the station a room has loaded."""
+        pictures = getattr(self, "_pictures", None)
+        transport = state.transport
+        station = _station_id(transport.media_uri or "")
+        if not pictures or not station or not transport.service_id:
+            return ""
+        service = self._catalog_entry(state, transport.service_id)
+        return pictures.get(f"{service.endpoint}|{station}", "") if service is not None else ""
+
+    def _catalog_entry(self, state: ZoneState, sid: int):
+        """A service's entry from the catalog already held, without reading it."""
+        household = self.household_of(state.uuid) if getattr(self, "registry", None) is not None else None
+        if household is None:
+            return None
+        held = getattr(self, "_directories", {}).get(household.id) or (None, getattr(self, "_stale_directories", {}).get(household.id))
+        directory = held[1] if held else None
+        return directory.by_id(sid) if directory is not None else None
+
+    #: How long a station not found in its service's lists is left before it
+    #: is looked for again, and how many of the top-level lists are opened.
+    PICTURE_HUNT_QUIET_S = 6 * 3600.0
+    PICTURE_HUNT_LISTS = 8
+
+    async def _hunt_picture(self, service, station: str, household, creds: dict) -> str:
+        """Look for a station in the lists at the top of its service's tree,
+        where a service that will not describe the station still shows it
+        (Pandora's My Stations). Each list read leaves its pictures kept."""
+        if getattr(self, "_pictures", None) is None:   # absent on a bare test controller
+            return ""
+        key = f"{service.endpoint}|{station}"
+        if self._pictures.get(key) or self._picture_hunts.get(key, 0) > monotonic():
+            return self._pictures.get(key, "")
+        self._picture_hunts[key] = monotonic() + self.PICTURE_HUNT_QUIET_S
+        ask = dict(endpoint=service.endpoint, service_name=service.name, household_id=household.id,
+                   token=creds.get("token", ""), key=creds.get("key", ""),
+                   device_id=await self.device_serial(household))
+        try:
+            root = await self.smapi.get_metadata(item_id="root", count=100, **ask)
+            lists = [item for item in root.items if item.is_container][:self.PICTURE_HUNT_LISTS]
+            for shelf in lists:
+                if self._pictures.get(key):
+                    break
+                await self.smapi.get_metadata(item_id=shelf.id, count=200, **ask)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.info("no station picture for %s in %s's lists: %s", station, service.name, exc)
+        return self._pictures.get(key, "")
+
+    def _hold_cover(self, state: ZoneState) -> None:
+        """A station's last cover, kept while it is showing one and given back
+        while the same station is loaded with none. A station with no track
+        (one the service stopped after a pause) wears its own picture where a
+        browse has shown it."""
+        transport = state.transport
+        if transport.source not in _RADIO_SOURCES or not transport.media_uri:
+            return
+        covers = getattr(self, "_covers", None)   # absent on a bare test controller
+        if covers is None:
+            return
+        if not transport.track_uri:
+            picture = self._known_picture(state)
+            if picture:
+                transport.album_art_uri, transport.provider_art_uri = "", picture
+                return
+        if transport.album_art_uri or transport.provider_art_uri:
+            entry = [transport.media_uri, transport.album_art_uri, transport.provider_art_uri]
+            if covers.get(state.uuid) == entry:
+                return
+            covers[state.uuid] = entry
+            try:
+                self._covers_path.parent.mkdir(parents=True, exist_ok=True)
+                self._covers_path.write_text(json.dumps(covers), encoding="utf-8")
+            except OSError as exc:
+                log.info("could not keep the station covers: %s", exc)
+            return
+        kept = covers.get(state.uuid)
+        if kept and kept[0] == transport.media_uri:
+            transport.album_art_uri, transport.provider_art_uri = kept[1], kept[2]
 
     def _read_vouched(self) -> dict[str, None]:
         try:
@@ -3558,6 +3732,7 @@ class SonosController:
         # whatever shows the room, a published update or a snapshot, asks for
         # a show the speaker does not name
         self._want_podcast_show(state)
+        self._hold_cover(state)
         payload = state.as_dict(self._service_names)
         _fill_bare_track(payload["transport"], BARE_TRACKS.get(state.transport.track_uri or ""))
         if not state.is_coordinator:

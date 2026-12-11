@@ -38,7 +38,9 @@ export function bodyFor(item, service) {
 }
 export function hasMusic(tr) {
   return Boolean(tr && (tr.title || tr.stream_content || (tr.queue_length ?? 0) > 0
-    || ['tv', 'line_in', 'external_session'].includes(tr.source)))
+    || ['tv', 'line_in', 'external_session'].includes(tr.source)
+    // A stopped station: no track, but the station it will play.
+    || (tr.media_uri && tr.container_title && HELD_STATION_SOURCES.includes(tr.source))))
 }
 
 export { isLoaded, nextTransport, togglePlay, isFixedSource, canAct }

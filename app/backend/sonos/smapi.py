@@ -513,6 +513,9 @@ class SmapiClient:
         #: answer in its context header, so the filtering is the service's
         #: own and nothing here has to know which services do it.
         self.content_filtering = None
+        #: Called as (endpoint, items) with every browse page a service
+        #: answers. Set by the controller, which keeps the stations' pictures.
+        self.on_page = None
         #: Called as (household_id, token) -> str | None: the account-scoped
         #: household id (``<household>_<account uid>``) of the speakers'
         #: account holding that token, or None. Set by the controller.
@@ -548,7 +551,13 @@ class SmapiClient:
         text = await self._call(endpoint, service_name, "getMetadata", body,
                                 household_id=household_id, token=token, key=key,
                                 device_id=device_id)
-        return self._filtered(self._parse(text), household_id)
+        page = self._filtered(self._parse(text), household_id)
+        if self.on_page is not None:
+            try:
+                self.on_page(endpoint, page.items)
+            except Exception as exc:
+                log.info("page listener failed: %s", exc)
+        return page
 
     async def get_scroll_indices(
         self,

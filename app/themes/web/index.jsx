@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useOneAlert } from '../../frontend/src/lib/oneAlert.js'
+import { useRoomInView } from '../../frontend/src/lib/shellSelection.js'
 import { SceneToast, SceneQuietAsk } from './Scenes.jsx'
 import { roomRows } from '../../frontend/src/lib/rooms.js'
 import { orderedHouseholds, systemChoiceMatters } from '../../frontend/src/lib/format.js'
@@ -168,6 +169,7 @@ function Shell() {
   }, [sidebarRooms, activeUuid, chooseRoom])
 
   const activeZone = zones[activeUuid] ?? null
+  useRoomInView(activeZone ? activeUuid : null)
   const activeMembers = sidebarRooms.find((row) => row.zone.uuid === activeUuid)?.members ?? []
   const activeLabel = activeZone ? groupLabel(activeZone, activeMembers, t) : ''
   // The system dropdown is drawn only when there is an S1 system and an S2

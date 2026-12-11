@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { macTransportIcons } from './icons.jsx'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useOneAlert } from '../../frontend/src/lib/oneAlert.js'
+import { useRoomInView } from '../../frontend/src/lib/shellSelection.js'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { orderedHouseholds, controllerTitle, isLiveStream, systemChoiceMatters } from '../../frontend/src/lib/format.js'
 import MenuBar from './MenuBar.jsx'
@@ -129,6 +130,7 @@ function Shell() {
     () => visibleGroups.find((g) => g.coordinator === activeId) || visibleGroups[0] || null,
     [visibleGroups, activeId])
   const activeZone = activeGroup ? zones[activeGroup.coordinator] : null
+  useRoomInView(activeGroup?.coordinator)
   const hasLyrics = Boolean(lyricsSong(activeZone?.transport))
   const showLyrics = lyricsOpen && hasLyrics
 

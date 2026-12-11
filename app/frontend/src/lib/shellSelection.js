@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSystem } from './store.jsx'
 import { orderedHouseholds, systemChoiceMatters } from './format.js'
 import { SCENE_ROOM_EVENT } from './scenes.js'
+import { MUSIC_MOVED_EVENT } from './grouping.js'
 
 // Which room a shell is looking at, and which system it is filtered to.
 //
@@ -27,6 +28,20 @@ export const SYSTEM_KEY = 'sonora.system'
 export function chosenHousehold(ordered) {
   const picked = readStored(SYSTEM_KEY)
   return (picked && ordered.some((h) => h.id === picked) ? picked : ordered[0]?.id) ?? null
+}
+
+/**
+ * Tells the page which room is in view: an event each time it changes, naming the group's
+ * coordinator, or null when there is none. Sonora itself does not listen. The web demo does: its
+ * speakers are pretend and the one real sound it makes is the page's own, played from the room
+ * in view, so it has to be told which room that is. useShellSelection calls this; a shell that
+ * keeps its own selection calls it itself.
+ */
+export const ROOM_IN_VIEW_EVENT = 'sonora:roominview'
+export function useRoomInView(coordinator) {
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(ROOM_IN_VIEW_EVENT, { detail: coordinator || null }))
+  }, [coordinator])
 }
 
 export function readStored(key, fallback = null) {
@@ -85,6 +100,22 @@ export function useShellSelection({ onSelect = null, byMember = false,
     if (onSelect) onSelect(uuid)
   }, [onSelect])
 
+  // A room taken out of its group, while it is the room in view: the view goes with the music to
+  // the room it goes on from (grouping.js, runPlan). The page in view stays.
+  useEffect(() => {
+    const on = (event) => {
+      const { left, to } = event.detail || {}
+      if (!to || !Array.isArray(left)) return
+      setActiveId((id) => {
+        if (!left.includes(id)) return id
+        writeStored(GROUP_KEY, to)
+        return to
+      })
+    }
+    window.addEventListener(MUSIC_MOVED_EVENT, on)
+    return () => window.removeEventListener(MUSIC_MOVED_EVENT, on)
+  }, [])
+
   // "This browser" is local to the page and belongs to every system, so it
   // survives the filter whichever one is chosen.
   const visibleGroups = useMemo(
@@ -139,6 +170,7 @@ export function useShellSelection({ onSelect = null, byMember = false,
   ), [visibleGroups, activeId, byMember])
 
   const activeZone = activeGroup ? zones[activeGroup.coordinator] : null
+  useRoomInView(activeGroup?.coordinator)
 
   return { activeId, setActiveId, activeGroup, activeZone, visibleGroups,
            visibleZones, systemFilter, setSystemFilter, chooseSystem, select }

@@ -80,6 +80,8 @@ export function groupingPlan({ group, zones, candidates, selected, target }) {
     }
   }
   if (!lead) return steps
+  // The room the music goes on from, for a screen looking at a room that leaves (runPlan).
+  steps.lead = lead
   const current = start.includes(lead) ? start : membersOf(zones, candidates, group, lead)
   for (const zone of candidates) {
     if (zone.uuid === lead || zone.uuid === gone) continue
@@ -95,5 +97,14 @@ export function groupingPlan({ group, zones, candidates, selected, target }) {
 // the speakers a few seconds, and the app does not keep its dialog up for
 // them. Failures surface as notices through the actions.
 export async function runPlan(steps, actions) {
+  // A screen looking at a room that leaves goes with the music to the room it goes on from, at
+  // once, before the speakers have done it (shellSelection.js): left where it was, it showed
+  // the room it had been looking at, now on its own and silent.
+  const left = steps.flatMap(([action, room]) => (action === 'leave' || action === 'delegate' ? [room] : []))
+  if (steps.lead && left.length) {
+    try { window.dispatchEvent(new CustomEvent(MUSIC_MOVED_EVENT, { detail: { left, to: steps.lead } })) } catch { /* no window */ }
+  }
   for (const [action, ...args] of steps) await actions[action](...args)
 }
+
+export const MUSIC_MOVED_EVENT = 'sonora:music-moved'

@@ -196,3 +196,33 @@ def test_a_saved_list_with_an_item_twice_is_read_with_it_once(tmp_path):
         {"uri": "x-sonos-http:id%3a1.mp3?sid=9", "title": "A", "metadata": "m"},
     ]}))
     assert [e["title"] for e in RecentlyPlayed(path).items("H")] == ["A", "B"]
+
+
+def test_a_programmed_station_is_not_pictured_with_its_song(tmp_path):
+    """A Pandora station's room shows the cover of the song it plays, which is
+    not the station's picture; a plain stream's picture is its own."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from backend.sonos.controller import SonosController, ZoneState
+
+    ctl = SonosController.__new__(SonosController)
+    ctl.recent = RecentlyPlayed(tmp_path / "recent.json")
+    ctl.household_of = lambda _uuid: SimpleNamespace(id="H")
+
+    async def broadcast(_message):
+        return None
+
+    ctl._broadcast = broadcast
+
+    def play(uri, title):
+        state = ZoneState(uuid="RINCON_A1", name="Den", host="192.168.1.9")
+        state.transport.media_uri = uri
+        state.transport.title = title
+        state.transport.album_art_uri = "https://img.example/song.jpg"
+        state.transport.state = "PLAYING"
+        asyncio.run(ctl._note_recently_played(state))
+        return ctl.recent.items("H")[0]["art"]
+
+    assert play("x-sonosapi-radio:ST%3a91902681555159579?sid=236&flags=0&sn=2", "Cocktail Jazz Radio") == ""
+    assert play("x-sonosapi-stream:s33122?sid=254&flags=8224&sn=0", "KIIS FM") == "https://img.example/song.jpg"

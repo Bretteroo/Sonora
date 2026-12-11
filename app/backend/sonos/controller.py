@@ -1730,6 +1730,10 @@ class SonosController:
         except OSError as exc:
             log.info("could not keep the station pictures: %s", exc)
 
+    def browsed_picture(self, endpoint: str, item_id: str) -> str:
+        """The picture a service's own list showed for ``item_id``, if one was browsed."""
+        return (getattr(self, "_pictures", None) or {}).get(f"{endpoint}|{item_id}", "")
+
     def _known_picture(self, state: ZoneState) -> str:
         """The picture a browse showed for the station a room has loaded."""
         pictures = getattr(self, "_pictures", None)
@@ -2500,7 +2504,10 @@ class SonosController:
             title = (item.title if item else "") or transport.container_title
             if not title and not replace:
                 title = transport.title
-        art = (item.art_uri if item else "") or (transport.album_art_uri if single or not replace else "")
+        # A programmed station's (x-sonosapi-radio, Pandora's say) playing picture is the song's
+        # cover, not the station's, so it is not taken; the list looks the station's own up.
+        radio = uri.startswith("x-sonosapi-radio:")
+        art = (item.art_uri if item else "") or (transport.album_art_uri if single or not (replace or radio) else "")
         entry = {
             "uri": uri, "metadata": metadata, "title": title, "replace": replace,
             "kind": kind_of(item.upnp_class if item else "", uri),

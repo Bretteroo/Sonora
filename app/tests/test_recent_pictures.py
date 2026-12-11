@@ -104,3 +104,29 @@ def test_a_playlist_with_no_login_takes_its_favorites_picture(monkeypatch):
     visit(ctl, entry)
     assert entry["art"] == "https://img.example/pool.jpg"
     assert ctl.saved == ["https://img.example/pool.jpg"] and ctl.asked == 0
+
+
+STATION = "x-sonosapi-radio:ST%3a91902681555159579?sid=236&flags=0&sn=2"
+
+
+def test_a_station_pictured_with_a_song_takes_the_picture_its_service_listed():
+    """Pandora will not describe a station by its id, but My Stations pictured
+    it when browsed, and that picture replaces the song cover it was recorded
+    with."""
+    ctl = Fake([], loads=set())
+    ctl.browsed_picture = lambda endpoint, item_id: (
+        "https://img.example/station.jpg" if item_id == "ST:91902681555159579" else "")
+    entry = {"uri": STATION, "art": "https://img.example/song.jpg", "service_id": 236, "title": "Cocktail Jazz Radio"}
+    visit(ctl, entry)
+    assert entry["art"] == "https://img.example/station.jpg"
+    assert ctl.saved == ["https://img.example/station.jpg"] and ctl.asked == 0
+
+
+def test_a_station_with_nothing_better_keeps_the_picture_it_has():
+    ctl = Fake([""], loads=set())
+    ctl.browsed_picture = lambda endpoint, item_id: ""
+    ctl.smapi.get_media_metadata = ctl.lookup
+    ctl.content = SimpleNamespace(favorites=lambda _host: asyncio.sleep(0, result=[]))
+    entry = {"uri": STATION, "art": "https://img.example/song.jpg", "service_id": 236, "title": "Cocktail Jazz Radio"}
+    visit(ctl, entry)
+    assert entry["art"] == "https://img.example/song.jpg" and ctl.saved == []

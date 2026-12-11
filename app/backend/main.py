@@ -5554,10 +5554,13 @@ async def _station_pictures(ctl, household, items: list[dict], host: str) -> Non
                     _SERVICE_ART_RETRIED.add((household.id, uri, art))
                     await service_art(entry, stale=art)
             return
-        # Only a speaker's picture is in doubt; a service's own URL stands.
-        # One naming the station's own URI is asked about all the same: the
-        # speaker answered 404 for 80s80s Alternative's.
-        if art and not art.startswith("/getaa"):
+        # Only a speaker's picture is in doubt; a service's own URL stands,
+        # except on a programmed station, where it was the cover of a song the
+        # station played (Pandora's Cocktail Jazz Radio). One naming the
+        # station's own URI is asked about all the same: the speaker answered
+        # 404 for 80s80s Alternative's.
+        speakers = art.startswith("/getaa")
+        if art and not speakers and not uri.startswith("x-sonosapi-radio:"):
             return
         key = (household.id, uri)
         if key in _STATION_ART:
@@ -5566,7 +5569,11 @@ async def _station_pictures(ctl, household, items: list[dict], host: str) -> Non
             found = ""
             sid, item_id = smapi_media_ref(uri)
             service = await _cached_service(ctl, household, sid) if sid else None
+            # The picture the service's own list showed for the station, where one was browsed:
+            # Pandora will not describe a station by its id, though My Stations pictures it.
             if service is not None and item_id:
+                found = ctl.browsed_picture(service.endpoint, item_id)
+            if service is not None and item_id and not found:
                 creds, _borrowed = _reading_creds(ctl, household, sid, smapi_account_serial(uri))
                 if service.auth == "Anonymous" or creds.get("token"):
                     try:
@@ -5579,7 +5586,7 @@ async def _station_pictures(ctl, household, items: list[dict], host: str) -> Non
                     except Exception as exc:
                         log.info("no station picture for %s: %s", entry.get("title"), exc)
             found = found or await favorite_art(uri)
-            if not found and art:
+            if not found and speakers:
                 # Nothing better to be had: keep the song's picture while the
                 # speaker still serves it, and drop it once it does not, so
                 # the tile draws the station placeholder rather than a broken

@@ -881,11 +881,13 @@
   & .sv-ticker-line[data-leaving] { position: absolute; top: 0; left: 0; right: 0; z-index: 1; pointer-events: none; animation: sv-erase 180ms steps(6, end) forwards; }
   & .sv-ticker-line:has(+ .sv-ticker-line[data-leaving]) { animation-delay: 180ms; animation-fill-mode: backwards; }
 
-  /* The bins along the foot of the screen, one for each room. */
+  /* The bins along the foot of the screen, one for each room. The strip runs to the screen's own
+     edge, with padding under the bins, so that bins sliding down out of it (sv-strip-out) go out of
+     sight there and not at a line above it. */
   & .sv-binsbar {
     position: relative; z-index: 1; grid-row: 4;
     display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden;
-    margin: 0 26px 14px; padding: 8px 0 2px;
+    margin: 0 26px; padding: 8px 0 16px;
     border-top: 3px double var(--sv-ph-line);
     scrollbar-width: none;
   }
@@ -946,6 +948,12 @@
     flex: none; width: 150px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 0;
     background: none; border: 2px solid var(--sv-ph-line); color: inherit; font: inherit; font-size: 18px; text-shadow: inherit; cursor: pointer; text-align: left;
   }
+  /* Another system chosen on the dial (useStripSwap, STRIP_OUT_MS and STRIP_IN_MS): the rooms all
+     slide down off the foot of the screen, and the chosen system's rooms then slide up into their
+     place. They go far enough to take the lit bin's glow with them. */
+  & .sv-binsbar[data-swap] { pointer-events: none; }
+  & .sv-binsbar[data-swap='out'] .sv-binbtn { animation: sv-strip-out 280ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+  & .sv-binsbar[data-swap='in'] .sv-binbtn { animation: sv-strip-in 320ms cubic-bezier(0, 0, 0.2, 1) backwards; }
   & .sv-binbtn-top { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padding: 1px 8px; border-bottom: 2px solid var(--sv-ph-line); min-width: 0; }
   & .sv-binbtn-n { flex: none; font-size: 20px; }
   & .sv-binbtn-on { flex: none; animation: sv-blink 1.4s steps(2, jump-none) infinite; }
@@ -2048,7 +2056,7 @@
     & .sv-crt-complete { font-size: 20px; }
     & .sv-ticker { left: 12px; right: 12px; }
     & .sv-program { padding: 10px 12px 14px; }
-    & .sv-binsbar { margin: 0 12px 10px; padding-top: 8px; gap: 8px; }
+    & .sv-binsbar { margin: 0 12px; padding: 8px 0 12px; gap: 8px; }
     & .sv-binbtn { width: 112px; font-size: 16px; }
     & .sv-deck { margin: 6px 6px 0; padding: 8px 8px 10px; gap: 10px; border-radius: 14px; box-shadow: 0 0 0 6px var(--sv-deck-frame), 0 0 0 7px rgba(0, 0, 0, 0.18), inset 0 2px 3px rgba(0, 0, 0, 0.35); }
     & .sv-fnrow { display: block; width: 100%; }
@@ -2170,6 +2178,8 @@
 @keyframes sv-erase { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 100% 0 0); } }
 @keyframes sv-busy { 0%, 100% { background: var(--sv-ph-faint); } 50% { background: var(--sv-ph); box-shadow: var(--sv-glow); } }
 @keyframes sv-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sv-strip-out { to { transform: translateY(calc(100% + 30px)); } }
+@keyframes sv-strip-in { from { transform: translateY(calc(100% + 30px)); } }
 @keyframes sv-tube-on {
   0% { transform: scale(1, 0.01); filter: brightness(3); }
   60% { transform: scale(1, 1.02); filter: brightness(1.4); }

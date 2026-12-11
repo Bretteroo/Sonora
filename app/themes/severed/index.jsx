@@ -894,7 +894,7 @@ export function Shell() {
             <div className="sv-crt-scroll" ref={screenRef}>
               <main className="sv-program" key={program}>{page}</main>
             </div>
-            <Bins groups={visibleGroups} zones={zones} activeId={activeGroup?.coordinator} onSelect={select} onMessage={say}
+            <Bins system={systemFilter} groups={visibleGroups} zones={zones} activeId={activeGroup?.coordinator} onSelect={select} onMessage={say}
                   onMenu={(group, event) => setRoomMenu({ group, x: pt(event.clientX), y: pt(event.clientY) })} t={t} />
             </>}
           </div>
@@ -1027,11 +1027,56 @@ export function Shell() {
 
 // The rooms along the foot of the screen, each a numbered bin with its level. A bin dragged
 // onto another groups the two.
-function Bins({ groups, zones, activeId, onSelect, onMenu, onMessage, t }) {
+// The two beats of the strip changing systems, each as long as its animation in severed.css
+// (sv-strip-out, sv-strip-in).
+const STRIP_OUT_MS = 280
+const STRIP_IN_MS = 320
+
+// Another system chosen on the dial: the strip's rooms all slide down off the foot of the screen, and
+// only then do the chosen system's rooms slide up into their place. This says which beat the strip
+// is in; through the first it also holds the rooms that are leaving, and which of them was in
+// view, since those are the ones still drawn. A system chosen while rooms are on their way down
+// leaves them going, and the latest choice is what comes up.
+function useStripSwap(system, groups, activeId) {
+  const drawn = useRef({ system, groups, activeId })
+  const beat = useRef(null)
+  const timer = useRef(0)
+  const [swap, setSwap] = useState(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useLayoutEffect(() => {
+    const was = drawn.current
+    drawn.current = { system, groups, activeId }
+    if (was.system === system || !was.groups.length || beat.current === 'out') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const to = (next, held = null) => { beat.current = next; setSwap(next && { beat: next, ...held }) }
+    clearTimeout(timer.current)
+    to('out', { groups: was.groups, activeId: was.activeId })
+    timer.current = setTimeout(() => {
+      to('in')
+      timer.current = setTimeout(() => to(null), STRIP_IN_MS + 20)
+    }, STRIP_OUT_MS)
+  }, [system, groups, activeId])
+  return swap
+}
+
+function Bins({ system, groups: latest, zones, activeId: latestActive, onSelect, onMenu, onMessage, t }) {
   const [dragging, setDragging] = useState(null)
   const [over, setOver] = useState(null)
-  const join = useJoin(groups, onSelect, onMessage)
+  const join = useJoin(latest, onSelect, onMessage)
   const strip = useRef(null)
+  const swap = useStripSwap(system, latest, latestActive)
+  const groups = swap?.beat === 'out' ? swap.groups : latest
+  const activeId = swap?.beat === 'out' ? swap.activeId : latestActive
+  // The rooms that come up have the room in view among them from the start: the strip is put
+  // there before they are seen, where a change of room alone scrolls to it.
+  useLayoutEffect(() => {
+    const bar = strip.current
+    if (!bar || swap?.beat !== 'in') return
+    const bin = bar.querySelector('[aria-pressed="true"]')
+    if (!bin) bar.scrollLeft = 0
+    else if (bin.offsetLeft < bar.scrollLeft) bar.scrollLeft = bin.offsetLeft - 4
+    else if (bin.offsetLeft + bin.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = bin.offsetLeft + bin.offsetWidth - bar.clientWidth + 4
+  }, [swap?.beat])
   // The room in view is kept in sight along the strip. The strip alone is scrolled: asked to
   // scroll a bin into view, the browser also moved the console's clipped boxes and the whole
   // screen slid sideways.
@@ -1061,7 +1106,7 @@ function Bins({ groups, zones, activeId, onSelect, onMenu, onMessage, t }) {
     return () => bar.removeEventListener('wheel', wheel)
   }, [])
   return (
-    <nav className="sv-binsbar" aria-label={t('desk.rooms.title')} ref={strip}>
+    <nav className="sv-binsbar" aria-label={t('desk.rooms.title')} ref={strip} data-swap={swap?.beat}>
       {groups.map((g, i) => {
         const zone = zones[g.coordinator]
         if (!zone) return null

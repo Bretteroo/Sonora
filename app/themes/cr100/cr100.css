@@ -18,6 +18,10 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
 .c1-rig { position: absolute; inset: 0; pointer-events: none; }
 .c1-rig > .c1-case { pointer-events: auto; }
 .c1-root.is-turned .c1-case { left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+/* Turned, on a screen of two or more device pixels to the CSS pixel, Firefox drew the wheel's
+   shading in four mismatched quadrants, a large X across it and its center button. Given a
+   surface of its own (an empty filter), it draws whole. */
+.c1-root.is-turned .c1-wheel { filter: blur(0); }
 
 /* --- the cradle ----------------------------------------------------------------------------- */
 /* Where the cradle sits under the case, 821 by 300 (its wings' tops 178 down the case and 47 out

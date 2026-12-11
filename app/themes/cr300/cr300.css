@@ -109,6 +109,10 @@
   /* Turned a quarter on an upright phone: set by its middle in the middle of the window, where
      the page's grid would start it at the left edge and leave half of it off the screen. */
   & .c3-root[data-turned] .c3-rig { position: absolute; left: 50%; top: 50%; margin: -300px 0 0 -600px; transform: rotate(90deg); }
+  /* Turned, on a screen of two or more device pixels to the CSS pixel, Firefox drew the wheel's
+     metal and the OK key's face in four mismatched quadrants, a large X across both. Given a
+     surface of their own (an empty filter), they draw whole. */
+  & .c3-root[data-turned] :is(.c3-wheel-ring, .c3-ok) { filter: blur(0); }
   & .c3-root[data-turned] :is(.c3-lens, .c3-scroll) { touch-action: none; }
   & .c3-device {
     position: relative; width: 1200px; height: 600px; border-radius: 68px; flex: none;

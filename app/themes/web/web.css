@@ -3564,6 +3564,13 @@ button.wb-settings-row:disabled {
   object-fit: contain;
 }
 .wb-product-picture[data-render] { height: auto; max-height: 56px; }
+/* A color change: the new picture fades in as the old one, over it, fades
+   out. Only a swap animates; a picture's first showing does not. */
+.wb-pic-swap { position: relative; display: block; max-width: 100%; }
+.wb-pic-swap > img:first-child:not(:only-child) { animation: wb-pic-in 240ms ease both; }
+.wb-pic-swap > .wb-pic-out { position: absolute; left: 0; top: 0; animation: wb-pic-out 240ms ease both; pointer-events: none; }
+@keyframes wb-pic-in { from { opacity: 0; } }
+@keyframes wb-pic-out { to { opacity: 0; } }
 
 /* --- a product's View dialog --------------------------------------------- */
 /* play.sonos.com, 2026-09-24, a Beam: 450 wide, #222426, 16px

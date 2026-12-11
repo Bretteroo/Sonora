@@ -134,7 +134,7 @@ export default function SystemDetailsPage({ onClose, systemFilter = 'all' }) {
                 <button type="button" className="wb-sysdetails-main"
                         onClick={() => setOpen(player.uuid)}>
                   <span className="wb-sysdetails-glyph">
-                    <ProductPicture key={facts?.picture || ''} uuid={player.uuid} facts={facts} />
+                    <ProductPicture uuid={player.uuid} facts={facts} />
                   </span>
                   <span className="wb-sysdetails-text">
                     <span className="wb-sysdetails-product">{productLine(player, facts)}</span>
@@ -195,13 +195,35 @@ function productLine(player, facts) {
 function ProductPicture({ uuid, facts, large = false }) {
   const sources = [facts?.picture, api.playerIcon(uuid)].filter(Boolean)
   const [failed, setFailed] = useState(0)
+  useEffect(() => setFailed(0), [facts?.picture])
   const src = sources[failed]
+  // A new color's picture is loaded first, then crossfades in over the old
+  // one, which goes once it has faded out.
+  const [shown, setShown] = useState(src)
+  const [prev, setPrev] = useState('')
+  useEffect(() => {
+    if (!src || src === shown) return undefined
+    if (!shown) { setShown(src); return undefined }
+    let live = true
+    const next = new Image()
+    next.onload = () => { if (live) { setPrev(shown); setShown(src) } }
+    next.onerror = () => { if (live) setFailed((n) => n + 1) }
+    next.src = src
+    return () => { live = false }
+  }, [src, shown])
   if (facts === undefined) return null
   if (!src) return <Icon.Speaker width={large ? 96 : 28} height={large ? 96 : 28} />
-  const render = src === facts?.picture
-  return <img className={large ? 'wb-product-picture-large' : 'wb-product-picture'}
-              data-render={render ? '' : undefined}
-              src={src} alt="" onError={() => setFailed((n) => n + 1)} />
+  const icon = api.playerIcon(uuid)
+  const drawn = shown || src
+  const kind = large ? 'wb-product-picture-large' : 'wb-product-picture'
+  return (
+    <span className="wb-pic-swap">
+      <img key={drawn} className={kind} data-render={drawn !== icon ? '' : undefined}
+           src={drawn} alt="" onError={() => setFailed((n) => n + 1)} />
+      {prev && <img key={`out|${prev}`} className={`${kind} wb-pic-out`} data-render={prev !== icon ? '' : undefined}
+                    src={prev} alt="" onAnimationEnd={() => setPrev('')} />}
+    </span>
+  )
 }
 
 // The product's View dialog (play.sonos.com, 2026-09-24): 450 wide on the
@@ -236,7 +258,7 @@ function ProductDialog({ player, facts, onClose, onFacts }) {
       <button type="button" className="wb-product-close" title={t('common.close')} onClick={onClose}>
         <Icon.Close width={16} height={16} />
       </button>
-      <div className="wb-product-art"><ProductPicture key={facts?.picture || ''} uuid={player.uuid} facts={facts} large /></div>
+      <div className="wb-product-art"><ProductPicture uuid={player.uuid} facts={facts} large /></div>
       <h1 className="wb-product-name">{playerLabel(player)}</h1>
       <p className="wb-product-status" data-online={online || undefined}>
         <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor" /></svg>

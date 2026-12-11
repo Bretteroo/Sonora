@@ -72,3 +72,57 @@ def test_a_track_number_jump_is_not_a_seek():
     assert actions_of("Set, Stop, Play") == (False, False, False, False, True)
     # An S2 soundbar on its TV input: neither pause nor stop.
     assert actions_of("Set, Play") == (False, False, False, False, False)
+
+
+def _two_events(first, second):
+    """Run two transport events for one room through the real handler, with
+    every other read stubbed, and return the seek/next/previous after each
+    and the actions the speaker was asked for."""
+    from backend.sonos.controller import ZoneState
+    asked = []
+
+    class Soap:
+        async def call(self, host, service, action, args=None, **kw):
+            asked.append(action)
+            return {"Actions": "Set, Stop, Play"}
+
+    ctl = module.SonosController.__new__(module.SonosController)
+    ctl.soap = Soap()
+    room = ZoneState(uuid="RINCON_A01400", name="Den", host="192.168.0.10")
+    room.transport.state = "PLAYING"
+    ctl.zones = {room.uuid: room}
+    ctl._zone_for_host = lambda host: room
+
+    async def nothing(*a, **kw):
+        return None
+    for name in ("_note_playback_error", "_broadcast", "_publish_zone", "_note_recently_played",
+                 "_follow_sleep_timer", "_read_media"):
+        setattr(ctl, name, nothing)
+    ctl._track_changed = ctl._settle_soon = lambda state: None
+    ctl._audio_tasks = {}
+    seen = []
+
+    async def go():
+        for n, props in enumerate((first, second)):
+            await ctl._on_transport(SimpleNamespace(host=room.host, seq=n + 5, properties=props))
+            t = room.transport
+            seen.append((t.can_seek, t.can_next, t.can_previous))
+    asyncio.run(go())
+    return seen, asked
+
+
+def test_the_actions_follow_the_events():
+    """A Spotify Connect track change: its event lists "Set, Stop, Pause,
+    Play" while the track opens, and the next event, a fraction of a second
+    later, the full list. Each is taken as it comes, with no ask."""
+    seen, asked = _two_events(
+        {"CurrentTrackURI": "x-sonos-vli:two", "CurrentTransportActions": "Set, Stop, Pause, Play"},
+        {"CurrentTransportActions": "Set, Stop, Pause, Play, X_DLNA_SeekTime, Next, Previous"})
+    assert seen == [(False, False, False), (True, True, True)]
+    assert "GetCurrentTransportActions" not in asked
+
+
+def test_a_change_without_the_list_is_asked_about():
+    seen, asked = _two_events({"CurrentTrackURI": "x-sonos-vli:two"}, {"CurrentPlayMode": "NORMAL"})
+    assert asked.count("GetCurrentTransportActions") == 1
+    assert seen == [(False, False, False), (False, False, False)]

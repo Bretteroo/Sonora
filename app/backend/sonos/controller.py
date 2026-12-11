@@ -392,6 +392,20 @@ def _clock_seconds(text: str) -> int | None:
     return h * 3600 + m * 60 + sec
 
 
+def actions_of(text: object) -> tuple[bool, bool, bool, bool, bool]:
+    """Pause, seek, next, previous, and stop, from a ``CurrentTransportActions``
+    list, whether asked for or sent in an event.
+
+    Whole names, not letters: Pandora answered "Set, Stop, Pause, Play, Next,
+    X_DLNA_SeekTrackNr", and the "seek" inside the track-number jump offered a
+    time seek the speaker refused with 701. Moving within a track is
+    X_DLNA_SeekTime (or a plain Seek).
+    """
+    actions = {a.strip().lower() for a in str(text or "").split(",")}
+    return ("pause" in actions, bool(actions & {"x_dlna_seektime", "seek"}),
+            "next" in actions, "previous" in actions, "stop" in actions)
+
+
 class SonosController:
     """Owns the live view of every household and issues commands to it."""
 
@@ -1814,14 +1828,7 @@ class SonosController:
                 {"InstanceID": 0})
         except Exception:
             return True, True, True, True, True
-        # Whole names, not letters: Pandora answered "Set, Stop,
-        # Pause, Play, Next, X_DLNA_SeekTrackNr", and the "seek" inside the
-        # track-number jump offered a time seek the speaker refused with 701.
-        # Moving within a track is X_DLNA_SeekTime (or a
-        # plain Seek).
-        actions = {a.strip().lower() for a in str(result.get("Actions", "") or "").split(",")}
-        return ("pause" in actions, bool(actions & {"x_dlna_seektime", "seek"}),
-                "next" in actions, "previous" in actions, "stop" in actions)
+        return actions_of(result.get("Actions", ""))
 
     async def _subscribe_all(self, households: dict[str, Household]) -> None:
         tasks = []
@@ -2223,6 +2230,14 @@ class SonosController:
             transport.play_mode = props["CurrentPlayMode"]
         if "CurrentCrossfadeMode" in props:
             transport.crossfade = props["CurrentCrossfadeMode"] == "1"
+        # What the source will take, as the S1 apps learn it. A track change
+        # can carry the short list of a track still opening ("Set, Stop,
+        # Pause, Play" for Spotify Connect) and the full list follows in the
+        # next event, a fraction of a second later (2026-12-11).
+        evented_actions = "CurrentTransportActions" in props
+        if evented_actions:
+            (transport.can_pause, transport.can_seek,
+             transport.can_next, transport.can_previous, transport.can_stop) = actions_of(props["CurrentTransportActions"])
         if "CurrentValidPlayModes" in props:
             transport.valid_play_modes = props["CurrentValidPlayModes"]
         if "CurrentTrack" in props:
@@ -2344,16 +2359,11 @@ class SonosController:
             # (seen on TuneIn station changes).
             await self._read_media(state, track=not props.get("CurrentTrackMetaData"))
             await self._publish_zone(state)
-            # Whether the new source can be paused at all. The apps read this
-            # to label the room menu: a queue or an on-demand station offers
-            # "Pause Group", a broadcast stream "Stop Group" (2026-09-07).
-            (transport.can_pause, transport.can_seek,
-             transport.can_next, transport.can_previous, transport.can_stop) = await self._transport_actions(state.host)
-        elif began or track_changed:
-            # Read again whenever playback starts or the track changes, not only with the source:
-            # a source's change arrives while it is still opening, when a Pandora station offers
-            # no Next yet, and a station's Next comes and goes with its skip limit. Read once,
-            # Next stayed off for the whole station in every theme.
+        if (media_changed or began or track_changed) and not evented_actions:
+            # An event that changed what plays without saying what it will
+            # take: ask. The apps label the room menu from this (a queue or an
+            # on-demand station offers "Pause Group", a broadcast stream "Stop
+            # Group"), and a station's Next comes and goes with its skip limit.
             actions = await self._transport_actions(state.host)
             if actions != (transport.can_pause, transport.can_seek, transport.can_next, transport.can_previous, transport.can_stop):
                 (transport.can_pause, transport.can_seek,

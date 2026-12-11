@@ -1115,7 +1115,7 @@ export default {
   'lyrics.error': 'A dalszöveg-könyvtár nem érhető el. Próbáld újra később.',
   'lyrics.untimed': 'Ez a dalszöveg nincs időzítve ehhez a felvételhez.',
   'lyrics.credit': 'Dalszövegek: LRCLIB',
-  'lyrics.notice': 'A dalszövegek az LRCLIB-ből (lrclib.net) származnak, amely egy ingyenes, közösség által fenntartott könyvtár. Ezek a dalszövegek soha nem kerülnek a Sonora szerveredre: a böngésződ kéri le őket közvetlenül az LRCLIB-től, nem a Sonora szerver. A folytatással tudomásul veszed, hogy a böngésződ elküldi az LRCLIB-nek minden dal címét, előadóját, albumát és hosszát, és az LRCLIB látja az IP-címedet. Semmit sem küld el, amíg be nem kapcsolod a dalszövegeket, és semmit sem, miután kikapcsoltad őket.',
+  'lyrics.notice': 'A dalszövegek az LRCLIB-ből (lrclib.net) származnak, amely egy ingyenes, közösség által fenntartott könyvtár. Ezek a dalszövegek soha nem kerülnek a Sonora szerveredre: a böngésződ kéri le őket közvetlenül az LRCLIB-től, nem a Sonora szerver.\n\nA folytatással tudomásul veszed, hogy a böngésződ elküldi az LRCLIB-nek minden dal címét, előadóját, albumát és hosszát, és az LRCLIB látja az IP-címedet. Semmit sem küld el, amíg be nem kapcsolod a dalszövegeket, és semmit sem, miután kikapcsoltad őket.',
   'lyrics.agree': 'Értem. Tovább.',
 
   // --- the network map ---

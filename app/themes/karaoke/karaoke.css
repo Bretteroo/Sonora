@@ -503,7 +503,7 @@
     border: 2px solid var(--km-edge); background: var(--km-card); color: var(--km-ph); text-shadow: var(--km-glow);
     box-shadow: 0 0 0 2px var(--km-out), 0 0 0 4px var(--km-edge), 8px 8px 0 4px var(--km-shade);
   }
-  & .km-notice-body { min-height: 0; overflow: auto; clip-path: inset(0); display: grid; gap: 14px; padding: 18px 20px; scrollbar-width: thin; scrollbar-color: var(--km-ph-faint) transparent; }
+  & .km-notice-body { white-space: pre-line; min-height: 0; overflow: auto; clip-path: inset(0); display: grid; gap: 14px; padding: 18px 20px; scrollbar-width: thin; scrollbar-color: var(--km-ph-faint) transparent; }
   & .km-notice p { margin: 0; }
   & .km-notice-keys { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
   & .km-stage-ask { position: absolute; z-index: 3; top: 14px; right: 26px; }
@@ -1348,7 +1348,7 @@
     border: 2px solid var(--km-edge); background: var(--km-card); color: var(--km-ph); text-shadow: var(--km-glow);
     box-shadow: 0 0 0 2px var(--km-out), 0 0 0 4px var(--km-edge), 8px 8px 0 4px var(--km-shade);
   }
-  & .km-notice-body { min-height: 0; overflow: auto; clip-path: inset(0); display: grid; gap: 14px; padding: 18px 20px; scrollbar-width: thin; scrollbar-color: var(--km-ph-faint) transparent; }
+  & .km-notice-body { white-space: pre-line; min-height: 0; overflow: auto; clip-path: inset(0); display: grid; gap: 14px; padding: 18px 20px; scrollbar-width: thin; scrollbar-color: var(--km-ph-faint) transparent; }
   & .km-notice p { margin: 0; }
   & .km-notice-keys { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
   & .km-stage-ask { position: absolute; z-index: 3; top: 14px; right: 26px; }

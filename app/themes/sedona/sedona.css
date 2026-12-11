@@ -412,8 +412,8 @@
 .sd-root .dk-lyrics-plain { margin: 0; font-size: 14px; line-height: 1.55; color: var(--t-fg); }
 .sd-root .dk-lyrics-untimed { margin: 0 0 12px; font-size: 11px; color: var(--t-fg-muted); }
 .sd-root .dk-lyrics-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.sd-root .dk-lyrics-notice { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: auto 0; padding: 16px 20px; overflow-y: auto; }
-.sd-root .dk-lyrics-notice p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--t-fg); }
+.sd-root .dk-lyrics-notice { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 auto; padding: 16px 20px; overflow-y: auto; }
+.sd-root .dk-lyrics-notice p { white-space: pre-line; margin: 0; font-size: 13px; line-height: 1.5; color: var(--t-fg); }
 .sd-root .dk-lyrics .dk-lyrics-agree { height: 28px; padding: 0 16px; border: 0; border-radius: 3px; font-size: 12px; font-weight: 600; background: var(--t-accent); color: var(--t-accent-fg); }
 .sd-root .dk-lyrics .dk-lyrics-agree:hover { filter: brightness(1.12); }
 .sd-root .dk-lyrics-note { margin: auto; padding: 20px; font-size: 13px; text-align: center; color: var(--t-fg-muted); }

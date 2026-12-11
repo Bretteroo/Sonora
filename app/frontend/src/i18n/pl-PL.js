@@ -1316,7 +1316,7 @@ export default {
   'lyrics.error': 'Nie można połączyć się z biblioteką tekstów. Spróbuj ponownie później.',
   'lyrics.untimed': 'Ten tekst nie jest zsynchronizowany z tym nagraniem.',
   'lyrics.credit': 'Teksty z LRCLIB',
-  'lyrics.notice': 'Teksty pochodzą z LRCLIB (lrclib.net), bezpłatnej biblioteki prowadzonej przez społeczność. Te teksty nigdy nie trafiają na Twój serwer Sonora: pobiera je bezpośrednio z LRCLIB Twoja przeglądarka, a nie serwer Sonora. Kontynuując, przyjmujesz do wiadomości, że przeglądarka wyśle do LRCLIB tytuł, wykonawcę, album i długość każdego utworu, a LRCLIB zobaczy Twój adres IP. Nic nie jest wysyłane, dopóki nie włączysz tekstów, i nic nie jest wysyłane po ich wyłączeniu.',
+  'lyrics.notice': 'Teksty pochodzą z LRCLIB (lrclib.net), bezpłatnej biblioteki prowadzonej przez społeczność. Te teksty nigdy nie trafiają na Twój serwer Sonora: pobiera je bezpośrednio z LRCLIB Twoja przeglądarka, a nie serwer Sonora.\n\nKontynuując, przyjmujesz do wiadomości, że przeglądarka wyśle do LRCLIB tytuł, wykonawcę, album i długość każdego utworu, a LRCLIB zobaczy Twój adres IP. Nic nie jest wysyłane, dopóki nie włączysz tekstów, i nic nie jest wysyłane po ich wyłączeniu.',
   'lyrics.agree': 'Rozumiem. Kontynuuj.',
 
   // --- the network map ---

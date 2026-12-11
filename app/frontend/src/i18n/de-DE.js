@@ -1316,7 +1316,7 @@ export default {
   'lyrics.error': 'Die Songtext-Bibliothek ist nicht erreichbar. Versuche es später erneut.',
   'lyrics.untimed': 'Dieser Songtext ist nicht auf diese Aufnahme abgestimmt.',
   'lyrics.credit': 'Songtexte von LRCLIB',
-  'lyrics.notice': 'Songtexte stammen von LRCLIB (lrclib.net), einer kostenlosen, von der Community betriebenen Bibliothek. Diese Songtexte werden nie auf deinem Sonora-Server abgelegt, und dein Browser – nicht der Sonora-Server – ruft sie direkt bei LRCLIB ab. Wenn du fortfährst, nimmst du zur Kenntnis, dass dein Browser LRCLIB Titel, Interpret, Album und Länge jedes Songs sendet und LRCLIB deine IP-Adresse sieht. Nichts wird gesendet, bevor du Songtexte einschaltest, und nichts mehr, sobald du sie ausschaltest.',
+  'lyrics.notice': 'Songtexte stammen von LRCLIB (lrclib.net), einer kostenlosen, von der Community betriebenen Bibliothek. Diese Songtexte werden nie auf deinem Sonora-Server abgelegt, und dein Browser – nicht der Sonora-Server – ruft sie direkt bei LRCLIB ab.\n\nWenn du fortfährst, nimmst du zur Kenntnis, dass dein Browser LRCLIB Titel, Interpret, Album und Länge jedes Songs sendet und LRCLIB deine IP-Adresse sieht. Nichts wird gesendet, bevor du Songtexte einschaltest, und nichts mehr, sobald du sie ausschaltest.',
   'lyrics.agree': 'Ich verstehe. Fortfahren.',
 
   // --- the network map ---

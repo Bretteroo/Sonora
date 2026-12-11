@@ -1298,7 +1298,7 @@ export default {
   'lyrics.error': 'De songtekstbibliotheek is niet bereikbaar. Probeer het later opnieuw.',
   'lyrics.untimed': 'Deze songtekst is niet getimed op deze opname.',
   'lyrics.credit': 'Songteksten van LRCLIB',
-  'lyrics.notice': 'Songteksten komen van LRCLIB (lrclib.net), een gratis bibliotheek die door de community wordt beheerd. Deze songteksten komen nooit op je Sonora-server terecht: je browser, niet de Sonora-server, vraagt ze rechtstreeks op bij LRCLIB. Door verder te gaan begrijp je dat je browser de titel, artiest, het album en de lengte van elk nummer naar LRCLIB stuurt en dat LRCLIB je IP-adres ziet. Er wordt niets verstuurd totdat je songteksten aanzet, en niets meer zodra je ze uitzet.',
+  'lyrics.notice': 'Songteksten komen van LRCLIB (lrclib.net), een gratis bibliotheek die door de community wordt beheerd. Deze songteksten komen nooit op je Sonora-server terecht: je browser, niet de Sonora-server, vraagt ze rechtstreeks op bij LRCLIB.\n\nDoor verder te gaan begrijp je dat je browser de titel, artiest, het album en de lengte van elk nummer naar LRCLIB stuurt en dat LRCLIB je IP-adres ziet. Er wordt niets verstuurd totdat je songteksten aanzet, en niets meer zodra je ze uitzet.',
   'lyrics.agree': 'Ik begrijp het. Doorgaan.',
 
   // --- the network map ---

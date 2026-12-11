@@ -1312,7 +1312,7 @@ export default {
   'lyrics.error': 'Impossibile raggiungere la libreria dei testi. Riprova più tardi.',
   'lyrics.untimed': 'Questo testo non è sincronizzato con questa registrazione.',
   'lyrics.credit': 'Testi da LRCLIB',
-  'lyrics.notice': 'I testi provengono da LRCLIB (lrclib.net), una libreria gratuita gestita dalla comunità. Questi testi non vengono mai salvati sul tuo server Sonora, ed è il tuo browser, non il server Sonora, a richiederli direttamente a LRCLIB. Procedendo, prendi atto che il browser invierà a LRCLIB il titolo, l’artista, l’album e la durata di ogni brano e che LRCLIB vedrà il tuo indirizzo IP. Non viene inviato nulla finché non attivi i testi, e non viene inviato più nulla una volta disattivati.',
+  'lyrics.notice': 'I testi provengono da LRCLIB (lrclib.net), una libreria gratuita gestita dalla comunità. Questi testi non vengono mai salvati sul tuo server Sonora, ed è il tuo browser, non il server Sonora, a richiederli direttamente a LRCLIB.\n\nProcedendo, prendi atto che il browser invierà a LRCLIB il titolo, l’artista, l’album e la durata di ogni brano e che LRCLIB vedrà il tuo indirizzo IP. Non viene inviato nulla finché non attivi i testi, e non viene inviato più nulla una volta disattivati.',
   'lyrics.agree': 'Ho capito. Procedi.',
 
   // --- the network map ---

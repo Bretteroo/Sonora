@@ -1136,7 +1136,7 @@ export default {
   'lyrics.error': 'The lyrics library could not be reached. Try again later.',
   'lyrics.untimed': 'These lyrics are not timed to this recording.',
   'lyrics.credit': 'Lyrics from LRCLIB',
-  'lyrics.notice': 'Lyrics come from LRCLIB (lrclib.net), a free, community-run library. These lyrics are never placed on your Sonora server, and your browser - not the Sonora server - requests them from LRCLIB directly. By proceeding, you understand that your browser will send LRCLIB each song\'s title, artist, album, and length, and LRCLIB will see your IP address. Nothing is sent until you turn lyrics on, and nothing is sent once you turn them off.',
+  'lyrics.notice': 'Lyrics come from LRCLIB (lrclib.net), a free, community-run library. These lyrics are never placed on your Sonora server, and your browser - not the Sonora server - requests them from LRCLIB directly.\n\nBy proceeding, you understand that your browser will send LRCLIB each song\'s title, artist, album, and length, and LRCLIB will see your IP address. Nothing is sent until you turn lyrics on, and nothing is sent once you turn them off.',
   'lyrics.agree': 'I understand. Proceed.',
 
   // --- the network map ---

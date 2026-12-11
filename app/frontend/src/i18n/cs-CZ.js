@@ -1300,7 +1300,7 @@ export default {
   'lyrics.error': 'Knihovnu textů se nepodařilo zastihnout. Zkuste to později.',
   'lyrics.untimed': 'Tento text není časován k této nahrávce.',
   'lyrics.credit': 'Texty z LRCLIB',
-  'lyrics.notice': 'Texty pocházejí z LRCLIB (lrclib.net), bezplatné komunitní knihovny. Tyto texty se nikdy neukládají na váš server Sonora a žádá je od LRCLIB přímo váš prohlížeč, nikoli server Sonora. Pokračováním berete na vědomí, že váš prohlížeč pošle LRCLIB název, interpreta, album a délku každé skladby a LRCLIB uvidí vaši IP adresu. Dokud texty nezapnete, nic se neposílá, a jakmile je vypnete, nic se posílat nebude.',
+  'lyrics.notice': 'Texty pocházejí z LRCLIB (lrclib.net), bezplatné komunitní knihovny. Tyto texty se nikdy neukládají na váš server Sonora a žádá je od LRCLIB přímo váš prohlížeč, nikoli server Sonora.\n\nPokračováním berete na vědomí, že váš prohlížeč pošle LRCLIB název, interpreta, album a délku každé skladby a LRCLIB uvidí vaši IP adresu. Dokud texty nezapnete, nic se neposílá, a jakmile je vypnete, nic se posílat nebude.',
   'lyrics.agree': 'Rozumím. Pokračovat.',
 
   // --- the network map ---

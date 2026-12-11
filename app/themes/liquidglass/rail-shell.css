@@ -1229,7 +1229,7 @@
 :where(:root[data-theme='liquidglass']) .sf-lyrics-credit { flex: none; padding: 0 26px 14px; }
 :where(:root[data-theme='liquidglass']) .sf-lyrics-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 :where(:root[data-theme='liquidglass']) .sf-lyrics-notice { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin: auto 0; padding: 22px 26px; overflow-y: auto; }
-:where(:root[data-theme='liquidglass']) .sf-lyrics-notice p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--t-fg); }
+:where(:root[data-theme='liquidglass']) .sf-lyrics-notice p { white-space: pre-line; margin: 0; font-size: 14px; line-height: 1.5; color: var(--t-fg); }
 :where(:root[data-theme='liquidglass']) .sf-lyrics .sf-lyrics-agree { height: 36px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; background: var(--t-accent); color: #fff; }
 @media (hover: hover) { :where(:root[data-theme='liquidglass']) .sf-lyrics .sf-lyrics-agree:hover { filter: brightness(1.08); } }
 :where(:root[data-theme='liquidglass']) .sf-lyrics-note { margin: auto; padding: 24px; font-size: 15px; line-height: 1.5; text-align: center; color: var(--t-fg-muted); }

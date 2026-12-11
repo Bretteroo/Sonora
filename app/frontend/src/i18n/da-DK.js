@@ -1287,7 +1287,7 @@ export default {
   'lyrics.error': 'Biblioteket med sangtekster kunne ikke nås. Prøv igen senere.',
   'lyrics.untimed': 'Denne sangtekst er ikke tidsindstillet til denne indspilning.',
   'lyrics.credit': 'Sangtekster fra LRCLIB',
-  'lyrics.notice': 'Sangtekster kommer fra LRCLIB (lrclib.net), et gratis bibliotek drevet af fællesskabet. Sangteksterne lægges aldrig på din Sonora-server, og det er din browser, ikke Sonora-serveren, der henter dem direkte fra LRCLIB. Ved at fortsætte forstår du, at din browser sender LRCLIB hver sangs titel, kunstner, album og længde, og at LRCLIB ser din IP-adresse. Intet sendes, før du slår sangtekster til, og intet sendes, når du har slået dem fra.',
+  'lyrics.notice': 'Sangtekster kommer fra LRCLIB (lrclib.net), et gratis bibliotek drevet af fællesskabet. Sangteksterne lægges aldrig på din Sonora-server, og det er din browser, ikke Sonora-serveren, der henter dem direkte fra LRCLIB.\n\nVed at fortsætte forstår du, at din browser sender LRCLIB hver sangs titel, kunstner, album og længde, og at LRCLIB ser din IP-adresse. Intet sendes, før du slår sangtekster til, og intet sendes, når du har slået dem fra.',
   'lyrics.agree': 'Jeg forstår. Fortsæt.',
 
   // --- the network map ---

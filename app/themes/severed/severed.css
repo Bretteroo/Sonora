@@ -1636,7 +1636,7 @@
     /* The notice's words sit in the middle of the panel when they fit and scroll within it when the
        panel is too short, from their first line; the button to go on stays in view under them. */
     & .sv-lyrics-notice { align-self: stretch; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; justify-items: start; padding: 14px 18px 16px; font-size: 19px; }
-    & .sv-lyrics-notice p { min-height: 0; max-height: 100%; overflow: auto; align-self: safe center; scrollbar-width: thin; scrollbar-color: var(--sv-ph-dim) transparent; }
+    & .sv-lyrics-notice p { white-space: pre-line; min-height: 0; max-height: 100%; overflow: auto; align-self: safe center; scrollbar-width: thin; scrollbar-color: var(--sv-ph-dim) transparent; }
     & .sv-lyrics-credit { padding: 4px 10px; font-size: 16px; color: var(--sv-ph-dim); border-top: 1px dashed var(--sv-ph-faint); }
 
     /* Queue */

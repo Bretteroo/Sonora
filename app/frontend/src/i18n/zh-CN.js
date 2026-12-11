@@ -1153,7 +1153,7 @@ export default {
   'lyrics.error': '无法连接歌词库。请稍后再试。',
   'lyrics.untimed': '这些歌词与此录音的时间不匹配。',
   'lyrics.credit': '歌词来自 LRCLIB',
-  'lyrics.notice': '歌词来自 LRCLIB (lrclib.net)，一个由社区维护的免费歌词库。这些歌词从不存放在你的 Sonora 服务器上，而是由你的浏览器（而非 Sonora 服务器）直接向 LRCLIB 请求。继续即表示你了解：你的浏览器会向 LRCLIB 发送每首歌的标题、艺人、专辑和时长，LRCLIB 也会看到你的 IP 地址。在你打开歌词之前不会发送任何内容，关闭之后也不会再发送。',
+  'lyrics.notice': '歌词来自 LRCLIB (lrclib.net)，一个由社区维护的免费歌词库。这些歌词从不存放在你的 Sonora 服务器上，而是由你的浏览器（而非 Sonora 服务器）直接向 LRCLIB 请求。\n\n继续即表示你了解：你的浏览器会向 LRCLIB 发送每首歌的标题、艺人、专辑和时长，LRCLIB 也会看到你的 IP 地址。在你打开歌词之前不会发送任何内容，关闭之后也不会再发送。',
   'lyrics.agree': '我了解，继续',
 
   // --- the network map ---

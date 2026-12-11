@@ -2925,7 +2925,7 @@ button.wb-settings-row:disabled {
   padding: 24px;
   overflow-y: auto;
 }
-.wb-lyrics-notice p { margin: 0; font-size: 14px; line-height: 20px; color: var(--t-art-fg); }
+.wb-lyrics-notice p { white-space: pre-line; margin: 0; font-size: 14px; line-height: 20px; color: var(--t-art-fg); }
 .wb-lyrics-agree {
   height: 40px;
   padding: 0 20px;

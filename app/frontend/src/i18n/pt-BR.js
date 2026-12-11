@@ -1308,7 +1308,7 @@ export default {
   'lyrics.error': 'Não foi possível acessar a biblioteca de letras. Tente novamente mais tarde.',
   'lyrics.untimed': 'Esta letra não está sincronizada com esta gravação.',
   'lyrics.credit': 'Letras do LRCLIB',
-  'lyrics.notice': 'As letras vêm do LRCLIB (lrclib.net), uma biblioteca gratuita mantida pela comunidade. Essas letras nunca são colocadas no seu servidor Sonora, e é o seu navegador, não o servidor Sonora, que as solicita diretamente ao LRCLIB. Ao continuar, você entende que seu navegador enviará ao LRCLIB o título, o artista, o álbum e a duração de cada música, e que o LRCLIB verá seu endereço IP. Nada é enviado até você ativar as letras, e nada é enviado depois que você as desativa.',
+  'lyrics.notice': 'As letras vêm do LRCLIB (lrclib.net), uma biblioteca gratuita mantida pela comunidade. Essas letras nunca são colocadas no seu servidor Sonora, e é o seu navegador, não o servidor Sonora, que as solicita diretamente ao LRCLIB.\n\nAo continuar, você entende que seu navegador enviará ao LRCLIB o título, o artista, o álbum e a duração de cada música, e que o LRCLIB verá seu endereço IP. Nada é enviado até você ativar as letras, e nada é enviado depois que você as desativa.',
   'lyrics.agree': 'Entendi. Continuar.',
 
   // --- the network map ---

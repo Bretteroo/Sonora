@@ -1303,7 +1303,7 @@ export default {
   'lyrics.error': 'Sanakirjastoon ei saatu yhteyttä. Yritä myöhemmin uudelleen.',
   'lyrics.untimed': 'Näitä sanoja ei ole ajastettu tähän tallenteeseen.',
   'lyrics.credit': 'Sanat: LRCLIB',
-  'lyrics.notice': 'Sanat tulevat LRCLIBistä (lrclib.net), joka on ilmainen yhteisön ylläpitämä kirjasto. Sanoja ei koskaan tallenneta Sonora-palvelimellesi, ja ne pyytää LRCLIBiltä suoraan selaimesi, ei Sonora-palvelin. Jatkamalla ymmärrät, että selaimesi lähettää LRCLIBille kunkin kappaleen nimen, esittäjän, albumin ja keston ja että LRCLIB näkee IP-osoitteesi. Mitään ei lähetetä ennen kuin otat sanat käyttöön, eikä mitään lähetetä, kun poistat ne käytöstä.',
+  'lyrics.notice': 'Sanat tulevat LRCLIBistä (lrclib.net), joka on ilmainen yhteisön ylläpitämä kirjasto. Sanoja ei koskaan tallenneta Sonora-palvelimellesi, ja ne pyytää LRCLIBiltä suoraan selaimesi, ei Sonora-palvelin.\n\nJatkamalla ymmärrät, että selaimesi lähettää LRCLIBille kunkin kappaleen nimen, esittäjän, albumin ja keston ja että LRCLIB näkee IP-osoitteesi. Mitään ei lähetetä ennen kuin otat sanat käyttöön, eikä mitään lähetetä, kun poistat ne käytöstä.',
   'lyrics.agree': 'Ymmärrän. Jatka.',
 
   // --- the network map ---

@@ -1154,7 +1154,7 @@ export default {
   'lyrics.error': '無法連線到歌詞庫。請稍後再試。',
   'lyrics.untimed': '這些歌詞與此錄音的時間不相符。',
   'lyrics.credit': '歌詞來自 LRCLIB',
-  'lyrics.notice': '歌詞來自 LRCLIB (lrclib.net)，一個由社群維護的免費歌詞庫。這些歌詞從不存放在你的 Sonora 伺服器上，而是由你的瀏覽器（而非 Sonora 伺服器）直接向 LRCLIB 要求。繼續即表示你了解：你的瀏覽器會將每首歌的標題、演出者、專輯和長度傳送給 LRCLIB，LRCLIB 也會看到你的 IP 位址。在你開啟歌詞之前不會傳送任何內容，關閉之後也不會再傳送。',
+  'lyrics.notice': '歌詞來自 LRCLIB (lrclib.net)，一個由社群維護的免費歌詞庫。這些歌詞從不存放在你的 Sonora 伺服器上，而是由你的瀏覽器（而非 Sonora 伺服器）直接向 LRCLIB 要求。\n\n繼續即表示你了解：你的瀏覽器會將每首歌的標題、演出者、專輯和長度傳送給 LRCLIB，LRCLIB 也會看到你的 IP 位址。在你開啟歌詞之前不會傳送任何內容，關閉之後也不會再傳送。',
   'lyrics.agree': '我了解，繼續',
 
   // --- the network map ---

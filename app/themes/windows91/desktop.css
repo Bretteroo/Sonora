@@ -1582,8 +1582,8 @@
 :where(:root[data-theme='windows91']) .dk-root .dk-lyrics-plain { margin: 0; font-size: 14px; line-height: 1.55; color: var(--t-fg); }
 :where(:root[data-theme='windows91']) .dk-root .dk-lyrics-untimed { margin: 0 0 12px; font-size: 11px; color: var(--t-fg-muted); }
 :where(:root[data-theme='windows91']) .dk-root .dk-lyrics-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-:where(:root[data-theme='windows91']) .dk-root .dk-lyrics-notice { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: auto 0; padding: 16px 20px; overflow-y: auto; }
-:where(:root[data-theme='windows91']) .dk-root .dk-lyrics-notice p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--t-fg); }
+:where(:root[data-theme='windows91']) .dk-root .dk-lyrics-notice { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 auto; padding: 16px 20px; overflow-y: auto; }
+:where(:root[data-theme='windows91']) .dk-root .dk-lyrics-notice p { white-space: pre-line; margin: 0; font-size: 13px; line-height: 1.5; color: var(--t-fg); }
 :where(:root[data-theme='windows91']) .dk-root .dk-lyrics .dk-lyrics-agree { height: 28px; padding: 0 16px; border: 0; border-radius: 2px; font-size: 12px; font-weight: 600; background: var(--t-accent); color: var(--t-accent-fg); }
 :where(:root[data-theme='windows91']) .dk-root .dk-lyrics .dk-lyrics-agree:hover { filter: brightness(1.12); }
 :where(:root[data-theme='windows91']) .dk-root .dk-lyrics-note { margin: auto; padding: 20px; font-size: 13px; text-align: center; color: var(--t-fg-muted); }

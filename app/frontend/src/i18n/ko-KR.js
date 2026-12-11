@@ -1195,7 +1195,7 @@ export default {
   'lyrics.error': '가사 라이브러리에 연결할 수 없습니다. 나중에 다시 시도하세요.',
   'lyrics.untimed': '이 가사는 이 녹음과 시간이 맞춰져 있지 않습니다.',
   'lyrics.credit': '가사 제공: LRCLIB',
-  'lyrics.notice': '가사는 커뮤니티가 운영하는 무료 라이브러리인 LRCLIB(lrclib.net)에서 가져옵니다. 가사는 Sonora 서버에 저장되지 않으며, Sonora 서버가 아닌 브라우저가 LRCLIB에 직접 요청합니다. 계속하면 브라우저가 각 곡의 제목, 아티스트, 앨범, 길이를 LRCLIB에 보내고 LRCLIB이 사용자의 IP 주소를 볼 수 있다는 점을 이해한 것으로 간주됩니다. 가사를 켜기 전에는 아무것도 보내지 않으며, 끈 후에도 아무것도 보내지 않습니다.',
+  'lyrics.notice': '가사는 커뮤니티가 운영하는 무료 라이브러리인 LRCLIB(lrclib.net)에서 가져옵니다. 가사는 Sonora 서버에 저장되지 않으며, Sonora 서버가 아닌 브라우저가 LRCLIB에 직접 요청합니다.\n\n계속하면 브라우저가 각 곡의 제목, 아티스트, 앨범, 길이를 LRCLIB에 보내고 LRCLIB이 사용자의 IP 주소를 볼 수 있다는 점을 이해한 것으로 간주됩니다. 가사를 켜기 전에는 아무것도 보내지 않으며, 끈 후에도 아무것도 보내지 않습니다.',
   'lyrics.agree': '이해했습니다. 계속',
 
   // --- the network map ---

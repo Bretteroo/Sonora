@@ -33,7 +33,8 @@ from . import accounts, audiofacts, audioheader, const, fetchguard
 from .battery import lowest, parse_battery
 from .content import ContentBrowser
 from .credentials import seal
-from .didl import DidlItem, _seconds, clean_title, escape, keyed_song, parse_didl, saved_queue_didl
+from .didl import (DidlItem, _seconds, clean_title, escape, keyed_song, parse_didl, saved_queue_didl,
+                   speaker_path, unproxied)
 from .discovery import HouseholdRegistry
 from .events import Event, EventListener
 from .playback import favorite_resmd
@@ -5749,6 +5750,11 @@ class Commands:
         such as "Pandora Station", and the source's DIDL in ``r:resMD``."""
         host = self._household_host(zone_uuid)
         metadata = favorite_resmd(uri, metadata)
+        # A page names a picture by the address it draws it with, which is
+        # Sonora's own around one player's. The speakers are given what they
+        # would keep themselves: the path for a picture of their own, or the
+        # service's address.
+        art = speaker_path(unproxied(art or ""))
         scheme = uri.split(":", 1)[0] if ":" in uri else "x-rincon-playlist"
         # Stations carry a MIME-ish middle part in the apps' entries.
         proto = f"{scheme}:*:audio/{scheme}:*" if scheme == "x-sonosapi-radio" else f"{scheme}:*:*:*"

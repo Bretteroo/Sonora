@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from html import unescape
-from urllib.parse import quote, unquote
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 from xml.sax.saxutils import escape as _escape
 
 import xml.etree.ElementTree as ET
@@ -35,6 +35,32 @@ def proxied(url: str) -> str:
     if not url or url.startswith("/api/art?"):
         return url
     return "/api/art?u=" + quote(url, safe="")
+
+
+def unproxied(url: str) -> str:
+    """The address inside one of Sonora's own art addresses, the reverse of
+    ``proxied``; any other address is returned as it is."""
+    if not url.startswith("/api/art?"):
+        return url
+    return (parse_qs(urlsplit(url).query).get("u") or [""])[0]
+
+
+def speaker_path(url: str) -> str:
+    """A speaker's own address for a picture, as the path the speaker serves
+    it at; any other address is returned as it is.
+
+    The path is what the speakers keep for a picture of their own, and any
+    player of the household serves it. The whole address names one player at
+    the address it had that day.
+    """
+    try:
+        parts = urlsplit(url)
+        own = parts.scheme == "http" and parts.port == SONOS_PORT and parts.path.startswith("/")
+    except ValueError:
+        return url
+    if not own:
+        return url
+    return parts.path + (f"?{parts.query}" if parts.query else "")
 
 
 #: Object classes seen on a live household, mapped to something a user
@@ -166,11 +192,19 @@ class DidlItem:
         A provider's own https URL is left alone: it is not on the speakers'
         network, and the proxy has nothing to add to it.
         """
-        if not self.art_uri:
+        art = self.art_uri
+        # A favorite saved from a browsed item used to be given the address
+        # the page drew it with, Sonora's own, and the speakers keep what they
+        # are given: a path none of them serves, around the address of
+        # whichever player answered that day. One read back is opened and
+        # aimed at the player answering now.
+        if art.startswith("/api/art?"):
+            art = speaker_path(unproxied(art))
+        if not art:
             return ""
-        if self.art_uri.startswith(("http://", "https://")):
-            return self.art_uri
-        return proxied(f"http://{host}:{SONOS_PORT}{self.art_uri}")
+        if art.startswith(("http://", "https://")):
+            return art
+        return proxied(f"http://{host}:{SONOS_PORT}{art}")
 
     def as_dict(self, host: str = "") -> dict:
         return {

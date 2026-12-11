@@ -674,7 +674,7 @@ export default {
   'scenes.durationHint': 'Lämna tomt så spelar dessa rum tills de stoppas eller scenen avslutas.',
   'scenes.durationHintOne': 'Lämna tomt så spelar det här rummet tills det stoppas eller scenen avslutas.',
   'scenes.others': 'Andra rum',
-  'scenes.pauseOthers': 'Pausa varje rum som inte är med i scenen',
+  'scenes.pauseOthers': 'Pausa de andra rummen',
   'scenes.report.set': 'Scenen {name} är nu aktiv.',
   'scenes.report.nothing': '{name}: inget av rummen hittades.',
   'scenes.report.failed': '{name} kunde inte ställas in.',

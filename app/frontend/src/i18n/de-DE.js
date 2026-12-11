@@ -678,7 +678,7 @@ export default {
   'scenes.durationHint': 'Leer lassen, dann spielen diese Räume, bis sie gestoppt werden oder die Szene beendet wird.',
   'scenes.durationHintOne': 'Leer lassen, dann spielt dieser Raum, bis er gestoppt wird oder die Szene beendet wird.',
   'scenes.others': 'Andere Räume',
-  'scenes.pauseOthers': 'Jeden Raum pausieren, der nicht zur Szene gehört',
+  'scenes.pauseOthers': 'Andere Räume pausieren',
   'scenes.report.set': 'Szene {name} ist jetzt aktiv.',
   'scenes.report.nothing': '{name}: keiner der Räume wurde gefunden.',
   'scenes.report.failed': '{name} konnte nicht gesetzt werden.',

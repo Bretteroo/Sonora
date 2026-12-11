@@ -625,7 +625,7 @@ export default {
   'scenes.durationHint': '留空則這些房間會一直播放，直到停止或場景結束。',
   'scenes.durationHintOne': '留空則這個房間會一直播放，直到停止或場景結束。',
   'scenes.others': '其他房間',
-  'scenes.pauseOthers': '暫停不在場景中的所有房間',
+  'scenes.pauseOthers': '暫停其他房間',
   'scenes.report.set': '場景{name}現已啟用。',
   'scenes.report.nothing': '{name}：找不到任何房間。',
   'scenes.report.failed': '{name}無法設定。',

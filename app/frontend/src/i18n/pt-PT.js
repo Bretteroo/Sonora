@@ -698,7 +698,7 @@ export default {
   'scenes.durationHint': 'Deixe vazio e estas divisões tocam até serem paradas ou a cena ser terminada.',
   'scenes.durationHintOne': 'Deixe vazio e esta divisão toca até ser parada ou a cena ser terminada.',
   'scenes.others': 'Outras divisões',
-  'scenes.pauseOthers': 'Pausar todas as divisões fora da cena',
+  'scenes.pauseOthers': 'Pausar as outras divisões',
   'scenes.report.set': 'A cena {name} está agora ativa.',
   'scenes.report.nothing': '{name}: não foi encontrada nenhuma das divisões.',
   'scenes.report.failed': '{name} não pôde ser definida.',

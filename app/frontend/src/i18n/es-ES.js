@@ -617,7 +617,7 @@ export default {
   'scenes.durationHint': 'Déjalo vacío y estas habitaciones sonarán hasta que las detengas o termines la escena.',
   'scenes.durationHintOne': 'Déjalo vacío y esta habitación sonará hasta que la detengas o termines la escena.',
   'scenes.others': 'Otras habitaciones',
-  'scenes.pauseOthers': 'Pausar las habitaciones que no estén en la escena',
+  'scenes.pauseOthers': 'Pausar las demás habitaciones',
   'scenes.report.set': 'La escena {name} ya está activa.',
   'scenes.report.nothing': '{name}: no se encontró ninguna de sus habitaciones.',
   'scenes.report.failed': '{name} no se pudo aplicar.',

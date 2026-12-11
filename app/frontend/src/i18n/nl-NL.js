@@ -675,7 +675,7 @@ export default {
   'scenes.durationHint': 'Laat leeg en deze kamers spelen tot ze worden gestopt of de scène wordt beëindigd.',
   'scenes.durationHintOne': 'Laat leeg en deze kamer speelt tot hij wordt gestopt of de scène wordt beëindigd.',
   'scenes.others': 'Andere kamers',
-  'scenes.pauseOthers': 'Elke kamer buiten de scène pauzeren',
+  'scenes.pauseOthers': 'Andere kamers pauzeren',
   'scenes.report.set': 'Scène {name} is nu actief.',
   'scenes.report.nothing': '{name}: geen van de kamers is gevonden.',
   'scenes.report.failed': '{name} kon niet worden ingesteld.',

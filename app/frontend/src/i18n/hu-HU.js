@@ -615,7 +615,7 @@ export default {
   'scenes.durationHint': 'Hagyja üresen, és ezek a szobák addig szólnak, amíg le nem állítja őket vagy be nem fejezi a jelenetet.',
   'scenes.durationHintOne': 'Hagyja üresen, és ez a szoba addig szól, amíg le nem állítja vagy be nem fejezi a jelenetet.',
   'scenes.others': 'Többi szoba',
-  'scenes.pauseOthers': 'A jeleneten kívüli szobák szüneteltetése',
+  'scenes.pauseOthers': 'Többi szoba szüneteltetése',
   'scenes.report.set': '{name} jelenet most aktív.',
   'scenes.report.nothing': '{name}: egyik szobája sem található.',
   'scenes.report.failed': '{name} nem állítható be.',

@@ -643,7 +643,7 @@ export default {
   'scenes.durationHint': '비워 두면 중지하거나 장면을 끝낼 때까지 이 방들에서 재생됩니다.',
   'scenes.durationHintOne': '비워 두면 중지하거나 장면을 끝낼 때까지 이 방에서 재생됩니다.',
   'scenes.others': '다른 방',
-  'scenes.pauseOthers': '장면에 없는 방은 모두 일시정지',
+  'scenes.pauseOthers': '다른 방 일시정지',
   'scenes.report.set': '{name} 장면이 활성화되었습니다.',
   'scenes.report.nothing': '{name}: 방을 하나도 찾지 못했습니다.',
   'scenes.report.failed': '{name}을(를) 설정하지 못했습니다.',

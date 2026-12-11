@@ -676,7 +676,7 @@ export default {
   'scenes.durationHint': 'Deixe em branco e esses cômodos tocam até serem parados ou a cena ser encerrada.',
   'scenes.durationHintOne': 'Deixe em branco e esse cômodo toca até ser parado ou a cena ser encerrada.',
   'scenes.others': 'Outros cômodos',
-  'scenes.pauseOthers': 'Pausar todo cômodo que não está na cena',
+  'scenes.pauseOthers': 'Pausar os outros cômodos',
   'scenes.report.set': 'A cena {name} está ativa agora.',
   'scenes.report.nothing': '{name}: nenhum dos cômodos foi encontrado.',
   'scenes.report.failed': '{name} não pôde ser aplicada.',

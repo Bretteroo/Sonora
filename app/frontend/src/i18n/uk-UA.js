@@ -665,7 +665,7 @@ export default {
   'scenes.durationHint': 'Залиште порожнім, і ці кімнати гратимуть, доки їх не зупинять або сцену не завершать.',
   'scenes.durationHintOne': 'Залиште порожнім, і ця кімната гратиме, доки її не зупинять або сцену не завершать.',
   'scenes.others': 'Інші кімнати',
-  'scenes.pauseOthers': 'Призупинити кожну кімнату поза сценою',
+  'scenes.pauseOthers': 'Призупинити інші кімнати',
   'scenes.report.set': 'Сцена {name} тепер активна.',
   'scenes.report.nothing': '{name}: жодної з кімнат не знайдено.',
   'scenes.report.failed': '{name}: не вдалося ввімкнути.',

@@ -686,7 +686,7 @@ export default {
   'scenes.durationHint': 'Zostaw puste, a te pokoje będą grać, aż je zatrzymasz lub zakończysz scenę.',
   'scenes.durationHintOne': 'Zostaw puste, a ten pokój będzie grać, aż go zatrzymasz lub zakończysz scenę.',
   'scenes.others': 'Inne pokoje',
-  'scenes.pauseOthers': 'Wstrzymaj każdy pokój spoza sceny',
+  'scenes.pauseOthers': 'Wstrzymaj pozostałe pokoje',
   'scenes.report.set': 'Scena {name} jest teraz aktywna.',
   'scenes.report.nothing': '{name}: nie znaleziono żadnego z pokoi.',
   'scenes.report.failed': '{name}: nie udało się ustawić.',

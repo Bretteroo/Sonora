@@ -677,7 +677,7 @@ export default {
   'scenes.durationHint': 'La feltet stå tomt, så spiller disse rommene til de stoppes eller scenen avsluttes.',
   'scenes.durationHintOne': 'La feltet stå tomt, så spiller dette rommet til det stoppes eller scenen avsluttes.',
   'scenes.others': 'Andre rom',
-  'scenes.pauseOthers': 'Sett alle rom utenfor scenen på pause',
+  'scenes.pauseOthers': 'Sett de andre rommene på pause',
   'scenes.report.set': 'Scenen {name} er nå aktiv.',
   'scenes.report.nothing': '{name}: ingen av rommene ble funnet.',
   'scenes.report.failed': '{name} kunne ikke settes.',

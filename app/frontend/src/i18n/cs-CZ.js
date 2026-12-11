@@ -682,7 +682,7 @@ export default {
   'scenes.durationHint': 'Ponechte prázdné a tyto místnosti hrají, dokud je nezastavíte nebo scénu neukončíte.',
   'scenes.durationHintOne': 'Ponechte prázdné a tato místnost hraje, dokud ji nezastavíte nebo scénu neukončíte.',
   'scenes.others': 'Ostatní místnosti',
-  'scenes.pauseOthers': 'Pozastavit každou místnost mimo scénu',
+  'scenes.pauseOthers': 'Pozastavit ostatní místnosti',
   'scenes.report.set': 'Scéna {name} je nyní aktivní.',
   'scenes.report.nothing': '{name}: žádná z místností nebyla nalezena.',
   'scenes.report.failed': '{name}: nepodařilo se nastavit.',

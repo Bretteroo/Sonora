@@ -687,7 +687,7 @@ export default {
   'scenes.durationHint': 'Laissez vide : ces pièces jouent jusqu’à ce qu’elles soient arrêtées ou que la scène soit terminée.',
   'scenes.durationHintOne': 'Laissez vide : cette pièce joue jusqu’à ce qu’elle soit arrêtée ou que la scène soit terminée.',
   'scenes.others': 'Autres pièces',
-  'scenes.pauseOthers': 'Mettre en pause chaque pièce hors de la scène',
+  'scenes.pauseOthers': 'Mettre en pause les autres pièces',
   'scenes.report.set': 'La scène {name} est maintenant active.',
   'scenes.report.nothing': '{name} : aucune de ses pièces n’a été trouvée.',
   'scenes.report.failed': '{name} n’a pas pu être réglée.',

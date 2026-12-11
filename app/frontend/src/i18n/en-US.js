@@ -630,7 +630,7 @@ export default {
   'scenes.durationHint': 'Leave empty and these rooms play until they are stopped or the Scene is ended.',
   'scenes.durationHintOne': 'Leave empty and this room plays until it is stopped or the Scene is ended.',
   'scenes.others': 'Other rooms',
-  'scenes.pauseOthers': 'Pause every room that is not in the Scene',
+  'scenes.pauseOthers': 'Pause Other Rooms',
   'scenes.report.set': '{name} scene now active.',
   'scenes.report.nothing': '{name}: none of its rooms were found.',
   'scenes.report.failed': '{name} could not be set.',

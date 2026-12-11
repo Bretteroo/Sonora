@@ -678,7 +678,7 @@ export default {
   'scenes.durationHint': 'Lascia vuoto e queste stanze suonano finché non le fermi o termini la scena.',
   'scenes.durationHintOne': 'Lascia vuoto e questa stanza suona finché non la fermi o termini la scena.',
   'scenes.others': 'Altre stanze',
-  'scenes.pauseOthers': 'Metti in pausa ogni stanza fuori dalla scena',
+  'scenes.pauseOthers': 'Metti in pausa le altre stanze',
   'scenes.report.set': 'La scena {name} è ora attiva.',
   'scenes.report.nothing': '{name}: nessuna delle sue stanze è stata trovata.',
   'scenes.report.failed': '{name} non è stata impostata.',

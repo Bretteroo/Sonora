@@ -636,7 +636,7 @@ export default {
   'scenes.durationHint': '空のままにすると、停止するかシーンを終了するまでこれらの部屋で再生を続けます。',
   'scenes.durationHintOne': '空のままにすると、停止するかシーンを終了するまでこの部屋で再生を続けます。',
   'scenes.others': 'ほかの部屋',
-  'scenes.pauseOthers': 'シーンに含まれない部屋をすべて一時停止',
+  'scenes.pauseOthers': 'ほかの部屋を一時停止',
   'scenes.report.set': 'シーン「{name}」が有効になりました。',
   'scenes.report.nothing': '{name}：どの部屋も見つかりませんでした。',
   'scenes.report.failed': '{name}を設定できませんでした。',

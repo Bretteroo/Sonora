@@ -676,7 +676,7 @@ export default {
   'scenes.durationHint': 'Jätä tyhjäksi, niin nämä huoneet soivat kunnes ne pysäytetään tai tilanne lopetetaan.',
   'scenes.durationHintOne': 'Jätä tyhjäksi, niin tämä huone soi kunnes se pysäytetään tai tilanne lopetetaan.',
   'scenes.others': 'Muut huoneet',
-  'scenes.pauseOthers': 'Keskeytä kaikki huoneet, jotka eivät kuulu tilanteeseen',
+  'scenes.pauseOthers': 'Keskeytä muut huoneet',
   'scenes.report.set': 'Tilanne {name} on nyt käynnissä.',
   'scenes.report.nothing': '{name}: yhtäkään sen huoneista ei löytynyt.',
   'scenes.report.failed': 'Tilannetta {name} ei voitu asettaa.',

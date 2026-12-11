@@ -199,7 +199,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Conta Sonos',
   'account.blurb': 'Seus alto-falantes já configurados dão ao Sonora tudo o que ele precisa para o controle diário do seu sistema Sonos.',
-  'account.optional': 'Entrar na sua conta Sonos é opcional. Isso mostra a lista completa de serviços de música configurados no seu sistema com seus logotipos, os serviços do Sonos Labs disponíveis e o nome da entrada de TV que uma soundbar está reproduzindo.',
+  'account.optional': 'Entrar na sua conta Sonos é opcional. Isso completa a lista de serviços de música configurados no seu sistema, traz os logotipos desses serviços, mostra os serviços do Sonos Labs disponíveis e permite renomear um sistema S2.',
   'account.signIn': 'Entrar',
   'account.signOut': 'Sair',
   'account.signingIn': 'Entrando…',

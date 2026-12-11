@@ -204,7 +204,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Konto Sonos',
   'account.blurb': 'Już skonfigurowane głośniki dają Sonorze wszystko, czego potrzebuje do codziennego sterowania systemem Sonos.',
-  'account.optional': 'Logowanie do konta Sonos jest opcjonalne. Pokazuje pełną listę serwisów muzycznych skonfigurowanych w systemie wraz z ich logo, dostępne usługi Sonos Labs oraz nazwę wejścia TV odtwarzanego przez soundbar.',
+  'account.optional': 'Logowanie do konta Sonos jest opcjonalne. Uzupełnia listę serwisów muzycznych skonfigurowanych w systemie, pobiera logo tych serwisów, pokazuje dostępne usługi Sonos Labs i pozwala zmienić nazwę systemu S2.',
   'account.signIn': 'Zaloguj się',
   'account.signOut': 'Wyloguj się',
   'account.signingIn': 'Logowanie…',

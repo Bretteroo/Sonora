@@ -201,7 +201,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Sonos-Konto',
   'account.blurb': 'Deine bereits eingerichteten Lautsprecher geben Sonora alles, was es für die alltägliche Steuerung deines Sonos-Systems braucht.',
-  'account.optional': 'Die Anmeldung bei deinem Sonos-Konto ist optional. Sie zeigt die vollständige Liste der in deinem System eingerichteten Musikdienste mit ihren Logos, alle verfügbaren Sonos-Labs-Dienste und den Namen des TV-Eingangs, den eine Soundbar gerade wiedergibt.',
+  'account.optional': 'Die Anmeldung bei deinem Sonos-Konto ist optional. Sie vervollständigt die Liste der in deinem System eingerichteten Musikdienste, lädt die Logos dieser Dienste, zeigt alle verfügbaren Sonos-Labs-Dienste und ermöglicht es dir, ein S2-System umzubenennen.',
   'account.signIn': 'Anmelden',
   'account.signOut': 'Abmelden',
   'account.signingIn': 'Anmeldung läuft…',

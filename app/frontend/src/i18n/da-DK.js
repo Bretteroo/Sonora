@@ -202,7 +202,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Sonos-konto',
   'account.blurb': 'Dine allerede konfigurerede højttalere giver Sonora alt, hvad den behøver til den daglige styring af dit Sonos-system.',
-  'account.optional': 'Det er valgfrit at logge ind på din Sonos-konto. Det viser den fulde liste over musiktjenester, der er sat op i dit system, med deres logoer, eventuelle tilgængelige Sonos Labs-tjenester og navnet på den tv-indgang, en soundbar afspiller.',
+  'account.optional': 'Det er valgfrit at logge ind på din Sonos-konto. Det gør listen over musiktjenester, der er sat op i dit system, komplet, henter logoerne til de tjenester, viser eventuelle tilgængelige Sonos Labs-tjenester og giver dig mulighed for at omdøbe et S2-system.',
   'account.signIn': 'Log ind',
   'account.signOut': 'Log ud',
   'account.signingIn': 'Logger ind…',

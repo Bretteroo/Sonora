@@ -200,7 +200,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Sonos-account',
   'account.blurb': 'Je al ingestelde speakers geven Sonora alles wat het nodig heeft om je Sonos-systeem dagelijks te bedienen.',
-  'account.optional': 'Inloggen bij je Sonos-account is optioneel. Het toont de volledige lijst met muziekdiensten in je systeem met hun logo\'s, eventuele beschikbare Sonos Labs-diensten en de naam van de tv-ingang die een soundbar afspeelt.',
+  'account.optional': 'Inloggen bij je Sonos-account is optioneel. Het maakt de lijst met muziekdiensten in je systeem compleet, haalt de logo\'s van die diensten op, toont eventuele beschikbare Sonos Labs-diensten en laat je een S2-systeem hernoemen.',
   'account.signIn': 'Aanmelden',
   'account.signOut': 'Afmelden',
   'account.signingIn': 'Bezig met aanmelden…',

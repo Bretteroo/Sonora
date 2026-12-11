@@ -178,7 +178,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Sonos アカウント',
   'account.blurb': '設定済みのスピーカーから、Sonora は Sonos システムを日常的に操作するのに必要なものをすべて得ています。',
-  'account.optional': 'Sonos アカウントへのサインインは任意です。サインインすると、システムに設定されている音楽サービスの完全な一覧とそのロゴ、利用可能な Sonos Labs サービス、サウンドバーが再生しているテレビ入力の名前が表示されます。',
+  'account.optional': 'Sonos アカウントへのサインインは任意です。サインインすると、システムに設定されている音楽サービスの一覧が完全になり、それらのサービスのロゴを取得し、利用可能な Sonos Labs サービスが表示され、S2 システムの名前を変更できるようになります。',
   'account.signIn': 'サインイン',
   'account.signOut': 'サインアウト',
   'account.signingIn': 'サインインしています…',

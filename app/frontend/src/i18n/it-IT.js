@@ -202,7 +202,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Account Sonos',
   'account.blurb': 'I diffusori che hai già configurato danno a Sonora tutto ciò che serve per controllare ogni giorno il tuo sistema Sonos.',
-  'account.optional': 'L\'accesso al tuo account Sonos è facoltativo. Mostra l\'elenco completo dei servizi musicali configurati nel tuo sistema con i relativi loghi, i servizi Sonos Labs disponibili e il nome dell\'ingresso TV che una soundbar sta riproducendo.',
+  'account.optional': 'L\'accesso al tuo account Sonos è facoltativo. Completa l\'elenco dei servizi musicali configurati nel tuo sistema, recupera i loghi di quei servizi, mostra i servizi Sonos Labs disponibili e ti permette di rinominare un sistema S2.',
   'account.signIn': 'Accedi',
   'account.signOut': 'Esci',
   'account.signingIn': 'Accesso in corso…',

@@ -163,7 +163,7 @@ export default {
 
   'account.title': 'Sonos-fiók',
   'account.blurb': 'A már beállított hangszóróid mindent megadnak a Sonorának, ami a Sonos-rendszered mindennapi vezérléséhez kell.',
-  'account.optional': 'A Sonos-fiókba való bejelentkezés nem kötelező. Megmutatja a rendszereden beállított zenei szolgáltatások teljes listáját a logóikkal, az elérhető Sonos Labs-szolgáltatásokat, és annak a tévébemenetnek a nevét, amelyet egy hangprojektor éppen lejátszik.',
+  'account.optional': 'A Sonos-fiókba való bejelentkezés nem kötelező. Teljessé teszi a rendszereden beállított zenei szolgáltatások listáját, betölti ezeknek a szolgáltatásoknak a logóit, megmutatja az elérhető Sonos Labs-szolgáltatásokat, és lehetővé teszi egy S2-rendszer átnevezését.',
   'account.signIn': 'Bejelentkezés',
   'account.signOut': 'Kijelentkezés',
   'account.signingIn': 'Bejelentkezés…',

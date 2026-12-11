@@ -202,7 +202,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Sonos-tili',
   'account.blurb': 'Valmiiksi määritetyt kaiuttimesi antavat Sonoralle kaiken, mitä se tarvitsee Sonos-järjestelmäsi päivittäiseen ohjaamiseen.',
-  'account.optional': 'Kirjautuminen Sonos-tiliin on valinnaista. Se näyttää järjestelmääsi määritettyjen musiikkipalvelujen koko luettelon logoineen, saatavilla olevat Sonos Labs -palvelut ja sen TV-tulon nimen, jota soundbar toistaa.',
+  'account.optional': 'Kirjautuminen Sonos-tiliin on valinnaista. Se täydentää järjestelmääsi määritettyjen musiikkipalvelujen luettelon, hakee näiden palvelujen logot, näyttää saatavilla olevat Sonos Labs -palvelut ja antaa sinun nimetä S2-järjestelmän uudelleen.',
   'account.signIn': 'Kirjaudu sisään',
   'account.signOut': 'Kirjaudu ulos',
   'account.signingIn': 'Kirjaudutaan…',

@@ -184,7 +184,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Sonos 계정',
   'account.blurb': '이미 설정된 스피커가 Sonos 시스템을 일상적으로 제어하는 데 필요한 모든 것을 Sonora에 제공합니다.',
-  'account.optional': 'Sonos 계정 로그인은 선택 사항입니다. 로그인하면 시스템에 설정된 음악 서비스의 전체 목록과 로고, 이용 가능한 Sonos Labs 서비스, 사운드바가 재생 중인 TV 입력의 이름이 표시됩니다.',
+  'account.optional': 'Sonos 계정 로그인은 선택 사항입니다. 로그인하면 시스템에 설정된 음악 서비스 목록이 완성되고, 해당 서비스의 로고를 가져오며, 이용 가능한 Sonos Labs 서비스가 표시되고, S2 시스템의 이름을 바꿀 수 있습니다.',
   'account.signIn': '로그인',
   'account.signOut': '로그아웃',
   'account.signingIn': '로그인 중…',

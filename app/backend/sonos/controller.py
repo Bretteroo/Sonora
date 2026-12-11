@@ -48,7 +48,7 @@ from .products import MODEL_NAMES, S2_ONLY, model_label
 from .recent import RecentlyPlayed, kind_of
 from ..config import settings
 from .cloud import SonosCloud
-from .muse import HomeTheaterStatus, MuseFeed
+from .muse import HomeTheaterStatus, home_theater_status
 from .services import ServiceReader
 from .contentsvc import ContentService
 from .presentation import Presentation
@@ -331,12 +331,16 @@ class ZoneState:
     #: The most recent ``LastChangedPlayState`` from ``DeviceProperties``,
     #: whose ``NO-CONTENT`` token also marks a silent input.
     last_play_state: str = ""
-    #: From the cloud feed, when signed in: the television input's name
-    #: ("SPDIF", "HDMI") and its stream description ("No Signal", a codec).
-    #: Empty and None otherwise; the interface then shows the input without a
-    #: name and falls back to the local signal reading.
+    #: The television input's name ("SPDIF", "HDMI") and its stream
+    #: description ("No Signal", a codec), read from the speaker's own API
+    #: (_read_tv_input). Empty and None until it answers; the interface then shows the input without
+    #: a name and falls back to the local signal reading.
     ht_input: str = ""
     ht_signal: str | None = None
+    #: The input's name as last reported while it had a signal. With the
+    #: television off a soundbar may name another input (an Arc Ultra says
+    #: SPDIF, though it has no optical port), so No Signal shows this one.
+    ht_input_seen: str = ""
     #: A portable speaker's battery (battery.py): level, charging, power
     #: source, health and temperature, the room's lowest when it has several.
     #: None for a room with no battery, or one not read yet.
@@ -345,6 +349,13 @@ class ZoneState:
     #: (S2 only: HEIGHT_CHANNEL_TUNING, STEREO_PAIR, MONO_SPEAKER, PORTABLE...).
     #: None until read, and an empty list on the S1 train, which has no such list.
     features: list[str] | None = None
+
+    def _tv_signal(self) -> bool:
+        """Whether the television input has a signal: the cloud's word when
+        it has one, else the speaker's format code and play state."""
+        if self.ht_signal is not None:
+            return self.ht_signal != "No Signal"
+        return not (self.ht_audio_in == 0 or "NO-CONTENT" in self.last_play_state)
 
     def as_dict(self, service_names: dict | None = None) -> dict:
         data = asdict(self)
@@ -367,19 +378,18 @@ class ZoneState:
             "can_repeat": self.transport.can_repeat,
             "can_repeat_one": self.transport.can_repeat_one,
             "queue_play_mode": self.transport.queue_play_mode,
-            # The input's presence of signal is knowable locally; its name is
-            # not (see TransportState) and comes from the cloud feed when one
-            # is running. None means "no reading", so the interface stays
+            # The input's name and signal come from the speaker's own API
+            # (_read_tv_input). None means "no reading", so the interface stays
             # silent rather than inventing one.
-            "tv_input": self.ht_input if tv else "",
+            # With the TV off an Arc Ultra calls its HDMI input "spdif" (seen
+            # 2026-12-05, back to "hdmi" the moment the TV came on), so No
+            # Signal shows the name last seen with a signal (ht_input_seen).
+            "tv_input": (self.ht_input if self._tv_signal() else self.ht_input_seen) if tv else "",
             "tv_signal_text": (self.ht_signal or "") if tv else "",
             # HTAudioIn as the speaker reports it, which names the format on
             # the input (lib/tvFormat.js holds SoCo's table of them).
             "tv_format_code": self.ht_audio_in if tv else None,
-            "tv_signal": (None if not tv
-                          else self.ht_signal != "No Signal" if self.ht_signal is not None
-                          else not (self.ht_audio_in == 0
-                                    or "NO-CONTENT" in self.last_play_state)),
+            "tv_signal": self._tv_signal() if tv else None,
         }
         data["radio"] = asdict(self.radio) if self.radio else None
         return data
@@ -502,12 +512,9 @@ class SonosController:
         self.smapi.account_identity = self._account_identity
         # Optional, and the only cloud-dependent part of the app.
         self.cloud = SonosCloud()
-        self.muse = MuseFeed(self.cloud, self._on_muse_status)
-        #: The cloud's last word on each coordinator's television input, kept
-        #: for rooms not yet known: after a restart the feed reports every
-        #: group as it connects, before discovery has found the rooms, and a
-        #: soundbar on TV then went without its input's name until the next
-        #: switch.
+        #: The last word on each group's television input, by group and by
+        #: coordinator, so a room rebuilt by a topology change keeps its
+        #: input's name without waiting for the next read.
         self._muse_status: dict[str, HomeTheaterStatus] = {}
         self.network = NetworkCollector(session)
         self.events = EventListener(session, port=event_port)
@@ -722,6 +729,9 @@ class SonosController:
                 code = None if code < 0 else code
                 if code != state.ht_audio_in:
                     state.ht_audio_in = code
+                    # A new format is often a TV coming on or going off, which
+                    # is when the input's name and signal change too.
+                    await self._read_tv_input(state)
                     try:
                         await self._publish_zone(state)
                     except Exception:
@@ -887,7 +897,6 @@ class SonosController:
         if self._services_refresh is not None:
             self._services_refresh.cancel()
         await self.events.stop()
-        await self.muse.stop()
         await self.cloud.close()
 
     async def refresh(self) -> None:
@@ -1031,15 +1040,18 @@ class SonosController:
                     state.last_play_state = existing.last_play_state
                     state.ht_input = existing.ht_input
                     state.ht_signal = existing.ht_signal
+                    state.ht_input_seen = existing.ht_input_seen
                     state.battery = existing.battery
                     state.features = existing.features
                     if existing.features and "MONO_SPEAKER" in existing.features and not zone.is_paired:
                         state.has_balance = False
                 known = self._muse_status.get(state.group_id) or self._muse_status.get(zone.uuid)
                 if not state.ht_input and state.is_coordinator and known is not None:
-                    # A room first seen after the feed reported it.
+                    # A room first seen after its input was read.
                     status = known
                     state.ht_input, state.ht_signal = status.input, status.signal
+                    if status.input and status.signal not in (None, "No Signal"):
+                        state.ht_input_seen = status.input
                 zones[zone.uuid] = state
                 host_map[zone.primary.host] = zone.uuid
 
@@ -1082,6 +1094,7 @@ class SonosController:
                 log.info("volume seed failed for %s: %s", state.name, exc)
             if state.is_coordinator:
                 await self._refresh_transport(state)
+                await self._read_tv_input(state)
 
         await asyncio.gather(*(one(s) for s in self.zones.values()))
 
@@ -2616,6 +2629,8 @@ class SonosController:
                     state.ht_audio_in = None
             except Exception:
                 pass
+            if media_changed or track_changed:
+                await self._read_tv_input(state)
         # Radio streams carry the now-playing text separately from the track.
         #
         # The container's name only arrives with EnqueuedTransportURIMetaData,
@@ -3565,9 +3580,38 @@ class SonosController:
         if callback in self._callbacks:
             self._callbacks.remove(callback)
 
+    async def _read_tv_input(self, state: ZoneState) -> None:
+        """A soundbar's television input, named by the soundbar itself.
+
+        The transport URI ends ``:spdif`` whatever the input, and UPnP names it
+        nowhere, but the player's own API answers it: ``container.type`` ``linein.homeTheater.hdmi`` and the input's
+        ``htInputFormat`` ("No Signal", a codec). Read on the LAN, with no
+        Sonos account, whenever the input starts or its format changes."""
+        if not (state.is_coordinator and state.transport.is_home_theater and state.online):
+            return
+        household = self.household_of(state.uuid)
+        group = household.group_for_zone(state.uuid) if household is not None else None
+        if group is None or not getattr(group, "id", ""):
+            return
+        url = (f"http://{state.host}:{const.SONOS_PORT}/api/v1/households/local/groups/"
+               f"{quote(group.id, safe='')}/playbackMetadata")
+        headers = {"X-Sonos-Api-Key": const.SONORA_API_KEY, "X-Sonos-SWGen": "2"}
+        try:
+            async with self._session.get(url, headers=headers,
+                                         timeout=aiohttp.ClientTimeout(total=5)) as resp:
+                if resp.status != 200:
+                    return
+                body = await resp.json(content_type=None)
+        except Exception as exc:
+            log.info("no TV input from %s: %s", state.name, exc)
+            return
+        status = home_theater_status({"metadata": body if isinstance(body, dict) else {}})
+        if status.input:
+            await self._on_muse_status(group.id, status)
+
     async def _on_muse_status(self, group_id: str,
                               status: HomeTheaterStatus) -> None:
-        """The cloud feed's word on a group's television input."""
+        """A group's television input, as the speaker reports it."""
         coordinator_uuid = next((g.coordinator_uuid for h in self.households.values()
                                  for gid, g in h.groups.items() if gid == group_id), None) \
             or group_id.split(":", 1)[0]
@@ -3576,6 +3620,8 @@ class SonosController:
         state = self.zones.get(coordinator_uuid)
         if state is None:
             return
+        if status.input and status.signal not in (None, "No Signal"):
+            state.ht_input_seen = status.input
         if (state.ht_input, state.ht_signal) == (status.input, status.signal):
             return
         state.ht_input, state.ht_signal = status.input, status.signal

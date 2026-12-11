@@ -174,7 +174,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Sonos Account',
   'account.blurb': 'Your already-configured speakers give Sonora everything it needs for everyday control of your Sonos system.',
-  'account.optional': 'Signing in to your Sonos account is optional. It shows the full list of music services set up on your system with their logos, any available Sonos Labs services, and the name of the TV input a soundbar is playing.',
+  'account.optional': 'Signing in to your Sonos account is optional. It completes the list of music services set up on your system, brings in the logos for those services, shows any available Sonos Labs services, and lets you rename an S2 system.',
   'account.signIn': 'Sign in',
   'account.signOut': 'Sign out',
   'account.signingIn': 'Signing in…',

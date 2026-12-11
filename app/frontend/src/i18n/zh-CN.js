@@ -170,7 +170,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Sonos 账户',
   'account.blurb': '你已配置好的音箱为 Sonora 提供了日常控制 Sonos 系统所需的一切。',
-  'account.optional': '登录 Sonos 账户是可选的。登录后会显示你系统中已设置的音乐服务的完整列表及其徽标、可用的 Sonos Labs 服务，以及条形音箱正在播放的电视输入的名称。',
+  'account.optional': '登录 Sonos 账户是可选的。登录后会补全你系统中已设置的音乐服务列表，获取这些服务的徽标，显示可用的 Sonos Labs 服务，并可让你重命名 S2 系统。',
   'account.signIn': '登录',
   'account.signOut': '退出登录',
   'account.signingIn': '正在登录…',

@@ -165,7 +165,7 @@ export default {
 
   'account.title': 'Cuenta de Sonos',
   'account.blurb': 'Los altavoces que ya tienes configurados le dan a Sonora todo lo que necesita para controlar tu sistema Sonos en el día a día.',
-  'account.optional': 'Iniciar sesión en tu cuenta de Sonos es opcional. Muestra la lista completa de servicios de música configurados en tu sistema con sus logotipos, los servicios de Sonos Labs disponibles y el nombre de la entrada de TV que está reproduciendo una barra de sonido.',
+  'account.optional': 'Iniciar sesión en tu cuenta de Sonos es opcional. Completa la lista de servicios de música configurados en tu sistema, trae los logotipos de esos servicios, muestra los servicios de Sonos Labs disponibles y te permite cambiar el nombre de un sistema S2.',
   'account.signIn': 'Iniciar sesión',
   'account.signOut': 'Cerrar sesión',
   'account.signingIn': 'Iniciando sesión…',

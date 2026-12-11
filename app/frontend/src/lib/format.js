@@ -206,9 +206,10 @@ export function describeNowPlaying(transport, t) {
   const { title, artist, album, stream_content: stream, source, state } = transport
 
   // A soundbar on its television input. The card shows "TV" over the input's
-  // name (SPDIF, HDMI), which only the cloud feed knows, so it is blank when
-  // signed out. The detail line is the signal: "No Signal", or the format the
-  // speaker reports receiving (see tvFormat.js), which the LAN does give.
+  // name (SPDIF, HDMI), which the speaker reports. With no signal the backend
+  // sends the name last seen with one, or none for a room not yet seen with a
+  // signal. The detail line is the signal: "No Signal", or the format the
+  // speaker reports receiving (see tvFormat.js).
   if (source === 'tv') {
     return {
       primary: t ? t('source.tv') : 'TV',

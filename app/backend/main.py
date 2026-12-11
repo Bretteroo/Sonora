@@ -42,6 +42,7 @@ from .sonos.artcache import upsized
 from .sonos import audiofacts
 from .sonos import content as content_mod
 from .sonos import const
+from .sonos import muse
 from .sonos import scenes
 from .sonos import scene_alarms
 from .sonos import songbook
@@ -120,10 +121,9 @@ async def lifespan(app: FastAPI):
     except Exception:
         log.exception("controller failed to start; serving with empty state")
     # Bring back a Sonos sign-in from a previous run so a restart does not drop
-    # it. The television feed only runs while signed in, so start it too.
+    # it.
     try:
-        if await controller.cloud.restore():
-            await controller.muse.start()
+        await controller.cloud.restore()
     except Exception:
         log.exception("could not restore Sonos session")
     # Build the service list once, behind start-up, so the first window to
@@ -3442,7 +3442,7 @@ class SignIn(BaseModel):
 
 @app.get("/api/cloud/status")
 async def cloud_status() -> dict:
-    return {**controller().cloud.status(), "feed": controller().muse.status()}
+    return controller().cloud.status()
 
 
 @app.post("/api/cloud/login")
@@ -3457,14 +3457,11 @@ async def cloud_login(body: SignIn) -> dict:
         status = await ctl.cloud.sign_in(body.email, body.password)
     except CloudError as exc:
         raise HTTPException(400, str(exc)) from exc
-    # The live feed for television inputs runs only while signed in.
-    await ctl.muse.start()
-    return {**status, "feed": ctl.muse.status()}
+    return status
 
 
 @app.post("/api/cloud/logout")
 async def cloud_logout() -> dict:
-    await controller().muse.stop()
     await controller().cloud.sign_out()
     return controller().cloud.status()
 
@@ -5833,14 +5830,16 @@ async def set_system_name(body: SystemNameBody) -> dict:
             break
     renamed = ""
     if name and household.generation != "S1" and not on_speakers:
-        # The web player's own route: the cloud's households/setName over its
-        # websocket, which the speakers take at once. It needs Sonora signed
-        # in to Sonos, since the socket only runs then (muse.py).
+        # The web player's own route: the cloud's households/setName over a
+        # websocket opened for this one command (muse.py), which the speakers
+        # take at once. It needs Sonora signed in to Sonos.
         ctl = controller()
-        if not (ctl.cloud.signed_in and ctl.muse.connected):
+        if not ctl.cloud.signed_in:
             raise HTTPException(409, "Sign in to your Sonos account to rename an S2 system.")
         try:
-            await ctl.muse.set_household_name(household.cloud_id, name)
+            await muse.set_household_name(ctl.cloud, household.cloud_id, name)
+        except NotSignedIn as exc:
+            raise HTTPException(409, "Sign in to your Sonos account to rename an S2 system.") from exc
         except CloudError as exc:
             raise HTTPException(502, f"Sonos did not rename the system: {exc}") from exc
         on_speakers = True

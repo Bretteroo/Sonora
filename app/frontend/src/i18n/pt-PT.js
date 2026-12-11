@@ -206,7 +206,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Conta Sonos',
   'account.blurb': 'As colunas que já configurou dão ao Sonora tudo o que precisa para o controlo diário do seu sistema Sonos.',
-  'account.optional': 'Iniciar sessão na sua conta Sonos é opcional. Mostra a lista completa de serviços de música configurados no seu sistema com os respetivos logótipos, os serviços Sonos Labs disponíveis e o nome da entrada de TV que uma soundbar está a reproduzir.',
+  'account.optional': 'Iniciar sessão na sua conta Sonos é opcional. Completa a lista de serviços de música configurados no seu sistema, obtém os logótipos desses serviços, mostra os serviços Sonos Labs disponíveis e permite mudar o nome de um sistema S2.',
   'account.signIn': 'Iniciar sessão',
   'account.signOut': 'Terminar sessão',
   'account.signingIn': 'A iniciar sessão…',

@@ -202,7 +202,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Účet Sonos',
   'account.blurb': 'Vaše již nastavené reproduktory dávají Sonoře vše, co potřebuje k běžnému ovládání vašeho systému Sonos.',
-  'account.optional': 'Přihlášení k účtu Sonos je volitelné. Zobrazí úplný seznam hudebních služeb nastavených ve vašem systému s jejich logy, dostupné služby Sonos Labs a název televizního vstupu, který soundbar právě přehrává.',
+  'account.optional': 'Přihlášení k účtu Sonos je volitelné. Doplní seznam hudebních služeb nastavených ve vašem systému, načte loga těchto služeb, zobrazí dostupné služby Sonos Labs a umožní vám přejmenovat systém S2.',
   'account.signIn': 'Přihlásit se',
   'account.signOut': 'Odhlásit se',
   'account.signingIn': 'Přihlašování…',

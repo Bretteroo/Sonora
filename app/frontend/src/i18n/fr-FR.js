@@ -204,7 +204,7 @@ export default {
   // --- Sonos account, network check and TV audio, used across themes -------
   'account.title': 'Compte Sonos',
   'account.blurb': 'Vos enceintes déjà configurées donnent à Sonora tout ce dont il a besoin pour contrôler votre système Sonos au quotidien.',
-  'account.optional': 'La connexion à votre compte Sonos est facultative. Elle affiche la liste complète des services de musique configurés sur votre système avec leurs logos, les services Sonos Labs disponibles et le nom de l\'entrée TV qu\'une barre de son est en train de lire.',
+  'account.optional': 'La connexion à votre compte Sonos est facultative. Elle complète la liste des services de musique configurés sur votre système, récupère les logos de ces services, affiche les services Sonos Labs disponibles et vous permet de renommer un système S2.',
   'account.signIn': 'Se connecter',
   'account.signOut': 'Se déconnecter',
   'account.signingIn': 'Connexion…',

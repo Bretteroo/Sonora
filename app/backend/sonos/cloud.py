@@ -110,6 +110,11 @@ FAVORITES_SERVICE = "16751367"
 REGISTRATIONS_TTL = 300.0
 #: The pins change only when someone pins something in the Sonos app.
 PINNED_TTL = 300.0
+#: The longest a household the cloud keeps answering 410 for is left before it
+#: is asked again; see ``_pinned_ttl``.
+PINNED_GONE_MOST = 2 * 3600.0
+#: How long a brand picture Sonos said it does not have is taken as missing.
+BRAND_MISSING_TTL = 24 * 3600.0
 LABS_TTL = 900.0
 
 #: The full service catalog changes rarely, so it is held far longer.
@@ -221,6 +226,11 @@ class SonosCloud:
         self._icons: dict[str, tuple[bytes, str]] = {}
         self._registrations: dict[str, _Cached] = {}
         self._pinned: dict[str, _Cached] = {}
+        #: Per household: how many times running the cloud has answered 410
+        #: for its pins.
+        self._pinned_gone: dict[str, int] = {}
+        #: Brand pictures Sonos answered 404 for, and when (``brand_image``).
+        self._no_brand: dict[str, float] = {}
         self._catalog: dict[str, _Cached] = {}
         self._labs: dict[str, _Cached] = {}
         #: One fetch per list and household at a time (see ``_shared``), and
@@ -259,8 +269,10 @@ class SonosCloud:
         self._account = None
         self._email = None
         self._icons.clear()
+        self._no_brand.clear()
         self._registrations.clear()
         self._pinned.clear()
+        self._pinned_gone.clear()
         self._catalog.clear()
         # A fetch still under way belongs to the session just closed.
         for key in set(self._inflight) | set(self._gen):
@@ -726,6 +738,21 @@ class SonosCloud:
             raise NotSignedIn()
         return self._account or ""
 
+    def _pinned_ttl(self, household_id: str) -> float:
+        """How long a household's pins are kept before the cloud is asked again.
+
+        An S1 household is answered 410 every time, and with a page open on
+        it was asked every five minutes all the same: 51 times in two days
+        (2026-12-09 and 10). Each 410 in a row doubles the wait, up to
+        ``PINNED_GONE_MOST``; any other answer puts it back, so a household
+        whose players were out of the cloud's reach for a moment is read
+        again as soon as before.
+        """
+        gone = self._pinned_gone.get(household_id, 0)
+        if not gone:
+            return PINNED_TTL
+        return min(PINNED_TTL * 2 ** (gone - 1), PINNED_GONE_MOST)
+
     async def pinned(self, household_id: str) -> list[dict]:
         """The collections pinned to a household's home.
 
@@ -744,7 +771,7 @@ class SonosCloud:
         found" when it is sent along (measured 2026-09-20).
         """
         cached = self._pinned.get(household_id)
-        if cached is not None and cached.fresh(PINNED_TTL):
+        if cached is not None and cached.fresh(self._pinned_ttl(household_id)):
             return cached.value  # type: ignore[return-value]
 
         account = await self.account_number()
@@ -762,9 +789,14 @@ class SonosCloud:
                 # fault: it is reported as an empty list.
                 log.info("household %s has no pins to read: %s",
                          household_id[:22], resp.status)
+                if resp.status == 410:
+                    self._pinned_gone[household_id] = self._pinned_gone.get(household_id, 0) + 1
+                else:
+                    self._pinned_gone.pop(household_id, None)
                 self._pinned[household_id] = _Cached([])
                 return []
             data = await resp.json(content_type=None)
+        self._pinned_gone.pop(household_id, None)
 
         out: list[dict] = []
         for entry in ((data.get("CONTAINERS") or {}).get("resources") or []):
@@ -975,6 +1007,12 @@ class SonosCloud:
         hit = self._icons.get(key)
         if hit is not None:
             return hit
+        # The answer for a service that publishes none is kept as well. A
+        # page asks again every time it is opened, and each ask was two
+        # requests to Sonos for a picture it had already said is not there.
+        missing = self._no_brand.get(key)
+        if missing is not None and monotonic() - missing < BRAND_MISSING_TTL:
+            raise CloudError(f"Sonos has no {kind} for that service.")
 
         session = await self._ready()
         url = (f"{CONTENT}/integrations/{urllib.parse.quote(integration_id)}"
@@ -983,6 +1021,7 @@ class SonosCloud:
         body: bytes | None = None
         content_type = "image/png"
         last = ""
+        answers: list[int] = []
         for accept in ("image/png", "image/svg+xml"):
             async with session.get(url, headers={"Accept": accept}) as resp:
                 if resp.status == 401:
@@ -992,8 +1031,16 @@ class SonosCloud:
                     content_type = resp.headers.get("Content-Type", accept)
                     break
                 last = f"{resp.status} for {accept}"
+                answers.append(resp.status)
         if body is None:
+            # Only a plain "not found" in both forms: a refusal or a fault
+            # says nothing about whether the picture exists.
+            if answers and all(status == 404 for status in answers):
+                if len(self._no_brand) >= ICON_CACHE_MAX:
+                    self._no_brand.pop(next(iter(self._no_brand)))
+                self._no_brand[key] = monotonic()
             raise CloudError(f"Sonos returned {last} for a {kind}.")
+        self._no_brand.pop(key, None)
 
         if len(self._icons) >= ICON_CACHE_MAX:
             self._icons.pop(next(iter(self._icons)))

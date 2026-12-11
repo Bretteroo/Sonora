@@ -170,6 +170,12 @@ class TransportState:
     status: str = "OK"
     play_mode: str = "NORMAL"
     crossfade: bool = False
+    #: An alarm is sounding in the group (AVTransport's ``AlarmRunning``), and
+    #: one is waiting out a snooze (``SnoozeRunning``).
+    alarm_running: bool = False
+    snooze_running: bool = False
+    #: The number of the alarm that is sounding or snoozed (``AlarmIDRunning``).
+    alarm_id: str = ""
     #: The play modes the speaker says it will take for what it plays now
     #: (AVTransport's ``CurrentValidPlayModes``: "SHUFFLE,REPEAT,REPEATONE,
     #: CROSSFADE" for a queue, "CROSSFADE" for a service's radio, "" for a

@@ -2514,6 +2514,12 @@ class SonosController:
             transport.play_mode = props["CurrentPlayMode"]
         if "CurrentCrossfadeMode" in props:
             transport.crossfade = props["CurrentCrossfadeMode"] == "1"
+        if "AlarmRunning" in props:
+            transport.alarm_running = props["AlarmRunning"] == "1"
+        if "SnoozeRunning" in props:
+            transport.snooze_running = props["SnoozeRunning"] == "1"
+        if "AlarmIDRunning" in props:
+            transport.alarm_id = props["AlarmIDRunning"] or ""
         # What the source will take, as the S1 apps learn it. A track change
         # can carry the short list of a track still opening ("Set, Stop,
         # Pause, Play" for Spotify Connect) and the full list follows in the
@@ -5061,6 +5067,14 @@ class Commands:
         await self.soap.call(
             target.host, const.AV_TRANSPORT, "ConfigureSleepTimer",
             {"InstanceID": 0, "NewSleepTimerDuration": duration or ""})
+
+    async def snooze_alarm(self, zone_uuid: str, duration: str = "0:09:00") -> None:
+        """Put the alarm sounding in the group to sleep for ``duration``
+        (``H:MM:SS``), after which the speakers sound it again."""
+        target = self._c.coordinator_of(zone_uuid)
+        await self.soap.call(
+            target.host, const.AV_TRANSPORT, "SnoozeAlarm",
+            {"InstanceID": 0, "Duration": duration})
 
     async def sleep_timer_remaining(self, zone_uuid: str) -> str:
         """``H:MM:SS`` left on the group's sleep timer, or ``""`` with none set."""

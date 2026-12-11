@@ -228,6 +228,7 @@ export const api = {
   setSleepTimer: (uuid, duration) => (uuid === 'SONORA_BROWSER'
     ? Promise.resolve({ remaining: browserSleep.set(duration) })
     : request(`/api/zones/${uuid}/sleep`, { method: 'POST', body: { duration } })),
+  snoozeAlarm: (uuid, duration = '0:09:00') => request(`/api/zones/${uuid}/alarm/snooze`, { method: 'POST', body: { duration } }),
   errorLog: () => request('/api/log'),
   dropouts: () => request('/api/dropouts'),
   alarms: (zone) => request(`/api/alarms?zone=${encodeURIComponent(zone)}`),

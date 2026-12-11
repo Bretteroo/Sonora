@@ -6325,6 +6325,19 @@ async def set_sleep_timer(uuid: str, body: SleepBody) -> dict:
     return {"remaining": await cmd.sleep_timer_remaining(uuid)}
 
 
+class SnoozeBody(BaseModel):
+    #: ``H:MM:SS``; the controllers of the speakers' own make snooze for nine minutes.
+    duration: str = "0:09:00"
+
+
+@app.post("/api/zones/{uuid}/alarm/snooze")
+async def snooze_alarm(uuid: str, body: SnoozeBody) -> dict:
+    if not re.fullmatch(r"\d{1,2}:\d{2}:\d{2}", body.duration):
+        raise HTTPException(400, "duration must be H:MM:SS")
+    await commands().snooze_alarm(uuid, body.duration)
+    return {"ok": True}
+
+
 class AlarmBody(BaseModel):
     zone: str
     enabled: bool

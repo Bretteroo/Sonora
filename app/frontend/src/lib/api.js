@@ -130,6 +130,10 @@ export const api = {
   state: () => request('/api/state'),
   health: () => request('/api/health'),
   refresh: () => request('/api/refresh', { method: 'POST' }),
+  // Doom (a separate program the CR300 theme shows): whether its files and the game's data are
+  // here, and the fetch of that data, which the reader has agreed to.
+  doomStatus: () => request('/api/doom'),
+  doomFetch: () => request('/api/doom/wad', { method: 'POST' }),
   // A URL the page itself can play, for the "This browser" room.
   // `zone` is the room the listing was browsed through: which household,
   // and so which service login, resolves the URI.

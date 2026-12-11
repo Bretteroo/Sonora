@@ -39,6 +39,9 @@ RUN useradd --system --uid 10001 --create-home --home-dir /home/sonora sonora \
 COPY --from=deps /venv /venv
 COPY --from=deps /src/backend /app/backend
 COPY --from=web  /src/frontend/dist /app/frontend/dist
+# Doom for the CR300 theme: a separate program under the GNU GPL, with its license and the
+# whole of its source beside what is built from it.
+COPY app/doom /app/doom
 # The license and the third-party notices, which the About windows link to.
 COPY LICENSE THIRD-PARTY-NOTICES.md /app/
 

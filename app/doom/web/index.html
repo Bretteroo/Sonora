@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!--
+  Copyright (C) 2026 The Sonora contributors
+
+  This file is part of Sonora's port of doomgeneric (by ozkl), which is derived
+  from Chocolate Doom (Simon Howard) and Doom (id Software). This file covers only
+  the page it runs in; the game and its engine are their work.
+
+  This program is free software; you can redistribute it and/or modify it under the terms of
+  the GNU General Public License as published by the Free Software Foundation; either version 2
+  of the License, or (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+  the GNU General Public License for more details.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doom</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  /* The game's picture is 320 by 200 of tall pixels, shown 4 by 3: the frame it is put in has that shape. */
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="960" height="600" tabindex="0"></canvas>
+<script src="doom.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

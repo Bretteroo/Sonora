@@ -24,7 +24,7 @@ from pathlib import Path
 
 import aiohttp
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -47,6 +47,7 @@ from .sonos import scenes
 from .sonos import scene_alarms
 from .sonos import songbook
 from .sonos import smb
+from . import doom
 from . import ingress, origin
 from . import release
 from . import video_deal
@@ -8127,6 +8128,67 @@ async def license_text() -> Response:
 @app.get("/third-party-notices")
 async def third_party_notices() -> Response:
     return await _legal_file("third-party-notices")
+
+
+# --- Doom ------------------------------------------------------------------
+# A separate program under its own license (app/doom), shown in a frame by the
+# theme that offers it. Its data file is fetched only when someone asks.
+
+#: The game's page runs WebAssembly, which a page's policy has to allow by
+#: name; nothing else is loosened for it.
+_DOOM_POLICY = ("script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'; "
+                "style-src 'self' 'unsafe-inline'")
+
+
+def _doom_data() -> doom.DoomData:
+    held = state.get("doom")
+    if held is None:
+        held = state["doom"] = doom.DoomData(settings.data_dir, state.get("session"))
+    return held
+
+
+@app.get("/api/doom")
+async def doom_status() -> dict:
+    return _doom_data().status()
+
+
+@app.post("/api/doom/wad")
+async def doom_fetch() -> dict:
+    """Fetch the shareware data file from the Internet Archive and keep it.
+    Called once someone has agreed to it on the page."""
+    return _doom_data().fetch()
+
+
+@app.get("/api/doom/wad")
+async def doom_wad(v: str = "") -> Response:
+    """The game's data file, which the browser keeps.
+
+    It is four megabytes and the same every time, and on a slow connection
+    fetching it again each session was most of the wait. Asked for by its
+    version it is served to be kept for good, with no asking again; the
+    plain address is checked each time, as it always was.
+    """
+    path = _doom_data().path
+    if not path.is_file():
+        raise HTTPException(404, "the game's data has not been fetched")
+    kept = _IMMUTABLE if v == doom.WAD_VERSION else _NEVER_STALE
+    return FileResponse(path, media_type="application/octet-stream",
+                        headers={"cache-control": kept})
+
+
+class _DoomProgram(StaticFiles):
+    """The game program's files, its page under a policy that lets it run."""
+
+    def file_response(self, *args, **kwargs):  # noqa: D102
+        response = super().file_response(*args, **kwargs)
+        response.headers["cache-control"] = _NEVER_STALE
+        if response.headers.get("content-type", "").startswith("text/html"):
+            response.headers["Content-Security-Policy"] = _DOOM_POLICY
+        return response
+
+
+if doom.PROGRAM_DIR.is_dir():
+    app.mount("/doom", _DoomProgram(directory=doom.PROGRAM_DIR, html=True), name="doom")
 
 
 if _DIST.is_dir():

@@ -1,4 +1,4 @@
-# The build needs app/backend/, app/frontend/, app/themes/,
+# The build needs app/backend/, app/frontend/, app/themes/, app/doom/,
 # app/pyproject.toml and app/requirements.lock. Everything else is
 # either large, local, or not the container's business.
 .git
@@ -24,3 +24,6 @@ app/tests
 *.md
 # ...except the third-party notices, which the About windows link to.
 !THIRD-PARTY-NOTICES.md
+# ...and the note that says what the Doom program is, which goes with its source.
+!app/doom/README.md
+!app/doom/engine/README.md

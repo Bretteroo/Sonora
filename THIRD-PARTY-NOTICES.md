@@ -85,6 +85,26 @@ inside the image, under `/venv/lib/python3.*/site-packages/<package>.dist-info/`
 | [websockets](https://github.com/python-websockets/websockets) | 17.1 | BSD-3-Clause |
 | [yarl](https://github.com/aio-libs/yarl) | 1.24.5 | Apache-2.0 |
 
+## Doom, a separate program
+
+The CR300 theme can run Doom. The engine is not part of Sonora's code: it is a
+separate program in `app/doom`, under the GNU General Public License, version 2
+or later, shown in a frame of its own. Sonora and it exchange only messages.
+Its license is `app/doom/LICENSE` and its complete source is in that folder,
+which the Docker image carries whole at `/app/doom`.
+
+| Component | License | What it is |
+|---|---|---|
+| [doomgeneric](https://github.com/ozkl/doomgeneric) by ozkl, derived from Chocolate Doom (copyright id Software, Inc. and Simon Howard) | GPL-2.0-or-later | The Doom engine, unchanged, in `app/doom/engine`. |
+| Sonora's platform layer and page for it | GPL-2.0-or-later | `app/doom/sonora` and `app/doom/web`: the picture, keys, sound, and a synthesizer for the music. |
+
+Sonora contains none of the game itself. Its data file, `DOOM1.WAD` from the
+shareware release, is fetched from the
+[Internet Archive](https://archive.org/details/DoomsharewareEpisode) by a
+Sonora server only when someone there agrees to it, and is kept in that
+server's data folder. It belongs to its owners and is covered by neither
+license.
+
 ## Lyrics: LRCLIB
 
 The lyrics Sonora shows come from [LRCLIB](https://lrclib.net), a

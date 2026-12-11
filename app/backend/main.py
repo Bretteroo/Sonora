@@ -94,6 +94,7 @@ async def lifespan(app: FastAPI):
     )
 
     controller.podcast_show = _podcast_show
+    controller.track_details = _track_details
     controller.dropouts.log.path = settings.data_dir / "dropouts.json"
     controller.dropouts.log.load()
     state["session"] = session
@@ -1265,6 +1266,14 @@ async def _podcast_show(uuid: str) -> str:
     return item.get("podcast") or item.get("artist") or ""
 
 
+async def _track_details(uuid: str) -> dict:
+    """The service's whole description of what a room plays, for a track the
+    speaker holds with none (SonosController.track_details)."""
+    item = await playing_item_metadata(uuid)
+    return {"title": item.get("title") or "", "artist": item.get("podcast") or item.get("artist") or "",
+            "album": item.get("album") or "", "duration": int(item.get("duration") or 0), "art": item.get("art") or ""}
+
+
 async def _provider_item(ctl, household, service, sid: int, item_id: str, account: str,
                          reported: int, zone: str | None) -> dict:
     """The provider's view of one item, with its rating buttons: what
@@ -1291,7 +1300,7 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
         return empty
     out = {"item_type": item.item_type, "semantic_type": item.semantic_type,
            "title": item.title, "artist": item.artist, "album": item.album,
-           "podcast": item.podcast, "release_date": item.release_date,
+           "duration": item.duration, "podcast": item.podcast, "release_date": item.release_date,
            "summary": item.summary, "art": item.art, "author": item.author,
            "narrator": item.narrator, "book": item.book, "menu": [], "related": [], "text": "",
            "text_label": "", "item_id": item_id, "ratings": [],

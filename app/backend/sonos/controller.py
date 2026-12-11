@@ -70,6 +70,14 @@ log = logging.getLogger(__name__)
 #: of the track's metadata takes it as the artist.
 PODCAST_SHOWS: dict[str, str] = {}
 _PODCAST_SHOWS_KEPT = 500
+#: A service track the speaker holds with no description at all: queued by a
+#: controller that sent only its URI, its DIDL is item id -1 titled with the URI
+#: itself, no artist, album or length (a Plex track at the end of a queue,
+#: 2026-12-05). The service still describes it, so the same question asks for
+#: the whole of it (SonosController.track_details) and what it says is kept
+#: here, by URI: title, artist, album, duration in seconds, art. The room's
+#: state takes from it only what the speaker leaves empty.
+BARE_TRACKS: dict[str, dict] = {}
 #: Where a room plays a service's own track from.
 _SERVICE_TRACK_SOURCES = ("queue", "service_track", "service_container")
 
@@ -607,6 +615,9 @@ class SonosController:
         #: Asks the service for the show of the podcast episode a room plays
         #: (set by the app, which has the service lookup); see PODCAST_SHOWS.
         self.podcast_show: Callable[[str], Awaitable[str]] | None = None
+        #: The service's whole description of what a room plays (main.py), for
+        #: a track the speaker holds undescribed (BARE_TRACKS).
+        self.track_details: Callable[[str], Awaitable[dict]] | None = None
         self._podcast_asked: set[str] = set()
         self._topology_lock = asyncio.Lock()
         self._retopology: asyncio.Task | None = None
@@ -3239,7 +3250,10 @@ class SonosController:
         tr = state.transport
         uri = tr.track_uri or ""
         service_track = tr.track_kind == "podcast" or (tr.service_id and tr.source in _SERVICE_TRACK_SOURCES)
-        if (getattr(self, "podcast_show", None) is None or not service_track or tr.artist or not uri
+        details = getattr(self, "track_details", None)
+        # No artist, or (with the whole description to ask for) no title either.
+        missing = not tr.artist or (details is not None and not tr.title)
+        if (getattr(self, "podcast_show", None) is None or not service_track or not missing or not uri
                 or uri in PODCAST_SHOWS or uri in self._podcast_asked):
             return
         try:
@@ -3249,17 +3263,27 @@ class SonosController:
         self._podcast_asked.add(uri)
 
         async def ask() -> None:
+            whole: dict = {}
             try:
-                show = await self.podcast_show(state.uuid)
+                if details is not None and not tr.title:
+                    whole = await details(state.uuid) or {}
+                    show = whole.get("artist") or ""
+                else:
+                    show = await self.podcast_show(state.uuid)
             except Exception as exc:  # noqa: BLE001 -- the show is a nicety
                 log.info("no podcast show for %s: %s", uri[:80], exc)
                 show = ""
             if len(PODCAST_SHOWS) >= _PODCAST_SHOWS_KEPT:
                 PODCAST_SHOWS.pop(next(iter(PODCAST_SHOWS)))
             PODCAST_SHOWS[uri] = show
+            if whole.get("title"):
+                if len(BARE_TRACKS) >= _PODCAST_SHOWS_KEPT:
+                    BARE_TRACKS.pop(next(iter(BARE_TRACKS)))
+                BARE_TRACKS[uri] = whole
             self._podcast_asked.discard(uri)
-            if show and state.transport.track_uri == uri and not state.transport.artist:
-                state.transport.artist = show
+            if state.transport.track_uri == uri and ((show and not state.transport.artist) or whole.get("title")):
+                if show and not state.transport.artist:
+                    state.transport.artist = show
                 await self._publish_zone(state)
 
         loop.create_task(ask())
@@ -3441,6 +3465,7 @@ class SonosController:
         # a show the speaker does not name
         self._want_podcast_show(state)
         payload = state.as_dict(self._service_names)
+        _fill_bare_track(payload["transport"], BARE_TRACKS.get(state.transport.track_uri or ""))
         if not state.is_coordinator:
             lead = self.coordinator_of(state.uuid)
             if lead is not state:
@@ -4429,6 +4454,21 @@ def _station_id(media_uri: str) -> str:
     if scheme not in ("x-sonosapi-stream", "x-sonosapi-hls", "x-sonosapi-radio"):
         return ""
     return unquote(rest.split("?", 1)[0])
+
+
+def _fill_bare_track(transport: dict, described: dict | None) -> None:
+    """What the service said of a track the speaker holds undescribed
+    (BARE_TRACKS), in the fields the speaker left empty."""
+    if not described:
+        return
+    for key in ("title", "artist", "album"):
+        if not transport.get(key) and described.get(key):
+            transport[key] = described[key]
+    seconds = int(described.get("duration") or 0)
+    if seconds > 0 and (transport.get("track_duration") or "0:00:00") in ("0:00:00", "NOT_IMPLEMENTED"):
+        transport["track_duration"] = f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+    if described.get("art") and not transport.get("album_art_uri") and not transport.get("provider_art_uri"):
+        transport["provider_art_uri"] = described["art"]
 
 
 def _named_by_uri(title: str, uri: str) -> bool:

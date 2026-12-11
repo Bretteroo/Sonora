@@ -51,7 +51,7 @@ const NAV = {
   listen: [I.Home, I.HomeLine],
   browse: [I.Browse, I.BrowseLine],
   rooms: [I.Rooms, I.RoomsLine],
-  scenes: [I.Clapper, I.Clapper],
+  scenes: [I.ClapperFilled, I.Clapper],
   clock: [I.Alarm, I.AlarmLine],
   settings: [I.Settings, I.SettingsLine],
 }

@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.4.0
+
+The Controller Release.
+
+1.4.0 brings an homage to Sonos' tactile origins, sharper art, and a long list of fixes.
+
+### CR100, CR200, and CR300 themes
+
+This release adds three new themes to Sonora.
+
+The original handheld Sonos Controller, the CR100, was released in 2005.  Sonos got out of the handheld business altogether in 2012 when they discontinued its successor, the CR200, in favor of a phone-apps-only approach.  Sonos never made a CR300.
+
+I never had a chance to experience the CR100 or the CR200, so I've recreated both from artifacts found online (videos, reviews, ebay photos, user guides, etc).  They may not be 100% accurate, but should be pretty close!
+
+The CR300 is a modern, purpose-built [virtual] hardware controller for today, not based on anything other than what I'd want to carry in my pocket.  CR300 has an OLED touchscreen that accepts taps and clicks, but it also has a clickwheel and buttons.  It's designed to be fully functional using either control mechanism.
+
+All three of these themes can be operated docked or undocked.  Once docked, you can choose from a dozen different environments in which to place your virtual device.  CR300 also includes 48 on-screen themes of its own (called "styles") that change the appearance of its on-screen display.  All of those options combined with CR300's light and dark cases makes for a total of 1248 possible display combinations! 
+
+Try using CR300 on your mobile device in full screen mode.  It's quite nice!
+
+### What's new
+
+* The quick theme switcher (Control + Y) shows each theme's screenshot and description when you hover its name and has a grip now for easy dragging.
+* Now Playing shows the audio's format (encoding, bitrate, and sample format) on S1 and S2 alike.
+* Software updates are offered per speaker: players on a legacy line are offered that line's build, each speaker can be updated on its own from the speaker table, and the update dialog lists every version with its device count and a link to Sonos' release notes.
+* A speaker that drops out of its household stays listed as "not connected" for 90 days, in-line with Sonos' own docs.
+* A TV input's name now comes from the speaker itself, so it no longer needs a Sonos sign-in.
+* Music services' own error messages are shown instead of cryptic codes, and a speaker's refusal names the room and says what went wrong, in all 20 languages.
+* Art that a service hands out at a low resolution are fetched at the size they're drawn on-screen (if the theme supports it) when the service offers a larger copy.
+* Long playlists scroll smoothly, even at thousands of tracks (#46). Thanks to @tom-da-cat for reporting it.
+* A station unavailable in your region that sends a short recording in place of its broadcast (Virgin Radio UK, for one) now plays that recording. 
+* The "This browser" room picks up where it was after a page reload, and says which system's account its music comes from when S1 and S2 are both present.
+* Rooms report when an alarm is sounding or snoozed, and Sonora's API can snooze it.
+* Material Girl's colors fade with the album art, and its big player fits the window without scrolling.
+* Severed's room strip slides out and back in when you change systems.  Praise Kier.
+
+### Fixes
+
+* Spotify Connect: seek, Next, and Previous no longer go missing for a whole song, and the CR themes and Karaoke Machine no longer show a "1/1" queue count during a session.
+* A stereo pair no longer drops volume changes with UPnP errors 1001 and 1002.  This was rare, but annoying.
+* The playback clock holds at 0:00 until a new track actually starts, instead of running ahead and jumping back.
+* A stopped station keeps its cover, and Recently Played shows a station's own picture instead of the last song's.
+* Favorites saved while browsing keep their pictures.
+* Service tracks queued without a description now show their title, artist, album, length, and art.
+* A soundbar on a TV input with no signal no longer shows those animated "playing" bars.
+* The alarm list opens even when the room's own speaker stops answering.
+* Recently Played no longer lists the same item twice.
+* A service sign-in that belongs to another account is refused instead of linked under the wrong name.
+* Hi-Fi no longer shows a gap beside the cover in Safari (#44). Thanks to @v1nc3lx for reporting it.
+* Covers crossfade in as soon as they arrive, rating buttons fade in without moving the player, and the queue's drag ghost stays under the pointer.
+* Karaoke Machine: idle frame rate in Firefox is much improved, key labels now move with their keys, and songs from stations with very long stream addresses play properly instead of failing.
+* Installed themes' transport bar, tab row, font, and fixed colors, plus assorted drawing glitches across the built-in themes.
+* The container now installs current versions of its Python packages. Releases 1.0.1 to 1.3.0 shipped the package versions pinned for 1.0.0.
+
 ## 1.3.0
 
 The Karaoke Release. 1.3.0 brings a new "Karaoke Machine" theme, a much faster way to switch themes, and a long list of fixes.

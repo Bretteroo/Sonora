@@ -33,21 +33,18 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
 /* --- the case ------------------------------------------------------------------------------- */
 /* A white tub with a metal face laid into it: 165 by 97 millimeters, corners of about 12. */
 /* The keys stand off the plate as on the unit, and what shows it is the key's own side: a light
-   ring of plastic round each face, a shade wider at the foot and the right, then a faint dark line
-   where it meets the metal and a soft shade round the opening (photo of a lit unit). Lit, the ring glows brighter than the face. */
+   ring of plastic round each face, a shade wider at the foot and the right, then the dark line
+   of the gap where it meets the metal (photo of a lit unit). Lit, the ring glows brighter than the face. */
 .c1-case {
   --c1-ring: color-mix(in srgb, #faead6 calc(var(--c1-lit) * 100%), #f6f5f2);
   --c1-raised:
     /* Lit, the keys glow through their soft plastic, so their edges soften with the light. */
     0 0 calc(var(--c1-lit) * 1.4px) 1px var(--c1-ring),
     0.5px 0.8px calc(var(--c1-lit) * 1.8px) 1.4px var(--c1-ring),
-    /* The gutter between the key and its opening, two pixels wide: darkest against the key and
-       lightening toward the metal. */
-    0.5px 0.8px calc(var(--c1-lit) * 1.2px) 2.4px rgba(28, 28, 30, 0.26),
-    0.5px 0.8px calc(var(--c1-lit) * 1.5px) 3.4px rgba(28, 28, 30, 0.14),
-    0.5px 0.8px 1px 3.9px rgba(28, 28, 30, 0.06),
-    /* A soft shade on the metal round each opening. */
-    0.3px 1px 3px 3.8px rgba(0, 0, 0, 0.18),
+    /* Past the ring, the same dark line of the gap as round an unlit key, a little deeper at the
+       foot and the right (drawn clear of the ring, whose edge the light softens), and under it the light the key spills on the metal. */
+    0 0 0 2.3px rgba(30, 30, 32, calc(0.42 + var(--c1-lit) * 0.22)), 0.5px 0.7px 0.4px 2.6px rgba(30, 30, 32, calc(0.34 + var(--c1-lit) * 0.18)),
+    0 0 calc(var(--c1-lit) * 7px) 1px rgba(248, 213, 182, calc(var(--c1-lit) * 0.85)),
     0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 -2px 3px rgba(0, 0, 0, 0.05) inset, 0 0 0 1.5px rgba(0, 0, 0, 0.045) inset;
 }
 .c1-case { position: absolute; left: var(--c1-left, 0); top: var(--c1-top, 0); border-radius: 49.5px; --c1-lit: 0; transition: --c1-lit 0.6s;
@@ -61,8 +58,11 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
 :root[data-appearance='dark'] :is(.c1-root[data-docked] .c1-case, .c1-case[data-seated]) { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -2px 3px rgba(0, 0, 0, 0.2) inset, 0 1px 1px rgba(0, 0, 0, 0.28), 0 2px 4px rgba(0, 0, 0, 0.16); }
 /* The keys light between sunset and sunrise, whatever the appearance, and by day under Sonora's
    Dark appearance (the shell marks both as data-night); and while the Button Brightness slider
-   is up. */
+   is up. With that slider at its lowest they do not light at all (index.jsx sets neither mark). */
 .c1-case[data-night], .c1-case[data-bright] { --c1-lit: var(--c1-lit-level, 1); }
+/* The legends darken with the light behind them: gray on an unlit key and at the slider's lowest
+   lit setting (0.25), and fully dark only at its highest. */
+.c1-case { --c1-ink: color-mix(in srgb, #3b2412 clamp(0%, calc((var(--c1-lit) - 0.25) / 0.75 * 100%), 100%), #87888b); }
 /* The battery light: a slot in the rim above the Back key. */
 .c1-lamp { position: absolute; left: 590px; top: 1px; width: 17px; height: 7px; border-radius: 0 0 3px 3px; background: #e2e2df; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08) inset; }
 .c1-lamp[data-color='red'] { background: #ff4a2e; box-shadow: 0 0 6px #ff4a2e; }
@@ -86,8 +86,8 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
 .c1-wordmark { display: block; width: 100%; height: 100%; }
 
 /* A key: white plastic standing a little proud in its own cut-out; lit, the whole face glows
-   warm white from behind and the legend stays dark. */
-.c1-root .c1-key-hw { position: absolute; width: 46px; height: 46px; border-radius: 13px; color: #87888b; display: grid; place-items: center;
+   warm white from behind and the legend darkens as the light grows. */
+.c1-root .c1-key-hw { position: absolute; width: 46px; height: 46px; border-radius: 13px; color: var(--c1-ink, #87888b); display: grid; place-items: center;
   background: linear-gradient(160deg, #f6f6f5, #e9e8e6);
   box-shadow: var(--c1-raised); }
 .c1-root .c1-key-hw::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: var(--c1-lit);
@@ -97,8 +97,7 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
   /* The fall-off follows the key's own rounded square, not a circle, so it is drawn from the edge
      inward with inset shadows over a pale middle. */
   background: radial-gradient(ellipse farthest-side at 50% 50%, #fdf5e8 0%, #fcecd6 35%, #fae1c3 65%, #f7d3b4 100%);
-  box-shadow: 0 0 calc(var(--c1-lit) * 7px) rgba(248, 213, 182, 0.85),
-    inset 0 0 3px 1px #e1bea9, inset 0 0 4.5px 2px rgba(228, 192, 169, 0.8), inset 0 0 6px 3px rgba(237, 201, 178, 0.62), inset 0 0 12px 4px rgba(245, 212, 190, 0.38); }
+  box-shadow: inset 0 0 3px 1px #e1bea9, inset 0 0 4.5px 2px rgba(228, 192, 169, 0.8), inset 0 0 6px 3px rgba(237, 201, 178, 0.62), inset 0 0 12px 4px rgba(245, 212, 190, 0.38); }
 .c1-root .c1-key-hw > * { position: relative; }
 /* Unlit, a key is a flat face, measured on Sonos' straight-on photo of the unit and a close
    photo of one in use: one even off-white from edge to edge with no rim or ring of its own, a
@@ -130,7 +129,6 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
    wide, loosely spaced, and sit a touch above the key's middle. Sonos' 2004 press photo shows a
    pre-production unit whose words are a fifth smaller, and is not followed here. */
 .c1-key-word { font: 700 12px/1 "CR100 Sans", "Noto Sans", Verdana, sans-serif; letter-spacing: 0; top: -0.6px; }
-.c1-case[data-night] .c1-key-hw, .c1-case[data-bright] .c1-key-hw { color: #3b2412; }
 .c1-k-mute { left: 33px; top: 50px; }
 .c1-k-zones { left: 504px; top: 50px; }
 .c1-k-music { left: 638px; top: 50px; }
@@ -148,8 +146,7 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
     radial-gradient(ellipse 30px 32px at 50% 21%, #fdf5e8 0%, #fcecd6 32%, #fae1c3 58%, rgba(247, 211, 180, 0) 100%),
     radial-gradient(ellipse 30px 32px at 50% 79%, #fdf5e8 0%, #fcecd6 32%, #fae1c3 58%, rgba(247, 211, 180, 0) 100%),
     linear-gradient(#edc4a2, #edc4a2);
-  box-shadow: 0 0 calc(var(--c1-lit) * 7px) rgba(248, 213, 182, 0.85),
-    inset 0 0 3px 1px #e1bea9, inset 0 0 4.5px 2px rgba(228, 192, 169, 0.8), inset 0 0 6px 3px rgba(237, 201, 178, 0.62), inset 0 0 12px 4px rgba(245, 212, 190, 0.38); }
+  box-shadow: inset 0 0 3px 1px #e1bea9, inset 0 0 4.5px 2px rgba(228, 192, 169, 0.8), inset 0 0 6px 3px rgba(237, 201, 178, 0.62), inset 0 0 12px 4px rgba(245, 212, 190, 0.38); }
 .c1-root .c1-rocker .c1-key-hw { position: absolute; left: 0; width: 46px; height: 50px; background: none; box-shadow: none; border-radius: 13px; }
 .c1-root .c1-rocker .c1-key-hw::before { display: none; }
 .c1-rocker .c1-k-volup { top: 0; }
@@ -158,8 +155,7 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
 .c1-rocker .c1-k-volup svg { transform: translateY(0.5px); }
 .c1-rocker .c1-k-voldown svg { transform: translateY(4.7px); }
 /* "vol" is printed at the size of the words on the square keys, midway between the plus and the minus. */
-.c1-rocker-word { position: absolute; left: 0; right: 0; top: 53.5px; text-align: center; color: #87888b; font: 700 12px/16px "CR100 Sans", "Noto Sans", Verdana, sans-serif; pointer-events: none; }
-.c1-case[data-night] .c1-rocker-word, .c1-case[data-bright] .c1-rocker-word { color: #3b2412; }
+.c1-rocker-word { position: absolute; left: 0; right: 0; top: 53.5px; text-align: center; color: var(--c1-ink, #87888b); font: 700 12px/16px "CR100 Sans", "Noto Sans", Verdana, sans-serif; pointer-events: none; }
 /* The three soft keys: one bar of silver, split in three. They do not light. */
 .c1-softkeys { position: absolute; left: 130px; top: 344px; width: 322px; height: 23px; display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 8px;
   /* Nearly flush with the face: a dark line of gap all round and the same tight shadow the other

@@ -847,7 +847,9 @@ function Shell() {
     })()
   }, [dockWanted, docked, recheck]) // eslint-disable-line react-hooks/exhaustive-deps
   // Lit after sunset whatever the appearance, and under the Dark appearance by day.
-  const keysLit = lit && (night || dark || brightKeys)
+  // The Button Brightness slider at its lowest turns the keys' light off altogether.
+  const keysOn = prefs.buttonBrightness > 0
+  const keysLit = keysOn && lit && (night || dark || brightKeys)
   useAlarmWarp(zones, groups, select)
   const common = { zones, groups, households, actions, servicesEpoch, activeId, activeGroup, activeZone, coordinator, select, bars, t, seekAt }
 
@@ -861,7 +863,7 @@ function Shell() {
           controller goes in or comes out; the buttons round them keep their size and place. */}
       <div className="c1-rig" ref={rigRef}>
       {!phone && <CradleBox ref={cradleRef} state={cradle} />}
-      <div className="c1-case" ref={caseRef} style={{ width: DEVICE_W, height: DEVICE_H }} data-night={keysLit ? '' : undefined} data-bright={lit && brightKeys ? '' : undefined} data-lit={lit ? '' : undefined}>
+      <div className="c1-case" ref={caseRef} style={{ width: DEVICE_W, height: DEVICE_H }} data-night={keysLit ? '' : undefined} data-bright={keysOn && lit && brightKeys ? '' : undefined} data-lit={lit ? '' : undefined}>
         <span className="c1-ambient" data-on={sceneTint ? '' : undefined} aria-hidden="true" />
         <span className="c1-ambient c1-ambient-hi" data-on={sceneTint ? '' : undefined} aria-hidden="true" />
         <span className="c1-lamp" data-color={lamp || undefined} aria-hidden="true" />

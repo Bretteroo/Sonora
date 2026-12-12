@@ -730,9 +730,9 @@ const THEMES = [
   { id: 'windows', name: 'Windows Desktop', dark: false, blurb: "A web recreation of the Sonos desktop controller for Windows." },
   { id: 'macos', name: 'macOS Desktop', dark: false, blurb: "A web recreation of the Sonos desktop controller for macOS." },
   { id: 'web', name: 'Web Player', dark: false, blurb: "A recreation of Sonos' own web player, brought into the future (or is it the past?) with support for S1." },
-  { id: 'cr100', name: 'CR100', dark: true, blurb: "Available 2005-2009. The original hardware controller. A plastic body with backlit buttons and a touch-sensitive scroll wheel. 3.5\" 320x240 screen. Much loved by all who used it. Reconstructed from artifacts online." },
-  { id: 'cr200', name: 'CR200', dark: true, blurb: "Available 2009-2012. An aluminum body paired a vertical 3.5\" 640x480 touchscreen with physical buttons. Mostly loved by all who used it. Reconstructed from artifacts online." },
-  { id: 'cr300', name: 'CR300', dark: true, blurb: "The future we deserve. A virtual controller representing what dedicated, handheld Sonos control could look like today. Equally functional via touchscreen actions alone or through physical button and clickwheel control." },
+  { id: 'cr100', name: 'CR100', dark: true, controller: true, blurb: "Available 2005-2009. The original hardware controller. A plastic body with backlit buttons and a touch-sensitive scroll wheel. 3.5\" 320x240 screen. Much loved by all who used it. Reconstructed from artifacts online." },
+  { id: 'cr200', name: 'CR200', dark: true, controller: true, blurb: "Available 2009-2012. An aluminum body paired a vertical 3.5\" 640x480 touchscreen with physical buttons. Mostly loved by all who used it. Reconstructed from artifacts online." },
+  { id: 'cr300', name: 'CR300', dark: true, controller: true, blurb: "The future we deserve. A virtual controller representing what dedicated, handheld Sonos control could look like today. Equally functional via touchscreen actions alone or through physical button and clickwheel control." },
 ]
 
 const picker = document.querySelector('.theme-picker')
@@ -751,10 +751,13 @@ function show(theme, nextLook) {
   for (const b of picker.children) b.setAttribute('aria-selected', String(b.dataset.id === theme.id))
   document.querySelector('.looks').hidden = !theme.dark
   for (const b of lookButtons) b.setAttribute('aria-pressed', String(b.dataset.look === look))
-  swap(desk, `img/${theme.id}/spread${look === 'dark' ? '-dark' : ''}.webp`,
-       `${theme.name} theme${look === 'dark' ? ' in dark' : ''}: home, Now Playing and a music library`, cross)
-  swap(phone, `img/${theme.id}/spread-mobile${theme.dark ? `-${look}` : ''}.webp`,
-       `${theme.name} theme on a phone${look === 'dark' ? ', in dark' : ''}: home and the full-screen player`, cross)
+  const inDark = look === 'dark' ? ' in dark' : ''
+  swap(desk, `img/${theme.id}/spread${look === 'dark' ? '-dark' : ''}.webp`, theme.controller
+       ? `${theme.name} theme${inDark}: Now Playing in its cradle, with home and a music library on either side`
+       : `${theme.name} theme${inDark}: home, Now Playing and a music library`, cross)
+  swap(phone, `img/${theme.id}/spread-mobile${theme.dark ? `-${look}` : ''}.webp`, theme.controller
+       ? `${theme.name} controller out of its cradle${inDark}: home and Now Playing`
+       : `${theme.name} theme on a phone${look === 'dark' ? ', in dark' : ''}: home and the full-screen player`, cross)
 }
 
 // A new theme's preview fades out, the next picture loads meanwhile, and it

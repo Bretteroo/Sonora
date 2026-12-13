@@ -15,6 +15,23 @@
 <meta property="og:image" content="https://sonoracontroller.com/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#170c1a">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Sonora",
+  "url": "https://sonoracontroller.com/",
+  "description": "A self-hosted web controller for Sonos S1 and S2 systems. Any browser, any screen, themeable, free and open source.",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "image": "https://sonoracontroller.com/img/og.jpg",
+  "screenshot": "https://sonoracontroller.com/img/liquidglass/spread.webp",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": ["https://github.com/Bretteroo/Sonora"]
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -530,8 +547,8 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
           </div>
         </div>
         <div class="theme-shots">
-          <div class="shot"><img id="theme-desk" alt="" width="1940" height="805"></div>
-          <div class="shot phone"><img id="theme-phone" alt="" width="1120" height="905"></div>
+          <div class="shot"><img id="theme-desk" alt="Coromar theme: home, Now Playing, and a music library" width="1940" height="805"></div>
+          <div class="shot phone"><img id="theme-phone" alt="Coromar theme on a phone: home and the full-screen player" width="1120" height="905"></div>
         </div>
       </div>
       <p class="diy">Want something else? You can build your own themes (or have your robot do it) and upload them to Sonora.</p>
@@ -754,7 +771,7 @@ function show(theme, nextLook) {
   const inDark = look === 'dark' ? ' in dark' : ''
   swap(desk, `img/${theme.id}/spread${look === 'dark' ? '-dark' : ''}.webp`, theme.controller
        ? `${theme.name} theme${inDark}: Now Playing in its cradle, with home and a music library on either side`
-       : `${theme.name} theme${inDark}: home, Now Playing and a music library`, cross)
+       : `${theme.name} theme${inDark}: home, Now Playing, and a music library`, cross)
   swap(phone, `img/${theme.id}/spread-mobile${theme.dark ? `-${look}` : ''}.webp`, theme.controller
        ? `${theme.name} controller out of its cradle${inDark}: home and Now Playing`
        : `${theme.name} theme on a phone${look === 'dark' ? ', in dark' : ''}: home and the full-screen player`, cross)

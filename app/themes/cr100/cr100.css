@@ -157,26 +157,37 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
 /* "vol" is printed at the size of the words on the square keys, midway between the plus and the minus. */
 .c1-rocker-word { position: absolute; left: 0; right: 0; top: 53.5px; text-align: center; color: var(--c1-ink, #87888b); font: 700 12px/16px "CR100 Sans", "Noto Sans", Verdana, sans-serif; pointer-events: none; }
 /* The three soft keys: one bar of silver, split in three. They do not light. */
-.c1-softkeys { position: absolute; left: 130px; top: 344px; width: 322px; height: 23px; display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 8px;
+.c1-softkeys { position: absolute; left: 129px; top: 343px; width: 322px; height: 23px; display: grid; grid-template-columns: 1fr 1.0113fr 1.0113fr; border-radius: 9px;
   /* Nearly flush with the face: a dark line of gap all round and the same tight shadow the other
      keys cast, with no soft shadow below (photos of units as sold show none). */
-  box-shadow: 0 0 0 1px #3c3c3c, 0.5px 0.7px 0.4px 1.1px rgba(30, 30, 32, 0.34);
-  /* The strip shows dark in the grooves between the keys. */
-  background: #3c3c3c; column-gap: 1.2px; overflow: hidden; }
+  /* The hairlines of the case (this gap, the grooves between these keys, the rings of the wheel,
+     its middle key, and the screen's frame) are borders, not spread shadows or gaps in a grid:
+     the case is drawn at any size, and a browser fits a shadow's outer and inner edge, or the two
+     sides of a gap, to the display's pixels each on its own, so a line under two pixels wide came
+     out whole on one side and gone on another. A border is fitted as one width, never under one
+     display pixel. */
+  border: 1px solid #3c3c3c; box-shadow: 0.5px 0.7px 0.4px 0.1px rgba(30, 30, 32, 0.34);
+  background: #3c3c3c; overflow: hidden; }
+/* The grooves between the keys. The second and third columns are wider by their groove, so the
+   three faces are the same width. */
+.c1-root .c1-softkeys .c1-key-hw + .c1-key-hw { border-left: 1.2px solid #3c3c3c; }
 .c1-root .c1-softkeys .c1-key-hw { position: static; width: auto; height: auto; border-radius: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1.5px 1px rgba(0, 0, 0, 0.16);
   /* A lighter, smoother silver than the blasted face they sit in (photos of units as sold). */
   background: linear-gradient(180deg, #d9d9db 0%, #cbcbcd 45%, #b9b9bc 100%); }
 .c1-root .c1-softkeys .c1-key-hw::before { display: none; }
 .c1-root .c1-softkeys .c1-key-hw[data-down] { filter: brightness(0.92); transform: none; }
 /* The wheel: a flat white ring that is stroked, not turned, with the OK button in its middle. */
-.c1-wheel { position: absolute; left: 505px; top: 119px; width: 177px; height: 177px; border-radius: 50%; touch-action: none; cursor: grab;
-  background: radial-gradient(circle at 42% 36%, #f3f3f1, #e4e3e0 70%, #d7d6d3); box-shadow: 0 0 0 1px #757577, 0 1px 0 1px rgba(255, 255, 255, 0.4), 0 2px 3px rgba(255, 255, 255, 0.8) inset; }
-.c1-root .c1-ok { position: absolute; left: 61px; top: 61px; width: 55px; height: 55px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f7f7f5, #e2e1de);
-  box-shadow: 0 0 0 1px #77777a, 0 1px 0 1px rgba(255, 255, 255, 0.5), 0 1px 1px #fff inset; }
+.c1-wheel { position: absolute; left: 504px; top: 118px; width: 177px; height: 177px; border-radius: 50%; display: grid; place-items: center; touch-action: none; cursor: grab;
+  border: 1px solid #757577; background: radial-gradient(circle at 42% 36%, #f3f3f1, #e4e3e0 70%, #d7d6d3) padding-box; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 3px rgba(255, 255, 255, 0.8) inset; }
+/* The middle key is centered by the ring's own layout, not placed by its corner: a border is
+   drawn a whole number of display pixels wide, so a corner counted in from the ring's edge would
+   set the key off-center at sizes where that is not the border's nominal width. */
+.c1-root .c1-ok { position: relative; width: 55px; height: 55px; box-sizing: content-box; border: 1px solid #77777a; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f7f7f5, #e2e1de) padding-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 1px #fff inset; }
 .c1-root .c1-ok[data-down] { filter: brightness(0.95); }
 /* The screen's frame: silver, with a thin lighter line at its edge, as on the units sold. */
-.c1-bezel { position: absolute; left: 117px; top: 49px; width: 349px; height: 269px; border-radius: 7px; background: linear-gradient(180deg, #b4b4ba, #96959b);
-  box-shadow: 0 0 0 1px #6b6b70, 0 0 0 2px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3) inset; }
+.c1-bezel { position: absolute; left: 116px; top: 48px; width: 349px; height: 269px; border: 1px solid #6b6b70; border-radius: 8px; background: linear-gradient(180deg, #b4b4ba, #96959b) padding-box;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3) inset; }
 /* Inside the silver frame the panel sits in a black border about as wide as the frame itself
    (measured on photos of units as sold: frame about 7 of the screen's pixels, black about 8). */
 .c1-bezel::before { content: ''; position: absolute; left: 7px; top: 6px; right: 6px; bottom: 7px; border-radius: 1.5px; background: #0d0d0f; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(255, 255, 255, 0.18); }
@@ -819,9 +830,9 @@ body:has(.c1-root) { margin: 0; overflow: hidden; position: fixed; inset: 0; tou
   background-size: 100% 100%, var(--c1-tile) var(--c1-tile), var(--c1-tile) var(--c1-tile), 100% 100%;
   background-blend-mode: normal, normal, soft-light, normal; }
 :root[data-appearance='dark'] .c1-root .c1-softkeys .c1-key-hw { background: linear-gradient(180deg, #a2a2a5 0%, #939396 45%, #828286 100%); }
-:root[data-appearance='dark'] .c1-wheel { background: radial-gradient(circle at 42% 36%, #b4b4b1, #a5a4a1 70%, #979693); box-shadow: 0 0 0 1px #4c4c4e, 0 1px 0 1px rgba(255, 255, 255, 0.15), 0 2px 3px rgba(255, 255, 255, 0.35) inset; }
-:root[data-appearance='dark'] .c1-root .c1-ok { background: radial-gradient(circle at 40% 35%, #b8b8b5, #a3a29f); box-shadow: 0 0 0 1px #4f4f52, 0 1px 0 1px rgba(255, 255, 255, 0.2), 0 1px 1px rgba(255, 255, 255, 0.5) inset; }
-:root[data-appearance='dark'] .c1-bezel { background: linear-gradient(180deg, #6f6f75, #5b5a60); box-shadow: 0 0 0 1px #3d3d41, 0 0 0 2px rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.4) inset; }
+:root[data-appearance='dark'] .c1-wheel { border-color: #4c4c4e; background: radial-gradient(circle at 42% 36%, #b4b4b1, #a5a4a1 70%, #979693) padding-box; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 3px rgba(255, 255, 255, 0.35) inset; }
+:root[data-appearance='dark'] .c1-root .c1-ok { border-color: #4f4f52; background: radial-gradient(circle at 40% 35%, #b8b8b5, #a3a29f) padding-box; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 1px rgba(255, 255, 255, 0.5) inset; }
+:root[data-appearance='dark'] .c1-bezel { border-color: #3d3d41; background: linear-gradient(180deg, #6f6f75, #5b5a60) padding-box; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.4) inset; }
 :root[data-appearance='dark'] .c1-root .c1-logo { color: #cfcfcf; }
 :root[data-appearance='dark'] .c1-lamp:not([data-color]) { background: #8d8d8a; }
 

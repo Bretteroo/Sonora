@@ -92,8 +92,13 @@
   }
   & .cr-wordmark { display: block; width: 100%; height: 100%; }
   & .cr-glass {
-    position: absolute; left: 58px; top: 88px; width: 508px; height: 660px; border-radius: 9px; background: #000;
-    box-shadow: 0 0 0 1px #5d5e60, 0 1px 0 2px rgba(255, 255, 255, 0.5), inset 0 0 0 1px #1c1c1c;
+    position: absolute; left: 57px; top: 87px; width: 510px; height: 662px; border-radius: 10px; background: #000 padding-box;
+    /* The hairlines of the case (round the glass, round the strip of keys, and between the keys)
+       are borders, not spread or inset shadows: the case is drawn at any size, and a browser
+       fits a shadow's two edges to the display's pixels each on its own, so a line a pixel wide
+       came out whole on one side and gone on another. A border is fitted as one width, never
+       under one display pixel. */
+    border: 1px solid #5d5e60; box-shadow: 0 1px 0 1px rgba(255, 255, 255, 0.5), inset 0 0 0 1px #1c1c1c;
   }
   & .cr-lcd { position: absolute; left: 14px; top: 10px; width: 480px; height: 640px; overflow: hidden; background: #000; font-size: 22px; line-height: 1.15; contain: strict; isolation: isolate; }
   /* The gloss of the glass over the screen. */
@@ -107,8 +112,8 @@
      --cr-lit is the backlight behind the keys, 0 to 1. The light comes through the legends:
      lit, they are white with a faint warm halo, and the plastic round them reads a shade
      darker, as it does in the dim room that turns the light on (photo of a lit unit). */
-  & .cr-keys { position: absolute; left: 80px; top: 821px; width: 466px; height: 66px; display: grid; grid-template-columns: 121px 224px 121px; border-radius: 6px; --cr-lit: 0; --cr-dim: 0;
-    box-shadow: 0 0 0 1px #2a2b2d, 0 1px 0 2px rgba(255, 255, 255, 0.45); transition: --cr-lit 0.6s, --cr-dim 0.6s; }
+  & .cr-keys { position: absolute; left: 79px; top: 820px; width: 468px; height: 68px; display: grid; grid-template-columns: 121px 224px 121px; border-radius: 7px; --cr-lit: 0; --cr-dim: 0;
+    border: 1px solid #2a2b2d; box-shadow: 0 1px 0 1px rgba(255, 255, 255, 0.45); transition: --cr-lit 0.6s, --cr-dim 0.6s; }
   /* The original lit its keys by a light sensor, in a dim room. A page has no such sensor, so two
      things stand for the dim room: the hours between sunset and sunrise in the browser's time zone
      (worked out on the page), whatever the appearance, and Sonora's Dark appearance by day; the
@@ -127,8 +132,8 @@
   & .cr-hkey::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: #3a3d40; opacity: calc(var(--cr-dim) * 0.3); }
   & .cr-hkey > svg, & .cr-hkey-rocker > button > svg, & .cr-hkey-wedge { position: relative; z-index: 1;
     filter: drop-shadow(0 0 calc(var(--cr-lit) * 3px) rgba(255, 236, 240, calc(var(--cr-lit) * 0.95))) drop-shadow(0 0 calc(var(--cr-lit) * 8px) rgba(255, 214, 224, calc(var(--cr-lit) * 0.55))); }
-  & .cr-hkey-mute { border-radius: 6px 0 0 6px; box-shadow: inset 0 1px 0 #fafafa, inset 0 -1px 0 rgba(0, 0, 0, 0.12), inset -1px 0 0 #6d6e70; }
-  & .cr-hkey-rooms { border-radius: 0 6px 6px 0; box-shadow: inset 0 1px 0 #fafafa, inset 0 -1px 0 rgba(0, 0, 0, 0.12), inset 1px 0 0 #6d6e70; }
+  & .cr-hkey-mute { border-radius: 6px 0 0 6px; border-right: 1px solid color-mix(in srgb, #3a3d40 calc(var(--cr-dim) * 30%), #6d6e70); }
+  & .cr-hkey-rooms { border-radius: 0 6px 6px 0; border-left: 1px solid color-mix(in srgb, #3a3d40 calc(var(--cr-dim) * 30%), #6d6e70); }
   /* The rocker: the same flat face as Mute and Rooms, full height and flush with them, and shaped
      only at its two ends, where the face turns down to the gap over a narrow strip, a fine crease
      between the strip and the face (photos of units). */
@@ -148,7 +153,13 @@
   & .cr-hkey-rocker > button:last-child::before { left: -15px; right: -11px; }
   & .cr-hkey-wedge { opacity: 0.95; }
   & button.cr-hkey:is(:active, [data-press]):not(:disabled) { background: linear-gradient(180deg, #d2d2d2, #dcdcdc); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3); }
-  & .cr-hkey-rocker > button:is(:active, [data-press]):not(:disabled) { background: rgba(0, 0, 0, 0.08); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22); }
+  /* Pressed, a half of the rocker goes down whole: its face and the strip its end turns down
+     over, out to the gap. The shade is drawn on the same box that takes the press. */
+  & .cr-hkey-rocker > button:is(:active, [data-press]):not(:disabled)::before { background: rgba(0, 0, 0, 0.08); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(0, 0, 0, 0.14); }
+  /* The rocker is one piece, so the shade of the half that is down runs out toward the middle
+     rather than ending at a line. */
+  & .cr-hkey-rocker > button:first-child:is(:active, [data-press]):not(:disabled)::before { -webkit-mask-image: linear-gradient(90deg, #000 70%, transparent); mask-image: linear-gradient(90deg, #000 70%, transparent); }
+  & .cr-hkey-rocker > button:last-child:is(:active, [data-press]):not(:disabled)::before { -webkit-mask-image: linear-gradient(270deg, #000 70%, transparent); mask-image: linear-gradient(270deg, #000 70%, transparent); }
   & .cr-hkey:disabled, & .cr-hkey-rocker > button:disabled { cursor: default; }
   & .cr-hkey:disabled > svg, & .cr-hkey-rocker > button:disabled > svg { opacity: 0.45; }
   & .cr-hkey:focus-visible, & .cr-hkey-rocker > button:focus-visible, & .cr-logo:focus-visible { outline: 2px solid var(--cr-blue); outline-offset: 2px; }

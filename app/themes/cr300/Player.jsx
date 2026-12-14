@@ -11,6 +11,7 @@ import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.j
 import { useRatingsSlot } from '../../frontend/src/lib/ratingsSlot.js'
 import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
+import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
 import * as G from './glyphs.jsx'
 import { IconBtn, Bar, Window, WindowBar, cx } from './kit.jsx'
 import { Bars } from './Home.jsx'
@@ -92,7 +93,7 @@ function moveStage(box, commit) {
   const oled = box?.closest('.c3-oled')
   if (!oled || typeof box.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { commit(); return }
   const all = (selector) => [...box.querySelectorAll(selector)]
-  const words = all('.c3-np-line, .c3-np-source, .c3-np-ratings, .c3-np-next')
+  const words = all('.c3-np-line, .c3-np-format, .c3-np-source, .c3-np-ratings, .c3-np-next')
   const [art] = all('.c3-np-art')
   const [seek] = all('.c3-seek')
   const slid = [box.querySelector('.c3-np-list'), oled.querySelector(':scope > .c3-rail'), oled.querySelector(':scope > .c3-motion > .c3-motion-glass')].filter(Boolean)
@@ -170,6 +171,29 @@ export function useModes(zone) {
 
 // The progress bar, which also seeks. Inert where the track refuses Seek; a live stream shows
 // "Live" and a full bar while it plays.
+// What the playing audio is, as small tags under the song's lines: the encoding on a filled
+// one, then its bitrate (marked VBR where it is the average of one that varies) and, for a
+// lossless track or where no bitrate is stated, its sample format. Only what the room's report
+// states is drawn, and only while a track is loaded and playing or paused. The row is always
+// there, shut while it is empty, so the tags' coming opens it in a slide and a fade.
+function FormatTags({ transport, show }) {
+  const { t, language } = useI18n()
+  const format = show ? audioFormat(transport) : null
+  const number = (value) => value.toLocaleString(language, { maximumFractionDigits: 1 })
+  const rate = format?.kbps ? t(format.variable ? 'c3.audio.kbpsVariable' : 'c3.audio.kbps', { rate: number(format.kbps) }) : ''
+  const sample = !format ? ''
+    : format.bits && format.khz ? t('c3.audio.resolution', { bits: number(format.bits), rate: number(format.khz) })
+      : format.khz ? t('c3.audio.rate', { rate: number(format.khz) }) : ''
+  if (!format) return <p className="c3-np-format" aria-hidden="true" />
+  return (
+    <p className="c3-np-format" data-open="" role="group" aria-label={t('c3.audio.format')}>
+      {format.codec && <span className="c3-format-tag" data-kind="codec">{format.codec}</span>}
+      {rate && <span className="c3-format-tag">{rate}</span>}
+      {sample && <span className="c3-format-tag">{sample}</span>}
+    </p>
+  )
+}
+
 function Seek({ zone, remaining = false, compact = false, held = null, shown: shownOnly = false }) {
   const { actions } = useSystem()
   const { t } = useI18n()
@@ -501,6 +525,7 @@ export function PlayerProgram({ zone: room, group, zones, queue, onMessage, onGr
           <MarqueeProvider enabled style="sonora">
             <div className="c3-np-lines">
               {values.slice(0, 3).map((value, i) => <p key={i} className="c3-np-line" data-n={i}>{staged && i === 0 ? value : <MarqueeText key={staged ? 'big' : 'list'}>{value}</MarqueeText>}</p>)}
+              <FormatTags transport={tr} show={loaded && !tv && (playing || tr.state === 'PAUSED_PLAYBACK')} />
             </div>
           </MarqueeProvider>
           <div className="c3-np-foot">
@@ -583,6 +608,7 @@ export function RestStage({ zone, serviceLogo = null }) {
       <div className="c3-np-meta">
         <div className="c3-np-lines">
           {lines.slice(0, 3).map(([, value], i) => <p key={i} className="c3-np-line" data-n={i}>{value}</p>)}
+          <FormatTags transport={tr} show={!tv} />
         </div>
         <div className="c3-np-foot">
           <span className="c3-np-source"><Bars />{logo && badFor !== logo ? <img className="c3-svc-badge" src={logo} alt="" onError={() => setBadFor(logo)} /> : null}<span className="c3-np-source-words"><span>{source}</span>{station && <span className="c3-np-station">{station}</span>}</span></span>

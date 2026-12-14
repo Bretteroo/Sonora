@@ -2,6 +2,11 @@
 // catalog while this theme is the chosen one.
 
 const enUS = {
+  'c3.audio.format': 'Audio format',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits}-bit · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Edit Queue',
   'c3.backdrop': 'Backdrop',
   'c3.backdropNone': 'None',
@@ -239,6 +244,11 @@ const enUS = {
 }
 
 const esES = {
+  'c3.audio.format': 'Formato de audio',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} bits · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Editar cola',
   'c3.backdrop': 'Fondo',
   'c3.backdropNone': 'Ninguno',
@@ -476,6 +486,11 @@ const esES = {
 }
 
 const huHU = {
+  'c3.audio.format': 'Hangformátum',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} bit · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Várólista szerkesztése',
   'c3.backdrop': 'Háttér',
   'c3.backdropNone': 'Nincs',
@@ -713,6 +728,11 @@ const huHU = {
 }
 
 const frFR = {
+  'c3.audio.format': 'Format audio',
+  'c3.audio.kbps': '{rate} kbit/s',
+  'c3.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'c3.audio.resolution': '{bits} bits · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Modifier la file d’attente',
   'c3.backdrop': 'Arrière-plan',
   'c3.backdropNone': 'Aucun',
@@ -950,6 +970,11 @@ const frFR = {
 }
 
 const deDE = {
+  'c3.audio.format': 'Audioformat',
+  'c3.audio.kbps': '{rate} kbit/s',
+  'c3.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'c3.audio.resolution': '{bits} Bit · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Warteschlange bearbeiten',
   'c3.backdrop': 'Hintergrund',
   'c3.backdropNone': 'Keiner',
@@ -1187,6 +1212,11 @@ const deDE = {
 }
 
 const itIT = {
+  'c3.audio.format': 'Formato audio',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} bit · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Modifica la coda',
   'c3.backdrop': 'Sfondo',
   'c3.backdropNone': 'Nessuno',
@@ -1424,6 +1454,11 @@ const itIT = {
 }
 
 const ptBR = {
+  'c3.audio.format': 'Formato de áudio',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} bits · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Editar a fila',
   'c3.backdrop': 'Fundo',
   'c3.backdropNone': 'Nenhum',
@@ -1661,6 +1696,11 @@ const ptBR = {
 }
 
 const nlNL = {
+  'c3.audio.format': 'Audioformaat',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits}-bits · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Wachtrij bewerken',
   'c3.backdrop': 'Achtergrond',
   'c3.backdropNone': 'Geen',
@@ -1898,6 +1938,11 @@ const nlNL = {
 }
 
 const ukUA = {
+  'c3.audio.format': 'Формат аудіо',
+  'c3.audio.kbps': '{rate} кбіт/с',
+  'c3.audio.kbpsVariable': '{rate} кбіт/с VBR',
+  'c3.audio.resolution': '{bits} біт · {rate} кГц',
+  'c3.audio.rate': '{rate} кГц',
   'c3.queue.edit': 'Редагувати чергу',
   'c3.backdrop': 'Тло',
   'c3.backdropNone': 'Немає',
@@ -2135,6 +2180,11 @@ const ukUA = {
 }
 
 const jaJP = {
+  'c3.audio.format': 'オーディオ形式',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits}ビット · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'キューを編集',
   'c3.backdrop': '背景',
   'c3.backdropNone': 'なし',
@@ -2372,6 +2422,11 @@ const jaJP = {
 }
 
 const koKR = {
+  'c3.audio.format': '오디오 형식',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits}비트 · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': '대기열 편집',
   'c3.backdrop': '배경',
   'c3.backdropNone': '없음',
@@ -2609,6 +2664,11 @@ const koKR = {
 }
 
 const zhCN = {
+  'c3.audio.format': '音频格式',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} 位 · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': '编辑队列',
   'c3.backdrop': '背景',
   'c3.backdropNone': '无',
@@ -2846,6 +2906,11 @@ const zhCN = {
 }
 
 const zhTW = {
+  'c3.audio.format': '音訊格式',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} 位元 · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': '編輯佇列',
   'c3.backdrop': '背景',
   'c3.backdropNone': '無',
@@ -3083,6 +3148,11 @@ const zhTW = {
 }
 
 const csCZ = {
+  'c3.audio.format': 'Formát zvuku',
+  'c3.audio.kbps': '{rate} kb/s',
+  'c3.audio.kbpsVariable': '{rate} kb/s VBR',
+  'c3.audio.resolution': '{bits} bitů · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Upravit frontu',
   'c3.backdrop': 'Pozadí',
   'c3.backdropNone': 'Žádné',
@@ -3320,6 +3390,11 @@ const csCZ = {
 }
 
 const daDK = {
+  'c3.audio.format': 'Lydformat',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} bit · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Rediger kø',
   'c3.backdrop': 'Baggrund',
   'c3.backdropNone': 'Ingen',
@@ -3557,6 +3632,11 @@ const daDK = {
 }
 
 const fiFI = {
+  'c3.audio.format': 'Äänimuoto',
+  'c3.audio.kbps': '{rate} kbit/s',
+  'c3.audio.kbpsVariable': '{rate} kbit/s VBR',
+  'c3.audio.resolution': '{bits} bittiä · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Muokkaa jonoa',
   'c3.backdrop': 'Tausta',
   'c3.backdropNone': 'Ei mitään',
@@ -3794,6 +3874,11 @@ const fiFI = {
 }
 
 const nbNO = {
+  'c3.audio.format': 'Lydformat',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits}-bit · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Rediger kø',
   'c3.backdrop': 'Bakgrunn',
   'c3.backdropNone': 'Ingen',
@@ -4031,6 +4116,11 @@ const nbNO = {
 }
 
 const plPL = {
+  'c3.audio.format': 'Format dźwięku',
+  'c3.audio.kbps': '{rate} kb/s',
+  'c3.audio.kbpsVariable': '{rate} kb/s VBR',
+  'c3.audio.resolution': '{bits} bitów · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Edytuj kolejkę',
   'c3.backdrop': 'Tło',
   'c3.backdropNone': 'Brak',
@@ -4268,6 +4358,11 @@ const plPL = {
 }
 
 const ptPT = {
+  'c3.audio.format': 'Formato de áudio',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} bits · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Editar Fila',
   'c3.backdrop': 'Fundo',
   'c3.backdropNone': 'Nenhum',
@@ -4505,6 +4600,11 @@ const ptPT = {
 }
 
 const svSE = {
+  'c3.audio.format': 'Ljudformat',
+  'c3.audio.kbps': '{rate} kbps',
+  'c3.audio.kbpsVariable': '{rate} kbps VBR',
+  'c3.audio.resolution': '{bits} bitar · {rate} kHz',
+  'c3.audio.rate': '{rate} kHz',
   'c3.queue.edit': 'Redigera kön',
   'c3.backdrop': 'Bakgrund',
   'c3.backdropNone': 'Ingen',

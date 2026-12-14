@@ -538,6 +538,15 @@
   & .c3-np-line { margin: 0; white-space: nowrap; overflow: hidden; font-size: 14px; line-height: 1.3; color: var(--c3-dim); }
   & .c3-np-line[data-n='0'] { font-size: 21px; line-height: 1.2; font-weight: 540; color: var(--c3-ink); margin-bottom: 3px; }
   & .c3-np-line[data-n='2'] { color: var(--c3-faint); font-size: 13px; }
+  /* What the audio is: its encoding on a filled tag, its bitrate and sample format on outlined
+     ones. Shut while there is nothing to say, and opened in a slide so the lines are not jolted. */
+  & .c3-np-format { margin: 0; display: flex; gap: 5px; overflow: hidden; max-height: 0; opacity: 0; transition: max-height 300ms ease, opacity 300ms ease; }
+  & .c3-np-format[data-open] { max-height: 26px; opacity: 1; }
+  & .c3-format-tag { flex: none; box-sizing: border-box; height: 18px; margin-top: 7px; padding: 0 6px; border-radius: 4px; border: 1px solid rgba(var(--c3-ink-rgb), 0.34);
+    font-size: 10.5px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; color: var(--c3-dim); white-space: nowrap; }
+  & .c3-format-tag[data-kind='codec'] { border-color: transparent; background: rgba(var(--c3-ink-rgb), 0.84); color: var(--c3-ground); }
+  & .c3-np-stage[data-big] .c3-np-format[data-open] { max-height: 34px; }
+  & .c3-np-stage[data-big] .c3-format-tag { height: 21px; margin-top: 12px; padding: 0 8px; border-radius: 5px; font-size: 12px; line-height: 19px; }
   & .c3-seek { margin-top: 14px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; font-size: 11.5px; color: var(--c3-dim); font-variant-numeric: tabular-nums; }
   & .c3-seek-track { position: relative; height: 3px; border-radius: 2px; background: rgba(var(--c3-ink-rgb), 0.18); }
   & .c3-seek-done { position: absolute; left: 0; top: 0; height: 100%; width: calc(var(--c3-pct) * 1%); border-radius: 2px; background: var(--c3-accent); }
@@ -617,8 +626,8 @@
   & .c3-np-stage[data-big] > .c3-seek { position: absolute; left: 56px; top: 356px; width: 688px; margin: 0; gap: 14px; font-size: 12.5px; }
   & .c3-np-stage[data-big] .c3-seek-track { height: 4px; }
   /* What travels between the two places is scaled about its own top left corner. */
-  & :is(.c3-np-line, .c3-np-source, .c3-np-ratings, .c3-np-next) { transform-origin: 0 0; }
-  & .c3-np-stage[data-came-in] :is(.c3-np-line, .c3-np-source, .c3-np-ratings, .c3-np-next, .c3-seek) { animation: c3-np-come-in 360ms cubic-bezier(0.3, 0.7, 0.2, 1) 60ms backwards; }
+  & :is(.c3-np-line, .c3-np-format, .c3-np-source, .c3-np-ratings, .c3-np-next) { transform-origin: 0 0; }
+  & .c3-np-stage[data-came-in] :is(.c3-np-line, .c3-np-format, .c3-np-source, .c3-np-ratings, .c3-np-next, .c3-seek) { animation: c3-np-come-in 360ms cubic-bezier(0.3, 0.7, 0.2, 1) 60ms backwards; }
   & .c3-np-stage[data-came-in] :is(.c3-np-line:nth-of-type(2), .c3-np-line:nth-of-type(3), .c3-np-next) { animation-delay: 110ms; }
   & .c3-np-stage[data-came-in] .c3-seek { animation-delay: 150ms; }
   /* The list, put away: off to the right of the screen, out of sight. */
@@ -1142,7 +1151,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme='cr300'] :is(.c3-bars i, .c3-orbit-halo, .c3-kbfield-caret, .c3-ticker-line, .c3-ticker-line::after, .c3-wheel-light-flash, .c3-flag-cloth, .c3-flag-light) { animation: none; }
   :root[data-theme='cr300'] :is(.c3-orbit-turn, .c3-orbit-upright) { transition: none; }
-  :root[data-theme='cr300'] .c3-np-stage[data-came-in] :is(.c3-np-line, .c3-np-source, .c3-np-ratings, .c3-np-next, .c3-seek) { animation: none; }
+  :root[data-theme='cr300'] .c3-np-stage[data-came-in] :is(.c3-np-line, .c3-np-format, .c3-np-source, .c3-np-ratings, .c3-np-next, .c3-seek) { animation: none; }
 }
 
 /* === STYLES and the other additions =========================================================

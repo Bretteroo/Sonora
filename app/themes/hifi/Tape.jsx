@@ -102,9 +102,9 @@ export function QueueList({ zone, queue, onInfo, onEdited, jumpTo = 0 }) {
   const listRef = useRef(null)
   const ghostRef = useRef(null)
   useGhostPlace(ghostRef, listRef, drag?.at)
-  // Only the rows in view are drawn. The deck holds the whole queue, and a
-  // queue of 2,600 tracks drawn row for row, each with its cover and keys,
-  // stopped the page for seconds every time the queue was read again. Every
+  // Only the rows in view are drawn. A queue of 2,600 tracks drawn row for
+  // row, each with its cover and keys, stopped the page for seconds every
+  // time the queue was read again. Every
   // row is ROW tall, so which ones are in view follows from the scroll alone.
   const [view, setView] = useState({ top: 0, tall: 800 })
   const measure = () => {
@@ -122,11 +122,23 @@ export function QueueList({ zone, queue, onInfo, onEdited, jumpTo = 0 }) {
   }, [Boolean(zone)]) // eslint-disable-line react-hooks/exhaustive-deps
   const first = Math.max(0, Math.floor(view.top / ROW) - SPARE)
   const last = Math.min(items.length, Math.ceil((view.top + view.tall) / ROW) + SPARE)
+  // The queue is read on as the list nears the end of what is held.
+  const more = queue.more
+  useEffect(() => { if (items.length < queue.total && last >= items.length - 60) more?.() }, [last, items.length, queue.total, more])
   // The counter's key scrolls to the playing track.
+  // It may not be read yet: the queue is read a page at a time, so it is read
+  // as far as that track first, and the list moves when it has arrived.
+  const cue = useRef(0)
   useEffect(() => {
-    if (!jumpTo || !current || !listRef.current) return
-    listRef.current.scrollTop = Math.max(0, (current - 3) * ROW)
+    if (!jumpTo || !current) return
+    cue.current = current
+    if (items.length < current) queue.through?.(current)
   }, [jumpTo]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!cue.current || items.length < cue.current || !listRef.current) return
+    listRef.current.scrollTop = Math.max(0, (cue.current - 3) * ROW)
+    cue.current = 0
+  }, [jumpTo, items.length])
 
   const play = async (n) => { await actions.seekTrack(zone.uuid, n); if (tr.state !== 'PLAYING') actions.play(zone.uuid) }
   const remove = async (n) => {

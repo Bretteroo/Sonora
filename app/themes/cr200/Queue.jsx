@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useQueueRows } from '../../frontend/src/lib/useQueue.js'
+import { RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { api } from '../../frontend/src/lib/api.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
@@ -31,6 +33,9 @@ function QueueList({ zone, queue, onInfo, onEdited }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  // Only the rows in view are drawn, and the queue is read on as the list
+  // nears the end of what is held (lib/useQueue.js).
+  const rows = useQueueRows(listRef, queue, { rows: '.cr-qrow' })
   const ROW = 74
 
   const play = async (n) => { await actions.seekTrack(zone.uuid, n); if (tr.state !== 'PLAYING') actions.play(zone.uuid) }
@@ -76,7 +81,9 @@ function QueueList({ zone, queue, onInfo, onEdited }) {
   if (items.length === 0) return <p className="cr-announce cr-announce-dark">{t('desk.queue.empty')}.</p>
   return (
     <div className={cx('cr-qlist', drag && 'cr-qlist-dragging')} ref={listRef} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-      {items.map((item, index) => {
+      {[<RowGap key="lead" lead rows={rows.from} height={rows.lead} />,
+        ...items.slice(rows.from, rows.to).map((item, at) => {
+        const index = rows.from + at
         const n = index + 1
         const isCurrent = n === current
         const shift = drag && drag.target != null && drag.n !== n
@@ -108,7 +115,8 @@ function QueueList({ zone, queue, onInfo, onEdited }) {
             <span className="cr-qrow-handle" title={t('cr.dragToReorder')} onPointerDown={(event) => onHandleDown(event, n)} onClick={(event) => event.stopPropagation()}><G.ChevronUp size={18} /><G.ChevronDown size={18} /></span>
           </div>
         )
-      })}
+      }),
+        <RowGap key="tail" height={rows.tail} />]}
     </div>
   )
 }

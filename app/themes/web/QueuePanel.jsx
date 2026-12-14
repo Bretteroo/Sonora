@@ -5,7 +5,8 @@ import * as Icon from '../../frontend/src/components/Icons.jsx'
 import Art, { nowPlayingArt } from './Art.jsx'
 import { Bin, Handle } from './icons.jsx'
 import { useTint } from './tint.js'
-import { useQueue } from '../../frontend/src/lib/useQueue.js'
+import { useQueue, useQueueRows } from '../../frontend/src/lib/useQueue.js'
+import { RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { useTransport } from './useTransport.js'
 import { wordmarkSrc } from './serviceMarks.js'
 
@@ -27,7 +28,7 @@ export default function QueuePanel({ zone, onClose }) {
   const { t } = useI18n()
   // Depends on what actually changes rather than on the whole zone object,
   // which the store replaces on every tick.
-  const state = useQueue(zone, { count: 200 })
+  const state = useQueue(zone)
   const { shuffled, repeat, cycleRepeat, toggleShuffle, connect } = useTransport(zone)
   const transport = zone?.transport || {}
 
@@ -41,6 +42,9 @@ export default function QueuePanel({ zone, onClose }) {
   // after that the reader's scrolling is left alone.
   const rows = useRef(null)
   const placed = useRef(false)
+  // Only the rows in view are drawn, and the queue is read on as the list
+  // nears the end of what is held (lib/useQueue.js).
+  const drawn = useQueueRows(rows, state, { rows: '.wb-queue-row' })
   // A row's "..." opens one item, Remove from Queue, in a panel whose right
   // edge meets the button's and whose top stands 12px under it
   // (play.sonos.com, 2026-09-22). It had skipped to the track.
@@ -57,8 +61,10 @@ export default function QueuePanel({ zone, onClose }) {
     // Not until the row is there: the queue can arrive a page at a time,
     // and giving up on the first page left the panel on track one.
     const row = rows.current.querySelector('[data-playing]')
-    if (!row) return
-    rows.current.scrollTop = row.offsetTop - rows.current.offsetTop
+    if (row) rows.current.scrollTop = row.offsetTop - rows.current.offsetTop
+    // Read, but in a long queue not among the rows drawn.
+    else if (current > 0 && current <= state.items.length) drawn.show(current, 'start')
+    else return
     placed.current = true
   }, [state.items.length, current])
 
@@ -155,7 +161,9 @@ export default function QueuePanel({ zone, onClose }) {
         </div>
       ) : (
       <div className="wb-queue-rows" ref={rows}>
-        {state.items.map((item, index) => {
+        {[<RowGap key="lead" lead rows={drawn.from} height={drawn.lead} />,
+          ...state.items.slice(drawn.from, drawn.to).map((item, at) => {
+          const index = drawn.from + at
           const playing = index + 1 === current
           return (
             <div className="wb-queue-row" key={`${item.id}-${index}`} data-playing={playing || undefined}>
@@ -201,7 +209,8 @@ export default function QueuePanel({ zone, onClose }) {
               </span>
             </div>
           )
-        })}
+        }),
+          <RowGap key="tail" height={drawn.tail} />]}
       </div>
       )}
     </section>

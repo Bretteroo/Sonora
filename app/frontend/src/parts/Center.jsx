@@ -2,7 +2,8 @@ import { SaveQueueDialog } from './Dialogs.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { useSystem } from '../lib/store.jsx'
 import { useI18n } from '../i18n/index.jsx'
-import { useQueue } from '../lib/useQueue.js'
+import { useQueue, useQueueRows } from '../lib/useQueue.js'
+import { RowGap } from '../components/RowWindow.jsx'
 import { api } from '../lib/api.js'
 import { streamText, describeNowPlaying } from '../lib/format.js'
 import { useProviderItem } from '../lib/useProviderItem.js'
@@ -336,7 +337,8 @@ export function Queue({ zone, expanded = false, onExpand, SaveDialog = SaveQueue
   const { actions } = useSystem()
   const { t } = useI18n()
   // The fetch and its refresh rule are shared: lib/useQueue.js.
-  const { items, total, reload: reloadQueue } = useQueue(zone, { onItems })
+  const queue = useQueue(zone, { onItems })
+  const { items, total, reload: reloadQueue } = queue
   // Observed in the app (2026-09-05): a click selects a row, a double-click
   // plays it; hovering shows a caret and a checkbox; the caret or a right
   // click opens Play Song | Remove Song | Info & Options | Unselect All,
@@ -350,11 +352,17 @@ export function Queue({ zone, expanded = false, onExpand, SaveDialog = SaveQueue
   const [drag, setDrag] = useState(null) // { n, x, y, target }
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  // Only the rows in view are drawn, and the queue is read on as the list
+  // nears the end of what is held (lib/useQueue.js).
+  const rows = useQueueRows(listRef, queue, { rows: '.dk-row' })
   // "Scroll to Current Track in Queue": bring the playing row into view, as
   // the app's own shortcut does.
   useEffect(() => {
     if (!scrollSignal) return
-    listRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const row = listRef.current?.querySelector('[aria-current="true"]')
+    if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    // The playing row is out of view and not drawn, or not yet read.
+    else if (zone?.transport?.source === 'queue') rows.show(zone.transport.track_number || 0)
   }, [scrollSignal])
   const toggleCheck = (n) => setChecked((prev) => { const next = new Set(prev); if (next.has(n)) next.delete(n); else next.add(n); return next })
   const act = async (n, how) => {
@@ -485,7 +493,9 @@ export function Queue({ zone, expanded = false, onExpand, SaveDialog = SaveQueue
             <Icon.Note />
             <p>{t(emptyKey)}</p>
           </div>
-        ) : items.map((item, index) => {
+        ) : [<RowGap key="lead" lead rows={rows.from} height={rows.lead} />,
+          ...items.slice(rows.from, rows.to).map((item, at) => {
+          const index = rows.from + at
           const n = index + 1
           const isCurrent = inUse && n === current
           return (
@@ -532,7 +542,8 @@ export function Queue({ zone, expanded = false, onExpand, SaveDialog = SaveQueue
               </button>
             </div>
           )
-        })}
+        }),
+          <RowGap key="tail" height={rows.tail} />]}
       </div>
       {drag && (
         <div className="dk-queue-ghost" style={{ left: drag.x - 25, top: drag.y - 25 }} aria-hidden="true">

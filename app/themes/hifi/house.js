@@ -465,49 +465,9 @@ export function usePlaylists(zoneUuid, epoch = 0) {
   }, [zoneUuid, epoch, tick])
   return { items: items || [], loaded: items !== null, reload: () => setTick((v) => v + 1) }
 }
-// The queue of a room, re-read when the speaker says its length or track
-// changed, or when asked. lib/useQueue.js reads one page; the backend gives
-// at most 500 rows a page, and a queue can run to more than that, so the
-// deck reads it the same way at the same moments but page after page until
-// it has the whole of it (up to a bound, past which it says how many more).
+// The queue of a room: lib/useQueue.js, which reads it a page at a time as
+// the deck's list is scrolled.
 export { useQueue }
-const PAGE = 500
-const MOST = 5000
-export function useWholeQueue(zone) {
-  const { queueEpochs } = useSystem()
-  const [state, setState] = useState({ items: [], total: 0, loading: Boolean(zone) })
-  const [tick, setTick] = useState(0)
-  const uuid = zone?.uuid
-  const transport = zone?.transport || {}
-  const stamp = `${uuid}|${transport.queue_length}|${transport.track_uri}`
-  const epoch = queueEpochs[uuid] || 0
-  useEffect(() => {
-    if (!uuid) { setState({ items: [], total: 0, loading: false }); return undefined }
-    let canceled = false
-    setState((prev) => ({ ...prev, loading: true }))
-    const read = async () => {
-      let items = []
-      let total = 0
-      try {
-        for (let start = 0; start < MOST; start += PAGE) {
-          const page = await api.queue(uuid, { start, count: PAGE })
-          if (canceled) return
-          total = page.total || 0
-          items = items.concat(page.items || [])
-          // The first page is drawn at once; the rest arrive behind it.
-          setState({ items, total, loading: false })
-          if (!page.has_more || !(page.items || []).length || items.length >= total) break
-        }
-      } catch {
-        if (!canceled) setState({ items, total, loading: false })
-      }
-    }
-    read()
-    return () => { canceled = true }
-  }, [stamp, uuid, tick, epoch])
-  const reload = useCallback(() => setTick((v) => v + 1), [])
-  return { ...state, reload }
-}
 
 // The service's own metadata for what a room plays: the rating buttons it
 // declares, the author and narrator of a chapter, the show of an episode.

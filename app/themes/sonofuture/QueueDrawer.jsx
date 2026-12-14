@@ -1,4 +1,6 @@
 import React, { memo, useCallback, useRef, useState } from 'react'
+import { useQueueRows } from '../../frontend/src/lib/useQueue.js'
+import { RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { useGhostPlace } from '../../frontend/src/lib/dragGhost.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
@@ -28,6 +30,9 @@ function QueueRows({ zone, queue, onInfo, onEdited, compact = false }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  // Only the rows in view are drawn, and the queue is read on as the list
+  // nears the end of what is held (lib/useQueue.js).
+  const rows = useQueueRows(listRef, queue, { rows: '.sf-qrow' })
   const ghostRef = useRef(null)
   useGhostPlace(ghostRef, listRef, drag?.x, drag ? drag.y - 20 : null)
   const ROW = compact ? 48 : 56
@@ -81,7 +86,9 @@ function QueueRows({ zone, queue, onInfo, onEdited, compact = false }) {
          onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       {items.length === 0 ? (
         <Empty icon={<I.Queue />} title={t('common.queueIsEmpty')} body={t('sf.queueEmptyBody')} />
-      ) : items.map((item, index) => {
+      ) : [<RowGap key="lead" lead rows={rows.from} height={rows.lead} />,
+        ...items.slice(rows.from, rows.to).map((item, at) => {
+        const index = rows.from + at
         const n = index + 1
         const isCurrent = n === current
         const shift = drag && drag.target != null && drag.n !== n
@@ -113,7 +120,8 @@ function QueueRows({ zone, queue, onInfo, onEdited, compact = false }) {
             </span>
           </div>
         )
-      })}
+      }),
+        <RowGap key="tail" height={rows.tail} />]}
       {menu && (
         <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)} title={menu.item.title}>
           <MenuItem icon={<I.Play />} onSelect={() => { setMenu(null); play(menu.n) }}>{t(menu.item.kind === 'podcast' ? 'desk.queue.playEpisode' : 'desk.queue.playSong')}</MenuItem>

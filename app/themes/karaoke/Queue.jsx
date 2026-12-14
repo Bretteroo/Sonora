@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useQueueRows } from '../../frontend/src/lib/useQueue.js'
+import { RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { useGhostPlace } from '../../frontend/src/lib/dragGhost.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
@@ -56,6 +58,9 @@ export function QueueList({ zone, queue, onInfo, onEdited, onPlay }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  // Only the rows in view are drawn, and the queue is read on as the list
+  // nears the end of what is held (lib/useQueue.js).
+  const rows = useQueueRows(listRef, queue, { rows: '.km-qrow' })
   const ghostRef = useRef(null)
   useGhostPlace(ghostRef, listRef, drag?.at)
   // A row and the gap under it, which is how far a row moves to make room for one being dragged.
@@ -106,7 +111,9 @@ export function QueueList({ zone, queue, onInfo, onEdited, onPlay }) {
   if (items.length === 0) return <Empty icon={<G.Queue size={48} />} title={t('common.queueIsEmpty')} body={t('km.queueEmptyBody')} />
   return (
     <div className={cx('km-qlist', drag && 'km-qlist-dragging')} ref={listRef} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-      {items.map((item, index) => {
+      {[<RowGap key="lead" lead rows={rows.from} height={rows.lead} />,
+        ...items.slice(rows.from, rows.to).map((item, at) => {
+        const index = rows.from + at
         const n = index + 1
         const isCurrent = n === current
         const shift = drag && drag.target != null && drag.n !== n
@@ -133,7 +140,8 @@ export function QueueList({ zone, queue, onInfo, onEdited, onPlay }) {
             </span>
           </div>
         )
-      })}
+      }),
+        <RowGap key="tail" height={rows.tail} />]}
       {checked.size > 0 && (
         <div className="km-selectbar" role="toolbar" aria-label={t('km.selected', { count: checked.size })}>
           <Btn variant="solid" size="s" icon={<G.Trash size={12} />} onClick={() => remove([...checked][0])}>{t('km.removeSelected', { count: checked.size })}</Btn>

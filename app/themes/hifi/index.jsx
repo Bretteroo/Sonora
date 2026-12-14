@@ -13,7 +13,7 @@ import UpdateNotice from '../../frontend/src/components/UpdateNotice.jsx'
 import * as G from './glyphs.jsx'
 import { IconKey, Menu, MenuItem, MenuSep, Confirm } from './controls.jsx'
 import { FUNCTION_KEY, readStored, writeStored, useServices, useLibraryPresence, useAccountChoice, useFavorites, usePlaylists, useRecent,
-         useWholeQueue, householdOf, zoneForHousehold, playItems, togglePlay, groupTitle, describeFavorite, isQueueable, favoriteTarget } from './house.js'
+         useQueue, householdOf, zoneForHousehold, playItems, togglePlay, groupTitle, describeFavorite, isQueueable, favoriteTarget } from './house.js'
 import Preamp, { RemoteHead, FunctionKeys, SystemSwitch, FUNCTIONS } from './Preamp.jsx'
 import ZonesUnit, { ToneControl, SpeakerSelector } from './Zones.jsx'
 import TunerUnit, { AddToPlaylistSheet, AddRadioSheet } from './Tuner.jsx'
@@ -133,8 +133,7 @@ export function Shell() {
     : readFavorites), [readFavorites, activeZone?.local, favoritesZone])
   usePlaylists(hzone, favoritesEpoch + playlistsEpoch)
   const recent = useRecent(hzone, recentEpoch)
-  // A queue can run past the 500 rows a single read returns.
-  const queue = useWholeQueue(activeZone)
+  const queue = useQueue(activeZone)
   const sleep = useSleepTimer(activeZone?.uuid)
   useEffect(() => { setQueueEdited(false) }, [activeZone?.uuid])
 

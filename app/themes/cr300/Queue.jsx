@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { useQueueRows } from '../../frontend/src/lib/useQueue.js'
+import { RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { createPortal } from 'react-dom'
 import { api } from '../../frontend/src/lib/api.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
@@ -30,6 +32,24 @@ function QueueList({ zone, queue, onInfo, onEdited, edit, onEdit, onAsk, onPlaye
   const inUse = (tr.source === 'queue' && !isConnectSession(tr)) || tr.source === 'external_session'
   const current = inUse ? (tr.track_number || 0) : 0
   const [pick, setPick] = useState(null)
+  // Only the rows in view are drawn, and the queue is read on as the list nears the end of
+  // what is held (lib/useQueue.js).
+  const listRef = useRef(null)
+  const rows = useQueueRows(listRef, queue, { rows: '.c3-qrow' })
+  // The list opens on the playing song. In a long queue its row may be far from the rows
+  // drawn at first, so it is brought into view, and takes the focus once it is drawn.
+  const opened = useRef(false)
+  const toFocus = useRef(false)
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    if (!opened.current && current > 0 && items.length >= current) {
+      opened.current = true
+      if (!list.querySelector('[aria-current]')) { toFocus.current = true; rows.show(current) }
+    }
+    const row = toFocus.current && list.querySelector('[aria-current]')
+    if (row) { toFocus.current = false; row.focus({ preventScroll: true }) }
+  })
 
   // A song chosen to play: the big player is where it is then watched, and is told which song,
   // so it shows that one from the first without waiting for the room to say it has got there.
@@ -61,8 +81,10 @@ function QueueList({ zone, queue, onInfo, onEdited, edit, onEdit, onAsk, onPlaye
   )
   const picked = pick ? items[pick - 1] : null
   return (
-    <div className="c3-qlist">
-      {items.map((item, index) => {
+    <div className="c3-qlist" ref={listRef}>
+      {[<RowGap key="lead" lead rows={rows.from} height={rows.lead} />,
+        ...items.slice(rows.from, rows.to).map((item, at) => {
+        const index = rows.from + at
         const n = index + 1
         const isCurrent = n === current
         const press = () => (edit ? setPick(n) : play(n))
@@ -88,7 +110,8 @@ function QueueList({ zone, queue, onInfo, onEdited, edit, onEdit, onAsk, onPlaye
             )}
           </div>
         )
-      })}
+      }),
+        <RowGap key="tail" height={rows.tail} />]}
       <p className="c3-lens-head c3-lens-rule" aria-hidden="true" />
       {extra('edit', edit ? <G.Check size={22} /> : <G.Edit size={22} />, edit ? t('common.done') : t('c3.queue.edit'), onEdit)}
       {!edit && extra('save', <G.Playlist size={22} />, t('desk.queue.save'), () => onAsk('save'))}

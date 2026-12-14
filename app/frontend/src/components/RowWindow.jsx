@@ -13,7 +13,9 @@ import { scrollPaneOf } from '../lib/letterIndex.js'
 // whether or not it is drawn. A list shorter than START is drawn whole. Rows
 // are taken to be the same height, in one column or a grid of equal columns;
 // the height and the columns are read off the rows as drawn (`rows`, a
-// selector for them among the holder's children).
+// selector for them among the holder's children). `first` bounds how many
+// rows a long list draws before it has been measured, and `ready` says when
+// it has been.
 const START = 200
 const STEP = 10
 
@@ -35,7 +37,7 @@ function viewOf(el) {
   return { pane, top: page ? 0 : pane.getBoundingClientRect().top, bottom: page ? window.innerHeight : pane.getBoundingClientRect().bottom }
 }
 
-export function useRowWindow(holder, count, { rows = '[data-item]' } = {}) {
+export function useRowWindow(holder, count, { rows = '[data-item]', first = 0 } = {}) {
   const [win, setWin] = useState(null)
   const shape = useRef(null)
   const held = useRef(null)
@@ -130,9 +132,15 @@ export function useRowWindow(holder, count, { rows = '[data-item]' } = {}) {
   }, [holder, rows])
   const on = Boolean(win) && count >= START
   const from = on ? Math.min(win.from, count) : 0
-  const to = on ? Math.min(Math.max(win.to, from), count) : count
+  // With `first`, a long list not yet measured is drawn that many rows deep
+  // and no further: a list handed thousands of rows at once (a queue opened
+  // after it was read) otherwise drew them all for the one measurement.
+  const unmeasured = !on && count >= START && first > 0
+  const to = on ? Math.min(Math.max(win.to, from), count) : unmeasured ? Math.min(count, first) : count
   return {
     from, to, scrollTo,
+    // Whether what is drawn is settled: a short list drawn whole, or a long one measured.
+    ready: !unmeasured,
     // The holder's own gap between rows follows each of the two, so each is that much shorter.
     lead: on ? Math.max(0, Math.ceil(from / win.cols) * win.pitch - win.gap) : 0,
     tail: on ? Math.max(0, Math.ceil((count - to) / win.cols) * win.pitch - win.gap) : 0,

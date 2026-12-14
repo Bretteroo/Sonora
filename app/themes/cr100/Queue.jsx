@@ -49,7 +49,13 @@ export default function QueuePanel({ coordinator, actions, t, onClosed }) {
   const [open, setOpen] = useState(true)
   const onQueue = (tr.source || 'queue') === 'queue'
   const current = onQueue ? (tr.track_number || 0) - 1 : -1
-  const list = useList(items.length, 7, { initial: Math.max(0, current), key: queue.loading && !items.length ? 'loading' : 'ready' })
+  // The queue is read a page at a time (lib/useQueue.js): the list waits for the page holding
+  // the playing track before it opens on it, and reads on as the highlight nears the end of
+  // what is held.
+  const unread = items.length < (queue.total || 0)
+  const list = useList(items.length, 7, { initial: Math.max(0, current), key: (queue.loading && !items.length) || (unread && current >= items.length) ? 'loading' : 'ready' })
+  const more = queue.more
+  useEffect(() => { if (unread && list.at >= items.length - 20) more?.() }, [unread, list.at, items.length, more])
   // A track taken up to be moved: where it came from. The lit row is where it would go.
   const [grab, setGrab] = useState(-1)
   const [strip, setStrip] = useState(-1)

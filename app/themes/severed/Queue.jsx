@@ -1,4 +1,6 @@
 import React, { useRef, useState } from 'react'
+import { useQueueRows } from '../../frontend/src/lib/useQueue.js'
+import { RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { useGhostPlace } from '../../frontend/src/lib/dragGhost.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
@@ -37,6 +39,9 @@ export function QueueList({ zone, queue, onInfo, onEdited }) {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const listRef = useRef(null)
+  // Only the rows in view are drawn, and the queue is read on as the list
+  // nears the end of what is held (lib/useQueue.js).
+  const rows = useQueueRows(listRef, queue, { rows: '.sv-qrow' })
   const ghostRef = useRef(null)
   useGhostPlace(ghostRef, listRef, drag?.at)
   const ROW = 44
@@ -85,7 +90,9 @@ export function QueueList({ zone, queue, onInfo, onEdited }) {
   if (items.length === 0) return <Empty icon={<G.Queue size={48} />} title={t('common.queueIsEmpty')} body={t('sv.queueEmptyBody')} />
   return (
     <div className={cx('sv-qlist', drag && 'sv-qlist-dragging')} ref={listRef} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-      {items.map((item, index) => {
+      {[<RowGap key="lead" lead rows={rows.from} height={rows.lead} />,
+        ...items.slice(rows.from, rows.to).map((item, at) => {
+        const index = rows.from + at
         const n = index + 1
         const isCurrent = n === current
         const shift = drag && drag.target != null && drag.n !== n
@@ -111,7 +118,8 @@ export function QueueList({ zone, queue, onInfo, onEdited }) {
             </span>
           </div>
         )
-      })}
+      }),
+        <RowGap key="tail" height={rows.tail} />]}
       {checked.size > 0 && (
         <div className="sv-selectbar" role="toolbar" aria-label={t('sv.selected', { count: checked.size })}>
           <span>{t('sv.selected', { count: checked.size })}</span>

@@ -17,6 +17,8 @@ import { rectOf, pt } from './scale.js'
 // menu moves it one place up or down.
 
 const ROW = 44
+// Rows drawn beyond each edge of the card, so a scroll shows rows at once.
+const SPARE = 12
 
 // The cassette's label is written in marker: Permanent Marker, by Font Diner
 // (Apache-2.0, see THIRD-PARTY-NOTICES.md), its Latin letters only. It is
@@ -100,6 +102,26 @@ export function QueueList({ zone, queue, onInfo, onEdited, jumpTo = 0 }) {
   const listRef = useRef(null)
   const ghostRef = useRef(null)
   useGhostPlace(ghostRef, listRef, drag?.at)
+  // Only the rows in view are drawn. The deck holds the whole queue, and a
+  // queue of 2,600 tracks drawn row for row, each with its cover and keys,
+  // stopped the page for seconds every time the queue was read again. Every
+  // row is ROW tall, so which ones are in view follows from the scroll alone.
+  const [view, setView] = useState({ top: 0, tall: 800 })
+  const measure = () => {
+    const el = listRef.current
+    if (!el) return
+    setView((was) => (was.top === el.scrollTop && was.tall === el.clientHeight ? was : { top: el.scrollTop, tall: el.clientHeight }))
+  }
+  useLayoutEffect(() => {
+    const el = listRef.current
+    if (!el) return undefined
+    measure()
+    const watch = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    watch?.observe(el)
+    return () => watch?.disconnect()
+  }, [Boolean(zone)]) // eslint-disable-line react-hooks/exhaustive-deps
+  const first = Math.max(0, Math.floor(view.top / ROW) - SPARE)
+  const last = Math.min(items.length, Math.ceil((view.top + view.tall) / ROW) + SPARE)
   // The counter's key scrolls to the playing track.
   useEffect(() => {
     if (!jumpTo || !current || !listRef.current) return
@@ -151,18 +173,21 @@ export function QueueList({ zone, queue, onInfo, onEdited, jumpTo = 0 }) {
 
   if (!zone) return null
   return (
-    <div className={`hf-jcard${drag ? ' hf-jcard-dragging' : ''}`} ref={listRef}
+    <div className={`hf-jcard${drag ? ' hf-jcard-dragging' : ''}`} ref={listRef} onScroll={measure}
          onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} role="list" aria-label={t('desk.queue.title')}>
       {queue.loading && !items.length ? <Loading>{t('desk.browse.loading')}</Loading>
         : items.length === 0 ? (
           <Empty icon={<G.Tape />} title={t('common.queueIsEmpty')} body={t('hifi.queueEmptyBody')} />
-        ) : items.map((item, index) => {
+        ) : [first > 0 && <div key="above" aria-hidden="true" style={{ height: first * ROW }} />,
+          ...items.slice(first, last).map((item, at) => {
+          const index = first + at
           const n = index + 1
           const isCurrent = n === current
           const shift = drag && drag.target != null && drag.n !== n
             ? ((index >= drag.target && index < drag.n - 1) ? ROW : (index < drag.target && index > drag.n - 1) ? -ROW : 0) : 0
           return (
             <div key={`${item.id}-${index}`} className="hf-qrow" role="listitem" tabIndex={0}
+                 aria-setsize={items.length} aria-posinset={n}
                  aria-current={isCurrent || undefined} aria-checked={checked.has(n) || undefined}
                  data-dragging={drag?.n === n || undefined}
                  style={shift ? { transform: `translateY(${shift}px)` } : undefined}
@@ -191,7 +216,8 @@ export function QueueList({ zone, queue, onInfo, onEdited, jumpTo = 0 }) {
               </span>
             </div>
           )
-        })}
+        }),
+          last < items.length && <div key="below" aria-hidden="true" style={{ height: (items.length - last) * ROW }} />]}
       {queue.total > items.length && items.length > 0 && (
         <p className="hf-muted hf-jcard-more">{t('hifi.moreTracks', { count: queue.total - items.length })}</p>
       )}

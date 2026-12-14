@@ -117,16 +117,6 @@ async def lifespan(app: FastAPI):
 
     controller.on_state(_fan_out)
     controller.on_state(_watch_scenes)
-    try:
-        await controller.start()
-    except Exception:
-        log.exception("controller failed to start; serving with empty state")
-    # Bring back a Sonos sign-in from a previous run so a restart does not drop
-    # it.
-    try:
-        await controller.cloud.restore()
-    except Exception:
-        log.exception("could not restore Sonos session")
     # Build the service list once, behind start-up, so the first window to
     # ask finds every part of it held -- the speakers' directory, the
     # household's registrations and Sonos' catalog, the pairability audit --
@@ -136,15 +126,40 @@ async def lifespan(app: FastAPI):
             await services()
         except Exception as exc:
             log.info("service list warm-up failed: %s", exc)
-    warming = asyncio.create_task(warm_services())
-    _resume_scene_ends()
-    alarm_clock = asyncio.create_task(_scene_alarm_clock(), name="scene alarms")
+
+    # The speakers are found behind the port, not before it: the server
+    # listens only once this function yields, and finding them took two
+    # minutes with one player not answering, in which every client saw a
+    # machine that was not there. A client that connects meanwhile is held
+    # for its first state until there is one (see _first_picture).
+    background: list[asyncio.Task] = []
+
+    async def bring_up() -> None:
+        try:
+            await controller.start()
+        except Exception:
+            log.exception("controller failed to start; serving with empty state")
+        finally:
+            controller.ready.set()
+        # Bring back a Sonos sign-in from a previous run so a restart does
+        # not drop it.
+        try:
+            await controller.cloud.restore()
+        except Exception:
+            log.exception("could not restore Sonos session")
+        background.append(asyncio.create_task(warm_services()))
+        # These act on rooms, so they wait until the rooms are known.
+        _resume_scene_ends()
+        background.append(asyncio.create_task(_scene_alarm_clock(), name="scene alarms"))
+
+    starting = asyncio.create_task(bring_up(), name="bring-up")
     release.start()
     try:
         yield
     finally:
-        warming.cancel()
-        alarm_clock.cancel()
+        starting.cancel()
+        for task in background:
+            task.cancel()
         await release.stop()
         await controller.stop()
         await session.close()
@@ -324,8 +339,27 @@ async def _not_found(request, exc: KeyError):
 # -- state --------------------------------------------------------------------
 
 
+#: The longest a client is held for its first state while the speakers are
+#: still being looked for. The look ends well inside it; past it the client
+#: gets what there is and the rest arrives over its socket.
+FIRST_PICTURE_WAIT = 45.0
+
+
+async def _first_picture() -> None:
+    """Wait, at start-up only, until the first look for speakers is over, so
+    a client is not handed an empty house a few seconds before a full one."""
+    ready = getattr(controller(), "ready", None)
+    if ready is None or ready.is_set():
+        return
+    try:
+        await asyncio.wait_for(ready.wait(), FIRST_PICTURE_WAIT)
+    except asyncio.TimeoutError:
+        pass
+
+
 @app.get("/api/state")
 async def get_state() -> dict:
+    await _first_picture()
     return controller().snapshot()
 
 
@@ -350,6 +384,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         await websocket.close(code=1008)
         return
     await websocket.accept()
+    await _first_picture()
     clients = state.setdefault("clients", set())
     clients.add(websocket)  # type: ignore[union-attr]
     # The page's own id, which a test it sets from the scene editor is held to.

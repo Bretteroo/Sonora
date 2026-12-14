@@ -490,8 +490,13 @@ class HouseholdRegistry:
                     for household in getattr(self, "households", {}).values()
                     for uuid, player in household.players.items()}
 
-        def unanswered(player: Player) -> None:
-            down.add(player.host)
+        #: Players the hurried first look did not wait for.
+        hurried: set[str] = getattr(self, "hurried", set())
+        self.hurried = hurried
+
+        def unanswered(player: Player, *, known_down: bool = True) -> None:
+            if known_down:
+                down.add(player.host)
             soap = getattr(self, "_soap", None)
             if soap is not None:
                 soap.mark_silent(player.host)
@@ -512,6 +517,15 @@ class HouseholdRegistry:
                     log.info("%s (%s) still not answering", player.name, player.host)
                     unanswered(player)
                     return
+                if not getattr(self, "patient", True):
+                    # Start-up: the rooms that answered are shown first, and
+                    # this one gets its patient retry on the look that
+                    # follows, so it is not noted as down.
+                    log.info("%s (%s) not answering yet; asked again after start-up",
+                             player.name, player.host)
+                    hurried.add(player.host)
+                    unanswered(player, known_down=False)
+                    return
                 # A slow answer is not an absent speaker. A Play:5
                 # answered its description in 5.5 seconds, half
                 # a second inside the timeout, and every refresh that caught
@@ -530,6 +544,7 @@ class HouseholdRegistry:
                          player.name, player.host, type(exc).__name__)
             player.online = True
             down.discard(player.host)
+            hurried.discard(player.host)
             player.model = info.get("model", "")
             player.model_number = info.get("model_number", "")
             player.display_name = info.get("display_name", "")

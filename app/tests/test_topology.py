@@ -277,6 +277,42 @@ def test_a_speaker_already_down_is_asked_once():
     assert player.online is True
 
 
+def test_the_first_look_does_not_wait_out_a_slow_speaker():
+    """At start-up the long second ask is left to the look that follows, so
+    the rooms that answered are not held twenty seconds for one that did not."""
+    import asyncio
+
+    from backend.sonos import discovery
+    from backend.sonos.models import Player
+
+    asked: list[float] = []
+
+    async def never(session, host, *, timeout=6.0):
+        asked.append(timeout)
+        raise TimeoutError("gone")
+
+    reader = discovery.HouseholdRegistry.__new__(discovery.HouseholdRegistry)
+    reader._session = None
+    reader.patient = False
+    player = Player(uuid="RINCON_Y", name="Main Bedroom", host="192.168.0.106")
+
+    original = discovery.fetch_device_description
+    discovery.fetch_device_description = never
+    try:
+        asyncio.run(reader._enrich({player.uuid: player}))
+        assert asked == [6.0]
+        assert reader.hurried == {player.host}
+        assert player.online is True
+        # Not noted as down, so the next look gives it the patient retry.
+        asked.clear()
+        reader.patient = True
+        asyncio.run(reader._enrich({player.uuid: player}))
+    finally:
+        discovery.fetch_device_description = original
+
+    assert asked == [6.0, discovery.SLOW_DESCRIPTION_TIMEOUT]
+
+
 def test_a_fresh_subscription_during_a_refresh_brings_none():
     """Each refresh subscribes again, and each new subscription opens with
     the state as it stands (SEQ 0). Taking those for changes kept Sonora

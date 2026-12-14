@@ -683,6 +683,16 @@ class SonosController:
         self._services_refresh: asyncio.Task | None = None
         #: Looking again for speakers that start-up did not find.
         self._searching: asyncio.Task | None = None
+        #: Set once the first picture of the network is in, or the first look
+        #: has ended with none: whoever serves the state waits on it, so a
+        #: client that connects during start-up is not told there are no
+        #: rooms.
+        self.ready = asyncio.Event()
+        #: Rooms still being read, and subscriptions still being taken out,
+        #: after a refresh stopped waiting for them.
+        self._late_seeds: set[asyncio.Task] = set()
+        self._late_subs: set[asyncio.Task] = set()
+        self._patient_refresh: asyncio.Task | None = None
         #: Re-reading the format on soundbars playing their TV input.
         self._tv_formats: asyncio.Task | None = None
         self._batteries: asyncio.Task | None = None
@@ -704,19 +714,35 @@ class SonosController:
         self.events.on("ZoneGroupTopology", self._on_topology_event)
         self.events.on("AlarmClock", self._on_alarm_clock)
         self.events.on("ContentDirectory", self._on_content_directory)
+        # The first look does not wait out a player that is slow to describe
+        # itself (20 s more, each start): it is asked again behind start-up.
+        self.registry.patient = False
         try:
             await self.refresh()
         finally:
+            self.registry.patient = True
+            self.ready.set()
             # A machine that boots before its network is up finds nothing,
             # and nothing looked again until someone pressed "Search again"
             # (found in review). So it keeps looking, less often each time.
             if not self.households:
                 self._searching = asyncio.create_task(self._search_until_found())
+        if getattr(self.registry, "hurried", None):
+            self._patient_refresh = asyncio.create_task(
+                self._refresh_patiently(), name="patient-refresh")
         self._read_directories()
         self._tv_formats = asyncio.create_task(self._watch_tv_formats(), name="tv-formats")
         self._batteries = asyncio.create_task(self._watch_batteries(), name="batteries")
         self._max_volumes = asyncio.create_task(self._watch_max_volumes(), name="max-volumes")
         self._track_ends = asyncio.create_task(self._watch_track_ends(), name="track-ends")
+
+    async def _refresh_patiently(self) -> None:
+        """Look again, giving the players the first look hurried past the
+        long wait a slow one needs to describe itself."""
+        try:
+            await self.refresh()
+        except Exception as exc:
+            log.info("the second look at start-up failed: %s", exc)
 
     def _read_directories(self) -> None:
         # Each household's service directory is read now, behind start-up,
@@ -903,6 +929,10 @@ class SonosController:
     async def stop(self) -> None:
         if self._searching is not None:
             self._searching.cancel()
+        if self._patient_refresh is not None:
+            self._patient_refresh.cancel()
+        for task in (*self._late_seeds, *self._late_subs):
+            task.cancel()
         if self._tv_formats is not None:
             self._tv_formats.cancel()
         if self._batteries is not None:
@@ -938,6 +968,7 @@ class SonosController:
             await self._subscribe_all(households)
         await self._read_content_filtering()
         self._last_sent.clear()
+        self.ready.set()
         await self._broadcast({"type": "snapshot", "data": self.snapshot()})
 
     def filtering(self, household_id: str) -> bool:
@@ -1077,11 +1108,22 @@ class SonosController:
         self.zones = zones
         self._host_to_zone = host_map
 
+    #: How long a refresh waits on the rooms' first reads, and then on their
+    #: subscriptions, before it publishes what it has. A household answers
+    #: both in well under a second; one player that had stopped answering
+    #: held every refresh, the one at start-up included, for the two minutes
+    #: its calls took to time out one after another.
+    SEED_WAIT = 3.0
+    SUBSCRIBE_WAIT = 3.0
+
     async def _seed_state(self) -> None:
-        """Fill in state that events will not deliver until something changes."""
+        """Fill in state that events will not deliver until something changes.
+
+        A room that has not answered within ``SEED_WAIT``, or whose player
+        was already not answering, is read behind the refresh and published
+        on its own when it does answer.
+        """
         async def one(state: ZoneState) -> None:
-            if not state.online:
-                return
             try:
                 info = await self.soap.call(
                     state.host, const.DEVICE_PROPERTIES, "GetZoneInfo")
@@ -1090,6 +1132,12 @@ class SonosController:
                 state.ht_audio_in = _as_int(info.get("HTAudioIn", ""), -1)
                 if state.ht_audio_in < 0:
                     state.ht_audio_in = None
+            except ConnectionError as exc:
+                # No answer at all: the calls that follow would each wait out
+                # the same timeout. Its subscriptions are taken out again
+                # when it is back, and their first events carry this state.
+                log.info("seed skipped for %s: %s", state.name, exc)
+                return
             except Exception:
                 pass
             try:
@@ -1109,13 +1157,55 @@ class SonosController:
                     state.channel_left = left.int_("CurrentVolume")
                     state.channel_right = right.int_("CurrentVolume")
                     state.balance = _balance_of(state.channel_left, state.channel_right)
+            except ConnectionError as exc:
+                log.info("volume seed failed for %s: %s", state.name, exc)
+                return
             except Exception as exc:
                 log.info("volume seed failed for %s: %s", state.name, exc)
             if state.is_coordinator:
                 await self._refresh_transport(state)
                 await self._read_tv_input(state)
 
-        await asyncio.gather(*(one(s) for s in self.zones.values()))
+        async def behind(state: ZoneState, reading: asyncio.Future) -> None:
+            try:
+                await reading
+            except Exception as exc:
+                log.info("late seed failed for %s: %s", state.name, exc)
+                return
+            # A refresh since then built the room anew and reads it itself.
+            if self.zones.get(state.uuid) is state:
+                await self._publish_zone(state)
+
+        def later(state: ZoneState, reading) -> None:
+            task = asyncio.ensure_future(behind(state, reading))
+            self._late_seeds.add(task)
+            task.add_done_callback(self._late_seeds.discard)
+
+        for task in list(self._late_seeds):
+            task.cancel()       # they read rooms this refresh has replaced
+        prompt: dict[asyncio.Future, ZoneState] = {}
+        for state in self.zones.values():
+            if not state.online:
+                continue
+            if self.soap.is_silent(state.host):
+                later(state, one(state))
+            else:
+                prompt[asyncio.ensure_future(one(state))] = state
+        if not prompt:
+            return
+        try:
+            done, pending = await asyncio.wait(prompt, timeout=self.SEED_WAIT)
+        except asyncio.CancelledError:
+            for task in prompt:
+                task.cancel()
+            raise
+        for task in pending:
+            later(prompt[task], task)
+        if pending:
+            log.info("still reading %s; published when read",
+                     ", ".join(sorted(prompt[task].name for task in pending)))
+        for task in done:
+            task.result()
 
     async def _refresh_transport(self, state: ZoneState) -> None:
         try:
@@ -2080,6 +2170,7 @@ class SonosController:
 
     async def _subscribe_all(self, households: dict[str, Household]) -> None:
         tasks = []
+        asked: list[str] = []       # the player each task goes to
         hosts: set[str] = set()
         for household in households.values():
             for zone in household.visible_zones:
@@ -2088,17 +2179,37 @@ class SonosController:
                 hosts.add(zone.primary.host)
                 tasks.append(self.events.subscribe_many(
                     zone.primary.host, ZONE_SERVICES))
+                asked.append(zone.primary.host)
                 if zone.primary.supports_line_in:
                     tasks.append(self.events.subscribe_many(
                         zone.primary.host, LINE_IN_SERVICES))
+                    asked.append(zone.primary.host)
             host = self.any_host(household)
             if host:
                 hosts.add(host)
                 tasks.append(self.events.subscribe_many(host, HOUSEHOLD_SERVICES))
+                asked.append(host)
         # A player no longer among them is not taken out again by the
         # listener's sweep; one that is, and failed here, is.
         self.events.retain(hosts)
-        await asyncio.gather(*tasks, return_exceptions=True)
+        if not tasks:
+            return
+        # Not held for a player that is slow to take them: the listener's
+        # sweep takes out again whatever fails here.
+        def settled(task: asyncio.Future) -> None:
+            self._late_subs.discard(task)
+            if not task.cancelled():
+                task.exception()
+        taking = [asyncio.ensure_future(task) for task in tasks]
+        # A player already not answering is not waited on at all.
+        waited = [task for task, host in zip(taking, asked)
+                  if not self.soap.is_silent(host)]
+        if waited:
+            await asyncio.wait(waited, timeout=self.SUBSCRIBE_WAIT)
+        for task in taking:
+            if not task.done():
+                self._late_subs.add(task)
+            task.add_done_callback(settled)
 
     # -- event handling ------------------------------------------------------
 

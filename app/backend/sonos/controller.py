@@ -78,6 +78,8 @@ _PODCAST_SHOWS_KEPT = 500
 #: here, by URI: title, artist, album, duration in seconds, art. The room's
 #: state takes from it only what the speaker leaves empty.
 BARE_TRACKS: dict[str, dict] = {}
+#: A queue of them can be long (main._describe_bare_rows).
+_BARE_TRACKS_KEPT = 5000
 #: Where a room plays a service's own track from.
 _SERVICE_TRACK_SOURCES = ("queue", "service_track", "service_container")
 
@@ -3806,7 +3808,7 @@ class SonosController:
                 PODCAST_SHOWS.pop(next(iter(PODCAST_SHOWS)))
             PODCAST_SHOWS[uri] = show
             if whole.get("title"):
-                if len(BARE_TRACKS) >= _PODCAST_SHOWS_KEPT:
+                if len(BARE_TRACKS) >= _BARE_TRACKS_KEPT:
                     BARE_TRACKS.pop(next(iter(BARE_TRACKS)))
                 BARE_TRACKS[uri] = whole
             self._podcast_asked.discard(uri)

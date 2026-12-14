@@ -1071,7 +1071,97 @@ async def queue(uuid: str, start: int = 0,
     ctl = controller()
     target = ctl.coordinator_of(uuid)
     result = await ctl.content.queue(target.host, start=start, count=count)
-    return result.as_dict(target.host)
+    out = result.as_dict(target.host)
+    await _describe_bare_rows(ctl, target.uuid, out.get("items") or [])
+    return out
+
+
+#: Undescribed queue rows a service is being asked about, by URI, so two reads
+#: of one queue ask once; and the ones no service would describe, with when
+#: they were asked, so they are left alone for a while.
+_BARE_ASKS: dict[str, asyncio.Task] = {}
+_BARE_REFUSED: dict[str, float] = {}
+_BARE_REFUSED_S = 600.0
+#: How long one read of a queue waits for its rows' descriptions. What comes
+#: later is kept, and the next read of the queue has it.
+_BARE_WAIT_S = 5.0
+_BARE_AT_ONCE = 4
+
+
+def _is_bare_row(row: dict) -> bool:
+    """Whether a queue row is a service track the speaker holds with no
+    description: titled with its own URI (or not at all), by nobody."""
+    uri = row.get("uri") or ""
+    if row.get("artist") or row.get("album") or not _smapi_item_id(uri):
+        return False
+    title = row.get("title") or ""
+    return not title or title == uri or title == unquote(uri)
+
+
+async def _describe_bare_rows(ctl, uuid: str, rows: list[dict]) -> None:
+    """Fill the queue rows a speaker holds undescribed with what their service
+    says of them (controller.BARE_TRACKS): title, artist, album, and length.
+    Any service's track, asked by the id in its URI under the account it
+    names. Each track is asked about once, a few at a time."""
+    from .sonos import controller as kept
+    bare = [row for row in rows if _is_bare_row(row)]
+    if not bare:
+        return
+    household = ctl.household_of(uuid)
+    now = time.monotonic()
+    gate = asyncio.Semaphore(_BARE_AT_ONCE)
+
+    async def ask(uri: str) -> None:
+        described: dict = {}
+        try:
+            async with gate:
+                sid = re.search(r"[?&]sid=(\d+)", uri)
+                service = await _cached_service(ctl, household, int(sid.group(1))) if sid and household else None
+                if service is not None:
+                    creds, _ = _reading_creds(ctl, household, service.id, smapi_account_serial(uri))
+                    if service.auth == "Anonymous" or creds.get("token"):
+                        item = await ctl.smapi.get_media_metadata(
+                            endpoint=service.endpoint, service_name=service.name,
+                            item_id=_smapi_item_id(uri), household_id=household.id,
+                            token=creds.get("token", ""), key=creds.get("key", ""),
+                            device_id=await ctl.device_serial(household))
+                        if item is not None and item.title:
+                            described = {"title": item.title, "artist": item.podcast or item.artist or "",
+                                         "album": item.album or "", "duration": int(item.duration or 0), "art": item.art or ""}
+        except Exception as exc:  # noqa: BLE001 -- the row keeps what the speaker said
+            log.info("no description for queued %s: %s", uri[:80], exc)
+        finally:
+            _BARE_ASKS.pop(uri, None)
+        if described:
+            if len(kept.BARE_TRACKS) >= kept._BARE_TRACKS_KEPT:
+                kept.BARE_TRACKS.pop(next(iter(kept.BARE_TRACKS)))
+            kept.BARE_TRACKS[uri] = described
+        else:
+            if len(_BARE_REFUSED) >= kept._BARE_TRACKS_KEPT:
+                _BARE_REFUSED.pop(next(iter(_BARE_REFUSED)))
+            _BARE_REFUSED[uri] = time.monotonic()
+
+    waiting = []
+    for uri in dict.fromkeys(row["uri"] for row in bare):
+        if uri in kept.BARE_TRACKS or now - _BARE_REFUSED.get(uri, -_BARE_REFUSED_S) < _BARE_REFUSED_S:
+            continue
+        if uri not in _BARE_ASKS:
+            _BARE_ASKS[uri] = asyncio.create_task(ask(uri))
+        waiting.append(_BARE_ASKS[uri])
+    if waiting:
+        # shield: a read that gives up waiting leaves the asking to finish
+        await asyncio.wait([asyncio.shield(task) for task in waiting], timeout=_BARE_WAIT_S)
+    for row in bare:
+        described = kept.BARE_TRACKS.get(row["uri"])
+        if not described:
+            continue
+        row["title"], row["kind"] = described["title"], "track"
+        row["artist"], row["album"] = described.get("artist") or "", described.get("album") or ""
+        seconds = int(described.get("duration") or 0)
+        if seconds > 0 and not row.get("duration"):
+            row["duration"] = f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+        if described.get("art") and not row.get("art"):
+            row["art"] = described["art"]
 
 
 def _favorite_facts(raw: dict, in_use: set[int], names: dict[int, str],

@@ -567,7 +567,7 @@ export function PlayerProgram({ zone: room, group, zones, queue, onMessage, onGr
       {ratingRows.map((button) => row(`rate-${ratingRows.indexOf(button)}`, <RatingGlyph icon={button.icon} size={22} />, button.label || '', '', () => pressRating(button, rateById), { disabled: Boolean(button.inert) }))}
       {hasLyrics && row('lyrics', <G.Lyrics size={22} />, t('lyrics.show'), '', () => setWords(true))}
       {/* "This browser" groups with no room. The queue is the first row of the Music menu. */}
-      {!zone.local && row('rooms', <G.Rooms size={22} />, t('desk.rooms.title'), members > 1 ? String(members) : '', () => onGroup(group))}
+      {!zone.local && row('rooms', <G.Rooms size={22} />, t('desk.grouping.title'), members > 1 ? String(members) : '', () => onGroup(group))}
       {row('volume', zone.muted || zone.group_muted ? <G.Muted size={22} /> : <G.Volume size={22} />, t('c3.volume'), String(Math.round(level)), () => setMixer(true))}
       {tv && row('night', <G.Moon size={22} />, t('desk.room.nightSound'), tvEq && 'NightMode' in tvEq ? onOff(tvEq.NightMode === 1) : '', () => tvKey('NightMode'), { disabled: !tvEq || !('NightMode' in tvEq), 'aria-pressed': tvEq?.NightMode === 1 })}
       {tv && row('speech', <G.Speech size={22} />, t('desk.room.speech'), tvEq && 'DialogLevel' in tvEq ? onOff(tvEq.DialogLevel === 1) : '', () => tvKey('DialogLevel'), { disabled: !tvEq || !('DialogLevel' in tvEq), 'aria-pressed': tvEq?.DialogLevel === 1 })}

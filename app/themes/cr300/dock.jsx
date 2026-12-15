@@ -26,7 +26,7 @@ export const CradleCanvas = forwardRef(function CradleCanvas(props, ref) {
 // Whether the page is on a phone, where the cradle never shows and the controller is never on it.
 export const onPhone = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
 
-// The battery while the controller stands in its cradle: charging, to full in about two hours. The
+// The battery while the controller stands in its cradle: charging, to full two hours after it goes in. The
 // computer's own level where the browser says it, else a charge that starts at four fifths when the
 // controller goes in and climbs from there. Out of the cradle, the browser's figure as before.
 const FULL_MS = 2 * 3600 * 1000
@@ -37,7 +37,7 @@ export function useCradleBattery(docked, battery) {
     const start = 0.8
     const since = Date.now()
     setLevel(start)
-    const timer = setInterval(() => setLevel(Math.min(1, start + (Date.now() - since) / FULL_MS)), 20000)
+    const timer = setInterval(() => setLevel(Math.min(1, start + (1 - start) * (Date.now() - since) / FULL_MS)), 20000)
     return () => clearInterval(timer)
   }, [docked])
   if (!docked) return battery

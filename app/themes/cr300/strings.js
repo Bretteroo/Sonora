@@ -2,6 +2,7 @@
 // catalog while this theme is the chosen one.
 
 const enUS = {
+  'c3.set.notSignedIn': 'not signed in',
   'c3.audio.format': 'Audio format',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -244,6 +245,7 @@ const enUS = {
 }
 
 const esES = {
+  'c3.set.notSignedIn': 'sin iniciar sesión',
   'c3.audio.format': 'Formato de audio',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -486,6 +488,7 @@ const esES = {
 }
 
 const huHU = {
+  'c3.set.notSignedIn': 'nincs bejelentkezve',
   'c3.audio.format': 'Hangformátum',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -728,6 +731,7 @@ const huHU = {
 }
 
 const frFR = {
+  'c3.set.notSignedIn': 'non connecté',
   'c3.audio.format': 'Format audio',
   'c3.audio.kbps': '{rate} kbit/s',
   'c3.audio.kbpsVariable': '{rate} kbit/s VBR',
@@ -970,6 +974,7 @@ const frFR = {
 }
 
 const deDE = {
+  'c3.set.notSignedIn': 'nicht angemeldet',
   'c3.audio.format': 'Audioformat',
   'c3.audio.kbps': '{rate} kbit/s',
   'c3.audio.kbpsVariable': '{rate} kbit/s VBR',
@@ -1212,6 +1217,7 @@ const deDE = {
 }
 
 const itIT = {
+  'c3.set.notSignedIn': 'non connesso',
   'c3.audio.format': 'Formato audio',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1454,6 +1460,7 @@ const itIT = {
 }
 
 const ptBR = {
+  'c3.set.notSignedIn': 'não conectado',
   'c3.audio.format': 'Formato de áudio',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1696,6 +1703,7 @@ const ptBR = {
 }
 
 const nlNL = {
+  'c3.set.notSignedIn': 'niet aangemeld',
   'c3.audio.format': 'Audioformaat',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1938,6 +1946,7 @@ const nlNL = {
 }
 
 const ukUA = {
+  'c3.set.notSignedIn': 'не в обліковому записі',
   'c3.audio.format': 'Формат аудіо',
   'c3.audio.kbps': '{rate} кбіт/с',
   'c3.audio.kbpsVariable': '{rate} кбіт/с VBR',
@@ -2180,6 +2189,7 @@ const ukUA = {
 }
 
 const jaJP = {
+  'c3.set.notSignedIn': 'サインインしていません',
   'c3.audio.format': 'オーディオ形式',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -2422,6 +2432,7 @@ const jaJP = {
 }
 
 const koKR = {
+  'c3.set.notSignedIn': '로그인되지 않음',
   'c3.audio.format': '오디오 형식',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -2664,6 +2675,7 @@ const koKR = {
 }
 
 const zhCN = {
+  'c3.set.notSignedIn': '未登录',
   'c3.audio.format': '音频格式',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -2906,6 +2918,7 @@ const zhCN = {
 }
 
 const zhTW = {
+  'c3.set.notSignedIn': '未登入',
   'c3.audio.format': '音訊格式',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -3148,6 +3161,7 @@ const zhTW = {
 }
 
 const csCZ = {
+  'c3.set.notSignedIn': 'nepřihlášen',
   'c3.audio.format': 'Formát zvuku',
   'c3.audio.kbps': '{rate} kb/s',
   'c3.audio.kbpsVariable': '{rate} kb/s VBR',
@@ -3390,6 +3404,7 @@ const csCZ = {
 }
 
 const daDK = {
+  'c3.set.notSignedIn': 'ikke logget ind',
   'c3.audio.format': 'Lydformat',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -3632,6 +3647,7 @@ const daDK = {
 }
 
 const fiFI = {
+  'c3.set.notSignedIn': 'ei kirjautuneena',
   'c3.audio.format': 'Äänimuoto',
   'c3.audio.kbps': '{rate} kbit/s',
   'c3.audio.kbpsVariable': '{rate} kbit/s VBR',
@@ -3874,6 +3890,7 @@ const fiFI = {
 }
 
 const nbNO = {
+  'c3.set.notSignedIn': 'ikke pålogget',
   'c3.audio.format': 'Lydformat',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -4116,6 +4133,7 @@ const nbNO = {
 }
 
 const plPL = {
+  'c3.set.notSignedIn': 'nie zalogowano',
   'c3.audio.format': 'Format dźwięku',
   'c3.audio.kbps': '{rate} kb/s',
   'c3.audio.kbpsVariable': '{rate} kb/s VBR',
@@ -4358,6 +4376,7 @@ const plPL = {
 }
 
 const ptPT = {
+  'c3.set.notSignedIn': 'sem sessão iniciada',
   'c3.audio.format': 'Formato de áudio',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',
@@ -4600,6 +4619,7 @@ const ptPT = {
 }
 
 const svSE = {
+  'c3.set.notSignedIn': 'inte inloggad',
   'c3.audio.format': 'Ljudformat',
   'c3.audio.kbps': '{rate} kbps',
   'c3.audio.kbpsVariable': '{rate} kbps VBR',

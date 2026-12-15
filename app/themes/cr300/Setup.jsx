@@ -8,6 +8,7 @@ import { useServiceLink } from '../../frontend/src/lib/useServiceLink.js'
 import { playersOf, playerLabel } from '../../frontend/src/lib/players.js'
 import { useRemoveChoice } from '../../frontend/src/lib/useRemoveChoice.js'
 import { useLibrarySettings } from '../../frontend/src/lib/useLibrarySettings.js'
+import { useCloudAccount } from '../../frontend/src/lib/useCloudAccount.js'
 import { serviceLinkedMessage } from '../../frontend/src/lib/serviceLinkedMessage.js'
 import { readLibraryPrefs, writeLibraryPrefs, FOLDER_SORTS } from '../../frontend/src/lib/libraryPrefs.js'
 import { canStereoPair } from '../../frontend/src/lib/rooms.js'
@@ -865,9 +866,11 @@ function ControllerAdvanced({ t, onTurnOff, onRestart }) {
   const [open, setOpen] = useState('')
   const current = languages.find((l) => l.code === language)
   const motion = { on: t('win.alarm.on'), off: t('win.alarm.off'), charge: t('c3.set.offWhileCharging') }
+  const account = useCloudAccount()
   return (
     <>
       <Screen title={t('c3.set.advanced')}>
+        <Row title={t('account.title')} sub={account.known ? (account.signedIn ? account.email : t('c3.set.notSignedIn')) : ''} onClick={() => setOpen('account')} />
         <SetRow label={t('c3.set.motion')} shown={motion[prefs.motion]} value={prefs.motion} data-on={prefs.motion !== 'off' || undefined} options={Object.entries(motion).map(([value, label]) => ({ value, label }))}
                 onPick={(next) => writePref('motion', next)} />
         <Row title={`${t('common.language')} (${current?.name || language})`} onClick={() => setOpen('language')} />
@@ -878,6 +881,7 @@ function ControllerAdvanced({ t, onTurnOff, onRestart }) {
         <Page title={t('common.language')} list onClose={() => setOpen('')} detail={(code) => <Flag code={code || language} />}
               options={languages.map((l) => ({ key: l.code, label: l.name, current: l.code === language, onPick: () => { setOpen(''); if (l.code !== language) selectLanguage(l.code) } }))} />
       )}
+      {open === 'account' && <AccountPage account={account} t={t} onClose={() => setOpen('')} />}
       {open === 'off' && (
         <Confirm title={t('c3.set.turnOffText')} action={t('c3.set.turnOffAction')} onClose={() => setOpen('')} onConfirm={() => { setOpen(''); onTurnOff?.() }} />
       )}
@@ -885,6 +889,34 @@ function ControllerAdvanced({ t, onTurnOff, onRestart }) {
         <Confirm title={t('c3.set.restartText')} action={t('c3.set.restartAction')} onClose={() => setOpen('')} onConfirm={() => { setOpen(''); onRestart?.() }} />
       )}
     </>
+  )
+}
+
+// The Sonos account: what signing in is for and that it is optional, then who is signed in, and
+// on the lens the one thing to do about it. Signing in asks for the email and the password on the
+// controller's keyboard; the password goes to Sonos once and is not kept.
+function AccountPage({ account, t, onClose }) {
+  const [step, setStep] = useState('')
+  const { signedIn, email, busy, error, signIn, signOut } = account
+  if (step === 'type') {
+    return (
+      <KeyboardPage fields={[{ prompt: t('account.email') }, { prompt: t('account.password'), secret: true }]}
+                    doneText={t('account.signIn')} backLabel={t('common.back')} spaceLabel={t('c3.space')} onBack={() => setStep('')}
+                    onDone={([address, password]) => { setStep(''); signIn(address, password) }} />
+    )
+  }
+  if (busy) {
+    return (
+      <Page key="busy" title={t('account.title')} onClose={onClose}>
+        <Busy label={signedIn ? '' : t('account.signingIn')} />
+      </Page>
+    )
+  }
+  const said = [signedIn ? t('account.signedInAs', { email }) : '', error].filter(Boolean)
+  const text = [t('account.blurb'), t('account.optional'), ...said].join('\n\n')
+  return (
+    <Page key={signedIn ? 'in' : 'out'} title={t('account.title')} text={text} onClose={onClose}
+          options={[signedIn ? { label: t('account.signOut'), onPick: signOut } : { label: t('account.signIn'), onPick: () => setStep('type') }]} />
   )
 }
 

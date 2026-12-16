@@ -20,6 +20,7 @@ import ipaddress
 import logging
 import re
 import socket
+import time
 from dataclasses import dataclass
 
 import aiohttp
@@ -318,7 +319,9 @@ class HouseholdRegistry:
             asked.update(p.host for p in household.players.values())
             if household.id in seen_households:
                 continue
+            checking = time.monotonic()
             seen_households[household.id] = await self._second_opinion(household, host)
+            log.info("household %s: second opinion in %.1f s", household.id, time.monotonic() - checking)
 
         # A household must not vanish because one round went badly. SSDP
         # answers come from a varying subset of players, and the one that
@@ -419,19 +422,26 @@ class HouseholdRegistry:
 
     async def load_from(self, host: str) -> Household:
         """Build a household picture by asking ``host`` for topology."""
+        # How long each ask took, for the log line: a household slow to come
+        # is otherwise a silent wait.
+        took: list[float] = [time.monotonic()]
         result = await self._soap.call(
             host, ZONE_GROUP_TOPOLOGY, "GetZoneGroupState")
         players, groups, vanished = parse_zone_group_state(
             result.get("ZoneGroupState", ""))
+        took.append(time.monotonic())
 
         await self._enrich(players)
+        took.append(time.monotonic())
 
         household_id = await self._household_id(host)
         if not household_id:
             raise NoHousehold(host)
         if household_id.startswith("unknown-"):
             household_id = self._known_household(players) or household_id
+        took.append(time.monotonic())
         control_id = await self._household_control_id(host)
+        took.append(time.monotonic())
         for player in players.values():
             player.household = household_id
 
@@ -444,9 +454,11 @@ class HouseholdRegistry:
             groups=remap_groups(groups, zones, players),
             vanished=vanished,
         )
-        log.info("household %s: %d players, %d zones, %d groups, gen %s",
+        steps = [b - a for a, b in zip(took, took[1:])]
+        log.info("household %s: %d players, %d zones, %d groups, gen %s, from %s "
+                 "(topology %.1f s, descriptions %.1f s, household id %.1f s, control id %.1f s)",
                  household_id, len(players), len(zones),
-                 len(household.groups), household.generation)
+                 len(household.groups), household.generation, host, *steps)
         return household
 
     def _known_household(self, players: dict) -> str:

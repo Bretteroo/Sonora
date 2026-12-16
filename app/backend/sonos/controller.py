@@ -716,22 +716,15 @@ class SonosController:
         self.events.on("ZoneGroupTopology", self._on_topology_event)
         self.events.on("AlarmClock", self._on_alarm_clock)
         self.events.on("ContentDirectory", self._on_content_directory)
-        # The first look does not wait out a player that is slow to describe
-        # itself (20 s more, each start): it is asked again behind start-up.
-        self.registry.patient = False
         try:
             await self.refresh()
         finally:
-            self.registry.patient = True
             self.ready.set()
             # A machine that boots before its network is up finds nothing,
             # and nothing looked again until someone pressed "Search again"
             # (found in review). So it keeps looking, less often each time.
             if not self.households:
                 self._searching = asyncio.create_task(self._search_until_found())
-        if getattr(self.registry, "hurried", None):
-            self._patient_refresh = asyncio.create_task(
-                self._refresh_patiently(), name="patient-refresh")
         self._read_directories()
         self._tv_formats = asyncio.create_task(self._watch_tv_formats(), name="tv-formats")
         self._batteries = asyncio.create_task(self._watch_batteries(), name="batteries")
@@ -923,7 +916,7 @@ class SonosController:
                 break          # "Search again" found them meanwhile
             log.info("no speakers found yet; looking again")
             try:
-                await self.refresh()
+                await self.refresh(unless_found=True)
             except Exception as exc:
                 log.info("looking for speakers failed: %s", exc)
         self._read_directories()
@@ -950,11 +943,31 @@ class SonosController:
         await self.events.stop()
         await self.cloud.close()
 
-    async def refresh(self) -> None:
-        """Rediscover the network and rebuild state from scratch."""
+    async def refresh(self, *, unless_found: bool = False) -> None:
+        """Rediscover the network and rebuild state from scratch.
+
+        ``unless_found``: only if no speakers are known by the time this
+        look's turn comes. The search that keeps looking after a start with
+        no network waits its turn behind a refresh asked for meanwhile, and
+        once that one has found the speakers a second whole look gains
+        nothing.
+        """
         async with self._topology_lock:
+            if unless_found and self.households:
+                return
             started = monotonic()
-            households = await self.registry.discover()
+            # Until a look has found the speakers, it does not wait out a
+            # player that is slow to describe itself (20 s more): the rooms
+            # that answered are shown, and that player is asked again on a
+            # look behind this one. That holds for the first look after
+            # start-up, and for the first that finds anything when start-up
+            # came before the network.
+            first = not self.households
+            self.registry.patient = not first
+            try:
+                households = await self.registry.discover()
+            finally:
+                self.registry.patient = True
             # A regroup evented while this read was under way is newer than
             # what it read; put it back rather than flick the rooms back to
             # the old grouping until the next refresh.
@@ -972,6 +985,10 @@ class SonosController:
         self._last_sent.clear()
         self.ready.set()
         await self._broadcast({"type": "snapshot", "data": self.snapshot()})
+        if first and households and getattr(self.registry, "hurried", None) \
+                and (self._patient_refresh is None or self._patient_refresh.done()):
+            self._patient_refresh = asyncio.create_task(
+                self._refresh_patiently(), name="patient-refresh")
 
     def filtering(self, household_id: str) -> bool:
         """Whether that household filters explicit content, as last read."""

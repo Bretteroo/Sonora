@@ -1127,9 +1127,23 @@ class Songbook:
     number is asked for.
     """
 
+    #: What the file holds, read at the first use rather than when the book
+    #: is made: a long songbook is a large file, and the server starts
+    #: before anything asks for a song.
+    _LOADED = ("_songs", "_shelves", "_favorites", "_filed", "_next", "_by_number")
+
     def __init__(self, path: Path, *, clock: Callable[[], float] = time.time):
         self._path = path
         self._clock = clock
+
+    def __getattr__(self, name: str):
+        if name not in Songbook._LOADED or name in self.__dict__:
+            raise AttributeError(name)
+        self._load()
+        return self.__dict__[name]
+
+    def _load(self) -> None:
+        path = self._path
         self._songs: dict[str, dict] = {}
         self._shelves: dict[str, dict] = {}
         self._favorites: dict[str, dict[str, int]] = {}
@@ -1166,6 +1180,7 @@ class Songbook:
         highest = max(self._by_number, default=FIRST - 1)
         stated = data.get("next") if isinstance(data, dict) else None
         self._next = max(highest + 1, stated if isinstance(stated, int) else FIRST, FIRST)
+
 
     def __len__(self) -> int:
         return len(self._songs)

@@ -26,6 +26,8 @@ import aiohttp
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.datastructures import Default, DefaultPlaceholder
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
 from . import themes as theme_store
@@ -167,7 +169,24 @@ async def lifespan(app: FastAPI):
         recent_log.save()
 
 
+class _PlainRoute(APIRoute):
+    """A route whose answer goes out as it is, never through a response model.
+
+    FastAPI otherwise builds a pydantic model for each route from its return
+    annotation (``-> dict`` on most of these), which is most of the time this
+    module takes to load on a slow machine, and then checks every answer
+    against it. A plain dict gains nothing from either; a route that wants a
+    model still names one with ``response_model``.
+    """
+
+    def __init__(self, path, endpoint, *, response_model=Default(None), **kwargs):
+        if isinstance(response_model, DefaultPlaceholder):
+            response_model = None
+        super().__init__(path, endpoint, response_model=response_model, **kwargs)
+
+
 app = FastAPI(title="Sonora", lifespan=lifespan)
+app.router.route_class = _PlainRoute
 # Sonora has no login: anyone who can reach it on the network may drive it.
 # That is deliberate (SECURITY.md). It does not extend to a website
 # driving it through a visitor's browser, which this refuses.

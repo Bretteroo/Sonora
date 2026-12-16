@@ -1338,3 +1338,25 @@ def test_a_list_the_root_no_longer_has_is_looked_for_again(monkeypatch):
     root[:] = [{"id": "other"}]
     assert _run(go(store["k"]))["item"] == "new"
     assert looked == ["k"]
+
+
+def test_the_file_is_read_at_first_use_not_when_the_book_is_made(tmp_path, monkeypatch):
+    path = tmp_path / "songbook.json"
+    first = songbook.Songbook(path)
+    assert first.number([("a", {"title": "A"})]) == [songbook.FIRST]
+    reads = []
+    real = type(path).read_text
+    monkeypatch.setattr(type(path), "read_text", lambda self, *a, **k: reads.append(self) or real(self, *a, **k))
+    book = songbook.Songbook(path)
+    assert reads == []
+    # A song given a number before anything was read still keeps the ones already given.
+    assert book.number([("b", {"title": "B"})]) == [songbook.FIRST + 1]
+    assert len(reads) == 1
+    assert book.find(songbook.FIRST)["title"] == "A"
+    assert len(book) == 2 and len(reads) == 1
+
+
+def test_an_unknown_attribute_is_still_an_error(tmp_path):
+    book = songbook.Songbook(tmp_path / "songbook.json")
+    with pytest.raises(AttributeError):
+        book.no_such_thing

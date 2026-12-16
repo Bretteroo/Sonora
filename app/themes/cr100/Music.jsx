@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useHideSoft } from './engine.js'
 import { api } from '../../frontend/src/lib/api.js'
+import { albumPlayback } from '../../frontend/src/lib/albumPlayback.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { readLibraryPrefs } from '../../frontend/src/lib/libraryPrefs.js'
 import { isPlayableLeaf } from '../../frontend/src/lib/items.js'
@@ -118,6 +119,10 @@ function ContentNode({ node, ...view }) {
   const location = useRadioLocation(radioRoot ? hzone : '')
   const rows = useMemo(() => {
     const items = page.items || []
+    const { fromTrack } = albumPlayback({
+      actions, activeZone: ctx.coordinator, items, offset: page.offset,
+      node: { ...browse, kind: node.contentKind }, onPlayed: () => nav.nowPlaying(),
+    })
     const list = items.map((item) => {
       // A station or program a service files as a list is played, not opened, as every theme does.
       const container = Boolean(item.is_container) && !isPlayableLeaf(item)
@@ -131,15 +136,16 @@ function ContentNode({ node, ...view }) {
         else if (container) row.ok = () => ctx.push({ kind: 'content', id: item.id, title: item.title, service: node.service, item: item.id, account: node.account })
         return row
       }
+      const start = !container && ctx.coordinator && fromTrack(item)
       if (container) {
-        row.ok = () => ctx.push({ kind: 'content', id: item.id, title: item.title, service: node.service, item: item.id, account: node.account, uri: item.uri, metadata: item.metadata || '', radio: node.radio, playlist: node.id === 'SQ:' })
+        row.ok = () => ctx.push({ kind: 'content', id: item.id, title: item.title, service: node.service, item: item.id, account: node.account, contentKind: item.item_type || item.kind, uri: item.uri, metadata: item.metadata || '', radio: node.radio, playlist: node.id === 'SQ:' })
       } else if (station) {
         row.ok = () => playWith(ctx, item, 'now', node.service)
       } else if (playable) {
-        row.ok = () => okOn(ctx, item, node.service, prefs)
+        row.ok = start && prefs.okButton === 'now' ? start : () => okOn(ctx, item, node.service, prefs)
       }
       if (playable) {
-        row.play = () => playWith(ctx, item, 'now', node.service)
+        row.play = start || (() => playWith(ctx, item, 'now', node.service))
         if (isQueueable(item)) row.queue = () => playWith(ctx, item, 'add', node.service)
       }
       return row
@@ -167,7 +173,7 @@ function ContentNode({ node, ...view }) {
       )
     }
     return list
-  }, [page.items, page.total, node, prefs.okButton, prefs.okLast, picking, location.node, location.city]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page.items, page.total, page.offset, node, hzone, ctx.coordinator?.uuid, prefs.okButton, prefs.okLast, picking, location.node, location.city]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Power Scroll: a letter, and the list goes to the first row under it.
   const [want, setWant] = useState(-1)
@@ -349,7 +355,7 @@ function ResultsNode({ node, ...view }) {
     const container = Boolean(item.is_container) && !isPlayableLeaf(item)
     const title = item.artist && !container ? `${item.title} - ${item.artist}` : item.title
     const row = { title, kind: container ? '' : 'track', more: container, halves: item.artist && !container ? [item.title, item.artist] : null }
-    if (container) row.ok = () => ctx.push({ kind: 'content', id: item.id, title: item.title, service: node.service, item: item.id, account: node.account, uri: item.uri, metadata: item.metadata || '' })
+    if (container) row.ok = () => ctx.push({ kind: 'content', id: item.id, title: item.title, service: node.service, item: item.id, account: node.account, contentKind: item.item_type || item.kind, uri: item.uri, metadata: item.metadata || '' })
     else if (item.uri) row.ok = () => okOn(ctx, item, node.service, prefs)
     if (item.uri) { row.play = () => playWith(ctx, item, 'now', node.service); if (isQueueable(item)) row.queue = () => playWith(ctx, item, 'add', node.service) }
     return row

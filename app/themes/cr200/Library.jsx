@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { searchLibrary } from '../../frontend/src/lib/librarySearch.js'
 import { sameSearch, localCategories, localAnswer, serviceAnswer, libraryAnswer } from '../../frontend/src/lib/searchChips.js'
+import { albumPlayback } from '../../frontend/src/lib/albumPlayback.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
@@ -213,7 +214,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
   }
   const browseInto = (item, extra = {}) => push({
     id: item.id, title: item.title, service: node.service, item: item.id, hzone: node.hzone, hh: node.hh, account: node.account, gen: node.gen,
-    icon: node.icon, glyph: node.glyph, kind: item.item_type || (node.id === 'SQ:' ? 'playlist' : undefined), displayType: item.display_type || '', uri: item.uri, metadata: item.metadata || '',
+    icon: node.icon, glyph: node.glyph, kind: item.item_type || item.kind || (node.id === 'SQ:' ? 'playlist' : undefined), displayType: item.display_type || '', uri: item.uri, metadata: item.metadata || '',
     art: item.art, artist: item.artist, serviceName: node.serviceName, pickCity: node.pickCity, ...extra })
   const open = (item, event) => {
     if (node.root) { openRoot(item, false, event); return }
@@ -334,15 +335,10 @@ export default function Library({ households, zones, systemFilter, activeZone, r
       starting.current.delete(key)
     }
   }
-  const playAlbum = async (shuffle, force = false) => {
-    if (!node.hzone || !node.uri) return
-    if (queueEdited && !force) { setReplaceAsk({ shuffle }); return }
-    onQueueReplaced?.()
-    await actions.setAlbumShuffle(playTarget(activeZone, node.hzone), shuffle)
-    await actions.setSource(playTarget(activeZone, node.hzone),
-                            { uri: node.uri, metadata: node.metadata || '', service: node.service,
-                              ...(activeZone?.local ? { from_zone: node.hzone } : {}), replace: true })
-  }
+  const { fromTrack } = albumPlayback({
+    actions, activeZone, node, items: page.items, offset: page.offset,
+    queueEdited, setReplaceAsk, onQueueReplaced,
+  })
   const albumItem = () => ({ id: `${node.id}#album`, title: node.title, uri: node.uri, metadata: node.metadata || '', art: node.art, artist: node.artist,
                              is_container: true, item_type: node.kind, hzone: node.hzone, service: node.service })
 
@@ -534,7 +530,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
                 {loose.slice(drawn.from, drawn.to).map((item, at) => { const index = drawn.from + at; return (
                   <ItemRow key={`${item.id}-${index}`} item={item} node={node} t={t} displayTypes={page.displayTypes}
                            place={node.pickCity && peek[item.id] === 'final'} number={isCollection && node.kind === 'album' && !item.is_container ? index + 1 : 0}
-                           selected={menu?.item?.id === item.id || editPick?.id === item.id}
+                           selected={menu?.item?.id === item.id || editPick?.id === item.id} onStart={editing ? null : fromTrack(item)}
                            onOpen={(event) => open({ ...item, ...rowExtras(item, index) }, event)} />
                 ) })}
                 <RowGap height={drawn.tail} />
@@ -617,7 +613,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
       )}
       {replaceAsk && (
         <Confirm title={t('desk.queue.editedTitle')} body={t('desk.queue.editedBody')} action={t('desk.queue.playAnyway')} onClose={() => setReplaceAsk(null)}
-                 onConfirm={() => { const ask = replaceAsk; setReplaceAsk(null); playAlbum(ask.shuffle, true) }} />
+                 onConfirm={() => { setReplaceAsk(null); replaceAsk.play() }} />
       )}
     </div>
   )
@@ -770,7 +766,7 @@ function DefaultArt({ kind }) {
   )
 }
 
-function ItemRow({ item, node, t, displayTypes = {}, place = false, number = 0, selected, onOpen, kindLabel = '' }) {
+function ItemRow({ item, node, t, displayTypes = {}, place = false, number = 0, selected, onOpen, onStart, kindLabel = '' }) {
   const favorite = item.kind === 'favorite'
   const unavailable = favorite && item.available === false
   const container = item.is_container && !isPlayableLeaf(item)
@@ -785,9 +781,14 @@ function ItemRow({ item, node, t, displayTypes = {}, place = false, number = 0, 
          data-restricted={restricted || undefined} data-dead={dead || undefined}
          aria-disabled={unavailable || dead || restricted || undefined}
          onClick={dead ? undefined : (event) => onOpen(event)}
-         onKeyDown={(event) => { if (event.key === 'Enter') onOpen(event) }}>
+         onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) onOpen(event) }}>
       <span className={cx('cr-row-art', item.item_type === 'artist' && item.art && 'cr-row-art-round')}>
-        {number ? <span className="cr-row-num">{String(number).padStart(2, '0')}</span>
+        {number && onStart ? (
+          <button type="button" className="cr-row-num" title={t('common.play')} aria-label={t('desk.queue.playTrack', { n: number })}
+                  onClick={(event) => { event.stopPropagation(); if (event.detail <= 1) onStart() }}>
+            {String(number).padStart(2, '0')}
+          </button>
+        ) : number ? <span className="cr-row-num">{String(number).padStart(2, '0')}</span>
           : restricted ? <G.Prohibit size={24} role="img" aria-label={t('common.restricted')} />
           : unavailable ? <G.Warning size={24} />
           : item.art ? <span className="cr-art cr-art-over"><DefaultArt kind={defaultArtOf(item, node)} /><Art src={item.art} size={36} fallback={genericArt(item)} /></span>

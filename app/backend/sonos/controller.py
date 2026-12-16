@@ -6812,10 +6812,12 @@ class Commands:
             await self.set_source(zone_uuid, uri, metadata)
         await self.play(zone_uuid)
 
-    async def replace_queue(self, zone_uuid: str, uri: str, metadata: str = "", *, play: bool = True) -> None:
+    async def replace_queue(self, zone_uuid: str, uri: str, metadata: str = "", *,
+                            play: bool = True, start_track: int = 1) -> None:
         """The apps' Replace Queue: empty the queue, add the source, play it.
 
-        With ``play`` False the queue is loaded at its first track and left to wait.
+        Seek before Play so starting midway through an album never sounds
+        its first track. With ``play`` False, leave the queue there to wait.
         """
         target = self._c.coordinator_of(zone_uuid)
         await self.clear_queue(zone_uuid)
@@ -6825,7 +6827,7 @@ class Commands:
                               "CurrentURIMetaData": ""})
         await self._queue_took_over(target)
         await self.soap.call(target.host, const.AV_TRANSPORT, "Seek",
-                             {"InstanceID": 0, "Unit": "TRACK_NR", "Target": "1"})
+                             {"InstanceID": 0, "Unit": "TRACK_NR", "Target": str(start_track)})
         if play:
             await self.play(zone_uuid)
 

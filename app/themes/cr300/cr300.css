@@ -349,6 +349,9 @@
   & :is(.c3-header h1, .c3-window-titles h2, .c3-wiz-head h2, .c3-menu-title) { margin: 0; padding-bottom: 0.16em; font-size: 29px; line-height: 1.1; font-weight: 300; letter-spacing: -0.01em;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
   & .c3-window-titles p { margin: 6px 0 0; font-size: 13.5px; color: var(--c3-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  & .c3-window-titles p[data-line] { display: block; white-space: nowrap; overflow: hidden; }
+  & .c3-window-titles p[data-line] .dk-marquee-rest { text-overflow: clip; }
+  & .c3-window-titles p[data-line] + p[data-line] { margin-top: 2px; }
   & .c3-ibtn.c3-window-close { display: none; }
   /* What the wheel is on, large: its picture or mark, and its name in full. */
   & .c3-preview { position: absolute; left: 26px; top: 152px; width: 286px; z-index: 6; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
@@ -580,6 +583,9 @@
   & .c3-spin-near { font-size: 30px; line-height: 1; font-weight: 300; color: var(--c3-faint); min-height: 30px; }
   /* A service's badge beside its name. */
   & .c3-svc-badge { flex: none; width: 18px; height: 18px; border-radius: 4px; object-fit: contain; }
+  & .c3-lyrics-source { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: top;
+    & > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .c3-svc-badge { width: 16px; height: 16px; border-radius: 3px; } }
   /* Where the queue's music comes from, at the foot of the left half. */
   & .c3-queue-from { width: 286px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--c3-dim); white-space: nowrap; pointer-events: none; }
   & .c3-queue-from span { overflow: hidden; text-overflow: ellipsis; }

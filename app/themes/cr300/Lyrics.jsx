@@ -2,6 +2,8 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
 import { useLyrics, useLyricsLine, useSeekLines } from '../../frontend/src/lib/lyrics.js'
+import { lyricsSong } from '../../frontend/src/lib/lyricsSong.js'
+import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx'
 import { Window, WindowBar, Busy } from './kit.jsx'
 import { focusOn, handAt } from './focus.js'
 
@@ -20,7 +22,7 @@ const HOLD_MS = 5000
 // the words is as good as due.
 const LEAD_S = 2
 
-export default function LyricsWindow({ zone, queue = null, onClose }) {
+export default function LyricsWindow({ zone, queue = null, serviceLogo = null, onClose }) {
   const { t } = useI18n()
   const tr = zone?.transport || {}
   const lyrics = useLyrics(tr, true)
@@ -30,6 +32,20 @@ export default function LyricsWindow({ zone, queue = null, onClose }) {
   const named = (item) => (item ? [item.title, item.artist].filter(Boolean).join(' · ') : '')
   const before = at > 1 ? named(queue?.items?.[at - 2]) : ''
   const after = at > 0 ? named(queue?.items?.[at]) : ''
+  // Two lines under the heading, whatever plays: where it comes from, then the song. A station's
+  // song is the one its own text names, which is the one the words are looked up for.
+  const source = tr.service_name || (tr.source ? t(`source.${tr.source}`) : '')
+  // The service's small logo before its name, as on Now Playing; one that will not load is left out.
+  const logo = zone && tr.service_id != null ? serviceLogo?.(tr.service_id, zone.uuid) || '' : ''
+  const [badFor, setBadFor] = useState('')
+  const sourceLine = source && (
+    <span className="c3-lyrics-source">
+      {logo && badFor !== logo ? <img className="c3-svc-badge" src={logo} alt="" onError={() => setBadFor(logo)} /> : null}
+      <span>{source}</span>
+    </span>
+  )
+  const song = lyricsSong(tr)
+  const songLine = song ? [song.title, song.artist].join(' · ') : [tr.title, tr.artist].filter(Boolean).join(' · ')
   const note = {
     off: t('lyrics.none'),
     none: t('lyrics.none'),
@@ -38,7 +54,10 @@ export default function LyricsWindow({ zone, queue = null, onClose }) {
   }[lyrics.state]
   return (
     <Window kind="panel" title={t('lyrics.show')} onClose={onClose} className="c3-lyrics">
-      <WindowBar title={t('lyrics.show')} sub={[tr.title, tr.artist].filter(Boolean).join(' · ')} />
+      <WindowBar title={t('lyrics.show')} sub={[sourceLine, songLine && (
+        // A song line too long for its place scrolls, as Now Playing's do, and is never cut short with an ellipsis.
+        <MarqueeProvider enabled style="sonora"><MarqueeText key={songLine}>{songLine}</MarqueeText></MarqueeProvider>
+      )]} />
       <div className="c3-info-head c3-lyrics-side">
         <span className="c3-art c3-info-art"><Art src={art} size={256} fallback="note" brokenFallback="note" fade /></span>
         {/* Before the first lookup: what goes to LRCLIB, for the reader's go-ahead. */}

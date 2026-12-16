@@ -404,7 +404,8 @@ export function WindowBar({ title, sub = '', onClose = null, back = null, childr
       {back && <button type="button" hidden tabIndex={-1} aria-label={t('common.back')} onClick={back} className="c3-window-back" />}
       <div className="c3-window-titles">
         <h2>{title}</h2>
-        {sub && <p>{sub}</p>}
+        {/* One line under the title, or several, each its own. */}
+        {Array.isArray(sub) ? sub.filter(Boolean).map((line, i) => <p key={i} data-line="">{line}</p>) : sub && <p>{sub}</p>}
       </div>
       {children}
       {onClose && <IconBtn label={t('common.close')} onClick={() => (exit ? exit(onClose) : onClose())} className="c3-window-close" data-c3-skip><G.Close size={14} /></IconBtn>}

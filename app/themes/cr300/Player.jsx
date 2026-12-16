@@ -579,7 +579,7 @@ export function PlayerProgram({ zone: room, group, zones, queue, onMessage, onGr
       {!zone.local && row('room', <G.Settings size={22} />, t('desk.prefs.roomSettings'), '', onRoomSettings)}
       </div>
       {mixer && <VolumesWindow zone={zone} group={group} zones={zones} onClose={() => setMixer(false)} />}
-      {words && <LyricsWindow zone={zone} queue={queue} onClose={() => setWords(false)} />}
+      {words && <LyricsWindow zone={zone} queue={queue} serviceLogo={serviceLogo} onClose={() => setWords(false)} />}
     </div>
   )
 }

@@ -349,9 +349,6 @@
   & :is(.c3-header h1, .c3-window-titles h2, .c3-wiz-head h2, .c3-menu-title) { margin: 0; padding-bottom: 0.16em; font-size: 29px; line-height: 1.1; font-weight: 300; letter-spacing: -0.01em;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
   & .c3-window-titles p { margin: 6px 0 0; font-size: 13.5px; color: var(--c3-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  & .c3-window-titles p[data-line] { display: block; white-space: nowrap; overflow: hidden; }
-  & .c3-window-titles p[data-line] .dk-marquee-rest { text-overflow: clip; }
-  & .c3-window-titles p[data-line] + p[data-line] { margin-top: 2px; }
   & .c3-ibtn.c3-window-close { display: none; }
   /* What the wheel is on, large: its picture or mark, and its name in full. */
   & .c3-preview { position: absolute; left: 26px; top: 152px; width: 286px; z-index: 6; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
@@ -583,9 +580,6 @@
   & .c3-spin-near { font-size: 30px; line-height: 1; font-weight: 300; color: var(--c3-faint); min-height: 30px; }
   /* A service's badge beside its name. */
   & .c3-svc-badge { flex: none; width: 18px; height: 18px; border-radius: 4px; object-fit: contain; }
-  & .c3-lyrics-source { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: top;
-    & > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    & .c3-svc-badge { width: 16px; height: 16px; border-radius: 3px; } }
   /* Where the queue's music comes from, at the foot of the left half. */
   & .c3-queue-from { width: 286px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--c3-dim); white-space: nowrap; pointer-events: none; }
   & .c3-queue-from span { overflow: hidden; text-overflow: ellipsis; }
@@ -825,11 +819,17 @@
   & .c3-lens .c3-lyric[data-long]:not([data-plain]) .c3-row-title { font-size: 15px; -webkit-line-clamp: 3; }
   & .c3-lyric[data-at='past'] .c3-row-title { color: var(--c3-dim); }
   & .c3-lyric[data-at='now'] .c3-row-title { color: var(--c3-accent); font-weight: 560; }
-  & .c3-lyrics-side { top: 128px; }
+  & .c3-lyrics-side { top: 100px; }
   & :is(.c3-lyrics-notice, .c3-lyrics-untimed, .c3-lyrics-credit) { margin: 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); }
   & .c3-lyrics-notice { white-space: pre-line; max-height: 170px; overflow: hidden; }
   & .c3-lyrics:has(.c3-lyrics-notice) .c3-info-art { display: none; }
   & .c3-lyrics-credit { color: var(--c3-faint); }
+  & .c3-lyrics-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    & p { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: 13.5px; line-height: 1.3; color: var(--c3-ink); white-space: nowrap; }
+    & .dk-marquee { flex: 1 1 auto; min-width: 0; }
+    & .dk-marquee-rest { text-overflow: clip; }
+    & .c3-lyrics-label { flex: none; color: var(--c3-dim); }
+    & .c3-svc-badge { width: 16px; height: 16px; border-radius: 3px; } }
   & .c3-lyrics-around { position: absolute; left: 26px; bottom: 22px; width: 286px; z-index: 3; display: flex; flex-direction: column; gap: 4px; }
   & .c3-lyrics-around p { margin: 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .c3-lyrics-around span { margin-right: 6px; color: var(--c3-faint); }

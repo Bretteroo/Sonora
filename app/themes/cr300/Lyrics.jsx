@@ -32,20 +32,15 @@ export default function LyricsWindow({ zone, queue = null, serviceLogo = null, o
   const named = (item) => (item ? [item.title, item.artist].filter(Boolean).join(' · ') : '')
   const before = at > 1 ? named(queue?.items?.[at - 2]) : ''
   const after = at > 0 ? named(queue?.items?.[at]) : ''
-  // Two lines under the heading, whatever plays: where it comes from, then the song. A station's
+  // Under the cover, whatever plays: the song, its artist, and where it comes from. A station's
   // song is the one its own text names, which is the one the words are looked up for.
   const source = tr.service_name || (tr.source ? t(`source.${tr.source}`) : '')
   // The service's small logo before its name, as on Now Playing; one that will not load is left out.
   const logo = zone && tr.service_id != null ? serviceLogo?.(tr.service_id, zone.uuid) || '' : ''
   const [badFor, setBadFor] = useState('')
-  const sourceLine = source && (
-    <span className="c3-lyrics-source">
-      {logo && badFor !== logo ? <img className="c3-svc-badge" src={logo} alt="" onError={() => setBadFor(logo)} /> : null}
-      <span>{source}</span>
-    </span>
-  )
   const song = lyricsSong(tr)
-  const songLine = song ? [song.title, song.artist].join(' · ') : [tr.title, tr.artist].filter(Boolean).join(' · ')
+  const songName = song ? song.title : (tr.title || '').trim()
+  const artistName = song ? song.artist : (tr.artist || '').trim()
   const note = {
     off: t('lyrics.none'),
     none: t('lyrics.none'),
@@ -54,12 +49,24 @@ export default function LyricsWindow({ zone, queue = null, serviceLogo = null, o
   }[lyrics.state]
   return (
     <Window kind="panel" title={t('lyrics.show')} onClose={onClose} className="c3-lyrics">
-      <WindowBar title={t('lyrics.show')} sub={[sourceLine, songLine && (
-        // A song line too long for its place scrolls, as Now Playing's do, and is never cut short with an ellipsis.
-        <MarqueeProvider enabled style="sonora"><MarqueeText key={songLine}>{songLine}</MarqueeText></MarqueeProvider>
-      )]} />
+      <WindowBar title={t('lyrics.show')} />
       <div className="c3-info-head c3-lyrics-side">
         <span className="c3-art c3-info-art"><Art src={art} size={256} fallback="note" brokenFallback="note" fade /></span>
+        {lyrics.state !== 'notice' && (songName || artistName || source) && (
+          // A value too long for its place scrolls, as Now Playing's lines do, and is never cut short with an ellipsis.
+          <MarqueeProvider enabled style="sonora">
+            <div className="c3-lyrics-meta">
+              {songName && <p><span className="c3-lyrics-label">{t('desk.now.songLabel')}:</span><MarqueeText key={songName}>{songName}</MarqueeText></p>}
+              {artistName && <p><span className="c3-lyrics-label">{t('desk.now.artist')}:</span><MarqueeText key={artistName}>{artistName}</MarqueeText></p>}
+              {source && (
+                <p className="c3-lyrics-source">
+                  {logo && badFor !== logo ? <img className="c3-svc-badge" src={logo} alt="" onError={() => setBadFor(logo)} /> : null}
+                  <MarqueeText key={source}>{source}</MarqueeText>
+                </p>
+              )}
+            </div>
+          </MarqueeProvider>
+        )}
         {/* Before the first lookup: what goes to LRCLIB, for the reader's go-ahead. */}
         {lyrics.state === 'notice' && <p className="c3-lyrics-notice">{t('lyrics.notice')}</p>}
         {lyrics.state === 'plain' && <p className="c3-lyrics-untimed">{t('lyrics.untimed')}</p>}

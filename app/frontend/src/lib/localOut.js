@@ -223,13 +223,19 @@ let current = {
   readable: false,
   // One of MODES. SHUFFLE alone repeats the list, as on a speaker.
   playMode: 'NORMAL',
+  // Whether a track of the list overlaps the next one's start, as a
+  // speaker's Crossfade does.
+  crossfade: false,
 }
 {
   const level = typeof window === 'undefined' ? null : savedLevel()
   if (level) current = { ...current, volume: Math.max(0, Math.min(100, Math.round(level.volume))), muted: Boolean(level.muted) }
   const mode = typeof window === 'undefined' ? null : savedMode()
   if (mode) current = { ...current, playMode: mode }
+  try { if (typeof window !== 'undefined' && window.localStorage.getItem(SAVED_CROSSFADE) === '1') current = { ...current, crossfade: true } } catch { /* fine */ }
 }
+
+const SAVED_CROSSFADE = 'sonora.browser.crossfade'
 
 const shuffles = () => current.playMode.startsWith('SHUFFLE')
 // 'one', 'all', or '' for no repeat.
@@ -321,6 +327,107 @@ function pull(index) {
   turns.splice(was, 1)
   turns.splice(here < 0 ? 0 : (was < here ? here : here + 1), 0, index)
 }
+// Crossfade. With it on, a track of the room's list asks for the next one
+// CROSS_S seconds before its end. The element still playing is set aside and
+// fades out under a fresh element playing the next track, at even power (the
+// old at cos(w*pi/2), the new at sin(w*pi/2)) so the middle does not dip. A
+// next track that comes late finds the tail at full level and follows it with
+// no cut; with nothing to follow, the tail plays out. A station never
+// crossfades: it has no list to fade between.
+// About what a speaker overlaps: measured on an S1 speaker, the next track starts 11.5 to 12 s before
+// the end of the one playing, whatever its length.
+const CROSS_S = 12
+// The address whose end is being crossed, while its next track is asked for.
+let crossing = ''
+// The address a crossing was last tried for, so it is tried once.
+let crossedFor = ''
+// The element fading out, with its Web Audio source and HLS player if it had them.
+let outgoing = null
+let outgoingSource = null
+let outgoingHls = null
+let fadeTimer = null
+let fadeLen = 0
+// What each element's level is multiplied by while they overlap.
+let inGain = 1
+let outGain = 1
+// The element set aside was routed through the analysers, so its successor should be too.
+let reroute = false
+const unit = (n) => Math.max(0, Math.min(1, n))
+function applyLevel() {
+  const base = current.volume / 100
+  if (element) { element.volume = unit(base * inGain); element.muted = current.muted }
+  if (outgoing) { outgoing.volume = unit(base * outGain); outgoing.muted = current.muted }
+}
+// Whether the end of what plays is one to cross: a track of the list, not
+// repeated on itself, with a track to go to after it.
+function crossable() {
+  if (!current.crossfade || !listed() || repeats() === 'one' || rest.length) return false
+  const rows = current.queue
+  const round = repeats() === 'all'
+  if (shuffles()) return round || playOrder().indexOf(current.queueIndex) + 1 < rows.length
+  return (round && current.queueIndex + 1 >= rows.length) || (Boolean(nextTrack) && current.queueIndex + 1 < rows.length)
+}
+function maybeCross(el) {
+  if (outgoing || crossing || crossedFor === current.url || el.paused || !crossable()) return
+  const length = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : current.duration
+  const left = length - (el.currentTime || 0)
+  // A track barely longer than the overlap is left to end as it is.
+  if (!(length > CROSS_S * 2) || left > CROSS_S || left <= 0.3) return
+  const url = current.url
+  crossedFor = url
+  crossing = url
+  Promise.resolve(afterEnd(true)).finally(() => { if (crossing === url) crossing = '' })
+}
+function handOff() {
+  const el = element
+  outgoing = el
+  element = null
+  el.removeAttribute('id')
+  if (el === graphElement) { outgoingSource = graphSource; graphSource = null; graphElement = null; reroute = true }
+  outgoingHls = hls
+  hls = null
+  outGain = 1
+  inGain = 0
+  fadeLen = 0
+  const done = () => { if (outgoing === el) endFade() }
+  el.addEventListener('ended', done)
+  el.addEventListener('error', done)
+  fadeTimer = setInterval(fadeStep, 50)
+  crossing = ''
+}
+function fadeStep() {
+  const old = outgoing
+  if (!old) return
+  const length = Number.isFinite(old.duration) && old.duration > 0 ? old.duration : 0
+  const left = length ? length - old.currentTime : 0
+  if (!length || old.ended || old.paused || left <= 0.05) { endFade(); return }
+  const el = element
+  // The fade runs from when the next track is heard to the end of this one.
+  if (!(el && !el.paused && el.currentTime > 0 && el.readyState > 2)) { outGain = 1; inGain = 0; applyLevel(); return }
+  if (!fadeLen) fadeLen = Math.min(CROSS_S, left)
+  const w = unit(1 - left / fadeLen)
+  outGain = Math.cos(w * Math.PI / 2)
+  inGain = Math.sin(w * Math.PI / 2)
+  applyLevel()
+}
+// The overlap ends at once: the tail is let go and the new track is at full level.
+function endFade() {
+  crossing = ''
+  if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null }
+  const old = outgoing
+  outgoing = null
+  if (outgoingHls) { try { outgoingHls.destroy() } catch { /* already gone */ } outgoingHls = null }
+  if (old) {
+    try { old.pause(); old.removeAttribute('src'); old.load() } catch { /* already gone */ }
+    old.remove()
+  }
+  if (outgoingSource) { try { outgoingSource.disconnect() } catch { /* gone with its element */ } outgoingSource = null }
+  inGain = 1
+  outGain = 1
+  fadeLen = 0
+  applyLevel()
+}
+
 // What subscribers are told. Next is offered while the list has somewhere to
 // go: a shuffled list that does not repeat ends with its last turn.
 function snapshot() {
@@ -348,6 +455,7 @@ function clock(on) {
   ticker = setInterval(() => {
     const el = element
     if (!el) return
+    maybeCross(el)
     const position = Math.floor(el.currentTime || 0)
     const duration = lengthOf(el)
     if (position === current.position && duration === current.duration) return
@@ -373,8 +481,7 @@ function audio() {
   element.preload = 'none'
   // A stream is live: never let the browser try to resume from a cached point.
   element.autoplay = false
-  element.volume = current.volume / 100
-  element.muted = current.muted
+  applyLevel()
   element.addEventListener('playing', mine(() => {
     current = { ...current, state: 'PLAYING', error: '' }
     clock(true)
@@ -416,26 +523,7 @@ function audio() {
       return
     }
     short = 0
-    // The list's modes come first: one track over again, or the place the
-    // shuffled or repeating list goes to next.
-    if (listed() && repeats() === 'one') {
-      element.currentTime = 0
-      element.play().catch(() => {})
-      current = { ...current, position: 0 }
-      emit()
-      return
-    }
-    const to = following()
-    if (to !== null) {
-      if (to >= 0) go(to)
-      else { current = { ...current, state: 'STOPPED' }; emit() }
-      return
-    }
-    // A station serves one track at a time: ask for the next, as a speaker
-    // does, rather than falling silent after one song.
-    if (nextTrack) { advance(); return }
-    current = { ...current, state: 'STOPPED' }
-    emit()
+    afterEnd(false)
   }))
   element.addEventListener('error', mine(() => {
     // A station's list is often the same stream several ways over, so a
@@ -460,6 +548,32 @@ function audio() {
   // browser treats a document's own media element consistently.
   document.body.appendChild(element)
   return element
+}
+
+// What follows the end of a track: at its real end, or CROSS_S seconds short
+// of it for a crossfade (`crossing`), when what plays goes on sounding until
+// the next track is there to fade under.
+function afterEnd(crossing) {
+  // The list's modes come first: one track over again, or the place the
+  // shuffled or repeating list goes to next.
+  if (!crossing && listed() && repeats() === 'one') {
+    element.currentTime = 0
+    element.play().catch(() => {})
+    current = { ...current, position: 0 }
+    emit()
+    return undefined
+  }
+  const to = following()
+  if (to !== null) {
+    if (to >= 0) return go(to)
+    if (!crossing) { current = { ...current, state: 'STOPPED' }; emit() }
+    return undefined
+  }
+  // A station serves one track at a time: ask for the next, as a speaker
+  // does, rather than falling silent after one song.
+  if (nextTrack) return advance(crossing)
+  if (!crossing) { current = { ...current, state: 'STOPPED' }; emit() }
+  return undefined
 }
 
 // Load what is loaded over again, and go to a place in it: for a track whose data ran out
@@ -591,6 +705,11 @@ export const localOut = {
                queue, queueIndex = -1, jump, session, reopen = null, inList,
                serviceId = 0, itemId = '', fromZone = '', duration = 0, audioMime = '', audioBitrate = 0 }) {
     const able = typeof window !== 'undefined' && readable(url, isHls)
+    // The next track of a crossfade starts on an element of its own while the
+    // one before it fades out; anything else played ends a fade under way.
+    if (crossing && crossing === current.url && element && !element.paused && !element.ended) handOff()
+    else endFade()
+    crossedFor = ''
     if (!able && element && element === graphElement) retire()
     const el = audio()
     if (!el) return
@@ -626,6 +745,9 @@ export const localOut = {
                 position: 0, duration: stated, hasNext: Boolean(next), streamText: '',
                 queue: list || null, queueIndex: within ? queueIndex : -1, inList: within, session: held,
                 error: '', state: 'TRANSITIONING' }
+    // The level displays hold the analyser they were given; the new element is
+    // routed to it, as the one it follows was.
+    if (reroute) { reroute = false; if (able) localOut.analyser() }
     emit()
     watchTitle(url, title, isHls)
     readFormat(url, stated, urls || [])
@@ -801,11 +923,13 @@ export const localOut = {
   },
 
   pause() {
+    endFade()
     const el = audio()
     if (el) el.pause()
   },
 
   stop() {
+    endFade()
     const el = audio()
     detachHls()
     rest = []
@@ -827,6 +951,7 @@ export const localOut = {
 
   /** Move within the current track. Seconds; a live stream ignores it. */
   seek(seconds) {
+    endFade()
     const el = audio()
     const length = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : stated
     if (!el || !length) return
@@ -840,9 +965,19 @@ export const localOut = {
    * its modes, otherwise whatever the station, book, or list serves next.
    */
   next() {
+    endFade()
     const to = current.hasNext ? following() : null
     if (to === null) return nextTrack ? advance(true) : undefined
     return to >= 0 ? go(to) : undefined
+  },
+
+  /** Crossfade on or off, kept for the next visit as the play mode is. */
+  setCrossfade(on) {
+    const want = Boolean(on)
+    if (want === current.crossfade) return
+    current = { ...current, crossfade: want }
+    try { window.localStorage.setItem(SAVED_CROSSFADE, want ? '1' : '0') } catch { /* fine */ }
+    emit()
   },
 
   /** One of the speaker's play modes, for the room's list. */
@@ -862,6 +997,7 @@ export const localOut = {
    * double-click in the queue, as on a speaker.
    */
   async jump(index) {
+    endFade()
     if (shuffles() && current.queue?.[index]) pull(index)
     return go(index)
   },
@@ -971,6 +1107,7 @@ export const localOut = {
    * this one has barely begun; otherwise back to the top of this one.
    */
   previous() {
+    endFade()
     if (listed() && current.position < 3) {
       let to = -1
       if (shuffles()) {
@@ -987,16 +1124,16 @@ export const localOut = {
   setVolume(level) {
     const clamped = Math.max(0, Math.min(100, Math.round(level)))
     current = { ...current, volume: clamped }
-    const el = audio()
-    if (el) el.volume = clamped / 100
+    audio()
+    applyLevel()
     saveLevel()
     emit()
   },
 
   setMute(muted) {
     current = { ...current, muted: Boolean(muted) }
-    const el = audio()
-    if (el) el.muted = Boolean(muted)
+    audio()
+    applyLevel()
     saveLevel()
     emit()
   },

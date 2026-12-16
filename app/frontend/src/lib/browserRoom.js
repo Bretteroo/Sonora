@@ -159,7 +159,11 @@ export function browserTransport(out, system = '') {
     can_repeat_one: viaList,
     // A list held beside a station keeps its mode for when it next plays.
     queue_play_mode: !viaList && Array.isArray(out.queue) && out.queue.length ? (out.playMode || 'NORMAL') : '',
-    crossfade: false,
+    // Crossfade, as a speaker reports it: the room's own setting, offered
+    // where there is a next track to fade into, which a station and a live
+    // stream do not have.
+    crossfade: Boolean(out.crossfade),
+    can_crossfade: viaList,
     // An album or playlist counts its tracks as a speaker's queue does.
     track_number: viaList ? out.queueIndex + 1 : (out.url ? 1 : 0),
     // A remembered item has no stream yet; its service URI stands in, so the

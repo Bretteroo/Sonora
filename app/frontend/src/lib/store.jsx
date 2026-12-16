@@ -877,7 +877,7 @@ export function SystemProvider({ children }) {
       // own, no pairing. Reached only from a pane that offers them anyway.
       setTone: refuseFeature,
       setStatusLight: refuseFeature,
-      setCrossfade: refuseFeature,
+      setCrossfade: (enabled) => localOut.setCrossfade(enabled),
       // The page keeps this room's sleep timer itself and stops its own
       // output when it runs out (browserSleep.js).
       setSleepTimer: (duration) => ({ remaining: browserSleep.set(duration) }),

@@ -52,9 +52,23 @@ class SsdpReply:
     location: str
 
 
+#: The time between one burst of the search and the next.
+SSDP_BURST_GAP_S = 0.4
+#: The MX the search carries: a player answers within this many seconds of an
+#: ask, at a random moment, so that a house of them does not reply at once.
+SSDP_MX_S = 1.0
+#: How long past the last ask the search always listens: the MX window, and a
+#: little for the network on top of it.
+SSDP_FLOOR_S = SSDP_MX_S + 0.3
+#: Past the floor, how long with no new player answering ends the search.
+SSDP_QUIET_S = 0.6
+
+
 class _SsdpProtocol(asyncio.DatagramProtocol):
     def __init__(self) -> None:
         self.replies: dict[str, SsdpReply] = {}
+        #: When the last player not heard before answered (the loop's clock).
+        self.last_new = 0.0
 
     def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
         headers: dict[str, str] = {}
@@ -64,16 +78,26 @@ class _SsdpProtocol(asyncio.DatagramProtocol):
                 headers[key.strip().upper()] = value.strip()
         if "SONOS" not in headers.get("SERVER", "").upper():
             return
-        self.replies.setdefault(addr[0], SsdpReply(
+        if addr[0] in self.replies:
+            return
+        self.replies[addr[0]] = SsdpReply(
             host=addr[0],
             server=headers.get("SERVER", ""),
             usn=headers.get("USN", ""),
             location=headers.get("LOCATION", ""),
-        ))
+        )
+        self.last_new = asyncio.get_running_loop().time()
 
 
 async def ssdp_search(timeout: float = 3.0, bursts: int = 3) -> dict[str, SsdpReply]:
-    """Multicast for ZonePlayers. Sends several bursts because replies get lost."""
+    """Multicast for ZonePlayers. Sends several bursts because replies get lost.
+
+    Listens through the MX window after the last burst, then stops once no
+    new player has answered for a short quiet spell: every player has
+    usually answered within the window, and waiting out all of ``timeout``
+    made every round cost over four seconds. ``timeout`` past the last burst
+    stays the upper bound.
+    """
     loop = asyncio.get_running_loop()
     transport, protocol = await loop.create_datagram_endpoint(
         _SsdpProtocol,
@@ -85,8 +109,15 @@ async def ssdp_search(timeout: float = 3.0, bursts: int = 3) -> dict[str, SsdpRe
         payload = SSDP_QUERY.encode()
         for _ in range(bursts):
             transport.sendto(payload, (SSDP_ADDR, SSDP_PORT))
-            await asyncio.sleep(min(0.4, timeout / bursts))
-        await asyncio.sleep(timeout)
+            await asyncio.sleep(min(SSDP_BURST_GAP_S, timeout / bursts))
+        asked = loop.time()
+        floor = asked + min(SSDP_FLOOR_S, timeout)
+        cap = asked + timeout
+        while True:
+            now = loop.time()
+            if now >= cap or (now >= floor and now - protocol.last_new >= SSDP_QUIET_S):
+                break
+            await asyncio.sleep(min(0.05, cap - now))
     finally:
         transport.close()
     log.info("SSDP found %d ZonePlayer(s)", len(protocol.replies))

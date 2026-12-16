@@ -16,6 +16,7 @@ import * as G from './glyphs.jsx'
 import { IconBtn, Bar, Window, WindowBar, cx } from './kit.jsx'
 import { Bars } from './Home.jsx'
 import LyricsWindow from './Lyrics.jsx'
+import { STAGE_MOVE } from './artFly.js'
 import { ok, letGo, setVeil } from './focus.js'
 import { useBack } from './back.js'
 import { lyricsSong } from '../../frontend/src/lib/lyrics.js'
@@ -39,8 +40,6 @@ import { isLoaded, nowLines, useProviderMetadata, groupTitle } from './house.js'
 const STAGE_AFTER_MS = 8000
 // How long a page come to from a station just started waits for it to have something to show.
 const ARRIVE_WAIT_MS = 12000
-// The move between the two states, every part of it over the same time.
-const STAGE_MOVE = { duration: 320, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' }
 // A photograph's pan up into its sky (styles.js): slower than the page, and on its own time.
 const SKY_PAN = { duration: 2600, easing: 'cubic-bezier(0.4, 0, 0.25, 1)' }
 

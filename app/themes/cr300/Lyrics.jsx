@@ -5,6 +5,7 @@ import { useLyrics, useLyricsLine, useSeekLines } from '../../frontend/src/lib/l
 import { lyricsSong } from '../../frontend/src/lib/lyricsSong.js'
 import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx'
 import { Window, WindowBar, Busy } from './kit.jsx'
+import { flyFrom, placeOf, playerCover } from './artFly.js'
 import { focusOn, handAt } from './focus.js'
 
 // The words of the song, on a page of their own from Now Playing. The song and its cover stand
@@ -26,7 +27,7 @@ export default function LyricsWindow({ zone, queue = null, serviceLogo = null, o
   const { t } = useI18n()
   const tr = zone?.transport || {}
   const lyrics = useLyrics(tr, true)
-  const art = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr, { zone: zone.uuid }) : ''
+  const art = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr, { best: true, zone: zone.uuid }) : ''
   // The songs on either side of this one in the queue, where it is playing from one.
   const at = tr.source === 'queue' ? Number(tr.track_number) || 0 : 0
   const named = (item) => (item ? [item.title, item.artist].filter(Boolean).join(' · ') : '')
@@ -41,6 +42,16 @@ export default function LyricsWindow({ zone, queue = null, serviceLogo = null, o
   const song = lyricsSong(tr)
   const songName = song ? song.title : (tr.title || '').trim()
   const artistName = song ? song.artist : (tr.artist || '').trim()
+  // The cover comes from Now Playing's and goes back to it, rather than jumping between sizes.
+  const cover = useRef(null)
+  useLayoutEffect(() => {
+    flyFrom(cover.current, placeOf(playerCover()))
+    return () => {
+      const from = placeOf(cover.current)
+      // Gone from the screen by the time this runs: the player's cover is then the one in view.
+      queueMicrotask(() => flyFrom(playerCover(), from))
+    }
+  }, [])
   const note = {
     off: t('lyrics.none'),
     none: t('lyrics.none'),
@@ -51,7 +62,7 @@ export default function LyricsWindow({ zone, queue = null, serviceLogo = null, o
     <Window kind="panel" title={t('lyrics.show')} onClose={onClose} className="c3-lyrics">
       <WindowBar title={t('lyrics.show')} />
       <div className="c3-info-head c3-lyrics-side">
-        <span className="c3-art c3-info-art"><Art src={art} size={256} fallback="note" brokenFallback="note" fade /></span>
+        <span className="c3-art c3-info-art" ref={cover}><Art src={art} size={300} fallback="note" brokenFallback="note" fade /></span>
         {lyrics.state !== 'notice' && (songName || artistName || source) && (
           // A value too long for its place scrolls, as Now Playing's lines do, and is never cut short with an ellipsis.
           <MarqueeProvider enabled style="sonora">

@@ -823,6 +823,9 @@
   & :is(.c3-lyrics-notice, .c3-lyrics-untimed, .c3-lyrics-credit) { margin: 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); }
   & .c3-lyrics-notice { white-space: pre-line; max-height: 170px; overflow: hidden; }
   & .c3-lyrics:has(.c3-lyrics-notice) .c3-info-art { display: none; }
+  /* The cover moving between Now Playing and the lyrics page is the one on the screen in view;
+     its copy in the old screen fading over it is hidden (artFly.js). */
+  & .c3-oled:has(.c3-lyrics) + .c3-ghost .c3-np-art, & .c3-ghost .c3-lyrics .c3-info-art { visibility: hidden; }
   & .c3-lyrics-credit { color: var(--c3-faint); }
   & .c3-lyrics-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0;
     & p { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: 13.5px; line-height: 1.3; color: var(--c3-ink); white-space: nowrap; }

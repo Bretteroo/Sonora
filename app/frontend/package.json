@@ -10,16 +10,16 @@
   },
   "dependencies": {
     "@material/material-color-utilities": "^0.4.0",
-    "hls.js": "^1.7.4",
+    "hls.js": "^1.7.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
     "three-bvh-csg": "^0.0.19",
-    "three-mesh-bvh": "^0.10.0"
+    "three-mesh-bvh": "^0.10.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "license": "AGPL-3.0-only"
 }

@@ -22,7 +22,7 @@ import re
 import secrets
 import socket
 import struct
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from html import unescape
 from pathlib import Path
@@ -56,6 +56,8 @@ def _why(exc: BaseException) -> str:
 #: Sonos honors the request but may shorten it, so the timeout granted is
 #: read back from the response.
 SUBSCRIPTION_SECONDS = 3600
+#: How long the handlers of one event may take before it is logged as slow.
+SLOW_HANDLING = 2.0
 RENEW_AT = 0.5
 
 
@@ -160,6 +162,10 @@ class EventListener:
         self._failing: dict[str, float] = {}
         self._handlers: dict[str, list[EventHandler]] = defaultdict(list)
         self._any_handlers: list[EventHandler] = []
+        #: Events taken in and not yet handled, per player, in the order it
+        #: sent them, and the task working through each player's.
+        self._inbox: dict[str, deque[Event]] = {}
+        self._draining: dict[str, asyncio.Task] = {}
         self.bound_port: int | None = None
         self._callback_ip: str | None = None
         self._callback_lock = asyncio.Lock()
@@ -202,6 +208,10 @@ class EventListener:
         self._network_watch = asyncio.create_task(self._watch_network(), name="network-watch")
 
     async def stop(self) -> None:
+        for task in list(self._draining.values()):
+            task.cancel()
+        self._draining.clear()
+        self._inbox.clear()
         if self._watch is not None:
             self._watch.cancel()
             self._watch = None
@@ -654,14 +664,49 @@ class EventListener:
             log.warning("unparseable NOTIFY from %s %s: %s", host, service, exc)
             return web.Response(status=200)
 
-        for handler in (*self._handlers.get(service, ()), *self._any_handlers):
+        # Answered at once, and handled after. A player sends its events one
+        # at a time, to one subscriber after another, and waits for each to
+        # answer before the next: while an event of its was being handled
+        # here (calls back to the player, a service asked about the new
+        # station) every event it had for anyone waited, Sonora's own next
+        # ones included. In a spell when that handling had slowed, a Sonos
+        # Radio station chosen on an S2 player showed here 12 to 57 seconds
+        # after it was playing, and the players' events reached every
+        # subscriber late.
+        self._take_in(event)
+        return web.Response(status=200)
+
+    def _take_in(self, event: Event) -> None:
+        """Queue an event for handling, after the player's earlier ones."""
+        self._inbox.setdefault(event.host, deque()).append(event)
+        if event.host not in self._draining:
+            self._draining[event.host] = asyncio.create_task(
+                self._drain(event.host), name=f"events {event.host}")
+
+    async def _drain(self, host: str) -> None:
+        """Handle a player's events in the order it sent them, one at a time,
+        as its own waiting used to keep them."""
+        inbox = self._inbox.get(host)
+        try:
+            while inbox:
+                await self._handle(inbox.popleft())
+        finally:
+            self._draining.pop(host, None)
+            if not inbox:
+                self._inbox.pop(host, None)
+
+    async def _handle(self, event: Event) -> None:
+        began = monotonic()
+        for handler in (*self._handlers.get(event.service, ()), *self._any_handlers):
             try:
                 result = handler(event)
                 if asyncio.iscoroutine(result):
                     await result
             except Exception:
-                log.exception("event handler failed for %s %s", host, service)
-        return web.Response(status=200)
+                log.exception("event handler failed for %s %s", event.host, event.service)
+        took = monotonic() - began
+        if took > SLOW_HANDLING:
+            log.info("handling %s %s took %.1f s", event.host, event.service, took)
 
 
 def _parse_timeout(header: str) -> int:

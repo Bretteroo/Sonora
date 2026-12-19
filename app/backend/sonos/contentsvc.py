@@ -97,6 +97,14 @@ _CONTAINER_TYPES = {"container", "album", "playlist", "artist", "albumList",
                     "trackList", "streamList", "collection", "show", "favorites"}
 
 
+#: Content-service names for things SMAPI names otherwise. A live station is
+#: SMAPI's "stream"; TuneIn (New)'s home calls its stations "station" and
+#: Sonos Radio's calls a live one "broadcast" (KXT on its Favorites shelf).
+#: Read as songs, they were queued as x-sonos-http tracks, which the players
+#: refuse with UPnP 701.
+_SMAPI_NAMES = {"station": "stream", "broadcast": "stream"}
+
+
 _TAGS = re.compile(r"<[^>]+>")
 
 
@@ -121,8 +129,9 @@ def _item(view: dict, *, deep: bool = True) -> SmapiItem:
         id=str(((view.get("id") or {}).get("objectId")) or ""),
         title=str(body.get("name") or ""),
         # Content-service types are dotted ("trackList.program"); the rest of
-        # Sonora speaks SMAPI's flat names, so the last segment is used.
-        item_type=kind.rsplit(".", 1)[-1],
+        # Sonora speaks SMAPI's flat names, so the last segment is used, in
+        # SMAPI's word where the two differ.
+        item_type=_SMAPI_NAMES.get(kind.rsplit(".", 1)[-1], kind.rsplit(".", 1)[-1]),
         art=str(body.get("imageUrl") or ""),
         # Whoever made it, where the document says: a shelf's tiles carry the
         # album's artist or the playlist's owner under the name, which is the

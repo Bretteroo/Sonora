@@ -428,6 +428,9 @@ def _note_unwaited_failure(task: "asyncio.Task") -> None:
 #: When a playing track's position is pinned to the speaker's count: once the
 #: music has had time to start after buffering, and again a little later.
 SETTLE_AFTER = (2.0, 6.0)
+#: How far behind the clients' count a reading of the same track must be to
+#: mean the track has begun again rather than drifted.
+REPLAY_GAP = 3.0
 #: How long a track read at 0:00 is watched for its count to start.
 START_WAIT = 15.0
 
@@ -2868,11 +2871,33 @@ class SonosController:
         # music did, which is what Amazon Music's stream looked like beside the
         # desktop app. One small call per track, which is
         # what the app does too.
-        if began or halted or (track_changed and transport.state in ("PLAYING", "TRANSITIONING")):
+        # The same track starting over says nothing new: a track on repeat, or
+        # a song queued twice in a row, comes back with the same URI and the
+        # room PLAYING throughout. The event that marks it is read against
+        # where the clients have counted to, and a reading well behind that is
+        # the track begun again; left alone, the clients counted on past its
+        # end and the lyrics stayed on the last line.
+        counted = None
+        if (not (began or halted or track_changed) and "CurrentTrackURI" in props
+                and state_before == "PLAYING" and transport.state == "PLAYING"
+                and transport.position_read_at and not transport.position_waiting):
+            base = _clock_seconds(transport.rel_time)
+            if base is not None:
+                counted = base + monotonic() - transport.position_read_at
+        replayed = False
+        if began or halted or counted is not None or (track_changed and transport.state in ("PLAYING", "TRANSITIONING")):
             try:
                 position = await self.soap.call(
                     state.host, const.AV_TRANSPORT, "GetPositionInfo",
                     {"InstanceID": 0})
+            except Exception:
+                position = None
+            if position is not None and counted is not None:
+                now = _clock_seconds(position.get("RelTime", ""))
+                replayed = now is not None and now + REPLAY_GAP < counted
+                if not replayed:
+                    position = None
+            if position is not None:
                 transport.rel_time = position.get("RelTime", "")
                 transport.position_read_at = monotonic()
                 transport.position_exact = False
@@ -2882,12 +2907,10 @@ class SonosController:
                     not halted and _clock_seconds(transport.rel_time) == 0)
                 transport.track_duration = position.get(
                     "TrackDuration", transport.track_duration)
-            except Exception:
-                pass
 
         await self._publish_zone(state)
 
-        if began or (track_changed and transport.state in ("PLAYING", "TRANSITIONING")):
+        if began or replayed or (track_changed and transport.state in ("PLAYING", "TRANSITIONING")):
             self._settle_soon(state)
 
     def _settle_soon(self, state: ZoneState) -> None:

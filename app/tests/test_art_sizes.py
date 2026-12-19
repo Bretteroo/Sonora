@@ -77,3 +77,27 @@ def test_a_url_the_map_does_not_describe_is_left_alone():
 
 def test_art_already_at_the_wanted_size_is_not_rewritten():
     assert _swap_size(ART, "https://art/xyz/_500W_500H.jpg", 290) == ""
+
+
+TUNEIN = _parse_sizes("""
+<Presentation><PresentationMap type="ArtWorkSizeMap"><Match><imageSizeMap>
+  <sizeEntry size="150" substitution="q."/>
+  <sizeEntry size="200" substitution="d."/>
+  <sizeEntry size="800" substitution="g."/>
+</imageSizeMap></Match></PresentationMap></Presentation>
+""", "ArtWorkSizeMap", "imageSizeMap")
+
+
+def test_a_suffix_before_the_extension_is_swapped_and_the_query_kept():
+    # TuneIn's station pictures: logoq is 145px, logog 600px, and the URL
+    # carries a query after the name.
+    assert (_swap_size(TUNEIN, "https://cdn-profiles.tunein.com/s35148/images/logoq.jpg?t=5", 600)
+            == "https://cdn-profiles.tunein.com/s35148/images/logog.jpg?t=5")
+    assert (_swap_size(TUNEIN, "https://cdn-profiles.tunein.com/s34635/images/logoq.png", 180)
+            == "https://cdn-profiles.tunein.com/s34635/images/logod.png")
+
+
+def test_a_suffix_outside_the_files_name_is_not_one():
+    # "d." in the host, or in a folder, says nothing of the picture's size.
+    assert _swap_size(TUNEIN, "https://cloud.example/covered.x/cover.jpg", 600) == ""
+    assert _swap_size(TUNEIN, "https://cdn.example/logo.jpg", 600) == ""

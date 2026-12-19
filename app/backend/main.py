@@ -40,7 +40,7 @@ from .sonos.products import (ColorChoices, ProductPictures, color_name, colors_f
 from .sonos.network import RadioFacts
 from .sonos.accounts import account_udn
 from .sonos.soundcloud_art import soundcloud_ref
-from .sonos.artcache import longer_side, upsized
+from .sonos.artcache import longer_side, looks_alike, upsized
 from .sonos import audiofacts
 from .sonos import content as content_mod
 from .sonos import const
@@ -3061,11 +3061,28 @@ async def _larger_copy(ctl, url: str, picture, size: int, sid: int, zone: str, d
             del _LARGER[next(iter(_LARGER))]
         have = await asyncio.to_thread(longer_side, picture)
         if have and have < drawn:
-            for candidate in await _bigger_urls(ctl, url, size, sid, zone):
-                found = await ctl.art_cache.get(candidate)
-                if found is not None and await asyncio.to_thread(longer_side, found) > have:
-                    _LARGER[key] = candidate
+            candidates = [(c, False) for c in await _bigger_urls(ctl, url, size, sid, zone)]
+            # A speaker's own copy of a room's art cannot be asked for larger,
+            # but the provider's picture it was made from may: TuneIn's
+            # stations come from the speakers at 145px and from TuneIn at up
+            # to 600. Taken only where it shows the same picture, since a
+            # station's stream can carry a song's cover where the provider's
+            # is the station's logo.
+            for room in list(ctl.zones.values()):
+                provider = room.transport.provider_art_uri
+                if provider and provider != url and ctl.speaker_art_url(room) == url:
+                    room_sid = sid or room.transport.service_id or 0
+                    larger = await _bigger_urls(ctl, provider, size, room_sid, room.uuid)
+                    candidates += [(c, True) for c in [*larger, provider]]
                     break
+            for candidate, check in dict.fromkeys(candidates):
+                found = await ctl.art_cache.get(candidate)
+                if found is None or await asyncio.to_thread(longer_side, found) <= have:
+                    continue
+                if check and not await asyncio.to_thread(looks_alike, picture, found):
+                    continue
+                _LARGER[key] = candidate
+                break
     if not _LARGER[key]:
         return None
     return await ctl.art_cache.sized(_LARGER[key], size)

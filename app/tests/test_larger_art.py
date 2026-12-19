@@ -24,9 +24,9 @@ SMALL = "https://img.example/station/_90W_90H.jpg"
 LARGE = "https://img.example/station/_500W_500H.jpg"
 
 
-def jpeg(side: int) -> Picture:
+def jpeg(side: int, color=(200, 30, 30)) -> Picture:
     out = io.BytesIO()
-    Image.new("RGB", (side, side), (200, 30, 30)).save(out, "JPEG")
+    Image.new("RGB", (side, side), color).save(out, "JPEG")
     return Picture(body=out.getvalue(), content_type="image/jpeg", fetched_at=0.0)
 
 
@@ -47,7 +47,8 @@ class Cache:
 def controller(pictures, sizes):
     maps = Presentation.__new__(Presentation)
     maps._cache = {"pandora|en-US": (0.0, {"art_sizes": sizes, "icon_sizes": []})}
-    return SimpleNamespace(art_cache=Cache(pictures), presentation=maps,
+    return SimpleNamespace(art_cache=Cache(pictures), presentation=maps, zones={}, household_of=lambda zone: None,
+                           speaker_art_url=lambda room: room.speaker_url,
                            ordered_households=lambda: [], picture_endpoint=lambda url: "")
 
 
@@ -124,3 +125,32 @@ def test_a_picture_kept_from_a_services_list_is_sized_by_that_services_map(monke
     monkeypatch.setattr(main, "_cached_service", cached_service)
     got = asyncio.run(main._larger_copy(ctl, SMALL, jpeg(90), 256, 0, ""))
     assert got is ctl.art_cache.pictures[LARGE]
+
+
+TUNEIN_SIZES = [(150, "q."), (200, "d."), (800, "g.")]
+SPEAKER = "http://192.168.0.10:1400/getaa?s=1&u=x-sonosapi-stream%3as35148%3fsid%3d254"
+LOGO_Q = "https://cdn-profiles.tunein.com/s35148/images/logoq.jpg?t=5"
+LOGO_G = "https://cdn-profiles.tunein.com/s35148/images/logog.jpg?t=5"
+
+
+def tunein_room(ctl):
+    ctl.zones = {"RINCON_A": SimpleNamespace(
+        uuid="RINCON_A", speaker_url=SPEAKER,
+        transport=SimpleNamespace(provider_art_uri=LOGO_Q, service_id=None))}
+
+
+def test_the_speakers_small_copy_comes_from_the_providers_larger_picture():
+    """The speakers hand out a TuneIn station's logo at 145px, and TuneIn
+    has it at 600px under its size map's other suffix."""
+    ctl = controller({LOGO_G: jpeg(600)}, TUNEIN_SIZES)
+    tunein_room(ctl)
+    got = asyncio.run(main._larger_copy(ctl, SPEAKER, jpeg(145), 512, 0, ""))
+    assert got is ctl.art_cache.pictures[LOGO_G]
+
+
+def test_a_different_picture_from_the_provider_is_not_used():
+    """A stream can carry a song's cover where the provider's picture is the
+    station's logo: a larger picture that is not the same one is passed over."""
+    ctl = controller({LOGO_G: jpeg(600, color=(20, 20, 220))}, TUNEIN_SIZES)
+    tunein_room(ctl)
+    assert asyncio.run(main._larger_copy(ctl, SPEAKER, jpeg(145), 512, 0, "")) is None

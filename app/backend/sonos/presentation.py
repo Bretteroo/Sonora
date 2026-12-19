@@ -39,6 +39,8 @@ TTL = 3600.0
 _MENU = re.compile(
     r'<MenuItem\b([^>]*)/?>', re.IGNORECASE)
 _ATTR = re.compile(r'(\w+)\s*=\s*"([^"]*)"')
+#: A file's extension, after the dot: what may follow a size suffix that ends in one.
+_EXTENSION = re.compile(r"[A-Za-z0-9]{1,5}")
 _INFO_VIEW = re.compile(
     r'<PresentationMap\s+type="InfoView">(.*?)</PresentationMap>',
     re.IGNORECASE | re.DOTALL)
@@ -377,16 +379,37 @@ def _parse_sizes(text: str, kind: str, table: str) -> list[tuple[int, str]]:
 
 
 def _swap_size(sizes: list[tuple[int, str]], url: str, want: int) -> str:
-    """Swap the suffix the URL carries for the one nearest the size wanted."""
-    here = max((entry for entry in sizes if url.endswith(entry[1])),
-               key=lambda entry: len(entry[1]), default=None)
-    if here is None:
+    """Swap the suffix the URL carries for the one nearest the size wanted.
+
+    The suffix ends the file's name, before any query: Pandora's take in the
+    extension (``..._90W_90H.jpg``), and TuneIn's stop short of it, a letter
+    and the dot (``logoq.jpg?t=5`` at 145px, ``logog.jpg`` at 600). Looking
+    only at the very end of the URL found Pandora's and never TuneIn's, so
+    every station's picture came at 145px.
+    """
+    cut = min((i for i in (url.find("?"), url.find("#")) if i >= 0), default=len(url))
+    path, rest = url[:cut], url[cut:]
+    start = path.rfind("/") + 1
+
+    def ends_name(suffix: str) -> int:
+        """Where ``suffix`` begins if it ends the file's name, else -1."""
+        if path.endswith(suffix):
+            return len(path) - len(suffix)
+        at = path.rfind(suffix)
+        if at >= start and suffix.endswith(".") and _EXTENSION.fullmatch(path[at + len(suffix):]):
+            return at
+        return -1
+
+    found = [(ends_name(entry[1]), entry) for entry in sizes]
+    found = [(at, entry) for at, entry in found if at >= start]
+    if not found:
         return ""
+    at, here = max(found, key=lambda pair: len(pair[1][1]))
     bigger = [entry for entry in sizes if entry[0] >= want]
     target = min(bigger) if bigger else max(sizes)
     if target[1] == here[1]:
         return ""
-    return url[:-len(here[1])] + target[1]
+    return path[:at] + target[1] + path[at + len(here[1]):] + rest
 
 
 def _parse_search(text: str) -> list[dict]:

@@ -402,6 +402,28 @@ def longer_side(picture: Picture) -> int:
         return 0
 
 
+def looks_alike(one: Picture, other: Picture) -> bool:
+    """Whether two pictures show the same thing at whatever sizes: each brought
+    down to a small gray square, they differ by little on average. False for
+    one Pillow cannot read."""
+    try:
+        from PIL import Image, ImageChops, ImageStat
+        squares = []
+        for picture in (one, other):
+            with Image.open(io.BytesIO(picture.body)) as image:
+                squares.append(image.convert("L").resize((16, 16), Image.LANCZOS))
+        return ImageStat.Stat(ImageChops.difference(*squares)).mean[0] < LIKENESS
+    except Exception:  # noqa: BLE001 - unreadable is "not shown to be the same"
+        return False
+
+
+#: The most two pictures may differ on average, out of 255, in their 16px gray
+#: squares, and still be the same picture: a TuneIn station's logo from the
+#: speaker at 145px and from TuneIn at 600px differed by 0.4, other stations'
+#: logos by 50 to 77.
+LIKENESS = 8
+
+
 def _shrink(picture: Picture, size: int) -> Picture:
     """A copy no larger than ``size`` px on its longer side: JPEG for an opaque
     picture, PNG where it has transparency. The original when it is already

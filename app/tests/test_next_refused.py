@@ -88,6 +88,7 @@ def _two_events(first, second):
 
     ctl = module.SonosController.__new__(module.SonosController)
     ctl.soap = Soap()
+    ctl._service_names = {}
     room = ZoneState(uuid="RINCON_A01400", name="Den", host="192.168.0.10")
     room.transport.state = "PLAYING"
     ctl.zones = {room.uuid: room}

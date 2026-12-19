@@ -272,6 +272,31 @@ def left_a_halt(before: str, after: str) -> bool:
 _RECORDING_NAMES: dict[str, tuple[str, str]] = {}
 
 
+_SESSION_APP = re.compile(r"x-sonos-vli:[^:]*:\d+,([a-z]+)")
+
+
+def _session_service(transport, service_names: dict) -> tuple[int, str] | None:
+    """The service of a session pushed in from its own app, if known.
+
+    Such a session's address carries no ``sid`` but names the app that sent
+    it (``x-sonos-vli:RINCON_…:2,spotify:…``, ``…:1,airplay:…``). A Spotify
+    Connect room can hold that address for a moment mid-session and for as
+    long as it is paused, and in that spell it read as "AirPlay or Spotify
+    Connect" with no service. The service directory is searched by the app's
+    name, so nothing here assumes Spotify's number. AirPlay is no service and
+    names none.
+    """
+    session = (_SESSION_APP.match(transport.track_uri or "")
+               or _SESSION_APP.match(transport.media_uri or ""))
+    if session is None:
+        return None
+    app = session.group(1)
+    for sid, name in service_names.items():
+        if name.casefold() == app:
+            return sid, name
+    return None
+
+
 @dataclass(slots=True)
 class ZoneState:
     """Everything a user interface needs about one room."""
@@ -391,7 +416,8 @@ class ZoneState:
             # Named here rather than when the track arrived, so a catalog
             # read after the event still names it.
             "service_name": (self.transport.service_name
-                             or (service_names or {}).get(self.transport.service_id, "")),
+                             or (service_names or {}).get(self.transport.service_id, "")
+                             or (_session_service(self.transport, service_names or {}) or (None, ""))[1]),
             "is_playing": self.transport.is_playing,
             "is_external_session": self.transport.is_external_session,
             "can_crossfade": self.transport.can_crossfade,
@@ -3068,6 +3094,15 @@ class SonosController:
         transport.service_id = int(match.group(1)) if match else None
         transport.service_name = (
             self._service_names.get(transport.service_id, "") if match else "")
+        if match is None:
+            self._name_session_service(transport)
+
+    def _name_session_service(self, transport) -> None:
+        if not transport.is_external_session and "x-sonos-vli:" not in (transport.media_uri or ""):
+            return
+        found = _session_service(transport, self._service_names)
+        if found:
+            transport.service_id, transport.service_name = found
 
     async def _on_rendering(self, event: Event) -> None:
         state = self._zone_for_host(event.host)

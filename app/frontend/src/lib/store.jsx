@@ -347,7 +347,9 @@ function roomLabel(state, uuid) {
 
 // The mode an album's Play (shuffle off) or Shuffle (shuffle on) key leaves a
 // queue in, repeat staying as it was; '' when the queue is in it already.
-function albumMode(mode, shuffle) {
+function albumMode(mode, shuffle, fromTrack) {
+  // Starting at a song should continue with the rest of the album.
+  if (fromTrack && mode.includes('REPEAT_ONE')) return 'NORMAL'
   const repeats = mode !== 'NORMAL' && mode !== 'SHUFFLE_NOREPEAT'
   const want = shuffle ? (repeats ? 'SHUFFLE' : 'SHUFFLE_NOREPEAT')
     : (/SHUFFLE/.test(mode) ? (repeats ? 'REPEAT_ALL' : 'NORMAL') : mode)
@@ -633,9 +635,9 @@ export function SystemProvider({ children }) {
     // on and its Play key turns it off. The mode is the queue's, so it goes
     // to the room the album goes to, and is kept for the queue where a
     // station is what plays there now.
-    setAlbumShuffle: (uuid, shuffle) => {
+    setAlbumShuffle: (uuid, shuffle, fromTrack) => {
       const tr = stateRef.current.zones?.[uuid]?.transport || {}
-      const want = albumMode(tr.queue_play_mode || tr.play_mode || 'NORMAL', shuffle)
+      const want = albumMode(tr.queue_play_mode || tr.play_mode || 'NORMAL', shuffle, fromTrack)
       return want ? run(() => api.playMode(uuid, want, true), { describe: 'notice.conflict.title', uuid })
         : Promise.resolve(null)
     },
@@ -861,8 +863,8 @@ export function SystemProvider({ children }) {
       // place (the panes count from 1, as a speaker's queue does).
       seekTrack: (n) => localOut.jump(Number(n) - 1),
       setPlayMode: (mode) => localOut.setPlayMode(mode),
-      setAlbumShuffle: (shuffle) => {
-        const want = albumMode(localOut.state.playMode || 'NORMAL', shuffle)
+      setAlbumShuffle: (shuffle, fromTrack) => {
+        const want = albumMode(localOut.state.playMode || 'NORMAL', shuffle, fromTrack)
         if (want) localOut.setPlayMode(want)
         return Promise.resolve(null)
       },

@@ -9,6 +9,7 @@ import { stationKey } from '../../frontend/src/lib/myRadio.js'
 import { isPlayableLeaf } from '../../frontend/src/lib/items.js'
 import { groupName } from '../../frontend/src/lib/format.js'
 import { playTarget } from '../../frontend/src/lib/browserRoom.js'
+import { albumPlayback } from '../../frontend/src/lib/albumPlayback.js'
 import { readLibraryPrefs, libraryRows } from '../../frontend/src/lib/libraryPrefs.js'
 import Art from '../../frontend/src/components/Art.jsx'
 import MoreRows from '../../frontend/src/components/MoreRows.jsx'
@@ -223,7 +224,7 @@ export default function Browse({ households, zones, groups, roomGroups, onSelect
   }
   const browseInto = (item, extra = {}) => push({
     id: item.id, title: item.title, service: node.service, item: item.id, hzone: node.hzone, hh: node.hh, account: node.account,
-    icon: node.icon, glyph: node.glyph, kind: item.item_type || (node.id === 'SQ:' ? 'playlist' : undefined), displayType: item.display_type || '', uri: item.uri, metadata: item.metadata || '',
+    icon: node.icon, glyph: node.glyph, kind: item.item_type || item.kind || (node.id === 'SQ:' ? 'playlist' : undefined), displayType: item.display_type || '', uri: item.uri, metadata: item.metadata || '',
     art: item.art, artist: item.artist, serviceName: node.serviceName, pickCity: node.pickCity, ...extra })
   const open = (item, event) => {
     if (node.root) { openRoot(item, false, event); return }
@@ -366,15 +367,10 @@ export default function Browse({ households, zones, groups, roomGroups, onSelect
                     { title: group.length > 1 ? t.plural('common.items', group.length) : group[0].title }))
     }
   }
-  const playAlbum = async (shuffle, force = false) => {
-    if (!node.hzone || !node.uri) return
-    if (queueEdited && !force) { setReplaceAsk({ shuffle }); return }
-    onQueueReplaced?.()
-    await actions.setAlbumShuffle(playTarget(activeZone, node.hzone), shuffle)
-    await actions.setSource(playTarget(activeZone, node.hzone),
-                            { uri: node.uri, metadata: node.metadata || '', service: node.service,
-                              ...(activeZone?.local ? { from_zone: node.hzone } : {}), replace: true })
-  }
+  const { playAlbum, fromTrack } = albumPlayback({
+    actions, activeZone, node, items: page.items, offset: page.offset, checked,
+    queueEdited, setReplaceAsk, onQueueReplaced,
+  })
   // The page's shuffle key only turns the room's shuffle on or off, as the
   // player's does; playing the album shuffled is Shuffle under Play.
   const playMode = activeZone?.transport?.play_mode || 'NORMAL'
@@ -636,7 +632,7 @@ export default function Browse({ households, zones, groups, roomGroups, onSelect
                              checked={checked.has(item.id)} onCheck={() => toggleCheck(item.id)} selected={menu?.item?.id === item.id}
                              reorder={reorderFor(index, loose.length)}
                              onOpen={(event) => open({ ...item, ...rowExtras(item, index) }, event)}
-                             onPlay={item.uri ? () => act({ ...item, ...rowExtras(item, index) }, 'now') : null}
+                             onStart={fromTrack(item)} onPlay={item.uri ? () => act({ ...item, ...rowExtras(item, index) }, 'now') : null}
                              onMenu={(event) => openMenu(item, event, rowExtras(item, index))} />
                   ) })}
                   <RowGap height={drawn.tail} />
@@ -751,7 +747,7 @@ export default function Browse({ households, zones, groups, roomGroups, onSelect
       )}
       {replaceAsk && (
         <Confirm title={t('desk.queue.editedTitle')} body={t('desk.queue.editedBody')} action={t('desk.queue.playAnyway')} icon={<I.Queue />} onClose={() => setReplaceAsk(null)}
-                 onConfirm={() => { const ask = replaceAsk; setReplaceAsk(null); playAlbum(ask.shuffle, true) }} />
+                 onConfirm={() => { setReplaceAsk(null); replaceAsk.play() }} />
       )}
     </div>
   )
@@ -956,7 +952,7 @@ function LetterBar({ index, label, loading }) {
   )
 }
 
-function ItemRow({ item, node, t, displayTypes = {}, place = false, onDelete, number = 0, checked, onCheck, selected, onOpen, onPlay, onMenu, reorder = null, kindLabel = '' }) {
+function ItemRow({ item, node, t, displayTypes = {}, place = false, onDelete, number = 0, checked, onCheck, selected, onOpen, onPlay, onStart, onMenu, reorder = null, kindLabel = '' }) {
   const favorite = item.kind === 'favorite'
   const unavailable = favorite && item.available === false
   const container = item.is_container && !isPlayableLeaf(item)
@@ -975,9 +971,10 @@ function ItemRow({ item, node, t, displayTypes = {}, place = false, onDelete, nu
          draggable={Boolean(reorder) || undefined} onDragStart={reorder?.onStart} onDragOver={reorder?.onOver}
          onDrop={reorder?.onDrop} onDragEnd={reorder?.onEnd} data-drop={reorder?.mark || undefined}
          aria-disabled={unavailable || dead || restricted || undefined} title={item.stream_show || (!item.is_container && item.album) || undefined}
-         onClick={dead ? undefined : (event) => onOpen(event)} onDoubleClick={dead ? undefined : (onPlay || undefined)}
+         onClick={dead ? undefined : onStart ? (event) => { if (event.detail <= 1) onStart() } : onOpen}
+         onDoubleClick={dead || onStart ? undefined : onPlay}
          onKeyDown={(event) => {
-           if (event.key === 'Enter') onOpen(event)
+           if (event.key === 'Enter' && event.target === event.currentTarget) (onStart || onOpen)(event)
            else if ((event.key === 'Delete' || event.key === 'Backspace') && onDelete) { event.preventDefault(); onDelete() }
          }}
          onContextMenu={(event) => { event.preventDefault(); onMenu(event) }}>
@@ -991,7 +988,7 @@ function ItemRow({ item, node, t, displayTypes = {}, place = false, onDelete, nu
           : playlist ? <I.Playlist />
           : <Art src={item.art} size={48} fallback={genericArt(item)} />}
         {onPlay && !opens && !unavailable && (
-          <button type="button" className="mg-row-play" title={t('desk.actions.playNow')} aria-label={t('desk.actions.playNow')} onClick={(event) => { event.stopPropagation(); onPlay() }}><I.Play /></button>
+          <button type="button" className="mg-row-play" title={t('desk.actions.playNow')} aria-label={t('desk.actions.playNow')} onClick={(event) => { event.stopPropagation(); if (event.detail <= 1) (onStart || onPlay)() }}><I.Play /></button>
         )}
       </span>
       <span className="mg-row-text">

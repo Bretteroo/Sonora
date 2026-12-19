@@ -8,6 +8,10 @@ plays from it. Plain Play Now still puts an item after the track playing.
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+from pydantic import ValidationError
+
+from backend import main
 from backend.sonos.controller import Commands, SonosController, ZoneState
 
 
@@ -66,6 +70,24 @@ def test_replace_queue_still_plays_by_default():
     cmd, soap = _commands(1)
     asyncio.run(cmd.replace_queue("RINCON_A01400", "file:///jffs/settings/savedqueues.rsq#3", "<DIDL/>"))
     assert [action for action, _ in soap.calls][-1] == "Play"
+
+
+def test_album_row_loads_the_album_and_seeks_before_playing(monkeypatch):
+    cmd, soap = _commands(1)
+    monkeypatch.setattr(main, "commands", lambda: cmd)
+    album = "x-rincon-cpcontainer:album"
+    body = main.SourceBody(uri=album, metadata="<DIDL/>", replace=True, start_track=4)
+    asyncio.run(main.set_source("RINCON_A01400", body))
+    assert [action for action, _ in soap.calls] == [
+        "RemoveAllTracksFromQueue", "AddURIToQueue", "SetAVTransportURI", "Seek", "Play"]
+    assert soap.calls[1][1]["EnqueuedURI"] == album
+    assert soap.calls[3][1] == {"InstanceID": 0, "Unit": "TRACK_NR", "Target": "4"}
+
+
+def test_invalid_start_is_rejected_before_replacing_a_queue():
+    assert main.SourceBody(uri="album", replace=True).start_track == 1
+    with pytest.raises(ValidationError):
+        main.SourceBody(uri="album", replace=True, start_track=0)
 
 
 def test_play_now_leaves_a_transport_already_on_the_queue_where_it_is():

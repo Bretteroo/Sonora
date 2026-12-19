@@ -7,6 +7,7 @@ import { api } from '../lib/api.js'
 import { orderedHouseholds } from '../lib/format.js'
 import * as Icon from '../components/Icons.jsx'
 import { playTarget } from '../lib/browserRoom.js'
+import { albumPlayback } from '../lib/albumPlayback.js'
 import { CautionBadge, serviceCaution } from '../components/CautionBadge.jsx'
 import { readLibraryPrefs, libraryRows } from '../lib/libraryPrefs.js'
 import { libraryScope, searchLibrary } from '../lib/librarySearch.js'
@@ -962,17 +963,10 @@ export default function Browse({
   // Play (double-click): the album replaces the queue and plays from its first
   // track. Shuffle (single click, every time): shuffle goes on, the album
   // replaces the queue and the first item of the shuffled order plays.
-  const playAlbum = async (shuffle, force = false) => {
-    if (!node.hzone || !node.uri) return
-    // The app asks first when the queue has been edited since it was loaded
-    // ("The Queue Has Been Edited", observed 2026-09-05).
-    if (queueEdited && !force) { setReplaceAsk({ shuffle }); return }
-    onQueueReplaced?.()
-    await actions.setAlbumShuffle(playTarget(activeZone, node.hzone), shuffle)
-    await actions.setSource(playTarget(activeZone, node.hzone),
-                            { uri: node.uri, metadata: node.metadata || '', service: node.service,
-                              ...(activeZone?.local ? { from_zone: node.hzone } : {}), replace: true })
-  }
+  const { playAlbum, fromTrack } = albumPlayback({
+    actions, activeZone, node, items, checked,
+    queueEdited, setReplaceAsk, onQueueReplaced,
+  })
   const shuffled = /SHUFFLE/.test(activeZone?.transport?.play_mode || '')
   // Which panes carry the Play and Shuffle rows over their tracks: any
   // container the app can hand to a player whole. An album and a playlist
@@ -1417,7 +1411,7 @@ export default function Browse({
                    checked={checked.has(item.id)} onCheck={() => toggleCheck(item.id)}
                    selectable={node.id !== 'FV:2'} radio={node.id === 'R:0/0' || node.id === 'R:0/1'} playlist={node.id === 'SQ:'}
                    onOpen={() => open(item)}
-                   onPlay={item.uri && isPlayableLeaf(item) ? () => act({ ...item, hzone: node.hzone }, 'now') : undefined}
+                   onPlay={fromTrack(item) || (item.uri && isPlayableLeaf(item) ? () => act({ ...item, hzone: node.hzone }, 'now') : undefined)}
                    onDelete={removal(node) ? () => act(rowItem(item, index), removal(node)) : undefined}
                    onMenu={node.id === 'A:' ? undefined : (event) => {
                      event.stopPropagation()
@@ -1506,7 +1500,7 @@ export default function Browse({
       {replaceAsk && (
         <Confirm title={t('desk.queue.editedTitle')} body={t('desk.queue.editedBody')} action={t('desk.queue.playAnyway')}
                  onClose={() => setReplaceAsk(null)}
-                 onConfirm={() => { const ask = replaceAsk; setReplaceAsk(null); playAlbum(ask.shuffle, true) }} />
+                 onConfirm={() => { setReplaceAsk(null); replaceAsk.play() }} />
       )}
       <div className="dk-footer">
         <button type="button" disabled={!activeZone} onClick={(event) => onSleepTimer?.(event.currentTarget.getBoundingClientRect())}>{t('desk.browse.sleepTimer')}</button>

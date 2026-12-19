@@ -65,7 +65,7 @@ export default function LibraryPage({ item = 'A:', name = '', uri = '', metadata
   const opensAsList = (row) => row.id === 'A:TRACKS'
     || ['album', 'playlist', 'artist_tracks'].includes(row.kind) || /^A:PLAYLISTS\//.test(row.id || '')
   const openList = (row, placeholder) => nav.push({
-    kind: 'library-list', item: row.id, name: row.title, zone,
+    kind: 'library-list', item: row.id, item_type: row.kind, name: row.title, zone,
     art: row.art || '', uri: row.uri || '', metadata: row.metadata || '',
     placeholder: placeholder || (row.kind === 'album' ? 'disc' : /^A:PLAYLISTS/.test(row.id || '') ? 'playlist' : 'note'),
   })

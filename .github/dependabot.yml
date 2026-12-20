@@ -1,12 +1,14 @@
 # Dependabot opens a pull request when something Sonora depends on has a new
 # version. Minor and patch updates of each kind arrive as one grouped pull
-# request; a major version comes alone, since it can change behavior.
+# request; a major version comes alone, since it can change behavior. Each
+# pull request is assigned to the maintainer.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /app
     schedule:
       interval: weekly
+    assignees: [Bretteroo]
     groups:
       python:
         update-types: [minor, patch]
@@ -15,6 +17,7 @@ updates:
     directory: /app/frontend
     schedule:
       interval: weekly
+    assignees: [Bretteroo]
     groups:
       frontend:
         update-types: [minor, patch]
@@ -23,11 +26,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    assignees: [Bretteroo]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    assignees: [Bretteroo]
     groups:
       actions:
         update-types: [minor, patch]

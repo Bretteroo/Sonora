@@ -1,0 +1,25 @@
+name: Assign new pull requests
+
+# Every new pull request is assigned to the maintainer, so none waits unseen.
+# pull_request_target runs from the default branch with a token that can write,
+# which a pull request from a fork needs. It never checks out or runs the pull
+# request's code: it reads only the number. Dependabot assigns its own pull
+# requests (dependabot.yml), since its runs get a read-only token.
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR" --add-assignee Bretteroo

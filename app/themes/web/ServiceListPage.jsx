@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, browsePages, browseServicePages, followPages } from '../../frontend/src/lib/api.js'
+import { albumPlayback } from '../../frontend/src/lib/albumPlayback.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
@@ -186,6 +187,10 @@ export default function ServiceListPage({
     play({ uri, metadata, title })
     actions.setPlayMode(room, 'SHUFFLE_NOREPEAT', { held: true })
   }
+  const { fromTrack } = albumPlayback({
+    actions, activeZone: zones[room], items: state.items,
+    node: { kind: library ? view?.item_type : itemType, uri, metadata, service: sid, hzone: zone },
+  })
   const playTrack = (row) => row.uri && play({ uri: row.uri, metadata: row.metadata || '', title: row.title })
 
   // One entry, which is all the product offers anywhere: the More on
@@ -351,7 +356,12 @@ export default function ServiceListPage({
                   /* A track the service itself refuses is drawn at a fifth of
                      the brightness and plays for nobody (2026-09-22). */
                   data-refused={row.can_play === false || undefined}
-                  onDoubleClick={() => { if (row.can_play !== false) playTrack(row) }}>
+                  onDoubleClick={(event) => {
+                    if (row.can_play === false || event.target.closest('button')) return
+                    const start = fromTrack(row)
+                    if (start) start()
+                    else playTrack(row)
+                  }}>
                 <td>
                   <span className="wb-track-cell">
                     {/* An album counts its tracks where a playlist pictures

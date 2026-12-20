@@ -6433,6 +6433,8 @@ class SourceBody(BaseModel):
     next: bool = False
     #: The apps' Replace Queue: empty the queue, add this, play it.
     replace: bool = False
+    #: With replace: the first track to play in the new queue (1-based).
+    start_track: int = Field(default=1, ge=1)
     #: With replace: False loads the new queue without starting it.
     play: bool = True
     #: The item's SMAPI kind. An "audiobook" is never queued: the transport is
@@ -6452,7 +6454,8 @@ class SourceBody(BaseModel):
 async def set_source(uuid: str, body: SourceBody) -> dict:
     cmd = commands()
     if body.replace:
-        await cmd.replace_queue(uuid, body.uri, body.metadata, play=body.play)
+        await cmd.replace_queue(uuid, body.uri, body.metadata, play=body.play,
+                                start_track=body.start_track)
         return {"ok": True}
     if body.enqueue:
         result = await cmd.add_to_queue(uuid, body.uri, body.metadata,

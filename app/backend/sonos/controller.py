@@ -6870,20 +6870,30 @@ class Commands:
             await self.set_source(zone_uuid, uri, metadata)
         await self.play(zone_uuid)
 
-    async def replace_queue(self, zone_uuid: str, uri: str, metadata: str = "", *, play: bool = True) -> None:
+    async def replace_queue(self, zone_uuid: str, uri: str, metadata: str = "", *,
+                            play: bool = True, start_track: int = 1) -> None:
         """The apps' Replace Queue: empty the queue, add the source, play it.
 
-        With ``play`` False the queue is loaded at its first track and left to wait.
+        Seek before Play so starting midway through an album never sounds
+        its first track. With ``play`` False, leave the queue there to wait.
         """
         target = self._c.coordinator_of(zone_uuid)
         await self.clear_queue(zone_uuid)
-        await self.add_to_queue(zone_uuid, uri, metadata)
+        added = await self.add_to_queue(zone_uuid, uri, metadata)
         await self.soap.call(target.host, const.AV_TRANSPORT, "SetAVTransportURI",
                              {"InstanceID": 0, "CurrentURI": f"x-rincon-queue:{target.uuid}#0",
                               "CurrentURIMetaData": ""})
         await self._queue_took_over(target)
+        # A service can hand the player fewer songs than its page listed; a
+        # start past the end plays the last one rather than failing the seek.
+        try:
+            queued = int(added.get("NumTracksAdded") or 0)
+        except (TypeError, ValueError):
+            queued = 0
+        if queued:
+            start_track = min(start_track, queued)
         await self.soap.call(target.host, const.AV_TRANSPORT, "Seek",
-                             {"InstanceID": 0, "Unit": "TRACK_NR", "Target": "1"})
+                             {"InstanceID": 0, "Unit": "TRACK_NR", "Target": str(start_track)})
         if play:
             await self.play(zone_uuid)
 

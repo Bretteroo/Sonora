@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { searchLibrary } from '../../frontend/src/lib/librarySearch.js'
 import { sameSearch, localCategories, localAnswer, serviceAnswer, libraryAnswer } from '../../frontend/src/lib/searchChips.js'
+import { albumPlayback } from '../../frontend/src/lib/albumPlayback.js'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
@@ -246,7 +247,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
   }
   const browseInto = (item, extra = {}) => push({
     id: item.id, title: item.title, service: node.service, item: item.id, hzone: node.hzone, hh: node.hh, account: node.account, gen: node.gen,
-    icon: node.icon, glyph: node.glyph, kind: item.item_type || (node.id === 'SQ:' ? 'playlist' : undefined), displayType: item.display_type || '', uri: item.uri, metadata: item.metadata || '',
+    icon: node.icon, glyph: node.glyph, kind: item.item_type || item.kind || (node.id === 'SQ:' ? 'playlist' : undefined), displayType: item.display_type || '', uri: item.uri, metadata: item.metadata || '',
     art: item.art, artist: item.artist, serviceName: node.serviceName, pickCity: node.pickCity, ...extra })
   const open = (item, event) => {
     if (node.root) { openRoot(item, false, event); return }
@@ -378,15 +379,10 @@ export default function Library({ households, zones, systemFilter, activeZone, r
       starting.current.delete(key)
     }
   }
-  const playAlbum = async (shuffle, force = false) => {
-    if (!node.hzone || !node.uri) return
-    if (queueEdited && !force) { setReplaceAsk({ shuffle }); return }
-    onQueueReplaced?.()
-    await actions.setAlbumShuffle(playTarget(activeZone, node.hzone), shuffle)
-    await actions.setSource(playTarget(activeZone, node.hzone),
-                            { uri: node.uri, metadata: node.metadata || '', service: node.service,
-                              ...(activeZone?.local ? { from_zone: node.hzone } : {}), replace: true })
-  }
+  const { fromTrack } = albumPlayback({
+    actions, activeZone, node, items: page.items, offset: page.offset,
+    queueEdited, setReplaceAsk, onQueueReplaced,
+  })
   const albumItem = () => ({ id: `${node.id}#album`, title: node.title, uri: node.uri, metadata: node.metadata || '', art: node.art, artist: node.artist,
                              is_container: true, item_type: node.kind, hzone: node.hzone, service: node.service,
                              ...(node.uri ? {} : { songs: items.filter((i) => i.uri && isQueueable(i)) }) })
@@ -623,7 +619,8 @@ export default function Library({ households, zones, systemFilter, activeZone, r
                    act(item, removal)
                  }} />
       )}
-      {menu && <ActionMenu key={menu.item.id} item={menu.item} onClose={() => setMenu(null)} onAct={(how) => act(menu.item, how)} t={t} />}
+      {menu && <ActionMenu key={menu.item.id} item={menu.item} onClose={() => setMenu(null)} onAct={(how) => act(menu.item, how)}
+                            onStart={fromTrack(menu.item, (menu.item.position || 0) - 1)} t={t} />}
       {addTo && <AddToPlaylistWindow picks={addTo.picks} source={addTo.source} hzone={addTo.hzone} onClose={() => setAddTo(null)} onMessage={onMessage} />}
       {naming?.kind === 'favorite' && (
         <Confirm title={t('desk.favorites.rename')} body={t('desk.favorites.renameBody')} action={t('common.ok')}
@@ -670,7 +667,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
       )}
       {replaceAsk && (
         <Confirm title={t('desk.queue.editedTitle')} body={t('desk.queue.editedBody')} action={t('desk.queue.playAnyway')} onClose={() => setReplaceAsk(null)}
-                 onConfirm={() => { const ask = replaceAsk; setReplaceAsk(null); playAlbum(ask.shuffle, true) }} />
+                 onConfirm={() => { setReplaceAsk(null); replaceAsk.play() }} />
       )}
     </div>
   )
@@ -1059,8 +1056,10 @@ function AddServicesPage({ node, servicesRaw, t, onPick }) {
 
 // What a press on something playable brings up: its name at the left, and on the lens the ways
 // to play it (Play Now, Play Next, Add to Queue, Replace Queue) and its Info & Options. A
-// station, a line-in, or a source plays and nothing else: only Play Now can be pressed.
-function ActionMenu({ item, onClose, onAct, t }) {
+// station, a line-in, or a source plays and nothing else: only Play Now can be pressed. A song
+// on an album or playlist page adds Play from Here: the whole page replaces the queue and plays
+// from that song, as a song's double-click does in the Windows apps.
+function ActionMenu({ item, onClose, onAct, onStart = null, t }) {
   const songs = Boolean(item.songs?.length)
   const playable = Boolean(item.uri) || songs
   const queueable = !item.root && !item.lineIn && (isQueueable(item) || songs)
@@ -1071,6 +1070,7 @@ function ActionMenu({ item, onClose, onAct, t }) {
   return (
     <Menu onClose={onClose} title={item.title} kind={queueable ? 'play' : 'play-one'}>
       <MenuItem place="now" onSelect={() => onAct('now')}>{t('desk.actions.playNow')}</MenuItem>
+      {onStart && <MenuItem place="from" onSelect={() => { onClose(); onStart() }}>{t('c3.playFromHere')}</MenuItem>}
       {queueable && <MenuItem place="next" onSelect={() => onAct('next')}>{t('desk.actions.playNext')}</MenuItem>}
       {queueable && <MenuItem place="add" onSelect={() => onAct('add')}>{t('c3.addToQueue')}</MenuItem>}
       {queueable && <MenuItem place="replace" onSelect={() => onAct('replace')}>{t('desk.actions.replaceQueue')}</MenuItem>}

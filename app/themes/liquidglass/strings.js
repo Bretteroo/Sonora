@@ -6,6 +6,8 @@
 // rule the shell itself follows.
 
 const enUS = {
+  'sf.spotify.add': 'Add to Spotify Liked Songs',
+  'sf.spotify.saved': 'Saved to Spotify Liked Songs',
   'sf.audio.format': 'Audio format',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -162,6 +164,8 @@ const enUS = {
 }
 
 const esES = {
+  'sf.spotify.add': 'Añadir a Canciones que te gustan en Spotify',
+  'sf.spotify.saved': 'Guardada en Canciones que te gustan en Spotify',
   'sf.audio.format': 'Formato de audio',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -320,6 +324,8 @@ const esES = {
 }
 
 const huHU = {
+  'sf.spotify.add': 'Hozzáadás a kedvelt dalokhoz a Spotifyon',
+  'sf.spotify.saved': 'Mentve a kedvelt dalok közé a Spotifyon',
   'sf.audio.format': 'Hangformátum',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -477,6 +483,8 @@ const huHU = {
 }
 
 const frFR = {
+  'sf.spotify.add': 'Ajouter aux Titres likés sur Spotify',
+  'sf.spotify.saved': 'Enregistré dans les Titres likés sur Spotify',
   'sf.audio.format': 'Format audio',
   'sf.audio.kbps': '{rate} kbit/s',
   'sf.audio.kbpsVariable': '{rate} kbit/s VBR',
@@ -653,6 +661,8 @@ const frFR = {
 
 
 const deDE = {
+  'sf.spotify.add': 'Zu Lieblingssongs auf Spotify hinzufügen',
+  'sf.spotify.saved': 'In Lieblingssongs auf Spotify gespeichert',
   'sf.audio.format': 'Audioformat',
   'sf.audio.kbps': '{rate} kbit/s',
   'sf.audio.kbpsVariable': '{rate} kbit/s VBR',
@@ -829,6 +839,8 @@ const deDE = {
 }
 
 const itIT = {
+  'sf.spotify.add': 'Aggiungi ai Brani che ti piacciono su Spotify',
+  'sf.spotify.saved': 'Salvato nei Brani che ti piacciono su Spotify',
   'sf.audio.format': 'Formato audio',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1004,6 +1016,8 @@ const itIT = {
 }
 
 const ptBR = {
+  'sf.spotify.add': 'Adicionar às Músicas Curtidas no Spotify',
+  'sf.spotify.saved': 'Salva nas Músicas Curtidas no Spotify',
   'sf.audio.format': 'Formato de áudio',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1178,6 +1192,8 @@ const ptBR = {
 }
 
 const nlNL = {
+  'sf.spotify.add': 'Toevoegen aan Gelikete nummers op Spotify',
+  'sf.spotify.saved': 'Opgeslagen in Gelikete nummers op Spotify',
   'sf.audio.format': 'Audioformaat',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1351,6 +1367,8 @@ const nlNL = {
 }
 
 const ukUA = {
+  'sf.spotify.add': 'Додати до вподобаних треків у Spotify',
+  'sf.spotify.saved': 'Збережено у вподобаних треках у Spotify',
   'sf.audio.format': 'Формат аудіо',
   'sf.audio.kbps': '{rate} кбіт/с',
   'sf.audio.kbpsVariable': '{rate} кбіт/с VBR',
@@ -1520,6 +1538,8 @@ const ukUA = {
 }
 
 const jaJP = {
+  'sf.spotify.add': 'Spotify の「お気に入りの曲」に追加',
+  'sf.spotify.saved': 'Spotify の「お気に入りの曲」に保存済み',
   'sf.audio.format': 'オーディオ形式',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1666,6 +1686,8 @@ const jaJP = {
 }
 
 const koKR = {
+  'sf.spotify.add': 'Spotify 좋아요 표시한 곡에 추가',
+  'sf.spotify.saved': 'Spotify 좋아요 표시한 곡에 저장됨',
   'sf.audio.format': '오디오 형식',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1815,6 +1837,8 @@ const koKR = {
 }
 
 const zhCN = {
+  'sf.spotify.add': '添加到 Spotify 的“已点赞的歌曲”',
+  'sf.spotify.saved': '已保存到 Spotify 的“已点赞的歌曲”',
   'sf.audio.format': '音频格式',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -1959,6 +1983,8 @@ const zhCN = {
 }
 
 const zhTW = {
+  'sf.spotify.add': '加入 Spotify 的「已按讚的歌曲」',
+  'sf.spotify.saved': '已儲存至 Spotify 的「已按讚的歌曲」',
   'sf.audio.format': '音訊格式',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -2103,6 +2129,8 @@ const zhTW = {
 }
 
 const csCZ = {
+  'sf.spotify.add': 'Přidat do oblíbených skladeb na Spotify',
+  'sf.spotify.saved': 'Uloženo v oblíbených skladbách na Spotify',
   'sf.audio.format': 'Formát zvuku',
   'sf.audio.kbps': '{rate} kb/s',
   'sf.audio.kbpsVariable': '{rate} kb/s VBR',
@@ -2276,6 +2304,8 @@ const csCZ = {
 
 
 const daDK = {
+  'sf.spotify.add': 'Føj til Sange, du kan lide på Spotify',
+  'sf.spotify.saved': 'Gemt i Sange, du kan lide på Spotify',
   'sf.audio.format': 'Lydformat',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -2449,6 +2479,8 @@ const daDK = {
 
 
 const fiFI = {
+  'sf.spotify.add': 'Lisää Spotifyn Tykätyt kappaleet -listalle',
+  'sf.spotify.saved': 'Tallennettu Spotifyn Tykätyt kappaleet -listalle',
   'sf.audio.format': 'Äänimuoto',
   'sf.audio.kbps': '{rate} kbit/s',
   'sf.audio.kbpsVariable': '{rate} kbit/s VBR',
@@ -2623,6 +2655,8 @@ const fiFI = {
 
 
 const nbNO = {
+  'sf.spotify.add': 'Legg til i Likte låter på Spotify',
+  'sf.spotify.saved': 'Lagret i Likte låter på Spotify',
   'sf.audio.format': 'Lydformat',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -2795,6 +2829,8 @@ const nbNO = {
 
 
 const plPL = {
+  'sf.spotify.add': 'Dodaj do polubionych utworów w Spotify',
+  'sf.spotify.saved': 'Zapisano w polubionych utworach w Spotify',
   'sf.audio.format': 'Format dźwięku',
   'sf.audio.kbps': '{rate} kb/s',
   'sf.audio.kbpsVariable': '{rate} kb/s VBR',
@@ -2974,6 +3010,8 @@ const plPL = {
 
 
 const ptPT = {
+  'sf.spotify.add': 'Adicionar às músicas de que gostas no Spotify',
+  'sf.spotify.saved': 'Guardada nas músicas de que gostas no Spotify',
   'sf.audio.format': 'Formato de áudio',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',
@@ -3152,6 +3190,8 @@ const ptPT = {
 
 
 const svSE = {
+  'sf.spotify.add': 'Lägg till i Gillade låtar på Spotify',
+  'sf.spotify.saved': 'Sparad i Gillade låtar på Spotify',
   'sf.audio.format': 'Ljudformat',
   'sf.audio.kbps': '{rate} kbps',
   'sf.audio.kbpsVariable': '{rate} kbps VBR',

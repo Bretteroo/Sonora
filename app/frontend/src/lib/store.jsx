@@ -661,7 +661,7 @@ export function SystemProvider({ children }) {
     // item: the id to send is the button's. Pandora's thumbs were once a
     // table written out by hand here, because its map uses the
     // newer spelling the reader did not know.
-    rateItemById: (uuid, sid, itemId, rating) => (isBrowserRoom(uuid)
+    rateItemById: (uuid, sid, itemId, rating, account) => (isBrowserRoom(uuid)
       // The browser room rates with the service directly, and a rating the
       // service skips on moves the page's own output on, as a speaker moves.
       ? run(async () => {
@@ -669,7 +669,7 @@ export function SystemProvider({ children }) {
         if (answer?.skip) localOut.next()
         return answer && { ...answer, skipped: Boolean(answer.skip) }
       }, { describe: 'notice.error.title' })
-      : run(() => api.rateItem(sid, { zone: uuid, item_id: itemId, rating }), { describe: 'notice.error.title', uuid })),
+      : run(() => api.rateItem(sid, { zone: uuid, item_id: itemId, rating, account }), { describe: 'notice.error.title', uuid })),
     serviceFavorite: (sid, body) => run(() => api.serviceFavorite(sid, body), { describe: 'notice.conflict.title', uuid: body.zone }),
     // The URL names which of the service's own declared actions to carry
     // out; the method and headers come from what the service declared, not

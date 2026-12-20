@@ -7,8 +7,8 @@ import * as I from './icons.jsx'
 import { Sheet, IconButton, Slider } from './ui.jsx'
 import { TransportControls, SeekBar, ModeToggles } from './NowBar.jsx'
 import { QueueList } from './QueueDrawer.jsx'
-import { nowLines, isLoaded, useProviderMetadata, groupTitle } from './house.js'
-import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.js'
+import { nowLines, isLoaded, groupTitle } from './house.js'
+import { SpotifyContext, LikedHeart } from './Spotify.jsx'
 import { useRatingsSlot } from '../../frontend/src/lib/ratingsSlot.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { lyricsSong, useLyricsOpen } from '../../frontend/src/lib/lyrics.js'
@@ -23,11 +23,11 @@ import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
 // is not what plays (a station, a TV, a Connect session) the column starts
 // hidden, and the button opens it for this visit only.
 
-export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, onClose, onInfo, onMessage, onRooms, onQueueEdited }) {
+export default function Stage({ provider, ratings, rate, zone, group, zones, queue, queueOpen, onQueue, onClose, onInfo, onMessage, onRooms, onQueueEdited }) {
   const { actions } = useSystem()
   const { t } = useI18n()
+  const { playing: spotify } = React.useContext(SpotifyContext)
   const tr = zone?.transport || {}
-  const { provider, refresh } = useProviderMetadata(zone)
   const lines = nowLines(tr, provider, t)
   const loaded = isLoaded(tr)
   const art = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr) : []
@@ -51,29 +51,8 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
   const hasLyrics = Boolean(lyricsSong(tr))
   const showLyrics = lyricsOpen && hasLyrics
 
-  // Ratings: a service's own buttons from its presentation map, or Pandora's
-  // thumbs. A press flips the icon and is confirmed by the service's message.
-  const serviceRatings = (provider?.ratings || []).filter((b) => b.icon)
-  const ratedItem = tr.item_id || (() => {
-    const m = /^x-sonos-http:([^?]+?)(?:\.[a-z0-9]+)?\?/i.exec(tr.track_uri || '')
-    try { return m ? decodeURIComponent(m[1]) : '' } catch { return '' }
-  })()
-  const [ratedFor, setRatedFor] = useState({ item: '', state: 0 })
-  const rated = ratedFor.item && ratedFor.item === ratedItem ? ratedFor.state : (tr.rating || 0)
-  const rateById = async (button) => {
-    // A lit button the service gives no way back from does nothing (see
-    // rating_is_inert in backend/main.py: AccuRadio's loved star).
-    if (button.inert) return
-    const item = provider?.item_id || ratedItem
-    if (!item) return
-    const result = await actions.rateItemById(zone.uuid, tr.service_id, item, button.id)
-    if (result?.ok) { onMessage?.(result.message || button.message || ''); refresh() }
-    return result?.ok
-  }
-  // A toggle is drawn pressed at the press (lib/optimisticRatings.js).
-  const { ratings: shownRatings, press: pressRating } = useOptimisticRatings(serviceRatings, `${zone?.uuid}|${tr.track_uri || ''}`)
   // Room is made for the buttons in a slide, and they then fade in (lib/ratingsSlot.js).
-  const ratingSlot = useRatingsSlot(serviceRatings, !provider && Boolean(tr.service_id))
+  const ratingSlot = useRatingsSlot(ratings, !provider && Boolean(tr.service_id))
   const formatParts = useFormatParts(tr, loaded && ['PLAYING', 'TRANSITIONING', 'PAUSED_PLAYBACK'].includes(tr.state), 'sf')
 
   // The stage opens out of the bar: its cover starts as the bar's own, where
@@ -163,9 +142,14 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
             {/* Always there, and shut while there are no buttons, so their coming is a slide. */}
             <div className="sf-ratings-slot" data-open={(loaded && ratingSlot.open) || undefined}>
               <div className="sf-ratings" data-shown={(loaded && ratingSlot.shown) || undefined}>
-                {(ratingSlot.shown ? shownRatings : ratingSlot.buttons).map((button) => (
+                {(ratingSlot.shown ? ratings : ratingSlot.buttons).map((button) => button === spotify?.button ? (
+                  <button key={button.id} type="button" className="sf-stage-like"
+                          aria-disabled={!spotify.save} aria-busy={button.optimistic || undefined} onClick={spotify.save}>
+                    <LikedHeart saved={spotify.saved} />{spotify.label}
+                  </button>
+                ) : (
                   <button key={button.id} type="button" className="sf-rating" aria-disabled={button.inert || undefined}
-                          title={button.inert ? t('rating.cannotUndo', { service: tr.service_name || '' }) : (button.label || '')} onClick={() => pressRating(button, rateById)}>
+                          title={button.inert ? t('rating.cannotUndo', { service: tr.service_name || '' }) : (button.label || '')} onClick={() => rate(button)}>
                     {/* Through Sonora, like every other picture the page draws. */}
                     <img src={cachedArt(button.icon)} alt={button.label || ''} />
                   </button>

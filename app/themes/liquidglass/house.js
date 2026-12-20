@@ -482,39 +482,30 @@ const seeProvider = (key, provider) => {
   PROVIDER_SEEN.set(key, provider)
   if (PROVIDER_SEEN.size > 40) PROVIDER_SEEN.delete(PROVIDER_SEEN.keys().next().value)
 }
-export function useProviderMetadata(zone) {
+export function useProviderMetadata(zone, poll = true) {
   const tr = zone?.transport || {}
   const key = `${zone?.uuid || ''}|${tr.track_uri || ''}`
-  const [provider, setProvider] = useState(() => PROVIDER_SEEN.get(key) || null)
+  // Never offer the previous song's buttons while React switches rooms.
+  const [answer, setAnswer] = useState(null)
+  const provider = answer?.key === key ? answer.provider : PROVIDER_SEEN.get(key) || null
   const [epoch, setEpoch] = useState(0)
-  useEffect(() => { setProvider(PROVIDER_SEEN.get(key) || null); setEpoch(0) }, [key])
   useEffect(() => {
-    if (!zone?.uuid || !tr.service_id || !tr.track_uri) { setProvider(null); return undefined }
+    if (!zone?.uuid || !tr.service_id || !tr.track_uri) return undefined
     let canceled = false
-    api.itemMetadata(zone.uuid).then((r) => { if (!canceled) { seeProvider(key, r || null); setProvider(r || null) } }).catch(() => {})
+    api.itemMetadata(zone.uuid).then((r) => {
+      if (canceled) return
+      seeProvider(key, r || null)
+      setAnswer({ key, provider: r || null })
+    }).catch(() => {})
     return () => { canceled = true }
   }, [key, epoch]) // eslint-disable-line react-hooks/exhaustive-deps
   const hasRatings = Boolean(provider?.ratings?.length)
   useEffect(() => {
-    if (!hasRatings || tr.state !== 'PLAYING') return undefined
+    if (!poll || !hasRatings || tr.state !== 'PLAYING') return undefined
     const timer = setInterval(() => setEpoch((v) => v + 1), 10000)
     return () => clearInterval(timer)
-  }, [hasRatings, tr.state, key])
+  }, [poll, hasRatings, tr.state, key])
   return { provider, refresh: () => setEpoch((v) => v + 1) }
-}
-
-// The same answer read for the room in hand before its player is opened, once for each
-// track, so the player opens with its reaction buttons already in place.
-export function usePrefetchProvider(zone) {
-  const tr = zone?.transport || {}
-  const key = `${zone?.uuid || ''}|${tr.track_uri || ''}`
-  const wanted = Boolean(zone?.uuid && !zone.local && tr.service_id && tr.track_uri)
-  useEffect(() => {
-    if (!wanted || PROVIDER_SEEN.has(key)) return undefined
-    let canceled = false
-    api.itemMetadata(zone.uuid).then((r) => { if (!canceled) seeProvider(key, r || null) }).catch(() => {})
-    return () => { canceled = true }
-  }, [key, wanted]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // A page of a source: the speakers' own containers (favorites, playlists,

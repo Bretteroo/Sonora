@@ -6,6 +6,7 @@ import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art from '../../frontend/src/components/Art.jsx'
 import { suggestedQueueName } from '../../frontend/src/lib/playlistName.js'
+import { SpotifyMenuItem } from './Spotify.jsx'
 import * as I from './icons.jsx'
 import { IconButton, Button, Menu, MenuItem, MenuSep, Confirm, Empty, SheetHeader } from './ui.jsx'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
@@ -132,6 +133,7 @@ export function QueueList({ zone, queue, onInfo, onEdited, compact = false }) {
             {checked.has(menu.n) && checked.size > 1 ? t('sf.removeSelected', { count: checked.size }) : t(menu.item.kind === 'podcast' ? 'desk.queue.removeEpisode' : 'desk.queue.removeSong')}
           </MenuItem>
           <MenuSep />
+          <SpotifyMenuItem item={menu.item} zone={zone?.uuid} onClose={() => setMenu(null)} />
           <MenuItem icon={<I.Info />} disabled={!onInfo} onSelect={() => { setMenu(null); onInfo?.(menu.item) }}>{t('desk.now.infoOptions')}</MenuItem>
           {checked.size > 0 && <MenuItem onSelect={() => { setMenu(null); setChecked(new Set()) }}>{t('desk.actions.unselectAll')}</MenuItem>}
         </Menu>

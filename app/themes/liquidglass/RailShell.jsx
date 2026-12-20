@@ -19,7 +19,10 @@ import logo from '../../frontend/src/assets/sonora.png'
 import * as I from './icons.jsx'
 import { IconButton, Menu, MenuItem, MenuSep, Confirm, Segmented } from './ui.jsx'
 import { GROUP_KEY, SYSTEM_KEY, SECTION_KEY, readStored, writeStored, useServices, useLibraryPresence, useAccountChoice, useFavorites, usePlaylists, useRecent,
-         useQueue, zoneForHousehold, householdOf, playItems, pauseEverything, togglePlay, groupTitle, describeFavorite, isQueueable, favoriteTarget, usePrefetchProvider } from './house.js'
+         useQueue, zoneForHousehold, householdOf, playItems, pauseEverything, togglePlay, groupTitle, describeFavorite, isQueueable, favoriteTarget, useProviderMetadata } from './house.js'
+import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.js'
+import { providerIdOf } from '../../frontend/src/lib/items.js'
+import { spotifyHeart, SpotifyContext, SpotifyMenuItem } from './Spotify.jsx'
 import NowBar from './NowBar.jsx'
 import Stage from './Stage.jsx'
 import QueueDrawer from './QueueDrawer.jsx'
@@ -196,7 +199,11 @@ export function Shell() {
   const [accountChoice, pickAccount] = useAccountChoice()
   const activeHousehold = activeZone ? householdOf(households, activeZone.uuid) : null
   const hzone = activeZone?.uuid || ''
-  usePrefetchProvider(activeZone)
+  // The bar and the expanded player share one lookup and one pending press.
+  const transport = activeZone?.transport
+  const { provider, refresh } = useProviderMetadata(activeZone, stageOpen || transport?.service_name === 'Spotify')
+  const buttons = (provider?.ratings || []).filter((b) => b.icon)
+  const { ratings, press } = useOptimisticRatings(buttons, `${hzone}|${transport?.track_uri || ''}`)
   // "This browser" belongs to no system, so its favorites are
   // those of the system the picker has chosen, or of the first when it shows
   // all, read through one of that system's rooms; the browser's own id names
@@ -223,6 +230,28 @@ export function Shell() {
     setToasts((prev) => [...prev.slice(-3), { id, text }])
     setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 3600)
   }, [])
+
+  const rate = (button) => press(button, async (b) => {
+    const item = provider?.item_id || transport?.item_id || providerIdOf(transport?.track_uri)
+    if (b.inert || !item) return false
+    const account = /[?&]sn=(\d+)/.exec(transport.track_uri || '')?.[1]
+    const result = await actions.rateItemById(hzone, transport.service_id, item, b.id, account)
+    if (result?.ok) {
+      toast(result.message || b.message || '')
+      refresh()
+    }
+    return result?.ok
+  })
+  const heart = spotifyHeart(transport, provider, ratings)
+  const spotify = heart && {
+    ...heart, zone: hzone, uri: transport.track_uri,
+    label: t(heart.saved ? 'sf.spotify.saved' : 'sf.spotify.add'),
+    save: heart.saved || heart.button.optimistic ? null : () => rate(heart.button),
+  }
+  const onSpotifySaved = (id) => {
+    toast(t('sf.spotify.saved'))
+    if (id === provider?.item_id) refresh()
+  }
 
   // --- playing from Home and the palette -----------------------------------------
   const playItem = useCallback(async (item, sourceId, how = 'now') => {
@@ -381,11 +410,10 @@ export function Shell() {
                      onMessage={toast} onAbout={() => setAbout(true)} onShortcuts={() => setShortcuts(true)} />
   )
 
-  return (
-    // Covered while the big player is open: it fills the window opaquely, so
-    // the shell under it has nothing to show, and its glass rail and bar were
-    // re-blurring behind it on every frame of a volume drag (~150ms
-    // frames).
+  // Covered while the big player is open: it fills the window opaquely, so
+  // the shell under it has nothing to show, and its glass rail and bar were
+  // re-blurring behind it on every frame of a volume drag (~150ms frames).
+  const shell = (
     <div className="sf-root" data-queue={queueOpen || undefined} data-section={section} data-covered={stageOpen || undefined} data-tabs={tabsMin ? 'min' : undefined}>
       {/* While folded, a tap anywhere on the capsule unfolds the bar rather
           than choosing the one tab it shows. */}
@@ -440,17 +468,17 @@ export function Shell() {
               onSleep={() => setSleepOpen(true)} sleepOn={Boolean(sleep.remaining)} onMini={toggleMini} />
 
       {stageOpen && activeZone && (
-        <Stage zone={activeZone} group={activeGroup} zones={zones} queue={queue} queueOpen={queueOpen} onQueue={() => setQueueOpen((v) => !v)} onClose={() => setStageOpen(false)} onInfo={openInfoForNow} onMessage={toast}
+        <Stage provider={provider} ratings={ratings} rate={rate} zone={activeZone} group={activeGroup} zones={zones} queue={queue} queueOpen={queueOpen} onQueue={() => setQueueOpen((v) => !v)} onClose={() => setStageOpen(false)} onInfo={openInfoForNow} onMessage={toast}
                onRooms={() => setGroupSheet(activeGroup)} onQueueEdited={() => setQueueEdited(true)} />
       )}
       {groupSheet && <GroupSheet group={groups.find((g) => g.id === groupSheet.id) || groupSheet} zones={zones} households={households} onClose={() => setGroupSheet(null)} />}
       {roomSettings && <RoomSettings uuid={roomSettings} households={households} onClose={() => setRoomSettings(null)} />}
       {info && !prose && (
-        <InfoPanel zone={info.now ? activeZone : null} item={info.now ? null : info.item} hzone={info.now ? activeZone?.uuid : info.hzone}
+        <InfoPanel onServiceChanged={refresh} zone={info.now ? activeZone : null} item={info.now ? null : info.item} hzone={info.now ? activeZone?.uuid : info.hzone}
                    serviceName={info.now ? (activeZone?.transport?.service_name || serviceNameOf(activeZone?.transport?.media_uri, activeZone?.transport?.service_id)) : info.serviceName}
                    onClose={() => setInfo(null)} onMessage={toast} onOpen={infoOpen} onFavoritesChanged={() => setFavoritesEpoch((v) => v + 1)}
                    onAddToPlaylist={(pick, source) => setAddTo({ picks: [pick], source: source || info.source || '', hzone: info.now ? activeZone?.uuid : info.hzone })}
-                   services={Object.values(services.byHousehold || {}).flat()} />
+                   services={services.byHousehold[householdOf(households, info.now ? hzone : info.hzone)?.id] || []} />
       )}
       {prose && <ProsePanel node={prose} onClose={() => { setProse(null); setInfo(null) }} onBack={() => setProse(null)} />}
       {addTo && <AddToPlaylistSheet picks={addTo.picks} source={addTo.source} hzone={addTo.hzone} onClose={() => setAddTo(null)} onMessage={toast} />}
@@ -487,6 +515,7 @@ export function Shell() {
           {quickMenu.sourceId && quickMenu.sourceId !== 'recent' && (
             <MenuItem icon={<I.Grid />} onSelect={() => { setQuickMenu(null); browseSource(quickMenu.sourceId) }}>{t('sf.showInLibrary')}</MenuItem>
           )}
+          <SpotifyMenuItem item={quickMenu.item} zone={quickMenu.item.hzone || readZone} onClose={() => setQuickMenu(null)} />
           {quickMenu.item.uri && (
             <MenuItem icon={<I.Info />} onSelect={() => { setQuickMenu(null); openInfoForItem({ ...quickMenu.item, favoriteDescription: describeFavorite(quickMenu.item, serviceNameOf(quickMenu.item.uri, quickMenu.item.service_id)) }, { hzone: activeZone?.uuid, source: quickMenu.sourceId }) }}>{t('desk.now.infoOptions')}</MenuItem>
           )}
@@ -514,4 +543,5 @@ export function Shell() {
       )}
     </div>
   )
+  return <SpotifyContext.Provider value={{ playing: spotify, onSaved: onSpotifySaved }}>{shell}</SpotifyContext.Provider>
 }

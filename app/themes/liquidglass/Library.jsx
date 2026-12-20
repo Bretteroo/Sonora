@@ -13,6 +13,7 @@ import MoreRows from '../../frontend/src/components/MoreRows.jsx'
 import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { useLetterIndex, useLetterDrag, useAlongside, useKeepPlace, fitLetters } from '../../frontend/src/lib/letterIndex.js'
 import { CautionBadge } from '../../frontend/src/components/CautionBadge.jsx'
+import { SpotifyMenuItem } from './Spotify.jsx'
 import * as I from './icons.jsx'
 import { IconButton, Button, Menu, MenuItem, MenuSep, Confirm, Empty, Spinner, Sheet, SheetHeader, Chip, Segmented, SystemPicker } from './ui.jsx'
 import { playTarget } from '../../frontend/src/lib/browserRoom.js'
@@ -788,7 +789,7 @@ export default function Library({ households, zones, groups, roomGroups, onSelec
         </Menu>
       )}
       {menu && (
-        <ActionMenu item={menu.item} x={menu.x} y={menu.y} anchor={menu.anchor} align={menu.align} onClose={() => setMenu(null)} onAct={(how) => act(menu.item, how)}
+        <ActionMenu item={menu.item} zone={menuZone} x={menu.x} y={menu.y} anchor={menu.anchor} align={menu.align} onClose={() => setMenu(null)} onAct={(how) => act(menu.item, how)}
                     canUnselect={checked.size > 0} saved={savedFavorite} t={t} />
       )}
       {addTo && (
@@ -1279,7 +1280,7 @@ function AddServicesPage({ node, servicesRaw, t, onPick }) {
 // The row menu, shaped by what the row is: a track offers the queue and the
 // adds; a station only Play Now and the favorite; a Sonos Favorite its
 // rename and removal; a Sonos Playlist its rename and deletion.
-function ActionMenu({ item, x, y, anchor, align = 'left', onClose, onAct, canUnselect, saved = null, t }) {
+function ActionMenu({ item, zone, x, y, anchor, align = 'left', onClose, onAct, canUnselect, saved = null, t }) {
   // The television input, reached from the source list: the S2 app's menu for
   // it holds one item and no title line (measured 2026-09-11).
   if (item.root) {
@@ -1346,6 +1347,7 @@ function ActionMenu({ item, x, y, anchor, align = 'left', onClose, onAct, canUns
       )}
       {item.inPlaylist && <><MenuSep /><MenuItem icon={<I.Trash />} danger onSelect={() => onAct('removeFromPlaylist')}>{t('desk.playlists.removeSong')}</MenuItem></>}
       {playable && <MenuSep />}
+      <SpotifyMenuItem item={item} zone={zone} onClose={onClose} />
       <MenuItem icon={<I.Star />} disabled={!playable && !item.favorite_uri} note={playable || item.favorite_uri ? '' : t('desk.menu.disabledNote')} onSelect={() => onAct(saved ? 'unfavorite' : 'favorite')}>{t(saved ? 'desk.favorites.remove' : 'desk.actions.addFavorite')}</MenuItem>
       {(playable && queueable) || (!playable && item.is_container && item.playlist_policy) ? (
         <MenuItem icon={<I.Playlist />} disabled={!playable && !item.favorite_uri} onSelect={() => onAct('addToPlaylist')}>{t('desk.favorites.addToSonosPlaylist')}</MenuItem>

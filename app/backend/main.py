@@ -1477,7 +1477,9 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
             value = ((richer.properties if richer else None) or {}).get(prop, "")
             if value != "":
                 out["properties"].update(richer.properties)
-            else:
+            elif richer is not None and prop != "isHearted":
+                # A timeout or a Spotify episode without a heart says nothing
+                # about the next song. Keep asking for its account's state.
                 _RATING_NOT_EXTENDED.add(sid)
         if value == "":
             # A service need not return the property with the item: Pandora
@@ -1564,7 +1566,7 @@ async def _cached_service(ctl, household, sid: int):
     return directory.by_id(sid)
 
 
-class FavoriteBody(BaseModel):
+class ServiceFavoriteBody(BaseModel):
     item: str
     favorite: bool = True
     zone: str | None = None
@@ -1574,7 +1576,7 @@ class FavoriteBody(BaseModel):
 
 
 @app.post("/api/services/{sid}/favorite")
-async def service_favorite(sid: int, body: FavoriteBody) -> dict:
+async def service_favorite(sid: int, body: ServiceFavoriteBody) -> dict:
     """The service's own Favorite / Unfavorite, as its Info & Options row."""
     ctl = controller()
     household = (ctl.household_of(body.zone) if body.zone
@@ -3365,7 +3367,7 @@ async def service_item(sid: int, item: str, zone: str | None = None,
     if service is None:
         return {}
     # The account the item was found under, as for its extended metadata.
-    creds, _borrowed = _reading_creds(ctl, household, sid, account)
+    creds, borrowed = _reading_creds(ctl, household, sid, account)
     if service.auth != "Anonymous" and not creds.get("token"):
         return {}
     try:
@@ -3380,6 +3382,9 @@ async def service_item(sid: int, item: str, zone: str | None = None,
     if found is None:
         return {}
     out = found.as_dict()
+    if borrowed:
+        # A library action cannot use another account's favorite state.
+        out["borrowed"] = True
     # The URI a speaker plays this item with, and the DIDL that names it. The
     # Info & Options page needs them to favorite the thing it is describing:
     # a station playing a track the service can name offers "Add Song to Sonos

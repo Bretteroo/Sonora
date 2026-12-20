@@ -5,6 +5,7 @@ import { api } from '../../frontend/src/lib/api.js'
 import { useMyRadioStations } from '../../frontend/src/lib/myRadio.js'
 import { providerIdOf } from '../../frontend/src/lib/items.js'
 import Art, { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
+import { SpotifyContext, LikedHeart, spotifyTrack } from './Spotify.jsx'
 import * as I from './icons.jsx'
 import { Sheet, SheetHeader, Spinner, Confirm } from './ui.jsx'
 import { favoriteKey, sidOf } from './house.js'
@@ -16,9 +17,11 @@ import { itemAccount } from '../../frontend/src/lib/itemAccount.js'
 // and artist, the household's favorites toggle, the playlist. Rows are drawn
 // only once the service has answered, so they arrive together.
 
-export default function InfoPanel({ zone, item = null, hzone = null, serviceName = '', onClose, onMessage, onOpen, onAddToPlaylist, onFavoritesChanged, services = [] }) {
+export default function InfoPanel({ onServiceChanged, zone, item = null, hzone = null, serviceName = '', onClose, onMessage, onOpen, onAddToPlaylist, onFavoritesChanged, services = [] }) {
   const { t } = useI18n()
   const { actions } = useSystem()
+  const { playing } = React.useContext(SpotifyContext)
+  const spotify = item ? null : playing
   const transport = item
     ? { title: item.title, artist: item.artist, album: item.album, album_art_uri: item.art,
         source: /^x-sonosapi-(radio|stream|hls):/.test(item.uri || '') || item.item_type === 'program' || item.item_type === 'stream' ? 'service_radio' : 'queue' }
@@ -70,7 +73,7 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
     }
     if (asks.length) Promise.all(asks).then(() => { if (!canceled) setSettled(true) })
     return () => { canceled = true }
-  }, [providerId, extSid, favZone, zone?.uuid]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [providerId, extSid, extAccount, favZone, zone?.uuid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const already = favUri ? favorites.find((f) => favoriteKey(f.uri) === favoriteKey(favUri)) : null
   const addFavorite = async () => {
@@ -94,7 +97,7 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
 
   // A Spotify Connect session on an S2 room (x-sonos-vli:) is a song, so it
   // gets the song's options, as the S2 app gives it (2026-10-04).
-  const station = transport.source !== 'queue' && !(!item && /^x-sonos-vli:/.test(transport.media_uri || ''))
+  const station = !spotify && transport.source !== 'queue' && !(!item && /^x-sonos-vli:/.test(transport.media_uri || ''))
   // An item handed over without a picture (Artist Info, or an album opened from a song) takes the
   // one the service gives for it once that arrives.
   const headerArt = item ? (item.art || (meta.art ? cachedArt(meta.art) : '')) : (zone ? nowPlayingArt(zone.host, transport) : '')
@@ -167,15 +170,23 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
     const done = await actions.addRadioStation(favZone, uri, showName, 'shows')
     if (done) onMessage?.(t(done.exists ? 'desk.radio.alreadyShow' : 'desk.radio.addedShow', { title: done.title || showName }))
   } : null
+  const target = providerId || extended.item_id
+  const spotifySong = spotifyTrack(target)
+  const [saving, setSaving] = useState(false)
   const favoriteAction = (menuItem) => {
     const on = /^Add\w*ToFavorites$/.test(menuItem.item)
     const off = /^Remove\w*FromFavorites$/.test(menuItem.item)
-    // Now Playing's page has no browse row: the playing item's own id then.
-    const target = item?.id || providerId
     if ((!on && !off) || !extSid || !target) return null
     return async () => {
-      const done = await actions.serviceFavorite(extSid, { item: item.id, favorite: on, zone: favZone || undefined })
-      if (done?.ok) onMessage?.(menuItem.label)
+      if (saving || !favZone) return
+      setSaving(true)
+      const done = await actions.serviceFavorite(extSid, { item: target, favorite: on, zone: favZone, account: extAccount })
+      setSaving(false)
+      if (done?.ok) {
+        onMessage?.(spotifySong && on ? t('sf.spotify.saved') : menuItem.label)
+        setMeta((old) => old.id === target ? { ...old, properties: { ...old.properties, isHearted: on ? '1' : '0' } } : old)
+        onServiceChanged?.()
+      }
     }
   }
   // "Add Song to <service> Playlist": asked once whether the service keeps
@@ -205,10 +216,13 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
   } : null
   // Where the service says whether the item is one of its favorites (a
   // dynamic isHearted), only the row that applies is offered.
-  const hearted = meta.properties?.isHearted
+  const hearted = meta.properties?.isHearted ?? extended.properties?.isHearted
   const menuRows = (extended.menu || []).filter((m) => {
     const fav = /^(Add|Remove)(Album|Track|Artist|Playlist|Show|Episode)?(To|From)Favorites$/.exec(m.item || '')
     if (fav) {
+      // The playing track already has the account-specific Spotify action.
+      if (spotify && fav[1] === 'Add') return false
+      if (spotifySong && (meta.borrowed || extended.borrowed || (fav[1] === 'Remove' && hearted !== '1'))) return false
       if (hearted === '0' && fav[1] === 'Remove') return false
       if (hearted === '1' && fav[1] === 'Add') return false
       const forKind = fav[2] || ''
@@ -220,12 +234,14 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
     return true
   })
   const serviceRows = [
+    ...(spotify ? [{ label: spotify.label, act: spotify.save, icon: <LikedHeart saved={spotify.saved} />, status: true }] : []),
     ...(startRadio && !menuRows.some((m) => m.item === 'RelatedPlay') ? [{ label: t('desk.info.startRadio'), act: startRadio, icon: <I.Radio /> }] : []),
     // The service's own playlists, where it keeps any for the account.
     ...(userPlaylists ? [{ label: servicePlaylistLabel, more: true, act: () => setPickingService(true), icon: <I.Playlist /> }] : []),
     ...menuRows.map((m) => (m.item === 'RelatedPlay'
       ? { label: m.label, act: startRadio, icon: <I.Radio /> }
-      : { label: m.label, act: favoriteAction(m), icon: <I.Heart /> })),
+      : { label: spotifySong && m.item === 'AddTrackToFavorites' ? t('sf.spotify.add') : m.label,
+          act: saving ? null : favoriteAction(m), icon: <I.Heart /> })),
     ...(extended.related || []).filter((r) => r.label && r.id).map((r) => ({ label: r.label, more: true, act: onOpen ? () => onOpen({ id: r.id, title: r.label, item: r.id, service: extSid, serviceName }) : null })),
     ...(extended.text && extended.text_label
       ? [{ label: extended.text_label, more: true, act: onOpen ? () => onOpen({ id: `__text-${extended.text}`, prose: true, title: extended.text_label, header: { art: headerArt, lines }, textOf: { sid: extSid, item: extended.text, type: extended.text_type || 'DESCRIPTION' } }) : null }]
@@ -267,7 +283,7 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
           <div className="sf-info-rows">
             {rows.map((row) => (
               <button key={row.label} type="button" className="sf-info-row" disabled={!row.act} onClick={row.act || undefined}
-                      title={row.act ? undefined : t('desk.menu.disabledNote')}>
+                      title={row.act || row.status ? undefined : t('desk.menu.disabledNote')}>
                 <span className="sf-info-row-icon" aria-hidden="true">{row.icon || <I.Sparkle />}</span>
                 <span className="sf-info-row-label">{row.label}</span>
                 {row.more && <I.Chevron className="sf-info-row-more" />}

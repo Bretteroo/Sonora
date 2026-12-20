@@ -1033,3 +1033,23 @@
   :root[data-theme='liquidglass'] .sf-alarm[data-motion="leave"] { animation: lg-out 160ms ease-in forwards; }
 }
 :root[data-theme='liquidglass'] .sf-alarm[data-motion="leave"] { pointer-events: none; }
+
+/* The outline saves a track. A filled heart confirms it is already liked. */
+:root[data-theme='liquidglass'] .sf-spotify-heart { flex: none; }
+:root[data-theme='liquidglass'] .sf-spotify-heart[data-saved] {
+  color: color-mix(in srgb, var(--lg-green) 80%, var(--t-fg));
+  fill: currentColor;
+}
+:root[data-theme='liquidglass'] .sf-stage-like {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px;
+  padding: 8px 14px; border: 1px solid var(--t-border-strong); border-radius: 22px;
+  background: var(--t-surface); color: var(--t-fg); cursor: pointer;
+  font-size: 13px; font-weight: 600; text-align: left;
+}
+:root[data-theme='liquidglass'] .sf-stage-like:hover:not([aria-disabled='true']) { background: var(--t-surface-hover); }
+:root[data-theme='liquidglass'] :is(.sf-now-like, .sf-stage-like)[aria-disabled='true'] { cursor: default; }
+:root[data-theme='liquidglass'] :is(.sf-now-like, .sf-stage-like)[aria-busy='true'] { cursor: progress; }
+@media (max-width: 440px) {
+  :root[data-theme='liquidglass'] .sf-now-id:has(.sf-now-like) { gap: 5px; }
+  :root[data-theme='liquidglass'] .sf-now-like { flex: none; width: 36px; height: 40px; }
+}

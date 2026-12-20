@@ -4,6 +4,7 @@ import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { formatDuration } from '../../frontend/src/lib/format.js'
 import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
+import { SpotifyContext, LikedHeart } from './Spotify.jsx'
 import * as I from './icons.jsx'
 import { IconButton, Slider, Menu, useDismiss } from './ui.jsx'
 import { canSkip, canNext, canPrevious, isLoaded, nextTransport, togglePlay, canAct, nowSummary, groupTitle } from './house.js'
@@ -169,6 +170,7 @@ export function VolumeControl({ zone, group, zones, compact = false }) {
 
 export default function NowBar({ zone, group, zones, onStage, onQueue, queueOpen, queueCount = 0, onRooms, onInfo, onSleep, sleepOn = false, onMini }) {
   const { t } = useI18n()
+  const { playing: spotify } = React.useContext(SpotifyContext)
   const tr = zone?.transport || {}
   const summary = nowSummary(tr, t)
   const loaded = isLoaded(tr)
@@ -192,6 +194,12 @@ export default function NowBar({ zone, group, zones, onStage, onQueue, queueOpen
             </p>
           </div>
         </MarqueeProvider>
+        {loaded && spotify && (
+          <IconButton size="sm" label={spotify.label} className="sf-now-like"
+                      aria-disabled={!spotify.save} aria-busy={spotify.button.optimistic || undefined} onClick={spotify.save}>
+            <LikedHeart saved={spotify.saved} />
+          </IconButton>
+        )}
         {showInfo && (
           <IconButton size="sm" label={t('desk.now.infoOptions')} onClick={onInfo} className="sf-now-info"><I.Info /></IconButton>
         )}

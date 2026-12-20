@@ -4023,6 +4023,25 @@ async def labs_services(zone: str = "") -> dict:
     return {"items": items, "signed_in": True, "household": household.id}
 
 
+def _drop_recently_removed(in_use: list[dict], gone: set[tuple[int, str]]) -> list[dict]:
+    """The service list without the accounts removed through Sonora moments ago.
+
+    A row is matched by service and account. A row with no account of its own
+    is dropped when any account of its service was just removed: the speakers'
+    account list loses the account at once, while the service probe still lists
+    the service until its next refresh, so the row that is left carries no
+    account to match by.
+    """
+    sids = {sid for sid, _ in gone}
+    kept = []
+    for entry in in_use:
+        account = str(entry.get("account_id", "") or "")
+        if (entry.get("id"), account) in gone or (not account and entry.get("id") in sids):
+            continue
+        kept.append(entry)
+    return kept
+
+
 @app.get("/api/services")
 async def services(zone: str | None = None) -> dict:
     """Music service catalogs, per household.
@@ -4142,9 +4161,7 @@ async def services(zone: str | None = None) -> dict:
         # service removed from the household through Sonora moments ago is
         # dropped even if the list still carries it: the cloud trails the
         # speakers, and the person just watched it go.
-        gone = ctl.recently_removed(household.id)
-        in_use = [entry for entry in in_use
-                  if (entry.get("id"), str(entry.get("account_id", "") or "")) not in gone]
+        in_use = _drop_recently_removed(in_use, ctl.recently_removed(household.id))
         for entry in in_use:
             entry["on_system"] = True
 

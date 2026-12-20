@@ -1,6 +1,6 @@
 // The rule, against the shapes the speakers actually report.
 // node frontend/src/lib/transport.check.mjs
-import { nextTransport, isLoaded, canAct } from './transport.js'
+import { nextTransport, isLoaded, canAct, atQueueEnd } from './transport.js'
 import { browserTransport } from './browserRoom.js'
 const cases = [
   // measured on this household 2026-09-18
@@ -47,5 +47,23 @@ for (const [tr, want, why] of [
   const ok = canAct(tr) === want
   if (!ok) bad++
   console.log(`${ok ? 'ok  ' : 'FAIL'}  canAct ${String(canAct(tr)).padEnd(5)} (want ${String(want).padEnd(5)})  ${why}`)
+}
+// The last song of the room's own queue, with nothing to go round to: the
+// speaker refuses Next there (UPnP 711).
+const last = { media_uri: 'x-rincon-queue:RINCON_X#0', track_number: 1, queue_length: 1, play_mode: 'REPEAT_ONE', can_next: false }
+for (const [tr, want, why] of [
+  [last, true, 'one song on Repeat One'],
+  [{ ...last, play_mode: 'NORMAL', track_number: 5, queue_length: 5 }, true, 'last of five, no repeat'],
+  [{ ...last, play_mode: 'REPEAT_ALL' }, false, 'Repeat All goes round'],
+  [{ ...last, play_mode: 'SHUFFLE_NOREPEAT' }, false, 'a shuffled order marks no end'],
+  [{ ...last, track_number: 1, queue_length: 5 }, false, 'songs after this one'],
+  [{ ...last, can_next: true }, false, 'the speaker takes Next'],
+  [{ ...last, media_uri: 'x-rincon-queue:RINCON_X#vli' }, false, 'a Spotify Connect queue'],
+  [{ ...last, queue_length: 0, track_number: 0 }, false, 'an empty queue'],
+  [{ ...last, media_uri: 'x-sonosapi-radio:abc' }, false, 'a station'],
+]) {
+  const ok = atQueueEnd(tr) === want
+  if (!ok) bad++
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  atQueueEnd ${String(atQueueEnd(tr)).padEnd(5)} (want ${String(want).padEnd(5)})  ${why}`)
 }
 process.exit(bad ? 1 : 0)

@@ -13,7 +13,7 @@ import { orderedHouseholds, streamText, streamFileName } from '../../frontend/sr
 // after the current track), so a room behaves the same whichever theme
 // drives it.
 
-import { isLoaded, nextTransport, togglePlay, isFixedSource, canAct } from '../../frontend/src/lib/transport.js'
+import { isLoaded, nextTransport, togglePlay, isFixedSource, canAct, atQueueEnd } from '../../frontend/src/lib/transport.js'
 import { useQueue } from '../../frontend/src/lib/useQueue.js'
 import { tvSignalLine } from '../../frontend/src/lib/tvFormat.js'
 import { updateBuildsLabel } from '../../frontend/src/lib/version.js'
@@ -98,12 +98,16 @@ function canSkip(tr) {
 }
 // Next as well: where the position cannot be moved, the speaker's word on Next decides, as in
 // Sonos' own apps. A skip it then refuses (UPnP 800, a skip limit) is said in a notice and the
-// key stays live.
+// key stays live. On the last song of the room's own queue, with nothing to go round to, the
+// speaker refuses a Next (lib/transport.js atQueueEnd). Sonos' desktop app keeps its forward
+// button lit there because that button also fast-forwards; this key only skips, so it goes
+// dark, as Sonora Pocket's does.
 export function canNext(tr) {
-  return canSkip(tr) && (tr?.can_seek !== false || tr?.can_next !== false)
+  return canSkip(tr) && (tr?.can_seek !== false || tr?.can_next !== false) && !atQueueEnd(tr)
 }
 // Previous the same way: a Sonos Radio station offers no Previous and answers it with
-// UPnP 701 (2026-10-03).
+// UPnP 701 (2026-10-03). On a queue's first song the key stays live: the speaker refuses
+// Previous there, and the backend takes the song back to its start instead.
 export function canPrevious(tr) {
   return canSkip(tr) && (tr?.can_seek !== false || tr?.can_previous !== false)
 }

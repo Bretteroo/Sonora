@@ -66,6 +66,19 @@ export function canAct(transport) {
   return !playing || canPause(transport) || transport?.can_stop !== false
 }
 
+/** Whether the room is on the last song of its own queue with nothing to go
+ *  round to, so the speaker refuses a Next (UPnP 711). Repeat All goes round,
+ *  and a shuffled order's track number marks no end, so neither counts; nor
+ *  does a Spotify Connect queue (``#vli``), which is not the room's. */
+export function atQueueEnd(transport) {
+  const length = Number(transport?.queue_length) || 0
+  const uri = transport?.media_uri || ''
+  return transport?.can_next === false && length > 0
+    && (Number(transport?.track_number) || 0) >= length
+    && uri.startsWith('x-rincon-queue:') && !uri.endsWith('#vli')
+    && ['NORMAL', 'REPEAT_ONE'].includes(transport?.play_mode || 'NORMAL')
+}
+
 /** 'play', 'pause' or 'stop': what the next press of the button does. */
 export function nextTransport(transport) {
   const playing = transport?.state === 'PLAYING' || transport?.state === 'TRANSITIONING'

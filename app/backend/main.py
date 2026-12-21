@@ -21,6 +21,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import aiohttp
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
@@ -3345,6 +3346,22 @@ async def service_action(sid: int, body: ServiceActionBody) -> dict:
     return {"ok": status < 300, "status": status, "detail": "" if status < 300 else text}
 
 
+async def _described_item(ctl, household, sid: int, item: str, account: str) -> SmapiItem | None:
+    """A service's own answer for one item, or None where there is none to ask for."""
+    service = await _cached_service(ctl, household, sid)
+    if service is None:
+        return None
+    # The account the item was found under, as for its extended metadata.
+    creds, _borrowed = _reading_creds(ctl, household, sid, account)
+    if service.auth != "Anonymous" and not creds.get("token"):
+        return None
+    return await ctl.smapi.get_extended_metadata_item(
+        endpoint=service.endpoint, service_name=service.name, item_id=item,
+        household_id=household.id, token=creds.get("token", ""),
+        key=creds.get("key", ""),
+        device_id=await ctl.device_serial(household))
+
+
 @app.get("/api/services/{sid}/item")
 async def service_item(sid: int, item: str, zone: str | None = None,
                        account: str = "") -> dict:
@@ -3361,21 +3378,10 @@ async def service_item(sid: int, item: str, zone: str | None = None,
                  else next(iter(ctl.ordered_households()), None))
     if household is None or not item:
         return {}
-    service = await _cached_service(ctl, household, sid)
-    if service is None:
-        return {}
-    # The account the item was found under, as for its extended metadata.
-    creds, _borrowed = _reading_creds(ctl, household, sid, account)
-    if service.auth != "Anonymous" and not creds.get("token"):
-        return {}
     try:
-        found = await ctl.smapi.get_extended_metadata_item(
-            endpoint=service.endpoint, service_name=service.name, item_id=item,
-            household_id=household.id, token=creds.get("token", ""),
-            key=creds.get("key", ""),
-            device_id=await ctl.device_serial(household))
+        found = await _described_item(ctl, household, sid, item, account)
     except Exception as exc:
-        log.info("no item metadata from %s: %s", service.name, exc)
+        log.info("no item metadata from service %s: %s", sid, exc)
         return {}
     if found is None:
         return {}
@@ -3524,15 +3530,55 @@ class FavoriteAddBody(BaseModel):
     description: str = ""
 
 
+async def _favorite_named(body: FavoriteAddBody) -> tuple[str, str, str]:
+    """The title, metadata, and description a favorite is saved with.
+
+    A service's row can stand for an album or a song without naming it. Plex
+    lists an album held in several libraries as one row per library, each
+    titled with the library ("Music", on such a server) and none with an
+    artist. The service is asked what a row without an artist is, and its own
+    name for the album or the song is what gets saved.
+    """
+    title = body.title.strip()
+    plain = (title, body.metadata, body.description)
+    if re.match(r"(Album by|By) \S|.* (Station|Playlist)$", body.description):
+        return plain
+    if body.uri.startswith(("x-sonosapi-stream:", "x-sonosapi-radio:")):
+        return plain
+    sid, ident = smapi_container_ref(body.uri)
+    if not ident:
+        sid, ident = smapi_media_ref(body.uri)
+    if not sid or not ident:
+        return plain
+    ctl = controller()
+    household = ctl.household_of(body.zone)
+    if household is None:
+        return plain
+    try:
+        async with asyncio.timeout(5):
+            found = await _described_item(ctl, household, sid, ident,
+                                          smapi_account_serial(body.uri))
+    except Exception as exc:
+        log.info("favorite %r saved as listed: %s", title, exc)
+        return plain
+    if found is None or found.item_type not in ("album", "track") or not (found.title and found.artist):
+        return plain
+    metadata = re.sub(r"<dc:title>[^<]*</dc:title>",
+                      lambda _: f"<dc:title>{escape(found.title)}</dc:title>", body.metadata, count=1)
+    by = "Album by" if found.item_type == "album" else "By"
+    return found.title, metadata, f"{by} {found.artist}"
+
+
 @app.post("/api/favorites/add")
 async def add_favorite(body: FavoriteAddBody) -> dict:
     """Add a browsed item (station, playlist, album, track) to Sonos Favorites."""
     title = body.title.strip()
     if not title or not body.uri:
         raise HTTPException(400, "a playable item with a name is needed")
+    title, metadata, description = await _favorite_named(body)
     try:
-        result = await commands().add_favorite(body.zone, title, body.uri, body.metadata,
-                                               body.description, body.art)
+        result = await commands().add_favorite(body.zone, title, body.uri, metadata,
+                                               description, body.art)
     except KeyError:
         raise HTTPException(404, f"unknown zone {body.zone}") from None
     except SoapFault as exc:

@@ -933,15 +933,22 @@ export default function Browse({
                           art: item.art, artist: item.artist }], 'forward')
   }
 
-  // The app's description for a favorite: "<Service> Station", "<Service>
-  // Playlist", "Album by <artist>", "By <artist>", else the service's name.
+  // The second line the S2 Windows app saves with a favorite. An album or a song
+  // names its artist; an artist, genre, or composer says what it is; anything
+  // left, an album without an artist included, is "From <Service>". A library
+  // row says what it is in `kind`, a service's in `item_type`.
   const describeFavorite = (item, serviceName) => {
-    const kind = item.item_type || (item.is_container ? 'container' : 'track')
-    if (kind === 'program' || kind === 'stream' || /^x-sonosapi-(radio|stream|hls):/.test(item.uri || '')) return serviceName ? `${serviceName} Station` : 'Station'
-    if (kind === 'album') return item.artist ? `Album by ${item.artist}` : (serviceName ? `${serviceName} Album` : 'Album')
-    if (kind === 'track') return item.artist ? `By ${item.artist}` : serviceName
-    if (item.is_container) return serviceName ? `${serviceName} Playlist` : 'Playlist'
-    return serviceName
+    const kind = item.item_type || item.kind || (item.is_container ? 'container' : 'track')
+    const uri = item.uri || item.favorite_uri || ''
+    if (['program', 'stream', 'station'].includes(kind) || /^x-sonosapi-(radio|stream|hls):/.test(uri)) return serviceName ? `${serviceName} Station` : 'Station'
+    if (/^SQ:/.test(item.id || '')) return 'Sonos Playlist'
+    if (kind === 'album' && item.artist) return `Album by ${item.artist}`
+    if (kind === 'track' && item.artist) return `By ${item.artist}`
+    const named = { artist: 'Artist', genre: 'Genre', composer: 'Composer' }[kind]
+    if (named) return named
+    const from = /^(x-rincon-playlist|x-file-cifs):/.test(uri) ? 'Music Library' : serviceName
+    if (['playlist', 'trackList', 'artistTrackList'].includes(kind)) return from ? `${from} Playlist` : 'Playlist'
+    return from ? `From ${from}` : ''
   }
   // The household's favorites, read when a row's menu opens, so the menu can
   // say Remove for a row that already is one: the app's menu on Pandora's
@@ -984,7 +991,7 @@ export default function Browse({
         metadata: item.metadata || item.favorite_metadata || '',
         title: item.title, art: item.art || '',
         description: describeFavorite(item, serviceName) })
-      if (result) onMessage?.(t(result.exists ? 'desk.info.alreadyFavorite' : 'desk.info.addedFavorite', { title: item.title }))
+      if (result) onMessage?.(t(result.exists ? 'desk.info.alreadyFavorite' : 'desk.info.addedFavorite', { title: result.title || item.title }))
       setMenuFavoritesVersion((v) => v + 1)
       return
     }

@@ -327,7 +327,7 @@ export default function Library({ households, zones, roomGroups, onSelectRoom, s
     if (how === 'favorite') {
       const result = await actions.addFavoriteItem(hzone, { uri: item.uri || item.favorite_uri || '', metadata: item.metadata || item.favorite_metadata || '',
                                                             title: item.title, art: item.art || '', description: describeFavorite(item, serviceName) })
-      if (result) { onMessage?.(t(result.exists ? 'desk.info.alreadyFavorite' : 'desk.info.addedFavorite', { title: item.title })); onFavoritesChanged?.() }
+      if (result) { onMessage?.(t(result.exists ? 'desk.info.alreadyFavorite' : 'desk.info.addedFavorite', { title: result.title || item.title })); onFavoritesChanged?.() }
       setMenuFavoritesVersion((v) => v + 1)
       return
     }

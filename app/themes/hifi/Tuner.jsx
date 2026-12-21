@@ -660,7 +660,7 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
             <RootOverview sections={sections} onOpen={(row, event) => openRoot(row, false, event)} t={t}
                           recent={activeZone ? recent?.items || [] : []} onPlayItem={onPlayItem} onItemMenu={onItemMenu}
                           folded={(id) => !openOther.has(id)} onFold={toggleOther}
-                          onAccounts={(row, event) => { event.preventDefault(); setAccountMenu({ row, anchor: null, x: pt(event.clientX), y: pt(event.clientY) }) }} />
+                          onAccounts={(row, event, anchor) => { event.preventDefault(); setAccountMenu(anchor ? { row, anchor } : { row, anchor: null, x: pt(event.clientX), y: pt(event.clientY) }) }} />
           ) : node.virtual === 'lineIn' ? (
             <LineInPage node={node} zones={zones} households={households} t={t}
                         onPlay={(zone) => actions.setSource(zone.uuid, { uri: `x-rincon-stream:${zone.uuid}`, metadata: '' })} />
@@ -979,7 +979,8 @@ function RootOverview({ sections, onOpen, onAccounts, folded, onFold, t, recent 
             {section.rows.map((row) => {
               const Glyph = GLYPHS[row.glyph] || G.Note
               return (
-                <button key={row.id} type="button" className="hf-root-tile" disabled={row.disabled} onClick={(event) => onOpen(row, event)}
+                <div key={row.id} className="hf-root-cell">
+                <button type="button" className="hf-root-tile" disabled={row.disabled} onClick={(event) => onOpen(row, event)}
                         onContextMenu={row.disabled ? undefined
                           : row.playable ? (event) => onOpen(row, event)
                           : row.accounts ? (event) => onAccounts(row, event)
@@ -991,6 +992,13 @@ function RootOverview({ sections, onOpen, onAccounts, folded, onFold, t, recent 
                   <span className="hf-root-title">{row.title}</span>
                   {row.sub && <span className="hf-root-sub">{row.sub}</span>}
                 </button>
+                {/* A service with several accounts says which one the tile opens, and
+                    this picks another; a right-click did it alone, which a touch
+                    screen cannot give and nothing on the tile pointed to. */}
+                {row.accounts && !row.disabled && (
+                  <IconKey className="hf-root-accounts" label={t('desk.browse.switchAccount')} onClick={(event) => onAccounts(row, event, event.currentTarget)}><G.Person /></IconKey>
+                )}
+                </div>
               )
             })}
           </div>

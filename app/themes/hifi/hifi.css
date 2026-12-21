@@ -1091,6 +1091,9 @@
 :root[data-theme='hifi'] .hf-fold[data-collapsed] { grid-template-rows: 0fr; }
 :root[data-theme='hifi'] .hf-fold > div { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 5px; }
 :root[data-theme='hifi'] .hf-source { display: flex; align-items: center; gap: 4px; }
+/* A source's side key (its accounts, or a station's actions) stands as tall as the source's own
+   key, and as wide as it is tall. */
+:root[data-theme='hifi'] .hf-source > .hf-ikey { align-self: stretch; height: auto; width: auto; aspect-ratio: 1; }
 :root[data-theme='hifi'] .hf-source-main {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 9px; justify-content: flex-start; text-align: left;
   border: 1px solid rgba(0, 0, 0, 0.72); border-radius: 4px; cursor: pointer; color: var(--hf-key-fg);
@@ -1196,6 +1199,13 @@
 :root[data-theme='hifi'][data-variant='light'] .hf-root-tile { background: rgba(255, 255, 255, 0.35); }
 :root[data-theme='hifi'] .hf-root-tile:hover:not(:disabled) { background: var(--hf-screen-hover); border-color: var(--t-accent); }
 :root[data-theme='hifi'] .hf-root-tile:disabled { opacity: 0.5; cursor: default; }
+:root[data-theme='hifi'] .hf-root-cell { position: relative; display: flex; min-width: 0; }
+:root[data-theme='hifi'] .hf-root-cell > .hf-root-tile { flex: 1; min-width: 0; }
+/* The account picker sits at the tile's far end, and the words stop short of it. */
+:root[data-theme='hifi'] .hf-root-cell:has(.hf-root-accounts) .hf-root-tile { padding-right: 44px; }
+/* Centered by its offset, not a transform: a key's pressed look is a transform of its own,
+   which would replace a centering one and drop the key half its height under the pointer. */
+:root[data-theme='hifi'] .hf-root-accounts { position: absolute; top: calc(50% - 14px); right: 8px; }
 :root[data-theme='hifi'] .hf-root-icon { grid-row: 1 / span 2; position: relative; width: 34px; height: 34px; display: grid; place-items: center; }
 :root[data-theme='hifi'] .hf-root-icon img { width: 34px; height: 34px; border-radius: 5px; background: #fff; object-fit: contain; }
 :root[data-theme='hifi'] .hf-root-icon .hf-glyph { width: 22px; height: 22px; }

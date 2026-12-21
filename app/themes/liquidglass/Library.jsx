@@ -639,7 +639,7 @@ export default function Library({ households, zones, groups, roomGroups, onSelec
           ) : node.root ? (
             <RootOverview sections={sections} onOpen={(row, event) => openRoot(row, false, event)} t={t}
                           folded={(id) => !openOther.has(id)} onFold={toggleOther}
-                          onAccounts={(row, event) => { event.preventDefault(); setAccountMenu({ row, anchor: null, x: event.clientX, y: event.clientY }) }} />
+                          onAccounts={(row, event, anchor) => { event.preventDefault(); setAccountMenu(anchor ? { row, anchor } : { row, anchor: null, x: event.clientX, y: event.clientY }) }} />
           ) : node.virtual === 'lineIn' ? (
             <LineInPage node={node} zones={zones} households={households} t={t}
                         onPlay={(zone) => actions.setSource(zone.uuid, { uri: `x-rincon-stream:${zone.uuid}`, metadata: '' })} />
@@ -873,7 +873,8 @@ function RootOverview({ sections, onOpen, onAccounts, folded, onFold, t }) {
             {section.rows.map((row) => {
               const Glyph = GLYPHS[row.glyph] || I.Note
               return (
-                <button key={row.id} type="button" className="sf-root-tile" disabled={row.disabled} onClick={(event) => onOpen(row, event)}
+                <div key={row.id} className="sf-root-cell">
+                <button type="button" className="sf-root-tile" disabled={row.disabled} onClick={(event) => onOpen(row, event)}
                         onContextMenu={row.disabled ? undefined
                           : row.playable ? (event) => onOpen(row, event)
                           : row.accounts ? (event) => onAccounts(row, event)
@@ -885,6 +886,13 @@ function RootOverview({ sections, onOpen, onAccounts, folded, onFold, t }) {
                   <span className="sf-root-title">{row.title}</span>
                   {row.sub && <span className="sf-root-sub">{row.sub}</span>}
                 </button>
+                {/* A service with several accounts says which one the tile opens, and
+                    this picks another; a right-click did it alone, which a touch
+                    screen cannot give and nothing on the tile pointed to. */}
+                {row.accounts && !row.disabled && (
+                  <IconButton size="sm" className="sf-root-accounts" label={t('desk.browse.switchAccount')} onClick={(event) => onAccounts(row, event, event.currentTarget)}><I.Person /></IconButton>
+                )}
+                </div>
               )
             })}
           </div>

@@ -8,7 +8,7 @@ import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
 import { useKeptScroll } from '../../frontend/src/lib/keptScroll.js'
 import { isPlayableLeaf } from '../../frontend/src/lib/items.js'
-import { playTarget } from '../../frontend/src/lib/browserRoom.js'
+import { playTarget, isBrowserRoom } from '../../frontend/src/lib/browserRoom.js'
 import { readLibraryPrefs, libraryRows } from '../../frontend/src/lib/libraryPrefs.js'
 import Art from '../../frontend/src/components/Art.jsx'
 import MoreRows from '../../frontend/src/components/MoreRows.jsx'
@@ -267,13 +267,15 @@ export default function Library({ households, zones, systemFilter, activeZone, r
   // Picking a city for local radio.
   const [locationEpoch, setLocationEpoch] = useState(0)
   const [radioLocation, setRadioLocation] = useState({ node: '', city: '' })
+  // Read from the system whose radio is open, where a city is saved: with every system's sources
+  // in the menu that need not be the first.
+  const radioHzone = (node.service === 254 && node.hzone) || sections[0]?.hzone || ''
   useEffect(() => {
-    const hzone = sections[0]?.hzone || ''
-    if (!hzone) return undefined
+    if (!radioHzone) return undefined
     let canceled = false
-    api.radioLocation(hzone).then((r) => { if (!canceled) setRadioLocation(r || { node: '', city: '' }) }).catch(() => {})
+    api.radioLocation(radioHzone).then((r) => { if (!canceled) setRadioLocation(r || { node: '', city: '' }) }).catch(() => {})
     return () => { canceled = true }
-  }, [sections[0]?.household?.id, locationEpoch]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [radioHzone, locationEpoch])
   // Each row of the location tree is looked at one level down: more places under it and it
   // opens; stations under it and it is a place to live, chosen on a press; nothing under it and
   // it is not shown.
@@ -497,7 +499,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
                          }}
                          onMenu={(item, event, from = scope) => openMenu(item, event, { hzone: from.hzone, service: from.id, hh: from.hh })} />
         ) : node.root ? (
-          <Directory sections={sections} t={t} extras={extras} firsts={firsts} addHouseholdId={addHouseholdId}
+          <Directory sections={sections} everySystem={isBrowserRoom(activeZone?.uuid)} t={t} extras={extras} firsts={firsts} addHouseholdId={addHouseholdId}
                      onSearchAll={everyScope.length ? beginSearchAll : null}
                      onOpen={(row, event) => openRoot(row, false, event)}
                      onAdd={(section) => push({ id: '__addsvc', virtual: 'addServices', title: t('desk.browse.addServices'), glyph: 'plus', hh: section.household.id, hzone: section.hzone, gen: section.household.generation })} />
@@ -673,7 +675,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
   )
 }
 
-function Directory({ sections, onOpen, onAdd, onSearchAll, addHouseholdId, extras = [], firsts = [], t }) {
+function Directory({ sections, everySystem = false, onOpen, onAdd, onSearchAll, addHouseholdId, extras = [], firsts = [], t }) {
   // The Music menu: what the shell puts first (the queue of the room in hand), then everything
   // that room can play, a row to each with its mark at the left, and after them whatever else
   // the shell adds.
@@ -686,17 +688,21 @@ function Directory({ sections, onOpen, onAdd, onSearchAll, addHouseholdId, extra
       </button>
     )
   }
+  // One system's sources at a time: those of the room in hand, or of the first system until a
+  // room is. This browser belongs to no system and plays from any, so it lists every system's,
+  // each under its S1 or S2 heading.
+  const shown = everySystem ? sections : sections.filter((section) => !section.otherSystem).slice(0, 1)
   return (
     <section className="c3-mm" aria-label={t('c3.sources')}>
       {firsts.map(more)}
-      {/* One system's sources at a time: those of the room in hand, or of the first system
-          until a room is. */}
-      {sections.filter((section) => !section.otherSystem).slice(0, 1).map((section) => (
+      {shown.map((section, at) => (
         <React.Fragment key={section.household.id}>
+          {shown.length > 1 && section.header && <p className="c3-results-head c3-mm-head">{section.header}</p>}
           {section.rows.map((row, index) => {
             const Glyph = GLYPHS[row.glyph] || G.Note
-            // Search All Services stands under Sonos Favorites, or first when there are none.
-            const searchAll = onSearchAll && (row.id === 'FV:2' || (index === 0 && !section.rows.some((r) => r.id === 'FV:2')))
+            // Search All Services, once, searches every system shown: under the first system's
+            // Sonos Favorites, or first when there are none.
+            const searchAll = onSearchAll && at === 0 && (row.id === 'FV:2' || (index === 0 && !section.rows.some((r) => r.id === 'FV:2')))
               ? (
                 <button key="searchall" type="button" className="c3-mm-btn" data-item onClick={onSearchAll}>
                   <span className="c3-mm-icon"><G.Search size={24} /></span>
@@ -716,7 +722,7 @@ function Directory({ sections, onOpen, onAdd, onSearchAll, addHouseholdId, extra
               </React.Fragment>
             )
           })}
-          {addHouseholdId === section.household.id && (
+          {(everySystem || addHouseholdId === section.household.id) && (
             <button type="button" className="c3-mm-btn" onClick={() => onAdd(section)}>
               <span className="c3-mm-icon"><G.Plus size={24} /></span>
               <span className="c3-mm-title">{t('desk.browse.addServices')}</span>

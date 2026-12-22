@@ -39,6 +39,9 @@ const same = (a, b) => a.program === b.program && a.layers === b.layers && a.top
 
 function copyOf(oled) {
   const ghost = oled.cloneNode(true)
+  // A cover copied is fetched again, and one that waits to be on the screen before it is fetched
+  // left its place empty for a moment. The browser has it already: asked for now, it is there.
+  for (const picture of ghost.querySelectorAll('img')) { picture.loading = 'eager'; picture.decoding = 'sync' }
   ghost.classList.add('c3-ghost')
   ghost.setAttribute('aria-hidden', 'true')
   ghost.inert = true

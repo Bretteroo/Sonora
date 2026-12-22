@@ -3,3 +3,6 @@ contact_links:
   - name: A question, or an idea to talk over
     url: https://github.com/Bretteroo/Sonora/discussions
     about: Ask in Discussions.
+  - name: A security problem
+    url: https://github.com/Bretteroo/Sonora/blob/main/SECURITY.md
+    about: Please report it privately, as SECURITY.md describes, not in a public issue.

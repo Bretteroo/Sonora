@@ -1498,8 +1498,8 @@ export default function Browse({
                  onConfirm={() => { setReplaceAsk(null); replaceAsk.play() }} />
       )}
       <div className="dk-footer">
-        <button type="button" disabled={!activeZone} onClick={(event) => onSleepTimer?.(event.currentTarget.getBoundingClientRect())}>{t('desk.browse.sleepTimer')}</button>
-        <button type="button" disabled={!activeZone} onClick={() => onAlarms?.()}>{t('desk.browse.alarms')}</button>
+        <button type="button" disabled={!activeZone || !onSleepTimer} onClick={(event) => onSleepTimer?.(event.currentTarget.getBoundingClientRect())}>{t('desk.browse.sleepTimer')}</button>
+        <button type="button" disabled={!activeZone || !onAlarms} onClick={() => onAlarms?.()}>{t('desk.browse.alarms')}</button>
       </div>
 
       {accountMenu && (

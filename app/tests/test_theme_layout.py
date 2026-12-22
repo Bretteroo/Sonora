@@ -444,3 +444,23 @@ def test_a_thumbnail_has_to_be_a_real_picture():
                 "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
                 "AAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="):
         assert themes._clean(_package(thumbnail=url))["thumbnail"] == url
+
+
+#: What a part may call the room or group in view.
+_IN_VIEW = {"zone", "activeZone", "group", "activeGroup", "activeId"}
+
+
+@pytest.mark.parametrize("source, component", [
+    ("Rooms.jsx", "Rooms"), ("Center.jsx", "NowPlaying"), ("Center.jsx", "Queue"),
+    ("Browse.jsx", "Browse"), ("Transport.jsx", "Transport")])
+def test_every_part_is_told_which_room_is_in_view(source, component):
+    """The browse part asks for ``activeZone`` and was handed only ``zone``, so
+    in a theme installed from a file its music played in the first room of the
+    system, whichever room was chosen."""
+    signature = re.search(rf"function {component}\(\{{(.*?)\n?\}}\)", _js(source), re.S).group(1)
+    asked = set(re.findall(r"\w+", re.sub(r"//.*", "", signature))) & _IN_VIEW
+    assert asked, f"{component} asks for no room at all"
+    hook = (PARTS_DIR.parent / "lib/useShellContext.js").read_text(encoding="utf-8")
+    given = hook[hook.index("return useMemo(() => ({"):]
+    given = set(re.findall(r"^    (\w+)[:,]", given[:given.index("}), [")], re.M))
+    assert asked <= given, f"{component} is never given {sorted(asked - given)}"

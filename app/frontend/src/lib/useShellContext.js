@@ -54,6 +54,9 @@ export function useShellContext({ onOpen = () => {}, onSelect = null } = {}) {
     servicesEpoch,
     // what is in view
     zone: activeZone,
+    // The browse part's name for the same room. Without it, music picked there
+    // plays in the first room of its system instead of the one chosen.
+    activeZone,
     group: activeGroup,
     activeId: activeGroup?.coordinator || null,
     systemFilter,

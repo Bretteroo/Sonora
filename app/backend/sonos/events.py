@@ -48,6 +48,13 @@ def _why(exc: BaseException) -> str:
     """
     return str(exc) or exc.__class__.__name__
 
+
+#: Volume and mute, which are handled in a line of their own beside the
+#: player's other events. Handling them asks the player nothing, while a change
+#: of what plays asks it several things, 12.8 s of them on one slow player, and
+#: a room unmuted by its Play stayed muted on the screen behind that.
+_SOUND = frozenset({"RenderingControl", "GroupRenderingControl"})
+
 #: Requested subscription lifetime, and the share of it waited before each
 #: renewal: an hour, renewed every half hour, as the S1 Windows app does
 #: (captured 2026-11-07: TIMEOUT Second-3600 on every SUBSCRIBE, renewals 30
@@ -163,7 +170,8 @@ class EventListener:
         self._handlers: dict[str, list[EventHandler]] = defaultdict(list)
         self._any_handlers: list[EventHandler] = []
         #: Events taken in and not yet handled, per player, in the order it
-        #: sent them, and the task working through each player's.
+        #: sent them, and the task working through each player's. Its volume
+        #: and mute are kept apart (see _SOUND).
         self._inbox: dict[str, deque[Event]] = {}
         self._draining: dict[str, asyncio.Task] = {}
         self.bound_port: int | None = None
@@ -677,23 +685,24 @@ class EventListener:
         return web.Response(status=200)
 
     def _take_in(self, event: Event) -> None:
-        """Queue an event for handling, after the player's earlier ones."""
-        self._inbox.setdefault(event.host, deque()).append(event)
-        if event.host not in self._draining:
-            self._draining[event.host] = asyncio.create_task(
-                self._drain(event.host), name=f"events {event.host}")
+        """Queue an event for handling, after the earlier ones in its line."""
+        line = f"{event.host} sound" if event.service in _SOUND else event.host
+        self._inbox.setdefault(line, deque()).append(event)
+        if line not in self._draining:
+            self._draining[line] = asyncio.create_task(
+                self._drain(line), name=f"events {line}")
 
-    async def _drain(self, host: str) -> None:
-        """Handle a player's events in the order it sent them, one at a time,
-        as its own waiting used to keep them."""
-        inbox = self._inbox.get(host)
+    async def _drain(self, line: str) -> None:
+        """Handle a line's events in the order the player sent them, one at a
+        time, as its own waiting used to keep them."""
+        inbox = self._inbox.get(line)
         try:
             while inbox:
                 await self._handle(inbox.popleft())
         finally:
-            self._draining.pop(host, None)
+            self._draining.pop(line, None)
             if not inbox:
-                self._inbox.pop(host, None)
+                self._inbox.pop(line, None)
 
     async def _handle(self, event: Event) -> None:
         began = monotonic()

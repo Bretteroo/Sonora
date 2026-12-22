@@ -2801,6 +2801,13 @@ class SonosController:
             # starting the track kept the page on the last cover for seconds.
             self.prefetch_art(self._speaker_url(state, head.art_uri if head else ""))
         if transport.track_uri != prev_track:
+            if prev_track:
+                # Counted from its start until its position is read below: a
+                # volume change shown meanwhile would show it as far along as
+                # the last track had got.
+                transport.rel_time = "0:00:00"
+                transport.position_read_at = monotonic()
+                transport.position_exact = False
             self._track_changed(state)
             self._audio_changed(state)
         if "TransportState" in props and state_before != transport.state:

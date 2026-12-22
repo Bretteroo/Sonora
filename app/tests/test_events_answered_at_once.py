@@ -17,10 +17,10 @@ BODY = ('<e:propertyset xmlns:e="urn:schemas-upnp-org:event-1-0"><e:property>'
         '<GroupMute>{n}</GroupMute></e:property></e:propertyset>')
 
 
-def request(host, n):
+def request(host, n, service="GroupRenderingControl"):
     async def text():
         return BODY.format(n=n)
-    return SimpleNamespace(match_info={"host": host, "service": "GroupRenderingControl"},
+    return SimpleNamespace(match_info={"host": host, "service": service},
                            headers={"SEQ": str(n)}, text=text)
 
 
@@ -84,4 +84,31 @@ def test_one_players_slow_event_does_not_hold_up_another_player():
         release.set()
         await asyncio.sleep(0.01)
         assert seen == ["10.0.0.6", "10.0.0.5"]
+    asyncio.run(go())
+
+
+def test_a_slow_change_of_track_does_not_hold_up_the_volume_or_the_mute():
+    async def go():
+        events = listener()
+        release = asyncio.Event()
+        seen = []
+
+        async def slow(event):
+            await release.wait()
+            seen.append(event.service)
+
+        async def quick(event):
+            seen.append(event.service)
+        events.on("AVTransport", slow)
+        events.on("DeviceProperties", quick)
+        events.on("RenderingControl", quick)
+        events.on("GroupRenderingControl", quick)
+        for n, service in enumerate(("AVTransport", "DeviceProperties", "RenderingControl", "GroupRenderingControl")):
+            await events._on_notify(request("10.0.0.5", n, service))
+        await asyncio.sleep(0.01)
+        assert seen == ["RenderingControl", "GroupRenderingControl"]
+        release.set()
+        await asyncio.sleep(0.01)
+        assert seen[2:] == ["AVTransport", "DeviceProperties"]
+        assert events._draining == {} and events._inbox == {}
     asyncio.run(go())

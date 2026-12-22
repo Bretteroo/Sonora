@@ -23,7 +23,7 @@ import { Page, PickerPage, SliderPop } from './pages.jsx'
 import { KeyboardPage } from './Keyboard.jsx'
 import { useBack } from './back.js'
 import { householdOf, useSpeakerUpdates } from './house.js'
-import { usePrefs, writePref, SLEEP_STEPS } from './prefs.js'
+import { usePrefs, writePref, ALWAYS, KEEP_STEPS, PLAYER_SLEEP_STEPS, SLEEP_STEPS } from './prefs.js'
 import { styleOf } from './styles.js'
 import StylePage from './StylePage.jsx'
 import { onPhone } from './dock.jsx'
@@ -136,6 +136,7 @@ export default function SetupProgram({ households, zones, activeZone, page, setP
   if (at.id === 'rooms') return <RoomList {...ctx} only={at.only} />
   if (at.id === 'room') return <RoomMenu {...ctx} uuid={at.uuid} />
   if (at.id === 'controller') return <ControllerMenu {...ctx} onLock={onLock} />
+  if (at.id === 'controllerPower') return <ControllerPower t={t} />
   if (at.id === 'controllerAdvanced') return <ControllerAdvanced {...ctx} onTurnOff={onTurnOff} onRestart={onRestart} />
   if (at.id === 'theme') return <ThemePage />
   if (at.id === 'time') return <TimeMenu {...ctx} />
@@ -795,7 +796,6 @@ function RingsPicture({ split }) {
 function ControllerMenu({ push, t, onLock, households }) {
   const prefs = usePrefs()
   const [open, setOpen] = useState('')
-  const sleepOptions = SLEEP_STEPS.map((s) => ({ value: String(s), label: durationLabel(t, s) }))
   const sounds = { on: t('win.alarm.on'), off: t('win.alarm.off'), keyboard: t('c3.set.keyboardOnly') }
   return (
     <>
@@ -810,7 +810,7 @@ function ControllerMenu({ push, t, onLock, households }) {
         {new Set(households.map((h) => h.generation).filter(Boolean)).size > 1 && (
           <Toggle label={t('c3.set.splitRings')} on={prefs.splitRings} picture={<RingsPicture split={prefs.splitRings} />} say={t(prefs.splitRings ? 'c3.set.splitRingsOn' : 'c3.set.splitRingsOff')} onChange={(on) => writePref('splitRings', on ? '1' : '0')} />
         )}
-        <Go title={t('c3.displaySleep')} data-c3-say={t('c3.set.displaySleepSay')} onClick={() => setOpen('sleep')} />
+        <Go title={t('c3.set.power')} data-c3-say={t('c3.set.powerSay')} onClick={() => push('controllerPower')} />
         <Go title={t('c3.set.brightness')} data-c3-say={t('c3.set.brightnessSay')} onClick={() => setOpen('brightness')} />
         {/* The screen's style: the row says which it wears, and a press brings up the list of them. */}
         <button type="button" className="c3-setrow" aria-haspopup="menu" aria-expanded={open === 'style'} data-c3-say={t('c3.set.styleSay')} onClick={() => setOpen('style')}>
@@ -827,13 +827,6 @@ function ControllerMenu({ push, t, onLock, households }) {
       )}
       {/* The screen's brightness and the keys', on one page, a slider to each. The keys light
           while it is open, so there is something to see the second by. */}
-      {/* How long the screen stays lit when left alone: out of the cradle, and in it. */}
-      {open === 'sleep' && (
-        <Page title={t('c3.displaySleep')} list onClose={() => setOpen('')}>
-          <SetRow label={t('c3.undocked')} shown={durationLabel(t, prefs.sleepUndocked)} value={String(prefs.sleepUndocked)} options={sleepOptions} onPick={(next) => writePref('sleepUndocked', next)} />
-          <SetRow label={t('c3.docked')} shown={durationLabel(t, prefs.sleepDocked)} value={String(prefs.sleepDocked)} options={sleepOptions} onPick={(next) => writePref('sleepDocked', next)} />
-        </Page>
-      )}
       {open === 'brightness' && (
         <Window kind="panel" navStyle="settings" title={t('c3.set.brightness')} onClose={() => setOpen('')} className="c3-wiz c3-roomsettings c3-eq">
           <KeysLit />
@@ -858,6 +851,36 @@ function KeysLit() {
     return () => window.dispatchEvent(new CustomEvent('sonora:c3keys', { detail: false }))
   }, [])
   return null
+}
+
+// What the screen does when left alone: when it dims, how long Now Playing stays on after that
+// while music plays, and when the dimmed clock gives way to black. The first two are set apart
+// for a controller out of its cradle and one in it.
+function ControllerPower({ t }) {
+  const prefs = usePrefs()
+  const [open, setOpen] = useState('')
+  const label = (s) => (s === ALWAYS ? t('c3.set.always') : s === 0 ? t('win.alarm.off') : durationLabel(t, s))
+  const row = (name, steps, title, rest = {}) => (
+    <SetRow label={title} shown={label(prefs[name])} value={String(prefs[name])} options={steps.map((s) => ({ value: String(s), label: label(s) }))}
+            onPick={(next) => writePref(name, next)} {...rest} />
+  )
+  const pair = (title, undocked, docked, steps) => (
+    <Page title={title} list onClose={() => setOpen('')}>
+      {row(undocked, steps, t('c3.undocked'))}
+      {row(docked, steps, t('c3.docked'))}
+    </Page>
+  )
+  return (
+    <>
+      <Screen title={t('c3.set.power')}>
+        <Go title={t('c3.set.screenOff')} data-c3-say={t('c3.set.displaySleepSay')} onClick={() => setOpen('screen')} />
+        <Go title={t('c3.set.keepNow')} data-c3-say={t('c3.set.keepNowSay')} onClick={() => setOpen('keep')} />
+        {row('playerSleep', PLAYER_SLEEP_STEPS, t('c3.set.playerSleep'), { 'data-c3-say': t('c3.set.playerSleepSay') })}
+      </Screen>
+      {open === 'screen' && pair(t('c3.set.screenOff'), 'sleepUndocked', 'sleepDocked', SLEEP_STEPS)}
+      {open === 'keep' && pair(t('c3.set.keepNow'), 'keepUndocked', 'keepDocked', KEEP_STEPS)}
+    </>
+  )
 }
 
 function ControllerAdvanced({ t, onTurnOff, onRestart }) {

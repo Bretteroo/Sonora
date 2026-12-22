@@ -887,9 +887,26 @@ export function Shell() {
   // Whether the controller is going into the cradle or coming out: the scene waits for the end.
   const [inMotion, setInMotion] = useState(false)
   const charge = useCradleBattery(contact, null)
-  // At rest: gone dim in its cradle while the room in hand plays. The screen then keeps what
-  // plays, across the whole of it and dimmed, where it would keep the time (RestStage, Player.jsx).
-  const resting = asleep && !off && docked && contact && Boolean(activeZone) && isLoaded(tr) && (tr.state === 'PLAYING' || tr.state === 'TRANSITIONING')
+  // At rest: gone dim while the room in hand plays. The screen then keeps what plays, across the
+  // whole of it and dimmed, where it would keep the time (RestStage, Player.jsx), for as long as
+  // Keep Now Playing On says for a controller in its cradle or out of it.
+  const keepFor = docked ? prefs.keepDocked : prefs.keepUndocked
+  const [kept, setKept] = useState(false)
+  // The dimmed clock's own time (Player Sleep) is up: the screen is black until it is woken.
+  const [black, setBlack] = useState(false)
+  const resting = asleep && !off && !black && !kept && keepFor !== 0 && docked === contact && Boolean(activeZone) && isLoaded(tr) && (tr.state === 'PLAYING' || tr.state === 'TRANSITIONING')
+  useEffect(() => {
+    setKept(false)
+    if (!asleep || keepFor <= 0) return undefined
+    const id = setTimeout(() => setKept(true), keepFor * 1000)
+    return () => clearTimeout(id)
+  }, [asleep, keepFor])
+  useEffect(() => { if (!asleep) setBlack(false) }, [asleep])
+  useEffect(() => {
+    if (!asleep || off || resting || prefs.playerSleep === 0) return undefined
+    const id = setTimeout(() => setBlack(true), prefs.playerSleep * 1000)
+    return () => clearTimeout(id)
+  }, [asleep, off, resting, prefs.playerSleep])
 
   // --- the screen's color -------------------------------------------------------------
   // Taken from the cover of what the room in view plays: the room the wheel is on at Home, else
@@ -906,13 +923,18 @@ export function Shell() {
   const tried = useTriedStyle()
   const worn = styleFor(tried || prefs.style, accent)
   // Left alone for the time set (one time for a controller on its cradle, one for a controller in
-  // the hand), the screen dims to the clock. Anything that moves wakes it.
+  // the hand), the screen dims to the clock. Anything that moves wakes it. Lyrics on the screen
+  // are being read, with nothing touched, and keep it lit.
   const sleepAfter = (docked ? prefs.sleepDocked : prefs.sleepUndocked) * 1000
   useEffect(() => {
     // A game is played from the keyboard as much as from the case, and its keys are not heard here.
     if (asleep || off || program === 'doom') return undefined
-    let timer = setTimeout(() => setAsleep(true), sleepAfter)
-    const stir = () => { clearTimeout(timer); timer = setTimeout(() => setAsleep(true), sleepAfter) }
+    let timer = 0
+    const stir = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => { if (oledRef.current?.querySelector('.c3-lyrics')) stir(); else setAsleep(true) }, sleepAfter)
+    }
+    stir()
     const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']
     events.forEach((name) => document.addEventListener(name, stir, { passive: true, capture: true }))
     return () => { clearTimeout(timer); events.forEach((name) => document.removeEventListener(name, stir, { capture: true })) }
@@ -1285,7 +1307,8 @@ export function Shell() {
                 </div>
               )}
               {/* Dim, the screen keeps the time and what plays, faintly; off, nothing. In its cradle
-                  with music playing it keeps the song across the whole screen, and the time over it. */}
+                  with music playing it keeps the song across the whole screen, and the time over it,
+                  as it does out of the cradle where that is asked for. */}
               {resting ? (
                 <div className="c3-asleep" data-rest="" role="button" tabIndex={-1} aria-label={clock} onClick={() => setAsleep(false)}>
                   <span className="c3-rest-room"><RoomMark uri={activeZone?.room_icon} size={22} /><span>{groupLabel}</span></span>
@@ -1294,8 +1317,8 @@ export function Shell() {
                 </div>
               ) : (asleep || off) && (
                 <button type="button" className="c3-asleep" data-off={off || undefined} aria-label={clock} onClick={() => { if (!off) setAsleep(false) }}>
-                  {!off && <span className="c3-asleep-time">{clock}</span>}
-                  {!off && isLoaded(tr) && <span className="c3-asleep-now">{[nowIdle.title, nowIdle.sub].filter(Boolean).join(' · ')}</span>}
+                  {!off && !black && <span className="c3-asleep-time">{clock}</span>}
+                  {!off && !black && isLoaded(tr) && <span className="c3-asleep-now">{[nowIdle.title, nowIdle.sub].filter(Boolean).join(' · ')}</span>}
                 </button>
               )}
             </div>

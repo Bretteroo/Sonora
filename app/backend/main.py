@@ -3555,7 +3555,7 @@ async def _favorite_named(body: FavoriteAddBody) -> tuple[str, str, str]:
     """
     title = body.title.strip()
     plain = (title, body.metadata, body.description)
-    if re.match(r"(Album by|By) \S|.* (Station|Playlist)$", body.description):
+    if re.match(r"(Album by|By) \S", body.description) or body.description.endswith((" Station", " Playlist")):
         return plain
     if body.uri.startswith(("x-sonosapi-stream:", "x-sonosapi-radio:")):
         return plain

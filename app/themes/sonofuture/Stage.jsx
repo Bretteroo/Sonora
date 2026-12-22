@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
-import Art, { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
+import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
 import { useFirstPicture } from '../../frontend/src/lib/crossfade.js'
 import * as I from './icons.jsx'
 import { Sheet, IconButton, Slider } from './ui.jsx'
-import { TransportControls, SeekBar, ModeToggles } from './NowBar.jsx'
+import { TransportControls, SeekBar, ModeToggles, RatingGlyph } from './NowBar.jsx'
+import { ratingGlyph } from '../../frontend/src/lib/ratingGlyph.js'
 import { QueueList } from './QueueDrawer.jsx'
 import { nowLines, isLoaded, useProviderMetadata, groupTitle } from './house.js'
 import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.js'
@@ -164,10 +165,10 @@ export default function Stage({ zone, group, zones, queue, queueOpen, onQueue, o
             <div className="sf-ratings-slot" data-open={(loaded && ratingSlot.open) || undefined}>
               <div className="sf-ratings" data-shown={(loaded && ratingSlot.shown) || undefined}>
                 {(ratingSlot.shown ? shownRatings : ratingSlot.buttons).map((button) => (
-                  <button key={button.id} type="button" className="sf-rating" aria-disabled={button.inert || undefined}
+                  <button key={button.id} type="button" className="sf-rating" data-selected={ratingGlyph(button.icon).selected || undefined} aria-label={button.label || undefined} aria-disabled={button.inert || undefined}
                           title={button.inert ? t('rating.cannotUndo', { service: tr.service_name || '' }) : (button.label || '')} onClick={() => pressRating(button, rateById)}>
-                    {/* Through Sonora, like every other picture the page draws. */}
-                    <img src={cachedArt(button.icon)} alt={button.label || ''} />
+                    {/* The bar's drawings (NowBar.jsx), larger. */}
+                    <RatingGlyph icon={button.icon} other={button.toggled_icon} size={22} />
                   </button>
                 ))}
               </div>

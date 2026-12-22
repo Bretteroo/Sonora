@@ -147,6 +147,9 @@ export const Alarm = glyph('Alarm', <>
 
 export const Star = glyph('Star', <polygon points="12,3.5 14.23,9.43 20.56,9.72 15.61,13.67 17.29,19.78 12,16.3 6.71,19.78 8.39,13.67 3.44,9.72 9.77,9.43" />)
 export const Heart = glyph('Heart', <path d="M12 20 4.6 12.4a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z" />)
+const THUMB = <><path d="M8.200 10.700 11.600 4.400a2 2 0 0 1 2.300 2.600l-.9 3.200h5a2 2 0 0 1 2 2.400l-1.200 5.700a2 2 0 0 1-2 1.600H8.200z" /><path d="M4.200 10.700h4v9.200h-4z" /></>
+export const ThumbUp = glyph('ThumbUp', THUMB)
+export const ThumbDown = glyph('ThumbDown', <g transform="matrix(1 0 0 -1 0 24)">{THUMB}</g>)
 export const Playlist = glyph('Playlist', <>
   <path d="M4 6.5h14M4 11.5h14M4 16.5h6.5" />
   <polygon points="15,14.5 20,17.5 15,20.5" {...SOFT} strokeWidth="1.2" />

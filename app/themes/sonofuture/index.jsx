@@ -385,7 +385,7 @@ export function Shell() {
 
       <NowBar zone={activeZone} group={activeGroup} zones={zones} onStage={() => setStageOpen(true)} onQueue={() => setQueueOpen((v) => !v)} queueOpen={queueOpen}
               queueCount={queue.total || queue.items.length} onRooms={() => activeGroup && setGroupSheet(activeGroup)} onInfo={openInfoForNow}
-              onSleep={() => setSleepOpen(true)} sleepOn={Boolean(sleep.remaining)} onMini={toggleMini} />
+              onSleep={() => setSleepOpen(true)} sleepOn={Boolean(sleep.remaining)} onMini={toggleMini} stageOpen={stageOpen} onMessage={toast} />
 
       {stageOpen && activeZone && (
         <Stage zone={activeZone} group={activeGroup} zones={zones} queue={queue} queueOpen={queueOpen} onQueue={() => setQueueOpen((v) => !v)} onClose={() => setStageOpen(false)} onInfo={openInfoForNow} onMessage={toast}

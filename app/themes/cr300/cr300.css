@@ -592,6 +592,7 @@
   & .c3-np-rating:disabled { cursor: default; }
   /* In a row of the list the mark takes the row's color, as the drawn marks do: the screen's
      color on the line, dim off it. */
+  & :is(.c3-np-rating, .c3-row-lead) [data-given] { color: var(--c3-accent); }
   & .c3-row-lead .c3-rating-img { background: currentColor; }
   & .c3-rating-img { display: block; width: 22px; height: 22px; background: var(--c3-ink); -webkit-mask: var(--c3-rating-icon) var(--c3-rating-pos, center) / var(--c3-rating-size, contain) no-repeat; mask: var(--c3-rating-icon) var(--c3-rating-pos, center) / var(--c3-rating-size, contain) no-repeat; }
   & .c3-np-next { margin: 8px 0 0; display: flex; flex-direction: column; gap: 4px; }

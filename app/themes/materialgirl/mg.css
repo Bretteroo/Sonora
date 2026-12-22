@@ -932,6 +932,11 @@
   & .mg-toolbar-transport { display: flex; align-items: center; gap: 4px; }
   & .mg-toolbar-seek { min-width: 0; padding: 0 8px; }
   & .mg-toolbar-actions { display: flex; align-items: center; gap: 2px; }
+  & .mg-toolbar-rating { opacity: 0; visibility: hidden; transition: opacity 300ms linear, visibility 0s 300ms; }
+  & .mg-toolbar-rating[data-shown] { opacity: 1; visibility: visible; transition: opacity 300ms linear; }
+  & .mg-toolbar-rating[aria-pressed='true'] { color: var(--mg-primary); }
+  & .mg-toolbar-rating[aria-disabled='true'] { cursor: default; }
+  @media (prefers-reduced-motion: reduce) { & .mg-toolbar-rating, & .mg-toolbar-rating[data-shown] { transition: none; } }
   /* The 44px cover sits 6px in on every side, so it shares the round end's center. The bar
      runs to Material's 16dp margin on both sides: its text wants the room, and the space a
      paired FAB would take stays free only where a page shows one, which none does. */
@@ -1047,6 +1052,7 @@
   & .mg-player-ratings-slot[data-open] { grid-template-rows: 1fr; margin-top: 0; }
   & .mg-player-ratings { display: flex; justify-content: center; gap: 8px; padding-top: 8px; min-height: 0; overflow: hidden;
     opacity: 0; visibility: hidden; transition: opacity 150ms linear, visibility 0s 150ms; }
+  & .mg-player-ratings [data-selected] { color: var(--mg-primary); }
   & .mg-player-ratings[data-shown] { opacity: 1; visibility: visible; transition: opacity 300ms linear 300ms, visibility 0s 300ms; }
   @media (prefers-reduced-motion: reduce) { & .mg-player-ratings-slot, & .mg-player-ratings, & .mg-player-ratings[data-shown] { transition: none; } }
   /* The audio's format, as two badges: the encoding filled in the tertiary container, its figure outlined beside it. Label-small, set wide, with tabular figures so a changing bitrate does not shift the pair. */

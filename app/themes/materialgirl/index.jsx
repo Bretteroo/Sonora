@@ -445,7 +445,7 @@ export function Shell() {
       {!playerOpen && (
         <NowToolbar zone={activeZone} group={activeGroup} zones={zones} compact={compact} onOpen={() => setPlayerOpen(true)}
                     onQueue={() => setQueueOpen((v) => !v)} queueOpen={queueOpen} queueCount={queue.total || queue.items.length}
-                    onGroup={() => activeGroup && setGroupDialog(activeGroup)} onInfo={openInfoForNow} />
+                    onGroup={() => activeGroup && setGroupDialog(activeGroup)} onInfo={openInfoForNow} onMessage={toast} />
       )}
 
       {compact && (

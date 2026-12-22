@@ -3,11 +3,14 @@ import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { formatDuration } from '../../frontend/src/lib/format.js'
-import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
+import Art, { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
 import * as I from './icons.jsx'
 import { IconButton, Slider, Menu, useDismiss } from './ui.jsx'
-import { canSkip, canNext, canPrevious, isLoaded, nextTransport, togglePlay, canAct, nowSummary, groupTitle } from './house.js'
+import { canSkip, canNext, canPrevious, isLoaded, nextTransport, togglePlay, canAct, nowSummary, groupTitle, useProviderMetadata } from './house.js'
 import { useElapsed } from '../../frontend/src/lib/useElapsed.js'
+import { useBarRatings, useWideBar } from '../../frontend/src/lib/useBarRatings.js'
+import { ratingGlyph } from '../../frontend/src/lib/ratingGlyph.js'
+import { useRatingStencil } from '../../frontend/src/lib/ratingStencil.js'
 import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { repeatCycled } from '../../frontend/src/lib/keys.js'
 
@@ -167,7 +170,36 @@ export function VolumeControl({ zone, group, zones, compact = false }) {
   )
 }
 
-export default function NowBar({ zone, group, zones, onStage, onQueue, queueOpen, queueCount = 0, onRooms, onInfo, onSleep, sleepOn = false, onMini }) {
+// A reaction in the theme's own line, hollow until it is given and then the same shape filled, so
+// it is one size in both. A kind the theme has no drawing of is the service's own picture.
+const REACTIONS = { THUMBSUP: I.ThumbUp, THUMBSDOWN: I.ThumbDown, HEART: I.Heart, STAR: I.Star, PROHIBITED: I.Prohibit }
+export function RatingGlyph({ icon, other, size = 18 }) {
+  const { family, selected } = ratingGlyph(icon)
+  const Glyph = REACTIONS[family]
+  if (!Glyph) return <RatingPicture icon={icon} other={other} size={size} />
+  return <Glyph width={size} height={size} fill={selected && family !== 'PROHIBITED' ? 'currentColor' : 'none'} />
+}
+function RatingPicture({ icon, other, size }) {
+  return <span className="sf-rating-glyph" aria-hidden="true" style={{ ...useRatingStencil(cachedArt(icon), size, 'sf', cachedArt(other)), width: size, height: size }} />
+}
+
+// The service's reaction buttons, as in the full player. Mounted only while they are in sight,
+// so what plays is not looked up twice.
+function BarRatings({ zone, onMessage }) {
+  const { shown, buttons } = useBarRatings({ zone, ...useProviderMetadata(zone), onMessage })
+  if (!buttons.length) return null
+  return <span className="sf-now-ratings">{buttons.map((b) => (
+    <button key={b.id} type="button" className="sf-icon-btn sf-icon-btn-sm sf-now-rating" title={b.title} aria-label={b.title} data-selected={b.selected || undefined}
+            aria-disabled={b.inert || undefined} data-shown={shown || undefined} onClick={b.press}>
+      <RatingGlyph icon={b.icon} other={b.toggled_icon} />
+    </button>
+  ))}</span>
+}
+
+// The width of bar at which two of them still leave the song's name about 180px.
+const RATINGS_FROM = 1340
+
+export default function NowBar({ zone, group, zones, onStage, onQueue, queueOpen, queueCount = 0, onRooms, onInfo, onSleep, sleepOn = false, onMini, stageOpen = false, onMessage }) {
   const { t } = useI18n()
   const tr = zone?.transport || {}
   const summary = nowSummary(tr, t)
@@ -176,8 +208,10 @@ export default function NowBar({ zone, group, zones, onStage, onQueue, queueOpen
   const art = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr) : ''
   const station = /^x-sonosapi-(radio|stream|hls):/.test(tr.media_uri || '')
   const showInfo = zone && loaded && (tr.source === 'queue' || station || tr.service_id)
+  const bar = useRef(null)
+  const wide = useWideBar(bar, RATINGS_FROM)
   return (
-    <footer className="sf-nowbar" aria-label={t('desk.now.title')}>
+    <footer ref={bar} className="sf-nowbar" aria-label={t('desk.now.title')}>
       <div className="sf-now-id">
         <button type="button" className="sf-now-art" onClick={onStage} title={t('sf.openStage')} disabled={!zone}>
           {tr.source === 'tv' ? <I.Tv /> : <Art src={art} size={56} fallback="note" />}
@@ -192,6 +226,7 @@ export default function NowBar({ zone, group, zones, onStage, onQueue, queueOpen
             </p>
           </div>
         </MarqueeProvider>
+        {wide && !stageOpen && zone && loaded && <BarRatings zone={zone} onMessage={onMessage} />}
         {showInfo && (
           <IconButton size="sm" label={t('desk.now.infoOptions')} onClick={onInfo} className="sf-now-info"><I.Info /></IconButton>
         )}

@@ -80,6 +80,9 @@ export const More = (p) => <G {...p}><circle cx="12" cy="5.5" r="2" /><circle cx
 export const Plus = (p) => <G {...p}><path {...line} strokeWidth="2.2" d="M12 5v14M5 12h14" /></G>
 export const Check = (p) => <G {...p}><path {...line} strokeWidth="2.4" d="m5 12.5 4.5 4.5L19 7.5" /></G>
 export const Star = (p) => <G {...p}><path d="m12 3.2 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.2 6-.8z" strokeLinejoin="round" /></G>
+const THUMB = <><path d="M8 10.6 11.5 4.2a2.1 2.1 0 0 1 2.4 2.7L13 10.1h4.9a2 2 0 0 1 2 2.4l-1.2 5.9a2 2 0 0 1-2 1.6H8z" /><path d="M4 10.6h4V20H4z" /></>
+export const ThumbUp = (p) => <G {...p}>{THUMB}</G>
+export const ThumbDown = (p) => <G {...p}><g transform="matrix(1 0 0 -1 0 24)">{THUMB}</g></G>
 export const Heart = (p) => <G {...p}><path d="M12 20.5 4.6 13.3A4.7 4.7 0 0 1 12 7.3a4.7 4.7 0 0 1 7.4 6z" /></G>
 export const Playlist = (p) => <G {...p}><rect x="3" y="5" width="13" height="2" rx="1" /><rect x="3" y="10" width="13" height="2" rx="1" /><rect x="3" y="15" width="8" height="2" rx="1" /><path d="M18 13v3h-3v2h3v3h2v-3h3v-2h-3v-3z" /></G>
 export const Radio = (p) => <G {...p}><path d="M4 8.5 16.8 4l.6 1.7-8 2.8H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7.6c0-.9.4-1.6 1-1.9m4 3.5a3 3 0 1 0 .01 0M14 12h4v1.6h-4zm0 3h4v1.6h-4z" /></G>

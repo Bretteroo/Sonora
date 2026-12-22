@@ -8,6 +8,8 @@ import { formatDuration } from '../../frontend/src/lib/format.js'
 import { useElapsed } from '../../frontend/src/lib/useElapsed.js'
 import Art, { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
 import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.js'
+import { ratingGlyph } from '../../frontend/src/lib/ratingGlyph.js'
+import { useRatingStencil } from '../../frontend/src/lib/ratingStencil.js'
 import { useRatingsSlot } from '../../frontend/src/lib/ratingsSlot.js'
 import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
@@ -244,49 +246,17 @@ export function Volumes({ zone, group, zones }) {
   )
 }
 
-// A service's rating glyph sits small in the middle of a larger image (AccuRadio's star is 16px
-// of a 40x32 PNG). Where the glyph's ink lies is read once per image, and the stencil is scaled
-// so that ink fills the button. The image's own opacity is kept: a service may tell selected
-// from not by it alone.
-const GLYPH_BOXES = new Map()
-function useGlyphBox(url) {
-  const [box, setBox] = useState(() => GLYPH_BOXES.get(url) || null)
-  useEffect(() => {
-    if (!url || GLYPH_BOXES.has(url)) { setBox(GLYPH_BOXES.get(url) || null); return undefined }
-    let live = true
-    const img = new Image()
-    img.onload = () => {
-      try {
-        const c = document.createElement('canvas')
-        c.width = img.naturalWidth; c.height = img.naturalHeight
-        const g = c.getContext('2d'); g.drawImage(img, 0, 0)
-        const { data } = g.getImageData(0, 0, c.width, c.height)
-        let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1
-        for (let y = 0; y < c.height; y += 1) {
-          for (let x = 0; x < c.width; x += 1) {
-            if (data[(y * c.width + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
-          }
-        }
-        const found = x1 < 0 ? null : { w: c.width, h: c.height, x0, y0, iw: x1 - x0 + 1, ih: y1 - y0 + 1 }
-        GLYPH_BOXES.set(url, found)
-        if (live) setBox(found)
-      } catch { GLYPH_BOXES.set(url, null) }
-    }
-    img.src = url
-    return () => { live = false }
-  }, [url])
-  return box
+// A reaction in the theme's own line, hollow until it is given and then the same shape filled, in
+// the screen's color. A kind the theme has no drawing of is the service's own picture.
+const REACTIONS = { THUMBSUP: G.ThumbUp, THUMBSDOWN: G.ThumbDown, HEART: G.Heart, STAR: G.Star, PROHIBITED: G.Prohibit }
+function RatingGlyph({ icon, other, size = 22 }) {
+  const { family, selected } = ratingGlyph(icon)
+  const Glyph = REACTIONS[family]
+  if (!Glyph) return <RatingPicture icon={icon} other={other} size={size} />
+  return <Glyph size={size} data-given={selected || undefined} fill={selected && family !== 'PROHIBITED' ? 'currentColor' : 'none'} />
 }
-function RatingGlyph({ icon, size = 22 }) {
-  const url = cachedArt(icon)
-  const box = useGlyphBox(url)
-  const style = { '--c3-rating-icon': `url("${url}")` }
-  if (box) {
-    const k = size / Math.max(box.iw, box.ih)
-    style['--c3-rating-size'] = `${box.w * k}px ${box.h * k}px`
-    style['--c3-rating-pos'] = `${size / 2 - (box.x0 + box.iw / 2) * k}px ${size / 2 - (box.y0 + box.ih / 2) * k}px`
-  }
-  return <span className="c3-rating-img" aria-hidden="true" style={style} />
+function RatingPicture({ icon, other, size }) {
+  return <span className="c3-rating-img" aria-hidden="true" style={useRatingStencil(cachedArt(icon), size, 'c3', cachedArt(other))} />
 }
 
 /** Every room's volume, on a page of its own: a row to a room, the group's first. One room: the
@@ -536,7 +506,7 @@ export function PlayerProgram({ zone: room, group, zones, queue, onMessage, onGr
               {(ratingSlot.shown ? shownRatings : ratingSlot.buttons).slice(0, 2).map((button) => (
                 <button key={button.id} type="button" className="c3-np-rating" title={button.label || ''} aria-label={button.label || ''}
                         tabIndex={-1} data-c3-skip disabled={!ratingSlot.shown || Boolean(button.inert)}
-                        onClick={() => pressRating(button, rateById)}><RatingGlyph icon={button.icon} size={22} /></button>
+                        onClick={() => pressRating(button, rateById)}><RatingGlyph icon={button.icon} other={button.toggled_icon} /></button>
               ))}
             </span>
           </div>
@@ -563,7 +533,7 @@ export function PlayerProgram({ zone: room, group, zones, queue, onMessage, onGr
           and the wheel goes on from it. */}
       {shown && row('seek', <G.Seek size={22} />, t('common.seek'), '‹ ›', () => ok(), { disabled: !canSeek, 'data-c3-range': '.c3-np .c3-seek input' })}
       {/* The service's own ratings, shown at the left as they stand and pressed from here. */}
-      {ratingRows.map((button) => row(`rate-${ratingRows.indexOf(button)}`, <RatingGlyph icon={button.icon} size={22} />, button.label || '', '', () => pressRating(button, rateById), { disabled: Boolean(button.inert) }))}
+      {ratingRows.map((button) => row(`rate-${ratingRows.indexOf(button)}`, <RatingGlyph icon={button.icon} other={button.toggled_icon} />, button.label || '', '', () => pressRating(button, rateById), { disabled: Boolean(button.inert) }))}
       {hasLyrics && row('lyrics', <G.Lyrics size={22} />, t('lyrics.show'), '', () => setWords(true))}
       {/* "This browser" groups with no room. The queue is the first row of the Music menu. */}
       {!zone.local && row('rooms', <G.Rooms size={22} />, t('desk.grouping.title'), members > 1 ? String(members) : '', () => onGroup(group))}

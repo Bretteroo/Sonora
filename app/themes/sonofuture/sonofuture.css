@@ -59,9 +59,6 @@
 
 /* A rating the service gives no way to undo: lit, and not pressable. */
 :root[data-theme='sonofuture'] .sf-rating[aria-disabled='true'] { cursor: default; }
-/* A service draws its rating icons as white line art; by daylight they are inked dark, or they
-   vanish into the light chip. */
-:root[data-theme='sonofuture'][data-variant='light'] .sf-rating img { filter: brightness(0.25); }
 
 /* The stage's volume: a thicker track and a bigger thumb than the shell's sliders. */
 :root[data-theme='sonofuture'] .sf-stage-volumes .sf-slider::before,

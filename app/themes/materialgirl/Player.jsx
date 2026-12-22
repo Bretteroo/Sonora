@@ -15,6 +15,9 @@ import { canSkip, canNext, canPrevious, isLoaded, nextTransport, togglePlay, can
 import { QueueList, QueueActions, queueSummary } from './Queue.jsx'
 import { useOptimisticRatings } from '../../frontend/src/lib/optimisticRatings.js'
 import { useRatingsSlot } from '../../frontend/src/lib/ratingsSlot.js'
+import { useBarRatings, useWideBar } from '../../frontend/src/lib/useBarRatings.js'
+import { ratingGlyph } from '../../frontend/src/lib/ratingGlyph.js'
+import { useRatingStencil } from '../../frontend/src/lib/ratingStencil.js'
 import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { lyricsSong, useLyricsOpen } from '../../frontend/src/lib/lyrics.js'
@@ -46,40 +49,6 @@ export function withoutShuffle(mode) {
 
 // The play button: a filled shape that is a slowly turning cookie while the
 // music plays and a squircle while it waits, morphing between the two.
-// A service's rating glyph sits small in the middle of a larger image (AccuRadio's star is 16px
-// of a 40x32 PNG), which at button size left it a few pixels across. Where the glyph's ink lies
-// is read once per image, and the stencil is scaled so that ink fills the glyph's box. The
-// image's own opacity is kept: a service may tell selected from not by it alone.
-const GLYPH_BOXES = new Map()
-function useGlyphBox(url) {
-  const [box, setBox] = useState(() => GLYPH_BOXES.get(url) || null)
-  useEffect(() => {
-    if (!url || GLYPH_BOXES.has(url)) { setBox(GLYPH_BOXES.get(url) || null); return undefined }
-    let live = true
-    const img = new Image()
-    img.onload = () => {
-      try {
-        const c = document.createElement('canvas')
-        c.width = img.naturalWidth; c.height = img.naturalHeight
-        const g = c.getContext('2d'); g.drawImage(img, 0, 0)
-        const { data } = g.getImageData(0, 0, c.width, c.height)
-        let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1
-        for (let y = 0; y < c.height; y += 1) {
-          for (let x = 0; x < c.width; x += 1) {
-            if (data[(y * c.width + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
-          }
-        }
-        const found = x1 < 0 ? null : { w: c.width, h: c.height, x0, y0, iw: x1 - x0 + 1, ih: y1 - y0 + 1 }
-        GLYPH_BOXES.set(url, found)
-        if (live) setBox(found)
-      } catch { GLYPH_BOXES.set(url, null) }
-    }
-    img.src = url
-    return () => { live = false }
-  }, [url])
-  return box
-}
-
 // What the playing audio is, as two small badges under the track's lines: the
 // encoding on a filled one, and the bitrate (marked VBR where it is the
 // average of one that varies; or, where there is none, the sample format)
@@ -107,16 +76,18 @@ function FormatBadges({ transport, show }) {
   )
 }
 
-function RatingGlyph({ icon, size = 22 }) {
-  const url = cachedArt(icon)
-  const box = useGlyphBox(url)
-  const style = { '--mg-rating-icon': `url("${url}")` }
-  if (box) {
-    const k = size / Math.max(box.iw, box.ih)
-    style['--mg-rating-size'] = `${box.w * k}px ${box.h * k}px`
-    style['--mg-rating-pos'] = `${size / 2 - (box.x0 + box.iw / 2) * k}px ${size / 2 - (box.y0 + box.ih / 2) * k}px`
-  }
-  return <span className="mg-rating-img" aria-hidden="true" style={style} />
+// A reaction in the theme's own drawing: its outline until it is given, and then the same shape
+// filled, so it is one size in both. A kind the theme has no drawing of is the service's own picture.
+const REACTIONS = { THUMBSUP: I.ThumbUp, THUMBSDOWN: I.ThumbDown, HEART: I.Heart, STAR: I.Star, PROHIBITED: I.Prohibit }
+function RatingGlyph({ icon, other, size = 22 }) {
+  const { family, selected } = ratingGlyph(icon)
+  const Glyph = REACTIONS[family]
+  if (!Glyph) return <RatingPicture icon={icon} other={other} size={size} />
+  if (family === 'PROHIBITED') return <Glyph size={size} />
+  return <Glyph size={size} fill={selected ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+}
+function RatingPicture({ icon, other, size }) {
+  return <span className="mg-rating-img" aria-hidden="true" style={useRatingStencil(cachedArt(icon), size, 'mg', cachedArt(other))} />
 }
 
 export function PlayButton({ zone, size = 'm', className = '' }) {
@@ -330,7 +301,21 @@ function MainVolume({ zone, group, zones }) {
 
 // --- the floating toolbar -------------------------------------------------------------
 
-export function NowToolbar({ zone, group, zones, compact, onOpen, onQueue, queueOpen, queueCount = 0, onGroup, onInfo }) {
+// The service's reaction buttons, as in the full player. Mounted only while the bar is wide
+// enough for them, so what plays is not looked up for buttons nobody sees.
+function BarRatings({ zone, onMessage }) {
+  const { shown, buttons } = useBarRatings({ zone, ...useProviderMetadata(zone), onMessage })
+  return buttons.map((b) => (
+    <IconButton key={b.id} label={b.title} aria-pressed={b.selected} aria-disabled={b.inert || undefined} className="mg-toolbar-rating" data-shown={shown || undefined} onClick={b.press}>
+      <RatingGlyph icon={b.icon} other={b.toggled_icon} size={22} />
+    </IconButton>
+  ))
+}
+
+// The width of bar at which two of them still leave the song's name about 200px.
+const RATINGS_FROM = 980
+
+export function NowToolbar({ zone, group, zones, compact, onOpen, onQueue, queueOpen, queueCount = 0, onGroup, onInfo, onMessage }) {
   const { actions } = useSystem()
   const { t } = useI18n()
   const tr = zone?.transport || {}
@@ -343,8 +328,10 @@ export function NowToolbar({ zone, group, zones, compact, onOpen, onQueue, queue
   const playing = tr.state === 'PLAYING'
   const [volOpen, setVolOpen] = useState(null)
   const grouped = Boolean(group && group.members.length > 1)
+  const bar = useRef(null)
+  const wide = useWideBar(bar, RATINGS_FROM)
   return (
-    <section className="mg-toolbar" aria-label={t('desk.now.title')} data-playing={playing || undefined}>
+    <section ref={bar} className="mg-toolbar" aria-label={t('desk.now.title')} data-playing={playing || undefined}>
       <button type="button" className="mg-toolbar-id" onClick={(event) => { rememberOrigin(event.currentTarget.closest('.mg-toolbar')); onOpen() }} disabled={!zone} title={t('mg.openPlayer')}>
         {/* The big player's shape (cookie12) at this size: the two players are one thing, so they
             share a silhouette. Each keeps the motion its size can carry: a slow turn here, where
@@ -372,6 +359,7 @@ export function NowToolbar({ zone, group, zones, compact, onOpen, onQueue, queue
           </div>
           <div className="mg-toolbar-seek"><WavySeek zone={zone} thin /></div>
           <div className="mg-toolbar-actions">
+            {wide && zone && loaded && <BarRatings zone={zone} onMessage={onMessage} />}
             {showInfo && <IconButton label={t('desk.now.infoOptions')} onClick={onInfo}><I.Info /></IconButton>}
             {/* "Group Volume" only for a group; a room on its own has a volume. */}
             <IconButton label={grouped ? t('desk.transport.groupVolume') : t('win.mini.volume')} disabled={!zone} onClick={(event) => setVolOpen(volOpen ? null : event.currentTarget)}
@@ -596,9 +584,9 @@ export function PlayerView({ zone, group, zones, groups = [], onSelect, queue, c
             <div className="mg-player-ratings-slot" data-open={(loaded && ratingSlot.open) || undefined}>
               <div className="mg-player-ratings" data-shown={(loaded && ratingSlot.shown) || undefined}>
                 {(ratingSlot.shown ? shownRatings : ratingSlot.buttons).map((button) => (
-                  <IconButton key={button.id} variant="tonal" aria-disabled={button.inert || undefined} onClick={() => pressRating(button, rateById)}
+                  <IconButton key={button.id} variant="tonal" data-selected={ratingGlyph(button.icon).selected || undefined} aria-disabled={button.inert || undefined} onClick={() => pressRating(button, rateById)}
                               label={button.inert ? t('rating.cannotUndo', { service: tr.service_name || '' }) : (button.label || '')}>
-                    <RatingGlyph icon={button.icon} />
+                    <RatingGlyph icon={button.icon} other={button.toggled_icon} />
                   </IconButton>
                 ))}
               </div>

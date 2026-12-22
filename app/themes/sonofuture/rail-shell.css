@@ -228,6 +228,17 @@
 :where(:root[data-theme='sonofuture']) .sf-now-title, :where(:root[data-theme='sonofuture']) .sf-now-sub { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :where(:root[data-theme='sonofuture']) .sf-now-title { font-weight: 600; }
 :where(:root[data-theme='sonofuture']) .sf-now-sub { font-size: 12px; color: var(--t-fg-muted); }
+/* The service's reaction buttons: drawn in the bar's ink, and the one given in the accent
+   color. They fade in once what plays has been looked up. */
+:where(:root[data-theme='sonofuture']) .sf-now-ratings { flex: none; display: flex; gap: 2px; margin-right: -10px; }
+:where(:root[data-theme='sonofuture']) .sf-now-rating { flex: none; opacity: 0; visibility: hidden; transition: opacity 300ms linear, visibility 0s 300ms; }
+:where(:root[data-theme='sonofuture']) .sf-now-rating[data-shown] { opacity: 1; visibility: visible; transition: opacity 300ms linear; }
+:where(:root[data-theme='sonofuture']) .sf-icon-btn.sf-now-rating[data-selected] { color: var(--t-accent); }
+:where(:root[data-theme='sonofuture']) .sf-now-rating[aria-disabled='true'] { cursor: default; }
+:where(:root[data-theme='sonofuture']) .sf-rating-glyph { display: block; background: currentColor;
+  -webkit-mask: var(--sf-rating-icon) var(--sf-rating-pos, center) / var(--sf-rating-size, contain) no-repeat;
+  mask: var(--sf-rating-icon) var(--sf-rating-pos, center) / var(--sf-rating-size, contain) no-repeat; }
+@media (prefers-reduced-motion: reduce) { :where(:root[data-theme='sonofuture']) .sf-now-rating, :where(:root[data-theme='sonofuture']) .sf-now-rating[data-shown] { transition: none; } }
 :where(:root[data-theme='sonofuture']) .sf-now-center { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 :where(:root[data-theme='sonofuture']) .sf-now-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 :where(:root[data-theme='sonofuture']) .sf-now-controls .sf-modes { justify-self: end; margin-right: 8px; }
@@ -822,7 +833,7 @@
 /* A service's icon is 40 by 32 with its glyph, 16 square, in the middle: drawn at that shape and
    half again as large, the glyph fills about half the circle, and the empty margin is cut off. */
 :where(:root[data-theme='sonofuture']) .sf-rating { position: relative; padding: 0; overflow: hidden; }
-:where(:root[data-theme='sonofuture']) .sf-rating img { position: absolute; left: 50%; top: 50%; width: 60px; height: 48px; max-width: none; transform: translate(-50%, -50%); }
+:where(:root[data-theme='sonofuture']) .sf-rating[data-selected] { color: var(--t-accent); }
 @media (hover: hover) { :where(:root[data-theme='sonofuture']) .sf-rating:hover { background: rgba(148, 163, 184, 0.16); } }
 :where(:root[data-theme='sonofuture']) .sf-stage-controls { grid-area: controls; display: flex; flex-direction: column; gap: 10px; }
 :where(:root[data-theme='sonofuture']) .sf-stage-transport { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }

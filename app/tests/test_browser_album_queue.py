@@ -184,7 +184,7 @@ def test_a_room_playing_nothing_starts_a_list_that_waits_for_play(monkeypatch):
 
 
 def _row(uri, title, art="/getaa?s=1&u=x", duration="0:03:23"):
-    return SimpleNamespace(uri=uri, title=title, artist="TWRP", creator="", album="Guardians of the Zone",
+    return SimpleNamespace(id=f"SQ:17/{uri}:A{title}", uri=uri, title=title, artist="TWRP", creator="", album="Guardians of the Zone",
                            art_uri=art, duration=duration)
 
 
@@ -244,6 +244,18 @@ def test_a_sonos_playlist_can_start_at_a_named_track(monkeypatch):
     answer = asyncio.run(main._speaker_list_stream("file:///jffs/settings/savedqueues.rsq#17", "RINCON_X", start="track:3"))
     main._RADIO_SESSIONS.pop(answer["session"])
     assert answer["index"] == 2 and answer["url"].endswith("track:3.mp3")
+
+
+def test_a_sonos_playlist_can_start_at_a_row_picked_on_its_page(monkeypatch):
+    # The library file ahead of it is left out of the list, so a row's place on the page is not its place here.
+    rows = [_row("x-file-cifs://nas/music/a.flac", "On the share"),
+            *(_row(f"x-sonos-http:track%3a{n}.flac?sid=212", f"Song {n}") for n in range(1, 4))]
+    _playlist_household(monkeypatch, rows)
+    source = "file:///jffs/settings/savedqueues.rsq#17"
+    for picked, index in ((rows[2].id, 1), (rows[3].id, 2), (rows[0].id, 0), ("gone", 0)):
+        answer = asyncio.run(main._speaker_list_stream(source, "RINCON_X", start=picked))
+        main._RADIO_SESSIONS.pop(answer["session"])
+        assert answer["index"] == index
 
 
 def test_a_sonos_playlist_of_library_files_or_an_unlinked_service_says_why(monkeypatch):

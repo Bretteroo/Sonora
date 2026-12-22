@@ -2122,7 +2122,10 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
                "service": name, "household": read["household"].id, "uri": uri, "at": time.time(),
                "tracks": tracks, "pos": -1, "contexts": contexts, "sids": sids}
     if start:
-        at = next((n for n, t in enumerate(tracks) if t.id == start), None)
+        # A song picked on the playlist's page is named by its row on the speakers; the page
+        # coming back after a reload names it by the service's id.
+        at = next((n for ids in (read["row_ids"], [t.id for t in tracks])
+                   for n, known in enumerate(ids) if known == start), None)
         if at is not None:
             session["pos"] = at - 1
     first = await _radio_track(session)
@@ -2136,7 +2139,8 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
 async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
     """The tracks of a Sonos playlist the browser room can fetch, read off the speakers.
 
-    Each comes with the SMAPI context and sid it is fetched by. ``rows`` is how many the
+    Each comes with the SMAPI context and sid it is fetched by, and ``row_ids`` holds the
+    speakers' own id for each track's row, in the same order. ``rows`` is how many the
     playlist holds in all and ``unlinked`` names a service Sonora has no login for, which
     together say why a playlist gave no tracks. None when the speakers could not be asked.
     """
@@ -2154,7 +2158,7 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
     except Exception as exc:                          # noqa: BLE001 - a quiet speaker
         log.info("could not read %s from %s: %s", object_id, host, exc)
         return None
-    tracks, contexts, sids = [], {}, {}
+    tracks, row_ids, contexts, sids = [], [], {}, {}
     services: dict[int, tuple] = {}
     unlinked = ""
     for row in rows:
@@ -2181,8 +2185,9 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
                          artist=row.artist or row.creator, album=row.album,
                          duration=_didl_seconds(row.duration))
         tracks.append(item)
+        row_ids.append(row.id)
         contexts[item_id], sids[item_id] = context, sid
-    return {"tracks": tracks, "contexts": contexts, "sids": sids, "services": services,
+    return {"tracks": tracks, "row_ids": row_ids, "contexts": contexts, "sids": sids, "services": services,
             "unlinked": unlinked, "rows": len(rows), "household": household, "object_id": object_id}
 
 
@@ -2408,6 +2413,7 @@ async def stream_for_browser(uri: str, zone: str | None = None, start: str = "")
     household (and so the service login) is known. ``start`` names a track of
     an album or playlist to begin at (by its service id, which survives the
     list being edited): the page's way back to where it was after a reload.
+    A Sonos playlist's track may also be named by its row's id on the speakers.
     """
     answer = localplay.browser_url(uri)
     # A container gets the same chance as a track: the service can list what

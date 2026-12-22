@@ -491,6 +491,21 @@ The future we deserve. A virtual controller representing what dedicated, handhel
 <img src="docs/screenshots/cr300/spread-mobile.webp" width="55%" alt="CR300 controller out of its cradle: Now Playing in light and Home in dark">
 </details>
 
+<details>
+<summary><b>Tenfoot</b></summary>
+<br>
+A television-first music controller that opens straight into the player, with directional navigation for a remote or keyboard. No mouse or touchscreen required.
+<br>
+<br>
+<img src="docs/screenshots/tenfoot/nowplaying.webp" alt="Tenfoot theme: Main screen, now playing, and lyrics">
+<br>
+<br>
+<img src="docs/screenshots/tenfoot/nowplaying-dark.webp" alt="Tenfoot theme in dark: Main screen, now playing, and lyrics">
+<br>
+<br>
+<img src="docs/screenshots/tenfoot/service.webp" alt="Tenfoot theme: Browse panel for Music Library">
+</details>
+
 ## Three generations of hardware
 
 Sonos launched its first devices in 2005. They were, and still are, awesome.

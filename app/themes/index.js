@@ -44,6 +44,7 @@ import karaoke from './karaoke/index.jsx'
 import cr100 from './cr100/index.jsx'
 import cr200 from './cr200/index.jsx'
 import cr300 from './cr300/index.jsx'
+import tenfoot from './tenfoot/index.jsx'
 
 export const THEMES = {
   [coromar.id]: coromar,
@@ -64,6 +65,7 @@ export const THEMES = {
   [cr100.id]: cr100,
   [cr200.id]: cr200,
   [cr300.id]: cr300,
+  [tenfoot.id]: tenfoot,
 }
 
 export const DEFAULT_THEME = coromar.id

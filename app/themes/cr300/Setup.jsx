@@ -23,7 +23,7 @@ import { Page, PickerPage, SliderPop } from './pages.jsx'
 import { KeyboardPage } from './Keyboard.jsx'
 import { useBack } from './back.js'
 import { householdOf, useSpeakerUpdates } from './house.js'
-import { usePrefs, writePref, ALWAYS, KEEP_STEPS, PLAYER_SLEEP_STEPS, SLEEP_STEPS } from './prefs.js'
+import { usePrefs, writePref, ALWAYS, NEVER, KEEP_STEPS, PLAYER_SLEEP_STEPS, SLEEP_STEPS } from './prefs.js'
 import { styleOf } from './styles.js'
 import StylePage from './StylePage.jsx'
 import { onPhone } from './dock.jsx'
@@ -859,15 +859,15 @@ function KeysLit() {
 function ControllerPower({ t }) {
   const prefs = usePrefs()
   const [open, setOpen] = useState('')
-  const label = (s) => (s === ALWAYS ? t('c3.set.always') : s === 0 ? t('win.alarm.off') : durationLabel(t, s))
-  const row = (name, steps, title, rest = {}) => (
+  const label = (s) => (s === ALWAYS ? t('c3.set.always') : s === NEVER ? t('c3.set.never') : durationLabel(t, s))
+  const row = (name, steps, title, say) => (
     <SetRow label={title} shown={label(prefs[name])} value={String(prefs[name])} options={steps.map((s) => ({ value: String(s), label: label(s) }))}
-            onPick={(next) => writePref(name, next)} {...rest} />
+            onPick={(next) => writePref(name, next)} say={say} />
   )
-  const pair = (title, undocked, docked, steps) => (
+  const pair = (title, say, undocked, docked, steps) => (
     <Page title={title} list onClose={() => setOpen('')}>
-      {row(undocked, steps, t('c3.undocked'))}
-      {row(docked, steps, t('c3.docked'))}
+      {row(undocked, steps, t('c3.undocked'), say)}
+      {row(docked, steps, t('c3.docked'), say)}
     </Page>
   )
   return (
@@ -875,10 +875,10 @@ function ControllerPower({ t }) {
       <Screen title={t('c3.set.power')}>
         <Go title={t('c3.set.screenOff')} data-c3-say={t('c3.set.displaySleepSay')} onClick={() => setOpen('screen')} />
         <Go title={t('c3.set.keepNow')} data-c3-say={t('c3.set.keepNowSay')} onClick={() => setOpen('keep')} />
-        {row('playerSleep', PLAYER_SLEEP_STEPS, t('c3.set.playerSleep'), { 'data-c3-say': t('c3.set.playerSleepSay') })}
+        {row('playerSleep', PLAYER_SLEEP_STEPS, t('c3.set.playerSleep'), t('c3.set.playerSleepSay'))}
       </Screen>
-      {open === 'screen' && pair(t('c3.set.screenOff'), 'sleepUndocked', 'sleepDocked', SLEEP_STEPS)}
-      {open === 'keep' && pair(t('c3.set.keepNow'), 'keepUndocked', 'keepDocked', KEEP_STEPS)}
+      {open === 'screen' && pair(t('c3.set.screenOff'), t('c3.set.displaySleepSay'), 'sleepUndocked', 'sleepDocked', SLEEP_STEPS)}
+      {open === 'keep' && pair(t('c3.set.keepNow'), t('c3.set.keepNowSay'), 'keepUndocked', 'keepDocked', KEEP_STEPS)}
     </>
   )
 }

@@ -131,7 +131,8 @@ export function IconBtn({ label, children, selected = null, badge = null, classN
 // A switch, drawn as a round box that is ticked or empty.
 // A choice takes the screen: what is being chosen at the left, and a row of the lens for each
 // answer, the one in force marked with a dot.
-export function ChoiceBox({ title, options, value, onPick, onClose, detail = null }) {
+// `say`: what the setting does, kept at the left whichever answer the wheel is on.
+export function ChoiceBox({ title, options, value, onPick, onClose, detail = null, say = '' }) {
   // What the wheel is on, for a choice that has something to show for each answer (`detail`,
   // drawn at the left under what is being chosen: a theme's picture and what it says of itself).
   const { el } = useFocus()
@@ -142,7 +143,7 @@ export function ChoiceBox({ title, options, value, onPick, onClose, detail = nul
       {detail && <div className="c3-choice-detail" aria-hidden="true">{detail(on)}</div>}
       <div className="c3-choice-list c3-lens" role="menu">
         {options.map((o) => (
-          <button key={o.value} type="button" role="menuitemradio" aria-checked={o.value === value} disabled={o.disabled} data-value={o.value}
+          <button key={o.value} type="button" role="menuitemradio" aria-checked={o.value === value} disabled={o.disabled} data-value={o.value} data-c3-say={say || undefined}
                   data-autofocus={o.value === value ? '' : undefined} onClick={() => onPick(o.value)}>
             <span>{o.label}</span>
             {o.value === value && <i className="c3-choice-dot" aria-hidden="true" />}
@@ -154,16 +155,16 @@ export function ChoiceBox({ title, options, value, onPick, onClose, detail = nul
 }
 
 // A setting is a row of the list: its name, and what it is set to at the row's far end. A
-// press brings up the choices.
-export function SetRow({ label, shown, disabled, options, value, onPick, className = '', detail = null, ...rest }) {
+// press brings up the choices. `say`: what it does, at the left on its row and on its choices.
+export function SetRow({ label, shown, disabled, options, value, onPick, className = '', detail = null, say = '', ...rest }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className={cx('c3-setrow', className)} disabled={disabled} aria-haspopup="menu" aria-expanded={open} {...rest} onClick={() => setOpen(true)}>
+      <button type="button" className={cx('c3-setrow', className)} disabled={disabled} aria-haspopup="menu" aria-expanded={open} data-c3-say={say || undefined} {...rest} onClick={() => setOpen(true)}>
         <span className="c3-setrow-text">{label || shown}</span>
         {label && <span className="c3-row-trail">{shown}</span>}
       </button>
-      {open && <ChoiceBox title={label || shown} options={options} value={value} detail={detail} onClose={() => setOpen(false)}
+      {open && <ChoiceBox title={label || shown} options={options} value={value} detail={detail} say={say} onClose={() => setOpen(false)}
                           onPick={(next) => { setOpen(false); if (next !== value) onPick(next) }} />}
     </>
   )

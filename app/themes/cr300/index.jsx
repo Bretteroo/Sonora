@@ -923,12 +923,12 @@ export function Shell() {
   const tried = useTriedStyle()
   const worn = styleFor(tried || prefs.style, accent)
   // Left alone for the time set (one time for a controller on its cradle, one for a controller in
-  // the hand), the screen dims to the clock. Anything that moves wakes it. Lyrics on the screen
+  // the hand; none for Never), the screen dims to the clock. Anything that moves wakes it. Lyrics on the screen
   // are being read, with nothing touched, and keep it lit.
   const sleepAfter = (docked ? prefs.sleepDocked : prefs.sleepUndocked) * 1000
   useEffect(() => {
     // A game is played from the keyboard as much as from the case, and its keys are not heard here.
-    if (asleep || off || program === 'doom') return undefined
+    if (asleep || off || program === 'doom' || !sleepAfter) return undefined
     let timer = 0
     const stir = () => {
       clearTimeout(timer)

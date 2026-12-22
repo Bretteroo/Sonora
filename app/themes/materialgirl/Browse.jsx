@@ -825,7 +825,7 @@ function PageHead({ node, liveAccount, page, t, onLinkService, isCollection, onP
             <h1 className="mg-display-s">{node.title}</h1>
             <p className="mg-muted">{[node.artist, t.plural('common.tracks', count)].filter(Boolean).join(' · ')}</p>
             <div className="mg-collection-actions">
-              <SplitButton label={t('common.play')} icon={<I.Play />} onClick={onPlay} menuLabel={t('desk.browse.actions')} size="m">
+              <SplitButton label={t('common.play')} icon={<I.Play />} disabled={!node.uri} onClick={onPlay} menuLabel={t('desk.browse.actions')} size="m">
                 {(close) => (
                   <>
                     <MenuItem icon={<I.Shuffle />} onSelect={() => { close(); onShuffle() }}>{t('common.shuffle')}</MenuItem>

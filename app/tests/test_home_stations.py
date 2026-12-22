@@ -44,3 +44,29 @@ def test_a_sonos_radio_broadcast_plays_as_a_stream():
 def test_other_names_are_kept_as_they_are():
     assert _item(row("trackList.program", "p1", "Chill")).item_type == "program"
     assert _item(row("track", "t1", "Song")).item_type == "track"
+
+
+def shelf_row(kind, object_id, name, policies=None):
+    view = {"id": {"objectId": object_id}, "content": {"container": {"type": kind, "name": name}}}
+    return view if policies is None else {**view, "browsePolicies": policies}
+
+
+@pytest.mark.parametrize("kind", ["album", "playlist", "trackList"])
+def test_a_shelf_row_that_says_nothing_of_playing_plays_and_opens(kind):
+    """Spotify's home rows carry no policies, and their pages' Play did nothing."""
+    item = _item(shelf_row(kind, f"spotify:{kind}:x", "Mitch Murder Radio"))
+    assert item.can_play and item.can_enumerate and item.is_container
+    uri, _ = playable(item, 12, "43")
+    assert uri.startswith("x-rincon-cpcontainer:") and "sid=12" in uri and "sn=43" in uri
+
+
+def test_a_shelf_row_that_says_no_is_not_played():
+    item = _item(shelf_row("album", "a1", "Preview", {"canPlay": False, "canEnumerate": False}))
+    assert not item.can_play and not item.can_enumerate
+    assert playable(item, 12, "43") is None
+
+
+@pytest.mark.parametrize("kind", ["artist", "albumList", "container"])
+def test_a_shelf_row_of_another_kind_still_only_opens(kind):
+    item = _item(shelf_row(kind, "x", "Mitch Murder"))
+    assert not item.can_play and item.is_container

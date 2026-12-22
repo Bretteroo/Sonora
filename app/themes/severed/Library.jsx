@@ -921,8 +921,8 @@ function PageHead({ node, liveAccount, page, t, onLinkService, isCollection, onP
             <h1 className="sv-title">{node.title}</h1>
             <p className="sv-dim">{[node.artist, t.plural('common.tracks', count)].filter(Boolean).join(' · ')}</p>
             <div className="sv-btnrow">
-              <Btn variant="solid" icon={<G.Play size={12} />} onClick={onPlay}>{t('common.play')}</Btn>
-              <Btn icon={<G.Shuffle size={12} />} onClick={onShuffle}>{t('common.shuffle')}</Btn>
+              <Btn variant="solid" icon={<G.Play size={12} />} disabled={!node.uri} onClick={onPlay}>{t('common.play')}</Btn>
+              <Btn icon={<G.Shuffle size={12} />} disabled={!node.uri} onClick={onShuffle}>{t('common.shuffle')}</Btn>
               <Btn trailing={<G.Down size={12} />} aria-haspopup="menu" onClick={(event) => setMore(more ? null : event.currentTarget)}>{t('sv.more')}</Btn>
               <IconBtn label={t('desk.browse.actions')} onClick={onMenu}><G.More size={24} /></IconBtn>
             </div>

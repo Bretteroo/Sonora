@@ -1025,8 +1025,8 @@ function PageHead({ node, liveAccount, page, t, onLinkService, isCollection, onP
           {isCollection && <p className="hf-muted">{[node.artist, t.plural('common.tracks', count)].filter(Boolean).join(' · ')}</p>}
           {isCollection && (
             <div className="hf-hero-actions">
-              <Button primary icon={<G.Play />} onClick={onPlay}>{t('common.play')}</Button>
-              <Button quiet icon={<G.Shuffle />} onClick={onShuffle} aria-pressed={shuffled || undefined}>{t('common.shuffle')}</Button>
+              <Button primary icon={<G.Play />} disabled={!node.uri} onClick={onPlay}>{t('common.play')}</Button>
+              <Button quiet icon={<G.Shuffle />} disabled={!node.uri} onClick={onShuffle} aria-pressed={shuffled || undefined}>{t('common.shuffle')}</Button>
               <IconKey label={t('desk.browse.actions')} onClick={onMenu}><G.Ellipsis /></IconKey>
             </div>
           )}

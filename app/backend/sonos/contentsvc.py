@@ -97,6 +97,14 @@ _CONTAINER_TYPES = {"container", "album", "playlist", "artist", "albumList",
                     "trackList", "streamList", "collection", "show", "favorites"}
 
 
+#: What a speaker plays whole, and opens, where the row says neither. A shelf's
+#: own rows may carry no policies at all: every album and playlist on Spotify's
+#: home does not, and read as "no" the page each opened had a Play button that
+#: did nothing. Asked for by id, the service says yes for all three of these,
+#: and no for an artist.
+_PLAYED_WHOLE = {"album", "playlist", "trackList"}
+
+
 #: Content-service names for things SMAPI names otherwise. A live station is
 #: SMAPI's "stream"; TuneIn (New)'s home calls its stations "station" and
 #: Sonos Radio's calls a live one "broadcast" (KXT on its Favorites shelf).
@@ -125,6 +133,7 @@ def _item(view: dict, *, deep: bool = True) -> SmapiItem:
     body = content.get("container") or content.get("track") or {}
     policies = view.get("browsePolicies") or {}
     kind = str(body.get("type") or "container")
+    whole = kind in _PLAYED_WHOLE
     return SmapiItem(
         id=str(((view.get("id") or {}).get("objectId")) or ""),
         title=str(body.get("name") or ""),
@@ -143,13 +152,13 @@ def _item(view: dict, *, deep: bool = True) -> SmapiItem:
         # The shelf says how it wants drawing (CAROUSEL, Grid, List...), and
         # its tiles say what they are (albumItem, ...).
         display_type=str(view.get("displayType") or ""),
-        can_play=bool(policies.get("canPlay")),
+        can_play=bool(policies.get("canPlay", whole)),
         # A row that came with its first children has them whatever the
         # policies say -- Amazon marks Collections canEnumerate false and
         # lists Library, Explore Podcasts and the rest inside it. A row with
         # neither is not a page at all: "Try Amazon Music Unlimited" holds an
         # openUrl action and nothing else (2026-09-07).
-        can_enumerate=bool(policies.get("canEnumerate")) or bool(view.get("items")),
+        can_enumerate=bool(policies.get("canEnumerate", whole)) or bool(view.get("items")),
         # What the shelf itself says, kept apart from the line above: the
         # product puts View All on a shelf whose policies say canEnumerate
         # and on no other. Amazon Music's Followed Playlists carries one and

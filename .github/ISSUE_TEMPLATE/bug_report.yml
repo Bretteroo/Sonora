@@ -22,6 +22,7 @@ body:
       options:
         - Coromar
         - Sonos Windows Desktop
+        - Sonos Windows Desktop Classic (9.1)
         - Sonos macOS Desktop
         - Sonos Web
         - Sonofuture
@@ -33,6 +34,10 @@ body:
         - Solarized
         - Hi-Fi
         - Severed
+        - Karaoke Machine
+        - CR100
+        - CR200
+        - CR300
         - An installed theme (name it below)
     validations:
       required: true

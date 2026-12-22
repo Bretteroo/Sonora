@@ -9,6 +9,7 @@ import { IconButton, Slider, Menu, useDismiss } from './ui.jsx'
 import { canSkip, canNext, canPrevious, isLoaded, nextTransport, togglePlay, canAct, nowSummary, groupTitle } from './house.js'
 import { useElapsed } from '../../frontend/src/lib/useElapsed.js'
 import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
+import { repeatCycled } from '../../frontend/src/lib/keys.js'
 
 // The bar along the bottom: what the room in view plays, the transport, the
 // position, the group's volume and the doors to the queue, the rooms and the
@@ -106,8 +107,7 @@ export function ModeToggles({ zone, size = 'sm', children = null }) {
   const crossfadeOk = Boolean(zone) && (typeof tr.can_crossfade === 'boolean' ? tr.can_crossfade
     : !['idle', 'tv', 'line_in', 'radio', 'service_stream', 'service_hls', 'grouped', 'unknown'].includes(tr.source))
   const cycleRepeat = () => {
-    const base = repeat === 'off' ? 'REPEAT_ALL' : repeat === 'all' ? 'REPEAT_ONE' : 'NORMAL'
-    actions.setPlayMode(zone.uuid, shuffled ? withShuffle(base) : base)
+    actions.setPlayMode(zone.uuid, repeatCycled(mode, tr))
   }
   return (
     <div className="sf-modes">

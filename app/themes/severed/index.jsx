@@ -605,7 +605,7 @@ export function Shell() {
       const onControl = event.target?.closest?.('button, [role="button"], [role="option"], label')
       if ((event.key === ' ' && !onControl) || (cmd && key === 'p')) { event.preventDefault(); togglePlay(actions, activeZone) }
       else if (cmd && key === 'e') { event.preventDefault(); actions.setPlayMode(activeZone.uuid, shuffleToggled(mode)) }
-      else if (cmd && key === 'r') { event.preventDefault(); actions.setPlayMode(activeZone.uuid, repeatCycled(mode)) }
+      else if (cmd && key === 'r') { event.preventDefault(); actions.setPlayMode(activeZone.uuid, repeatCycled(mode, activeZone.transport)) }
       else if (cmd && event.shiftKey && key === 'm') { event.preventDefault(); groups.forEach((g) => actions.setMute(g.coordinator, true, true)) }
       else if (cmd && key === 'm') { event.preventDefault(); actions.setMute(activeZone.uuid, !activeZone.group_muted, true) }
       else if (cmd && (event.key === 'ArrowUp' || event.key === '+' || event.key === '=')) { event.preventDefault(); actions.setGroupVolume(activeZone.uuid, Math.min(100, (activeZone.group_volume ?? 0) + 2)) }
@@ -630,7 +630,7 @@ export function Shell() {
     else if (id === 'mute') actions.setMute(activeZone.uuid, !activeZone.group_muted, true)
     else if (id === 'pauseall') pauseEverything(actions, groups, zones)
     else if (id === 'shuffle') actions.setPlayMode(activeZone.uuid, shuffleToggled(activeZone.transport?.play_mode || 'NORMAL'))
-    else if (id === 'repeat') actions.setPlayMode(activeZone.uuid, repeatCycled(activeZone.transport?.play_mode || 'NORMAL'))
+    else if (id === 'repeat') actions.setPlayMode(activeZone.uuid, repeatCycled(activeZone.transport?.play_mode || 'NORMAL', activeZone.transport))
     else if (id === 'crossfade') actions.setCrossfade(activeZone.uuid, !activeZone.transport?.crossfade)
     else if (id === 'queue') setProgram('queue')
     else if (id === 'player') setProgram('player')

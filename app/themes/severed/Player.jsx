@@ -16,6 +16,7 @@ import { Btn, IconBtn, Bar, Seg, cx } from './kit.jsx'
 import { isLoaded, nowSummary, nowLines, useProviderMetadata, groupTitle, readStored, writeStored } from './house.js'
 import Lyrics from './Lyrics.jsx'
 import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
+import { repeatCycled } from '../../frontend/src/lib/keys.js'
 
 // The Player program: what the room in view is playing, as the screen of a
 // terminal would print it. The cover (or the words, when Lyrics is on) at the
@@ -60,8 +61,7 @@ export function useModes(zone) {
     toggleShuffle: () => zone && actions.setPlayMode(zone.uuid, shuffled ? withoutShuffle(mode) : withShuffle(mode)),
     cycleRepeat: () => {
       if (!zone) return
-      const base = repeat === 'off' ? 'REPEAT_ALL' : repeat === 'all' ? 'REPEAT_ONE' : 'NORMAL'
-      actions.setPlayMode(zone.uuid, shuffled ? withShuffle(base) : base)
+      actions.setPlayMode(zone.uuid, repeatCycled(mode, tr))
     },
     toggleCrossfade: () => zone && actions.setCrossfade(zone.uuid, !tr.crossfade),
   }

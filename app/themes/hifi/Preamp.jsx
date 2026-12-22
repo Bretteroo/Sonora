@@ -16,6 +16,7 @@ import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { useDisplayLyrics, LyricsReading, LyricsCredit } from './Lyrics.jsx'
 import { rectOf, zoom } from './scale.js'
 import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
+import { repeatCycled } from '../../frontend/src/lib/keys.js'
 
 // The control amplifier: the unit at the top of the rack that everything
 // else hangs off. A turntable whose record label is the cover of what plays,
@@ -63,9 +64,7 @@ export function toggleShuffle(actions, zone) {
   actions.setPlayMode(zone.uuid, shuffled ? withoutShuffle(mode) : withShuffle(mode))
 }
 export function cycleRepeat(actions, zone) {
-  const { shuffled, repeat } = modesOf(zone.transport)
-  const base = repeat === 'off' ? 'REPEAT_ALL' : repeat === 'all' ? 'REPEAT_ONE' : 'NORMAL'
-  actions.setPlayMode(zone.uuid, shuffled ? withShuffle(base) : base)
+  actions.setPlayMode(zone.uuid, repeatCycled(zone.transport?.play_mode ?? 'NORMAL', zone.transport))
 }
 
 // The record on the platter turns while the room plays and stops when it

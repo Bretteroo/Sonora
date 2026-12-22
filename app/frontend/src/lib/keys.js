@@ -53,9 +53,14 @@ const REPEAT_CYCLE = {
   SHUFFLE_REPEAT_ONE: 'SHUFFLE_NOREPEAT',
 }
 
-/** The play mode a repeat press should move to from this one. */
-export function repeatCycled(mode) {
-  return REPEAT_CYCLE[mode] || 'REPEAT_ALL'
+/**
+ * The play mode a repeat press should move to from this one. Where the
+ * speaker says it can't repeat one track (transport.can_repeat_one), all goes
+ * back to off: asking for one there was refused, and the key stuck at all.
+ */
+export function repeatCycled(mode, transport) {
+  const next = REPEAT_CYCLE[mode] || 'REPEAT_ALL'
+  return transport?.can_repeat_one === false && next.endsWith('REPEAT_ONE') ? REPEAT_CYCLE[next] : next
 }
 
 /**

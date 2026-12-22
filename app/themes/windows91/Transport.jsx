@@ -9,6 +9,7 @@ import * as Icon from '../../frontend/src/components/Icons.jsx'
 import Slider from './Slider.jsx'
 import { readRecentSearches, addRecentSearch, clearRecentSearches } from '../../frontend/src/lib/recentSearches.js'
 import { withoutBrowserRoom } from '../../frontend/src/lib/browserRoom.js'
+import { repeatCycled } from '../../frontend/src/lib/keys.js'
 
 // The 80px strip across the top of the window. From the application's
 // transport view: a "Group Volume" caption at (9,5) over a mute button at
@@ -84,8 +85,7 @@ export default function Transport({ zone, group, query, onQuery, searchRef, scop
     actions.seek(zone.uuid, hms(target))
   }
   const cycleRepeat = () => {
-    const base = repeat === 'off' ? 'REPEAT_ALL' : repeat === 'all' ? 'REPEAT_ONE' : 'NORMAL'
-    actions.setPlayMode(zone.uuid, shuffled ? withShuffle(base) : base)
+    actions.setPlayMode(zone.uuid, repeatCycled(mode, transport))
   }
   // Observed in the app (2026-09-05): the header glyph only changes the
   // mode. The speaker then reports the queue in its shuffled order behind

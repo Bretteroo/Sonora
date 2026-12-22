@@ -1,4 +1,5 @@
 import { useSystem } from '../../frontend/src/lib/store.jsx'
+import { repeatCycled } from '../../frontend/src/lib/keys.js'
 
 // Hours, minutes, and seconds, as a counter shows them.
 export function hms(seconds) {
@@ -51,8 +52,7 @@ export function useModes(zone) {
     toggleShuffle: () => zone && actions.setPlayMode(zone.uuid, shuffled ? withoutShuffle(mode) : withShuffle(mode)),
     cycleRepeat: () => {
       if (!zone) return
-      const base = repeat === 'off' ? 'REPEAT_ALL' : repeat === 'all' ? 'REPEAT_ONE' : 'NORMAL'
-      actions.setPlayMode(zone.uuid, shuffled ? withShuffle(base) : base)
+      actions.setPlayMode(zone.uuid, repeatCycled(mode, tr))
     },
     toggleCrossfade: () => zone && actions.setCrossfade(zone.uuid, !tr.crossfade),
   }

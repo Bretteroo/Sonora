@@ -3,6 +3,7 @@ import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { nextTransport, isConnectSession } from '../../frontend/src/lib/transport.js'
 import { useElapsed } from '../../frontend/src/lib/useElapsed.js'
 import { streamText } from '../../frontend/src/lib/format.js'
+import { repeatCycled } from '../../frontend/src/lib/keys.js'
 
 // What the transport controls need to know about a room, and the handlers
 // that drive it. Shared by the bar along the bottom and the Now Playing view,
@@ -162,9 +163,7 @@ export function useTransport(zone) {
   // 2026-09-24). Sonora drew pause bars there and sent Stop.
   const next = nextTransport(transport)
   const cycleRepeat = () => {
-    const base = repeat === 'off' ? 'REPEAT_ALL'
-      : repeat === 'all' ? 'REPEAT_ONE' : 'NORMAL'
-    actions.setPlayMode(uuid, shuffled ? shuffleEquivalent(base) : base)
+    actions.setPlayMode(uuid, repeatCycled(mode, transport))
   }
   const toggleShuffle = () => {
     const next = shuffled ? plainEquivalent(mode) : shuffleEquivalent(mode)

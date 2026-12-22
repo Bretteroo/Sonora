@@ -502,7 +502,7 @@ export function SystemProvider({ children }) {
           dispatch({ type: 'queue', zone: message.zone })
         } else if (message.type === 'favorites' || message.type === 'playlists'
                    || message.type === 'radio' || message.type === 'library'
-                   || message.type === 'recent') {
+                   || message.type === 'recent' || message.type === 'sleep') {
           // 'recent' is the backend's own: a room started something new. It was missing here,
           // so Recently Played never refreshed until a reload.
           dispatch({ type: message.type })

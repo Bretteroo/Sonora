@@ -20,6 +20,7 @@ import { STAGE_MOVE } from './artFly.js'
 import { ok, letGo, setVeil } from './focus.js'
 import { useBack } from './back.js'
 import { lyricsSong } from '../../frontend/src/lib/lyrics.js'
+import { repeatCycled } from '../../frontend/src/lib/keys.js'
 import { isLoaded, nowLines, useProviderMetadata, groupTitle } from './house.js'
 
 // Now Playing: what the room in hand plays. At the left the cover, the song's
@@ -161,8 +162,7 @@ export function useModes(zone) {
     // Repeat goes round: off, everything, the one song, and off again.
     cycleRepeat: () => {
       if (!zone) return
-      const base = repeat === 'off' ? 'REPEAT_ALL' : repeat === 'all' ? 'REPEAT_ONE' : 'NORMAL'
-      actions.setPlayMode(zone.uuid, shuffled ? withShuffle(base) : base)
+      actions.setPlayMode(zone.uuid, repeatCycled(mode, tr))
     },
     toggleCrossfade: () => zone && actions.setCrossfade(zone.uuid, !tr.crossfade),
   }

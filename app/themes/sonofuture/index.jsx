@@ -255,7 +255,7 @@ export function Shell() {
       const mode = tr.play_mode || 'NORMAL'
       if (event.key === ' ' || (cmd && key === 'p')) { event.preventDefault(); togglePlay(actions, activeZone) }
       else if (cmd && key === 'e') { event.preventDefault(); actions.setPlayMode(activeZone.uuid, shuffleToggled(mode)) }
-      else if (cmd && key === 'r') { event.preventDefault(); actions.setPlayMode(activeZone.uuid, repeatCycled(mode)) }
+      else if (cmd && key === 'r') { event.preventDefault(); actions.setPlayMode(activeZone.uuid, repeatCycled(mode, activeZone.transport)) }
       else if (cmd && event.shiftKey && key === 'm') { event.preventDefault(); groups.forEach((g) => actions.setMute(g.coordinator, true, true)) }
       else if (cmd && key === 'm') { event.preventDefault(); actions.setMute(activeZone.uuid, !activeZone.group_muted, true) }
       else if (cmd && (event.key === 'ArrowUp' || event.key === '+' || event.key === '=')) { event.preventDefault(); actions.setGroupVolume(activeZone.uuid, Math.min(100, (activeZone.group_volume ?? 0) + 2)) }
@@ -283,7 +283,7 @@ export function Shell() {
     else if (id === 'mute') actions.setMute(activeZone.uuid, !activeZone.group_muted, true)
     else if (id === 'pauseall') pauseEverything(actions, groups, zones)
     else if (id === 'shuffle') { const mode = activeZone.transport?.play_mode || 'NORMAL'; actions.setPlayMode(activeZone.uuid, mode.startsWith('SHUFFLE') ? (mode === 'SHUFFLE' ? 'REPEAT_ALL' : mode === 'SHUFFLE_REPEAT_ONE' ? 'REPEAT_ONE' : 'NORMAL') : (mode === 'REPEAT_ALL' ? 'SHUFFLE' : mode === 'REPEAT_ONE' ? 'SHUFFLE_REPEAT_ONE' : 'SHUFFLE_NOREPEAT')) }
-    else if (id === 'repeat') { const mode = activeZone.transport?.play_mode || 'NORMAL'; actions.setPlayMode(activeZone.uuid, repeatCycled(mode)) }
+    else if (id === 'repeat') { const mode = activeZone.transport?.play_mode || 'NORMAL'; actions.setPlayMode(activeZone.uuid, repeatCycled(mode, activeZone.transport)) }
     else if (id === 'crossfade') actions.setCrossfade(activeZone.uuid, !activeZone.transport?.crossfade)
     else if (id === 'queue') setQueueOpen((v) => !v)
     else if (id === 'stage') setStageOpen(true)

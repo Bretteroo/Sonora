@@ -264,7 +264,7 @@ export function Shell({ rootClass = '', frame = null, extraHelpItems = null, ext
         actions.setPlayMode(activeZone.uuid, shuffleToggled(mode))
       } else if (cmd && key === 'r') {
         event.preventDefault()
-        actions.setPlayMode(activeZone.uuid, repeatCycled(mode))
+        actions.setPlayMode(activeZone.uuid, repeatCycled(mode, activeZone.transport))
       } else if (cmd && event.shiftKey && key === 'm') {
         event.preventDefault(); groups.forEach((g) => actions.setMute(g.coordinator, true, true))
       } else if (cmd && key === 'm') {

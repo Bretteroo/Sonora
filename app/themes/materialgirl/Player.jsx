@@ -19,6 +19,7 @@ import { useSeekDrag } from '../../frontend/src/lib/useSeekDrag.js'
 import { isConnectSession } from '../../frontend/src/lib/transport.js'
 import { lyricsSong, useLyricsOpen } from '../../frontend/src/lib/lyrics.js'
 import { audioFormat } from '../../frontend/src/lib/audioFormat.js'
+import { repeatCycled } from '../../frontend/src/lib/keys.js'
 import Lyrics from './Lyrics.jsx'
 
 // The music in the room in view, twice over: a floating toolbar at the foot
@@ -171,8 +172,7 @@ export function Modes({ zone, size = 's', children = null }) {
   const crossfadeOk = Boolean(zone) && (typeof tr.can_crossfade === 'boolean' ? tr.can_crossfade
     : !['idle', 'tv', 'line_in', 'radio', 'service_stream', 'service_hls', 'grouped', 'unknown'].includes(tr.source))
   const cycleRepeat = () => {
-    const base = repeat === 'off' ? 'REPEAT_ALL' : repeat === 'all' ? 'REPEAT_ONE' : 'NORMAL'
-    actions.setPlayMode(zone.uuid, shuffled ? withShuffle(base) : base)
+    actions.setPlayMode(zone.uuid, repeatCycled(mode, tr))
   }
   return (
     <ButtonGroup connected className="mg-modes" label={t('mg.playModes')}>

@@ -735,6 +735,7 @@ export default {
   'services.refusesSonora': '{service}은(는) Sonos 앱에만 응답하므로 Sonora에서 탐색하거나 검색할 수 없습니다.',
   'services.systemLoginRefused': '{service}은(는) 이 Sonos 시스템에 저장된 로그인을 받아들이지 않고 Sonora에서 연결할 수도 없으므로, 여기서는 Sonora로 탐색하거나 검색할 수 없습니다. Sonos 앱에서는 계속 이용할 수 있습니다.',
   'services.otherAccount': '이 로그인은 이미 이 시스템에 있는 {account}의 것입니다. 브라우저에서 {service}에서 로그아웃한 다음 연결하려던 계정으로 로그인하세요.',
+  'services.speakersRefused': 'Sonos 시스템에서 {service}을(를) 받아들이지 않아 추가되지 않았습니다.',
   'services.needsSignIn':
     '{service}는 목록을 보여주기 전에 로그인을 요구합니다. 여기서 탐색하려면 Sonora에 연결하세요. Sonos '
     + '즐겨찾기나 Sonos 재생목록에 저장해 둔 것은 그대로 재생됩니다.',
@@ -1074,12 +1075,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service}을(를) Sonos 시스템에 추가했습니다. 기기에서 Sonora와 공식 Sonos 앱 모두 사용할 수 '
     + '있습니다.',
-  'desk.add.doneAnon.multi':
-    '{service}을(를) 이제 {gen} 기기의 Sonora에서 쓸 수 있습니다. Sonos 시스템에는 추가하지 못했으므로 '
-    + 'Sonos 앱에는 나타나지 않습니다. {other} 기기의 Sonora에서 쓰려면 {link}에서 다시 추가하세요.',
-  'desk.add.doneAnon.solo':
-    '{service}을(를) 이제 Sonora에서 쓸 수 있습니다. Sonos 시스템에는 추가하지 못했으므로 Sonos 앱에는 '
-    + '나타나지 않습니다.',
   'desk.add.failed': '{service}을(를) 추가하지 못했습니다: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Sonora 정보',
@@ -1132,12 +1127,6 @@ export default {
   'services.relinkLinkText': '{other} 서비스',
   'services.caution.sonos': 'Sonos {gen}에 연결됨, Sonora에는 아직',
   'services.needsSonora.title': 'Sonora 연결 필요',
-  'services.needsSonos.title': 'Sonos {gen} 연결 필요',
-  'services.caution.sonora': 'Sonora에 연결됨, Sonos {gen}에는 아직',
-  'services.sonoraOnly.body':
-    '{service}은(는) Sonora에는 연결되어 있지만 Sonos {gen} 시스템에는 연결되어 있지 '
-    + '않습니다.\nSonora에서 탐색할 수는 있지만, Sonos {gen} 앱 중 하나에서 {service}을(를) 연결하기 전까지 '
-    + '{gen} 기기에서는 재생할 수 없습니다.',
   'desk.add.doneSonora.solo':
     '{service}을(를) Sonora에 연결했습니다.\nSonora가 {gen} 기기를 제어하려면, Sonos {gen} 앱 중 '
     + '하나에서 {service}을(를) 한 번 더 연결해야 합니다.',

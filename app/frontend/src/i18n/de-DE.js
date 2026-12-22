@@ -772,6 +772,7 @@ export default {
   'services.refusesSonora': '{service} antwortet nur den Sonos-Apps, deshalb kann Sonora darin weder stöbern noch suchen.',
   'services.systemLoginRefused': '{service} akzeptiert die Anmeldung nicht, die dieses Sonos-System dafür gespeichert hat, und lässt sich in Sonora nicht verknüpfen. Deshalb kann Sonora hier weder darin stöbern noch suchen. Die Sonos-App kann es weiterhin.',
   'services.otherAccount': 'Diese Anmeldung gehört zu {account}, das bereits in diesem System ist. Melde dich im Browser bei {service} ab und melde dich dann mit dem Konto an, das du verknüpfen wolltest.',
+  'services.speakersRefused': 'Dein Sonos-System hat {service} nicht angenommen, daher wurde der Dienst nicht hinzugefügt.',
   'services.needsSignIn':
     '{service} verlangt eine Anmeldung, bevor etwas angezeigt wird. '
     + 'Verknüpfe den Dienst mit Sonora, um ihn hier zu durchsuchen; was '
@@ -1178,15 +1179,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} wurde deinem Sonos-System hinzugefügt und steht auf deinen '
     + 'Geräten bereit, in Sonora wie in der offiziellen Sonos-App.',
-  'desk.add.doneAnon.multi':
-    '{service} ist jetzt in Sonora auf deinen {gen}-Geräten verfügbar. Er '
-    + 'konnte deinem Sonos-System nicht hinzugefügt werden und erscheint '
-    + 'daher nicht in den Sonos-Apps. Um ihn auf deinen {other}-Geräten in '
-    + 'Sonora zu nutzen, füge ihn erneut über die {link} hinzu.',
-  'desk.add.doneAnon.solo':
-    '{service} ist jetzt in Sonora auf deinen Geräten verfügbar. Er konnte '
-    + 'deinem Sonos-System nicht hinzugefügt werden und erscheint daher nicht '
-    + 'in den Sonos-Apps.',
   'desk.add.failed': '{service} konnte nicht hinzugefügt werden: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Über Sonora',
@@ -1241,14 +1233,6 @@ export default {
   'services.relinkLinkText': '{other}-Dienste',
   'services.caution.sonos': 'Mit Sonos {gen} verknüpft, noch nicht mit Sonora',
   'services.needsSonora.title': 'Sonora-Verknüpfung erforderlich',
-  'services.needsSonos.title': 'Sonos-{gen}-Verknüpfung erforderlich',
-  'services.caution.sonora':
-    'Mit Sonora verknüpft, noch nicht mit Sonos {gen}',
-  'services.sonoraOnly.body':
-    '{service} ist in Sonora verknüpft, aber nicht mit deinem '
-    + 'Sonos-{gen}-System.\nSonora kann den Dienst durchsuchen, deine '
-    + '{gen}-Geräte können ihn aber erst abspielen, wenn du {service} in '
-    + 'einer der Sonos-{gen}-Apps verknüpfst.',
   'desk.add.doneSonora.solo':
     '{service} ist jetzt in Sonora verknüpft.\nDu musst {service} außerdem '
     + 'ein zweites Mal verknüpfen – direkt in einer der Sonos-{gen}-Apps –, '

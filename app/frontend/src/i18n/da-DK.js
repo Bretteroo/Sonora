@@ -768,6 +768,7 @@ export default {
   'services.refusesSonora': '{service} svarer kun Sonos-apps, så Sonora kan ikke gennemse eller søge i den.',
   'services.systemLoginRefused': '{service} accepterer ikke det login, som dette Sonos-system har gemt til den, og den kan ikke tilknyttes i Sonora, så Sonora kan ikke gennemse eller søge i den her. Sonos-appen kan stadig.',
   'services.otherAccount': 'Det login tilhører {account}, som allerede er på dette system. Log ud af {service} i din browser, og log derefter ind med den konto, du ville tilknytte.',
+  'services.speakersRefused': 'Dit Sonos-system accepterede ikke {service}, så tjenesten blev ikke tilføjet.',
   'services.needsSignIn':
     '{service} kræver et login, før den viser noget. Tilknyt den til Sonora '
     + 'for at gennemse den her; alt derfra, der er gemt i Sonos-favoritter '
@@ -1153,14 +1154,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} er føjet til dit Sonos-system og er klar på dine enheder, i '
     + 'Sonora og i den officielle Sonos-app.',
-  'desk.add.doneAnon.multi':
-    '{service} er nu tilgængelig i Sonora på dine {gen}-enheder. Den kunne '
-    + 'ikke føjes til dit Sonos-system, så den vises ikke i Sonos-apps. Hvis '
-    + 'du vil bruge den på dine {other}-enheder i Sonora, skal du tilføje den '
-    + 'igen fra {link}.',
-  'desk.add.doneAnon.solo':
-    '{service} er nu tilgængelig i Sonora på dine enheder. Den kunne ikke '
-    + 'føjes til dit Sonos-system, så den vises ikke i Sonos-apps.',
   'desk.add.failed': 'Kunne ikke tilføje {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Om Sonora',
@@ -1214,12 +1207,6 @@ export default {
   'services.relinkLinkText': '{other}-tjenester',
   'services.caution.sonos': 'Tilknyttet Sonos {gen}, endnu ikke Sonora',
   'services.needsSonora.title': 'Sonora-tilknytning påkrævet',
-  'services.needsSonos.title': 'Sonos {gen}-tilknytning påkrævet',
-  'services.caution.sonora': 'Tilknyttet Sonora, endnu ikke Sonos {gen}',
-  'services.sonoraOnly.body':
-    '{service} er tilknyttet i Sonora, men ikke til dit Sonos '
-    + '{gen}-system.\nSonora kan gennemse den, men dine {gen}-enheder kan ikke '
-    + 'afspille den, før du tilknytter {service} i en af Sonos\' {gen}-apps.',
   'desk.add.doneSonora.solo':
     '{service} er nu tilknyttet i Sonora.\nDu skal også tilknytte {service} '
     + 'en gang til - direkte i en af Sonos\' {gen}-apps - før Sonora kan styre '

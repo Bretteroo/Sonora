@@ -170,7 +170,6 @@ function ServicesPage({ households, zones, onLinkService, version, onChanged, on
                     <span className="sf-svc-state">
                       {s.auth === 'Anonymous' ? t('win.services.anonymous')
                         : caution === 'sonos' ? t('outrun.services.notLinked')
-                        : caution === 'sonora' ? t('services.caution.sonora', { gen: household?.generation })
                         : t('outrun.services.linked')}
                     </span>
                   </span>
@@ -308,7 +307,7 @@ export function LinkServiceSheet({ households, preset = null, initialTab = null,
               </>
             )}
             {link.status === 'done' && (
-              <p className="sf-done"><I.Check /><LinkedMessage result={serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered, auth: link.chosen?.service?.auth })}
+              <p className="sf-done"><I.Check /><LinkedMessage result={serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered })}
                                                    onOpen={(hid) => { link.reset(); link.setTab(hid) }} /></p>
             )}
             {link.status === 'failed' && <p className="sf-error">{t('desk.add.failed', { service: name, error: link.error })}</p>}

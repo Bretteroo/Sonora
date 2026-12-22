@@ -149,7 +149,6 @@ function ServicesPage({ households, zones, onLinkService, version, onChanged, on
                      title={<>{s.name}{s.nickname && s.nickname !== s.name ? <small> · {s.nickname}</small> : null}</>}
                      sub={s.auth === 'Anonymous' ? t('win.services.anonymous')
                        : caution === 'sonos' ? t('sv.services.notLinked')
-                       : caution === 'sonora' ? t('services.caution.sonora', { gen: household?.generation })
                        : t('sv.services.linked')}
                      trail={<IconBtn size="s" label={t('desk.browse.actions')} onClick={(event) => setMenu({ s, anchor: event.currentTarget })}><G.More size={24} /></IconBtn>} />
               )
@@ -264,7 +263,7 @@ export function LinkServiceWindow({ households, preset = null, initialTab = null
               </>
             )}
             {link.status === 'done' && (
-              <p className="sv-done"><G.Check size={24} /><LinkedMessage result={serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered, auth: link.chosen?.service?.auth })}
+              <p className="sv-done"><G.Check size={24} /><LinkedMessage result={serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered })}
                                                                          onOpen={(hid) => { link.reset(); link.setTab(hid) }} /></p>
             )}
             {link.status === 'failed' && <p className="sv-error">{t('desk.add.failed', { service: name, error: link.error })}</p>}

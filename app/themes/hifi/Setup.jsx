@@ -162,7 +162,6 @@ function ServicesPage({ households, zones, onLinkService, version, onChanged, on
                     <span className="hf-svc-state">
                       {s.auth === 'Anonymous' ? t('win.services.anonymous')
                         : caution === 'sonos' ? t('hifi.services.notLinked')
-                        : caution === 'sonora' ? t('services.caution.sonora', { gen: household?.generation })
                         : t('hifi.services.linked')}
                     </span>
                   </span>
@@ -300,7 +299,7 @@ export function LinkServiceSheet({ households, preset = null, initialTab = null,
               </>
             )}
             {link.status === 'done' && (
-              <p className="hf-done"><G.Check /><LinkedMessage result={serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered, auth: link.chosen?.service?.auth })}
+              <p className="hf-done"><G.Check /><LinkedMessage result={serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered })}
                                                    onOpen={(hid) => { link.reset(); link.setTab(hid) }} /></p>
             )}
             {link.status === 'failed' && <p className="hf-error">{t('desk.add.failed', { service: name, error: link.error })}</p>}

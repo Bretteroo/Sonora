@@ -780,6 +780,7 @@ export default {
   'services.refusesSonora': '{service} odpowiada tylko aplikacjom Sonos, więc Sonora nie może go przeglądać ani w nim wyszukiwać.',
   'services.systemLoginRefused': '{service} nie przyjmuje logowania, które ten system Sonos dla niego przechowuje, a w Sonorze nie da się go połączyć, więc Sonora nie może go tu przeglądać ani w nim wyszukiwać. Aplikacja Sonos nadal to potrafi.',
   'services.otherAccount': 'To logowanie należy do konta {account}, które już jest w tym systemie. Wyloguj się z {service} w przeglądarce, a potem zaloguj się na konto, które chcesz połączyć.',
+  'services.speakersRefused': 'Twój system Sonos nie zaakceptował usługi {service}, więc nie została dodana.',
   'services.needsSignIn':
     'Serwis {service} wymaga zalogowania, zanim cokolwiek wyświetli. Połącz '
     + 'go z aplikacją Sonora, aby przeglądać go tutaj; wszystko, co z niego '
@@ -1177,15 +1178,6 @@ export default {
     'Serwis {service} został dodany do systemu Sonos i jest gotowy na '
     + 'Twoich urządzeniach, w aplikacji Sonora i w oficjalnej aplikacji '
     + 'Sonos.',
-  'desk.add.doneAnon.multi':
-    'Serwis {service} jest teraz dostępny w aplikacji Sonora na '
-    + 'urządzeniach {gen}. Nie udało się dodać go do systemu Sonos, więc nie '
-    + 'pojawi się w aplikacjach Sonos. Aby korzystać z niego w aplikacji '
-    + 'Sonora na urządzeniach {other}, dodaj go ponownie w sekcji {link}.',
-  'desk.add.doneAnon.solo':
-    'Serwis {service} jest teraz dostępny w aplikacji Sonora na Twoich '
-    + 'urządzeniach. Nie udało się dodać go do systemu Sonos, więc nie pojawi '
-    + 'się w aplikacjach Sonos.',
   'desk.add.failed': 'Nie udało się dodać serwisu {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'O aplikacji Sonora',
@@ -1241,14 +1233,6 @@ export default {
   'services.caution.sonos':
     'Połączono z Sonos {gen}, jeszcze nie z aplikacją Sonora',
   'services.needsSonora.title': 'Wymagane połączenie z aplikacją Sonora',
-  'services.needsSonos.title': 'Wymagane połączenie z Sonos {gen}',
-  'services.caution.sonora':
-    'Połączono z aplikacją Sonora, jeszcze nie z Sonos {gen}',
-  'services.sonoraOnly.body':
-    'Serwis {service} jest połączony z aplikacją Sonora, ale nie z Twoim '
-    + 'systemem Sonos {gen}.\nSonora może go przeglądać, ale urządzenia {gen} '
-    + 'nie mogą go odtwarzać, dopóki nie połączysz serwisu {service} w '
-    + 'dowolnej aplikacji Sonos {gen}.',
   'desk.add.doneSonora.solo':
     'Serwis {service} jest teraz połączony z aplikacją Sonora.\nMusisz też '
     + 'połączyć serwis {service} po raz drugi, bezpośrednio w dowolnej '

@@ -101,7 +101,6 @@ export default function Browse({ households, zones, groups, roomGroups, onSelect
   const sameService = node.service != null ? (servicesByHh[node.hh] || []).filter((s) => s.id === node.service) : []
   const liveRow = sameService.find((s) => (s.account_id ?? '') === (node.account ?? '')) ?? (!node.account && sameService.length === 1 ? sameService[0] : null)
   const liveAccount = liveRow?.account_id ?? node.account ?? ''
-  const caution = liveRow ? (liveRow.on_system === false ? 'sonora' : null) : node.caution
   const page = useBrowsePage(node, liveAccount, servicesVersion + refresh + (node.id === 'FV:2' ? favoritesEpoch : 0))
   useEffect(() => {
     if (node.service == null) return
@@ -571,7 +570,7 @@ export default function Browse({ households, zones, groups, roomGroups, onSelect
             </div>
           ) : (
             <>
-              <PageHead node={node} caution={caution} liveAccount={liveAccount} page={page} t={t} onLinkService={onLinkService}
+              <PageHead node={node} liveAccount={liveAccount} page={page} t={t} onLinkService={onLinkService}
                         isCollection={isCollection} onPlay={() => playAlbum(false)} onShuffle={() => playAlbum(true)} onAct={(how) => act(albumItem(), how)}
                         shuffled={shuffled} canShuffle={canShuffle} onToggleShuffle={toggleShuffle}
                         onMenu={(event) => openMenu(albumItem(), event)} count={items.length} />
@@ -814,7 +813,7 @@ function SourceCards({ sections, onOpen, onAccounts, onAdd, opened, onFold, addH
   )
 }
 
-function PageHead({ node, caution, liveAccount, page, t, onLinkService, isCollection, onPlay, onShuffle, onAct, onMenu, count, shuffled, canShuffle, onToggleShuffle }) {
+function PageHead({ node, liveAccount, page, t, onLinkService, isCollection, onPlay, onShuffle, onAct, onMenu, count, shuffled, canShuffle, onToggleShuffle }) {
   const Glyph = GLYPHS[node.glyph] || I.Note
   return (
     <>
@@ -858,15 +857,6 @@ function PageHead({ node, caution, liveAccount, page, t, onLinkService, isCollec
             <Button variant="filled" size="xs" icon={<I.Link />} onClick={() => onLinkService?.({ sid: node.service, householdId: node.hh, name: node.serviceName || node.title, account: liveAccount })}>
               {t('desk.browse.needsLink.action', { service: node.serviceName || node.title })}
             </Button>
-          </div>
-        </div>
-      )}
-      {!page.loading && !page.error && caution === 'sonora' && node.item === 'root' && (
-        <div className="mg-banner">
-          <CautionBadge kind="sonora" size="large" logo={node} title={t('services.caution.sonora', { gen: node.gen ?? 'S1' })} />
-          <div>
-            <strong>{t('services.needsSonos.title', { gen: node.gen ?? 'S1' })}</strong>
-            <p>{t('services.sonoraOnly.body', { service: node.title, gen: node.gen ?? 'S1' })}</p>
           </div>
         </div>
       )}

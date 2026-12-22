@@ -167,7 +167,6 @@ export default function Browse({
     ? (servicesByHh[node.hh] || []).filter((s) => s.id === node.service) : []
   const liveRow = sameService.find((s) => (s.account_id ?? '') === (node.account ?? ''))
     ?? (!node.account && sameService.length === 1 ? sameService[0] : null)
-  const caution = liveRow ? serviceCaution(liveRow) : node.caution
   const liveAccount = liveRow?.account_id ?? node.account ?? ''
   // A service removed while its pane is open (from Service Settings, or in
   // another app) has nothing left to show; the pane returns to the listing.
@@ -1354,19 +1353,6 @@ export default function Browse({
                             account: liveAccount })}>
                   {t('desk.browse.needsLink.action', { service: (node.serviceName || node.title) })}
                 </button>
-              </div>
-            )}
-            {!loading && !error && caution === 'sonora' && node.item === 'root' && (
-              <div className="dk-browse-link">
-                <div className="dk-caution-row">
-                  <CautionBadge kind="sonora" size="large" logo={node}
-                                title={t('services.caution.sonora', { gen: node.gen ?? 'S1' })} />
-                  <p><strong>{t('services.needsSonos.title', { gen: node.gen ?? 'S1' })}</strong><br />
-                    {t('services.sonoraOnly.body', { service: node.title, gen: node.gen ?? 'S1' })
-                    .split('\n').map((line, i) => (
-                      <React.Fragment key={i}>{i > 0 && <br />}{line}</React.Fragment>
-                    ))}</p>
-                </div>
               </div>
             )}
             {error && <p className={`dk-browse-note${failed ? ' dk-browse-fault' : ''}`}>{error}</p>}

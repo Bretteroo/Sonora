@@ -36,7 +36,9 @@ export class ApiError extends Error {
       ? translate('win.alarm.taken', { room: payload.room || '' })
       : payload?.error === 'other_account' && translate
         ? translate('services.otherAccount', { service: payload.service || '', account: payload.account || '' })
-        : refusalWords(payload) || payload?.message || payload?.detail || `Request failed with ${status}`)
+        : payload?.error === 'speakers_refused' && translate
+          ? translate('services.speakersRefused', { service: payload.service || '' })
+          : refusalWords(payload) || payload?.message || payload?.detail || `Request failed with ${status}`)
     // What the speaker itself said, for the console: `message` is for a person.
     this.raw = payload?.message || ''
     this.status = status

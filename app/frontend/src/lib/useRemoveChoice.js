@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { api } from './api.js'
 
-// State for removing a service two independent ways: from Sonora (its sign-in
-// and listing here) and from Sonos (the account on the household, for every
-// app). Each side is offered only where the service actually lives:
+// State for removing a service: from Sonora alone (its sign-in here), or from
+// Sonos (the account on the household, for every app). Sonora lists what the
+// speakers have, so removing from Sonos takes Sonora's side with it: ticking
+// Sonos ticks Sonora, and unticking Sonora unticks Sonos. Each side is offered
+// only where the service actually lives:
 // `sonoraLinked` gates the Sonora side, `onSystem` gates the Sonos side. Both
 // sides start ticked where they are offered, so a service with a sign-in goes
 // from both unless one is unticked. Confirm is possible only when a box that
@@ -24,8 +26,8 @@ export function useRemoveChoice({ sid, zone, accountId = '', sonoraLinked, onSys
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const fromSonora = sonora && canSonora
   const fromSystem = sonos && canSonos
+  const fromSonora = (sonora || fromSystem) && canSonora
   const canConfirm = fromSonora || fromSystem
   const single = canSonora === canSonos ? null : canSonos ? 'sonos' : 'sonora'
 
@@ -43,6 +45,9 @@ export function useRemoveChoice({ sid, zone, accountId = '', sonoraLinked, onSys
     }
   }
 
-  return { canSonora, canSonos, sonora, setSonora, sonos, setSonos,
+  const pickSonora = (on) => { setSonora(on); if (!on) setSonos(false) }
+  const pickSonos = (on) => { setSonos(on); if (on) setSonora(true) }
+
+  return { canSonora, canSonos, sonora, setSonora: pickSonora, sonos, setSonos: pickSonos,
            busy, error, canConfirm, single, submit }
 }

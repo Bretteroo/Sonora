@@ -1309,7 +1309,7 @@ export function AddServices({ households, zones, onClose, onLinked, preset = nul
               </>
             )}
             {status === 'done' && (
-              <p><LinkedMessage result={serviceLinkedMessage(t, { name, zone: chosen?.zone, households, registered, auth: chosen?.service?.auth })} onOpen={(hid) => { setChosen(null); setStatus('idle'); setLink(null); setTab(hid) }} /></p>
+              <p><LinkedMessage result={serviceLinkedMessage(t, { name, zone: chosen?.zone, households, registered })} onOpen={(hid) => { setChosen(null); setStatus('idle'); setLink(null); setTab(hid) }} /></p>
             )}
             {status === 'failed' && <p className="dk-add-error">{t('desk.add.failed', { service: name, error })}</p>}
             <div className="dk-add-actions">

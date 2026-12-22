@@ -151,7 +151,6 @@ function ServicesPage({ households, zones, onLinkService, version, onChanged, on
                           headline={<>{s.name}{s.nickname && s.nickname !== s.name ? <small> · {s.nickname}</small> : null}</>}
                           supporting={s.auth === 'Anonymous' ? t('win.services.anonymous')
                             : caution === 'sonos' ? t('mg.services.notLinked')
-                            : caution === 'sonora' ? t('services.caution.sonora', { gen: household?.generation })
                             : t('mg.services.linked')}
                           trailing={<IconButton size="xs" label={t('desk.browse.actions')} onClick={(event) => setMenu({ s, anchor: event.currentTarget })}><I.More /></IconButton>} />
               )
@@ -266,7 +265,7 @@ export function LinkServiceSheet({ households, preset = null, initialTab = null,
               </>
             )}
             {link.status === 'done' && (
-              <p className="mg-done"><I.Check /><LinkedMessage result={serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered, auth: link.chosen?.service?.auth })}
+              <p className="mg-done"><I.Check /><LinkedMessage result={serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered })}
                                                    onOpen={(hid) => { link.reset(); link.setTab(hid) }} /></p>
             )}
             {link.status === 'failed' && <p className="mg-error">{t('desk.add.failed', { service: name, error: link.error })}</p>}

@@ -723,6 +723,7 @@ export default {
   'services.refusesSonora': '{service} only answers the Sonos apps, so Sonora can\'t browse or search it.',
   'services.systemLoginRefused': '{service} won\'t accept the sign-in this Sonos system holds for it, and it can\'t be linked in Sonora, so Sonora can\'t browse or search it here. The Sonos app still can.',
   'services.otherAccount': 'That sign-in is {account}\'s, which is already on this system. Sign out of {service} in your browser, then sign in as the account you meant to link.',
+  'services.speakersRefused': 'Your Sonos system didn\'t accept {service}, so it wasn\'t added.',
   'services.needsSignIn': '{service} needs a sign-in before it will list anything. Link it with Sonora to browse it here; anything from it saved in Sonos Favorites or Sonos Playlists still plays.',
   'desk.library.folders': 'Folders',
   'desk.library.advanced': 'Advanced',
@@ -1034,8 +1035,6 @@ export default {
   'desk.add.authorize': 'Authorize',
   'desk.add.doneSystem.multi': '{service} has been added to your {gen} system and is ready on your {gen} devices, in Sonora, and in the official Sonos app. To use it on your {other} devices as well, add it again from the {link}.',
   'desk.add.doneSystem.solo': '{service} has been added to your Sonos system and is ready on your devices, in Sonora, and in the official Sonos app.',
-  'desk.add.doneAnon.multi': '{service} is now available in Sonora on your {gen} devices. It could not be added to your Sonos system, so it will not appear in the Sonos apps. To use it on your {other} devices in Sonora, add it again from the {link}.',
-  'desk.add.doneAnon.solo': '{service} is now available in Sonora on your devices. It could not be added to your Sonos system, so it will not appear in the Sonos apps.',
   'desk.add.failed': 'Could not add {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'About Sonora',
@@ -1085,9 +1084,6 @@ export default {
   'services.relinkLinkText': '{other} services',
   'services.caution.sonos': 'Linked to Sonos {gen}, not yet to Sonora',
   'services.needsSonora.title': 'Sonora Link Required',
-  'services.needsSonos.title': 'Sonos {gen} Link Required',
-  'services.caution.sonora': 'Linked to Sonora, not yet to Sonos {gen}',
-  'services.sonoraOnly.body': '{service} is linked in Sonora but not to your Sonos {gen} system.\nSonora can browse it, but your {gen} devices cannot play it until you link {service} within any of Sonos\' {gen} apps.',
   'desk.add.doneSonora.solo': '{service} is now linked in Sonora.\nYou will also need to link {service} a second time - directly within any of Sonos\' {gen} apps - for Sonora to control your {gen} devices.',
 
   // --- Sonofuture ---

@@ -113,7 +113,6 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
   const sameService = node.service != null ? (servicesByHh[node.hh] || []).filter((s) => s.id === node.service) : []
   const liveRow = sameService.find((s) => (s.account_id ?? '') === (node.account ?? '')) ?? (!node.account && sameService.length === 1 ? sameService[0] : null)
   const liveAccount = liveRow?.account_id ?? node.account ?? ''
-  const caution = liveRow ? (liveRow.on_system === false ? 'sonora' : null) : node.caution
   const presets = useRef([])
   const everLocal = useRef(false)
   const page = useBrowsePage(node, liveAccount, servicesVersion + refresh + (node.id === 'FV:2' ? favoritesEpoch : 0))
@@ -673,7 +672,7 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
             </div>
           ) : (
             <>
-              <PageHead node={node} caution={caution} liveAccount={liveAccount} page={page} t={t} onLinkService={onLinkService}
+              <PageHead node={node} liveAccount={liveAccount} page={page} t={t} onLinkService={onLinkService}
                         isCollection={isCollection} onPlay={() => playAlbum(false)} onShuffle={() => playAlbum(true)}
                         onMenu={(event) => openMenu(albumItem(), event)} count={items.length}
                         shuffled={/SHUFFLE/.test(activeZone?.transport?.play_mode || '')} />
@@ -1010,7 +1009,7 @@ function RootOverview({ sections, onOpen, onAccounts, folded, onFold, t, recent 
   )
 }
 
-function PageHead({ node, caution, liveAccount, page, t, onLinkService, isCollection, onPlay, onShuffle, onMenu, count, shuffled }) {
+function PageHead({ node, liveAccount, page, t, onLinkService, isCollection, onPlay, onShuffle, onMenu, count, shuffled }) {
   const Glyph = GLYPHS[node.glyph] || G.Note
   return (
     <>
@@ -1042,15 +1041,6 @@ function PageHead({ node, caution, liveAccount, page, t, onLinkService, isCollec
             <Button primary small icon={<G.Link />} onClick={() => onLinkService?.({ sid: node.service, householdId: node.hh, name: node.serviceName || node.title, account: liveAccount })}>
               {t('desk.browse.needsLink.action', { service: node.serviceName || node.title })}
             </Button>
-          </div>
-        </div>
-      )}
-      {!page.loading && !page.error && caution === 'sonora' && node.item === 'root' && (
-        <div className="hf-banner">
-          <CautionBadge kind="sonora" size="large" logo={node} title={t('services.caution.sonora', { gen: node.gen ?? 'S1' })} />
-          <div>
-            <strong>{t('services.needsSonos.title', { gen: node.gen ?? 'S1' })}</strong>
-            <p>{t('services.sonoraOnly.body', { service: node.title, gen: node.gen ?? 'S1' })}</p>
           </div>
         </div>
       )}

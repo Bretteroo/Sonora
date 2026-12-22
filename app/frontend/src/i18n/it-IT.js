@@ -771,6 +771,7 @@ export default {
   'services.refusesSonora': '{service} risponde solo alle app Sonos, quindi Sonora non può sfogliarlo né cercarvi.',
   'services.systemLoginRefused': '{service} non accetta l\'accesso che questo sistema Sonos ha salvato per lui e non si può collegare a Sonora, quindi qui Sonora non può sfogliarlo né cercarvi. L\'app Sonos invece può ancora farlo.',
   'services.otherAccount': 'Questo accesso è di {account}, già presente su questo sistema. Esci da {service} nel browser, poi accedi con l\'account che volevi collegare.',
+  'services.speakersRefused': 'Il tuo sistema Sonos non ha accettato {service}, quindi non è stato aggiunto.',
   'services.needsSignIn':
     '{service} richiede un accesso prima di mostrare qualcosa. Collegalo a '
     + 'Sonora per esplorarlo qui; ciò che ne hai salvato nei Preferiti Sonos '
@@ -1177,15 +1178,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} è stato aggiunto al tuo sistema Sonos ed è pronto sui tuoi '
     + 'dispositivi, in Sonora come nell’app Sonos ufficiale.',
-  'desk.add.doneAnon.multi':
-    '{service} è ora disponibile in Sonora sui tuoi dispositivi {gen}. Non '
-    + 'è stato possibile aggiungerlo al tuo sistema Sonos, quindi non '
-    + 'comparirà nelle app Sonos. Per usarlo sui dispositivi {other} in '
-    + 'Sonora, aggiungilo di nuovo dai {link}.',
-  'desk.add.doneAnon.solo':
-    '{service} è ora disponibile in Sonora sui tuoi dispositivi. Non è '
-    + 'stato possibile aggiungerlo al tuo sistema Sonos, quindi non comparirà '
-    + 'nelle app Sonos.',
   'desk.add.failed': 'Impossibile aggiungere {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Informazioni su Sonora',
@@ -1239,13 +1231,6 @@ export default {
   'services.relinkLinkText': 'servizi {other}',
   'services.caution.sonos': 'Collegato a Sonos {gen}, non ancora a Sonora',
   'services.needsSonora.title': 'Collegamento a Sonora necessario',
-  'services.needsSonos.title': 'Collegamento a Sonos {gen} necessario',
-  'services.caution.sonora': 'Collegato a Sonora, non ancora a Sonos {gen}',
-  'services.sonoraOnly.body':
-    '{service} è collegato in Sonora ma non al tuo sistema Sonos '
-    + '{gen}.\nSonora può esplorarlo, ma i tuoi dispositivi {gen} non potranno '
-    + 'riprodurlo finché non collegherai {service} da una delle app Sonos '
-    + '{gen}.',
   'desk.add.doneSonora.solo':
     '{service} è ora collegato in Sonora.\nDovrai collegare {service} anche '
     + 'una seconda volta — direttamente in una delle app Sonos {gen} — perché '

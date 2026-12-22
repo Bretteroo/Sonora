@@ -44,7 +44,7 @@ export default function LinkServiceModal({ preset, onClose, onLinked, onRelink }
           </>
         )}
         {status === 'done' && (
-          <p><LinkedMessage result={serviceLinkedMessage(t, { name, zone: chosen?.zone, households, registered, auth: chosen?.service?.auth })} onOpen={onRelink} /></p>
+          <p><LinkedMessage result={serviceLinkedMessage(t, { name, zone: chosen?.zone, households, registered })} onOpen={onRelink} /></p>
         )}
         {status === 'failed' && <p className="wb-add-error">{t('desk.add.failed', { service: name, error })}</p>}
       </div>

@@ -7,26 +7,20 @@ import { orderedHouseholds } from './format.js'
 //
 // A Sonora sign-in is held per household (the token is keyed by household id),
 // so a service linked for S1 covers only S1 devices; using it on S2 means
-// linking it again from the S2 services. Three outcomes read differently:
+// linking it again from the S2 services. Two outcomes read differently:
 //
-//   registered            a service the speakers accepted, anonymous or linked
-//                          (a linked account goes on sealed): it
-//                          is on the Sonos system itself, so it is already in
-//                          the official app, nothing more to do there.
-//   anonymous, not on it   an anonymous add the speakers refused: usable in
-//                          Sonora (it needs no account to browse) but not on
-//                          the system, so it will not appear in the Sonos apps.
-//                          It has no sign-in, so that word is avoided.
-//   otherwise              a token sign-in Sonora holds and the system cannot:
-//                          Sonora-only, add it in the official app to use it
-//                          there.
+//   registered   it is on the Sonos system itself, so it is already in the
+//                official app, nothing more to do there. Every add ends here:
+//                one the speakers refuse is an error, not an outcome.
+//   otherwise    a Reauthorize whose new login the speakers did not take:
+//                Sonora has it, and the account needs it again in a Sonos app.
 //
 // When the person has a second system the message carries a `{link}` slot where
 // "the other system's services" is named. serviceLinkedMessage returns the raw
 // text (slot intact), the other system's household id, and the words to show in
 // the slot; LinkedMessage renders it, turning the slot into a control that opens
 // Add Music Services on that other tab.
-export function serviceLinkedMessage(t, { name, zone, households, registered, auth }) {
+export function serviceLinkedMessage(t, { name, zone, households, registered }) {
   const linked = households.find((h) => (h.zone_uuids || []).includes(zone))
   const gen = linked?.generation
   const others = orderedHouseholds(households).filter((h) => h.id !== linked?.id)
@@ -38,8 +32,6 @@ export function serviceLinkedMessage(t, { name, zone, households, registered, au
   let text
   if (registered) {
     text = multi ? t('desk.add.doneSystem.multi', p) : t('desk.add.doneSystem.solo', p)
-  } else if (auth === 'Anonymous') {
-    text = multi ? t('desk.add.doneAnon.multi', p) : t('desk.add.doneAnon.solo', p)
   } else {
     text = multi ? t('desk.add.doneSonora.multi', p) : t('desk.add.doneSonora.solo', p)
   }

@@ -768,6 +768,7 @@ export default {
   'services.refusesSonora': '{service} vastaa vain Sonos-sovelluksille, joten Sonora ei voi selata sitä eikä hakea siitä.',
   'services.systemLoginRefused': '{service} ei hyväksy kirjautumista, jonka tämä Sonos-järjestelmä on tallentanut sille, eikä sitä voi yhdistää Sonoraan, joten Sonora ei voi selata sitä eikä hakea siitä täällä. Sonos-sovellus pystyy siihen yhä.',
   'services.otherAccount': 'Kirjautuminen kuuluu tilille {account}, joka on jo tässä järjestelmässä. Kirjaudu ulos palvelusta {service} selaimessa ja kirjaudu sitten sillä tilillä, jonka halusit yhdistää.',
+  'services.speakersRefused': 'Sonos-järjestelmäsi ei hyväksynyt palvelua {service}, joten sitä ei lisätty.',
   'services.needsSignIn':
     '{service} vaatii kirjautumisen, ennen kuin se näyttää mitään. Yhdistä '
     + 'se Sonoraan, niin voit selata sitä täällä. Kaikki siitä '
@@ -1163,14 +1164,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} on lisätty Sonos-järjestelmääsi ja on valmiina laitteillasi, '
     + 'Sonorassa ja virallisessa Sonos-sovelluksessa.',
-  'desk.add.doneAnon.multi':
-    '{service} on nyt käytettävissä Sonorassa {gen}-laitteillasi. Sitä ei '
-    + 'voitu lisätä Sonos-järjestelmääsi, joten se ei näy '
-    + 'Sonos-sovelluksissa. Jos haluat käyttää sitä Sonorassa '
-    + '{other}-laitteillasi, lisää se uudelleen kohdasta {link}.',
-  'desk.add.doneAnon.solo':
-    '{service} on nyt käytettävissä Sonorassa laitteillasi. Sitä ei voitu '
-    + 'lisätä Sonos-järjestelmääsi, joten se ei näy Sonos-sovelluksissa.',
   'desk.add.failed': 'Palvelun {service} lisääminen epäonnistui: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Tietoja Sonorasta',
@@ -1227,15 +1220,6 @@ export default {
   'services.caution.sonos':
     'Yhdistetty Sonos {gen} -järjestelmään, ei vielä Sonoraan',
   'services.needsSonora.title': 'Yhdistäminen Sonoraan vaaditaan',
-  'services.needsSonos.title':
-    'Yhdistäminen Sonos {gen} -järjestelmään vaaditaan',
-  'services.caution.sonora':
-    'Yhdistetty Sonoraan, ei vielä Sonos {gen} -järjestelmään',
-  'services.sonoraOnly.body':
-    '{service} on yhdistetty Sonoraan mutta ei Sonos {gen} '
-    + '-järjestelmääsi.\nSonora voi selata sitä, mutta {gen}-laitteesi eivät '
-    + 'voi toistaa sitä, ennen kuin yhdistät palvelun {service} jossakin '
-    + 'Sonosin {gen}-sovelluksista.',
   'desk.add.doneSonora.solo':
     '{service} on nyt yhdistetty Sonoraan.\nSinun on myös yhdistettävä '
     + '{service} toisen kerran, suoraan jossakin Sonosin {gen}-sovelluksista, '

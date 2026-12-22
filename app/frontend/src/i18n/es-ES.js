@@ -709,6 +709,7 @@ export default {
   'services.refusesSonora': '{service} solo responde a las apps de Sonos, así que Sonora no puede explorarlo ni buscar en él.',
   'services.systemLoginRefused': '{service} no acepta el inicio de sesión que este sistema Sonos tiene guardado para él, y no se puede vincular en Sonora, así que Sonora no puede explorarlo ni buscar en él aquí. La app de Sonos sí puede.',
   'services.otherAccount': 'Ese inicio de sesión es de {account}, que ya está en este sistema. Cierra la sesión de {service} en el navegador e inicia sesión con la cuenta que querías vincular.',
+  'services.speakersRefused': 'Tu sistema Sonos no aceptó {service}, así que no se ha añadido.',
   'services.needsSignIn': '{service} necesita un inicio de sesión antes de mostrar nada. Vincúlalo con Sonora para explorarlo aquí; lo que tengas guardado de él en Favoritos o Listas de Sonos sigue sonando.',
   'desk.library.folders': 'Carpetas',
   'desk.library.advanced': 'Avanzado',
@@ -1016,8 +1017,6 @@ export default {
   'desk.add.authorize': 'Autorizar',
   'desk.add.doneSystem.multi': '{service} se ha añadido a tu sistema {gen} y está listo en tus dispositivos {gen}, en Sonora y en la app oficial de Sonos. Para usarlo también en tus dispositivos {other}, añádelo de nuevo desde los {link}.',
   'desk.add.doneSystem.solo': '{service} se ha añadido a tu sistema Sonos y está listo en tus dispositivos, en Sonora y en la app oficial de Sonos.',
-  'desk.add.doneAnon.multi': '{service} ya está disponible en Sonora en tus dispositivos {gen}. No se pudo añadir a tu sistema Sonos, así que no aparecerá en las apps de Sonos. Para usarlo en tus dispositivos {other} en Sonora, añádelo de nuevo desde los {link}.',
-  'desk.add.doneAnon.solo': '{service} ya está disponible en Sonora en tus dispositivos. No se pudo añadir a tu sistema Sonos, así que no aparecerá en las apps de Sonos.',
   'desk.add.failed': 'No se pudo añadir {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Acerca de Sonora',
@@ -1066,9 +1065,6 @@ export default {
   'services.relinkLinkText': 'servicios de {other}',
   'services.caution.sonos': 'Vinculado a Sonos {gen}, todavía no a Sonora',
   'services.needsSonora.title': 'Se requiere vincular con Sonora',
-  'services.needsSonos.title': 'Se requiere vincular con Sonos {gen}',
-  'services.caution.sonora': 'Vinculado a Sonora, todavía no a Sonos {gen}',
-  'services.sonoraOnly.body': '{service} está vinculado en Sonora, pero no a tu sistema Sonos {gen}.\nSonora puede explorarlo, pero tus dispositivos {gen} no podrán reproducirlo hasta que vincules {service} en cualquiera de las apps {gen} de Sonos.',
   'desk.add.doneSonora.solo': '{service} ya está vinculado en Sonora.\nTambién tendrás que vincular {service} una segunda vez, directamente en cualquiera de las apps {gen} de Sonos, para que Sonora pueda controlar tus dispositivos {gen}.',
 
   // --- Sonofuture ---

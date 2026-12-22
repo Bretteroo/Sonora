@@ -2,19 +2,13 @@ import React from 'react'
 import * as Icon from './Icons.jsx'
 import './caution.css'
 
-// A service listed on a household sits in one of three states with respect to
-// Sonora, and two of them deserve a mark on its icon:
-//
-//   'sonos'   on the Sonos system, not linked in Sonora: it can be seen but not
-//             browsed until it is linked here. Yellow.
-//   'sonora'  linked in Sonora, not on the Sonos system: it can be browsed but
-//             the speakers cannot play it until it is added in the Sonos app.
-//             Blue.
+// Every service listed is on the Sonos system. One whose login Sonora can't use
+// is marked 'sonos', in yellow: it can be seen but not browsed until it is
+// linked here.
 //
 // An account-less service on the system needs no Sonora link, so it gets none.
 export function serviceCaution(service) {
   if (!service) return null
-  if (service.on_system === false) return 'sonora'
   const browsable = service.sonora_token ?? service.sonora_linked
   // A service whose home needs no credentials is browsable whatever Sonora
   // holds for it: Sonos Radio answers its browse endpoint anonymously, and

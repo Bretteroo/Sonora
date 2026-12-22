@@ -101,7 +101,6 @@ export default function ServicePage({ sid, name, summary = '', zone, item, accou
   // nothing else (measured 2026-09-20). Sonora's own pins are still kept and
   // still drawn on the home; nothing in this theme adds one.
 
-
   // A click opens, it does not play. The product takes a station's row to a
   // page of its own with a play disc on it, which is what the chevron on
   // every row promises (measured 2026-09-19); playing from the row itself
@@ -358,19 +357,6 @@ export default function ServicePage({ sid, name, summary = '', zone, item, accou
             : state.error.message}
         </div>
       ))}
-
-      {atRoot && !onSystem && !state.loading && !state.error && (
-        <div className="wb-empty-card wb-needs-link">
-          <div className="wb-caution-row">
-            <CautionBadge kind="sonora" size="large" logo={logo} title={t('services.caution.sonora', { gen: gen ?? 'S1' })} />
-            <p><strong>{t('services.needsSonos.title', { gen: gen ?? 'S1' })}</strong><br />
-              {t('services.sonoraOnly.body', { service: title, gen: gen ?? 'S1' })
-              .split('\n').map((line, i) => (
-                <React.Fragment key={i}>{i > 0 && <br />}{line}</React.Fragment>
-              ))}</p>
-          </div>
-        </div>
-      )}
 
       {/* What the row that opened this page said about itself sits directly
           over the content, 6px above it -- "local" over Community Radio

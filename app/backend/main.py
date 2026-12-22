@@ -4217,37 +4217,33 @@ async def services(zone: str | None = None) -> dict:
         for entry in in_use:
             entry["on_system"] = True
 
-        # Reconcile Sonora's own link records against the list. Each record's
-        # `sonora_only` says whether the household ever had the service. When
-        # the cloud list is authoritative, a record for a service the household
-        # had but no longer lists means it was removed in another app, so it is
-        # purged here rather than merged back; one Sonora only ever held itself
-        # (never on the household, like iHeart) is kept and shown. A record seen
-        # in the cloud list has its flag corrected, so it heals over time. With
-        # no cloud list there is nothing to reconcile against, so every record
-        # is shown as before.
+        # The list is the speakers' own, as in every Sonos app: a login Sonora
+        # holds is used to browse the account it belongs to and never makes a
+        # row by itself. Two gaps are filled from Sonora's link records: a
+        # service added here in the last couple of minutes, which the list
+        # takes a moment to carry, and a household whose accounts could not be
+        # read at all, where there is nothing to check a record against. A
+        # record for a service the household had and no longer lists was
+        # removed in another app, and is purged.
         present = {entry.get("id") for entry in in_use}
+        known = source == "cloud" or bool(ctl.household_accounts(household.id))
         for sid, meta in list(ctl.linked_services.get(household.id, {}).items()):
             if sid in present:
                 if source == "cloud" and meta.get("sonora_only"):
                     ctl.remember_linked_service(
                         household.id, sid, {**meta, "sonora_only": False})
                 continue
-            # A record made in the last couple of minutes is left alone: the
-            # cloud takes a moment to list a service just added here, and
-            # purging it in that window would make a fresh add vanish.
-            young = (time.time() - float(meta.get("added_at", 0))) < 120
-            if source == "cloud" and not meta.get("sonora_only") and not young:
-                ctl.forget_linked_service(household.id, sid)
-                ctl.forget_service_token(household.id, sid)
-                log.info("service %s no longer on household %s; Sonora's "
-                         "record dropped", sid, household.id[:22])
+            if meta.get("sonora_only"):
                 continue
-            # A record shown from Sonora's own store: on the household only if
-            # it was not one Sonora alone holds.
-            entry = dict(meta)
-            entry["on_system"] = not meta.get("sonora_only")
-            in_use.append(entry)
+            young = (time.time() - float(meta.get("added_at", 0))) < 120
+            if known and not young:
+                if source == "cloud":
+                    ctl.forget_linked_service(household.id, sid)
+                    ctl.forget_service_token(household.id, sid)
+                    log.info("service %s no longer on household %s; Sonora's "
+                             "record dropped", sid, household.id[:22])
+                continue
+            in_use.append({**meta, "on_system": True})
 
         # The full catalog carries a logo for every service, linked or not.
         # It is the only logo source for a service that has no account (an
@@ -4401,37 +4397,7 @@ async def services(zone: str | None = None) -> dict:
             # sign-in or a link record). Removing a service "from Sonora" only
             # means something when this is true; otherwise the only removal
             # that has any effect is from the Sonos system itself.
-            entry["sonora_linked"] = (
-                (held is not None and not held.get("from_system"))
-                or (not entry.get("on_system")
-                    and sid in ctl.linked_services.get(household.id, {})))
-
-        # A login Sonora holds that belongs to no listed account is shown as
-        # its own row, named by the provider's nickname. Two kinds: one made
-        # before accounts were tracked for a service with several accounts
-        # (it is one of them, which is unknowable, so it is shown as on the
-        # system until the person links the right account and it retires), and
-        # a standalone one added for a service already on the system under
-        # someone else (Alex's Spotify beside Sam's), which is Sonora's
-        # alone and not on the system.
-        for (hid, sid, account), creds in list(ctl.service_tokens.items()):
-            if hid != household.id or account:
-                continue
-            count = account_counts.get(sid, 0)
-            standalone = bool(creds.get("standalone"))
-            if count < (1 if standalone else 2):
-                continue
-            model = next((e for e in in_use if e.get("id") == sid), {})
-            record = ctl.linked_services.get(household.id, {}).get(sid, {})
-            in_use.append({
-                "id": sid, "service_id": sid, "name": model.get("name", record.get("name", "")),
-                "nickname": record.get("nickname", "") or "Sonora",
-                "account_id": "", "initials": model.get("initials", record.get("initials", "")),
-                "icon": model.get("icon", "") or catalog_icon(sid),
-                "auth": model.get("auth", record.get("auth", "")),
-                "on_system": not standalone, "sonora_token": True, "sonora_linked": True,
-                "unattributed": not standalone, "accounts": count,
-            })
+            entry["sonora_linked"] = held is not None and not held.get("from_system")
 
         # Services a provider will not let Sonora link (SoundCloud and its kind)
         # are flagged so the "add a service" list can dim them.
@@ -5332,6 +5298,13 @@ async def _service_for(sid: int, zone: str):
     return ctl, household, service
 
 
+def _not_taken(service) -> HTTPException:
+    """What an add answers when the speakers did not take the account."""
+    return HTTPException(502, {"error": "speakers_refused", "service": service.name,
+                               "message": f"Your Sonos system didn't accept {service.name}, "
+                                          "so it wasn't added."})
+
+
 @app.post("/api/services/{sid}/link")
 async def link_service(sid: int, body: LinkBody) -> dict:
     """Begin adding a music service to the household.
@@ -5343,22 +5316,19 @@ async def link_service(sid: int, body: LinkBody) -> dict:
     """
     ctl, household, service = await _service_for(sid, body.zone)
     if service.auth == "Anonymous":
-        # No account is needed to browse or play an anonymous service, so the
-        # speaker call is best-effort: it registers the service on the household
-        # when it can, but even if the firmware refuses, the service is still
-        # usable in Sonora. Recording it here is what makes it appear in
-        # Sonora's list, the same as a linked account does.
-        registered = True
+        # Sonora lists what the speakers have, so an add they do not take is
+        # not kept here either; one they had already is no failure.
         try:
             await commands().add_anonymous_account(body.zone, sid)
         except Exception as exc:
-            registered = False
             log.info("anonymous add of %s not accepted by the household: %s",
                      service.name, exc)
+            if not service.in_use:
+                raise _not_taken(service) from exc
         ctl.remember_linked_service(household.id, sid, {
             "id": sid, "service_id": sid, "name": service.name,
             "nickname": "", "account_id": "", "initials": service.initials,
-            "icon": "", "auth": service.auth, "sonora_only": not registered})
+            "icon": "", "auth": service.auth, "sonora_only": False})
         # As for a removal: the probe that says it is there is asked again.
         # Added again straight after a removal, it must not stay hidden as just removed.
         ctl.clear_removed_service(household.id, sid)
@@ -5366,7 +5336,7 @@ async def link_service(sid: int, body: LinkBody) -> dict:
         ctl.forget_service_directory(household.id)
         ctl.cloud.forget_registrations(household.cloud_id)
         await _fan_out({"type": "services"})
-        return {"linked": True, "registered": registered,
+        return {"linked": True, "registered": True,
                 "method": "anonymous", "service": service.name}
     # The same device id must identify the controller when the link is started
     # and when the token is polled for; a provider that ties the pending link
@@ -5423,22 +5393,31 @@ async def complete_link(sid: int, body: LinkBody) -> dict:
     done = _LINKED_CODES.get((household.id, sid, body.link_code))
     if done is not None:
         return done
-    if not body.reauthorize and (household.id, sid, body.account_id) in ctl.service_tokens:
+    on_household = bool(_service_accounts(ctl, household, sid))
+    # Another account of a service the household has names no account, and is
+    # always a sign-in of its own, whatever login Sonora holds.
+    held = None if body.reauthorize or (on_household and not body.account_id) else (
+        ctl.service_tokens.get((household.id, sid, body.account_id)))
+    if held is not None:
         # Sonora holds this login already. If the household has since lost
-        # the service (removed in a Sonos app), the login it holds goes back
-        # on, rather than the link ending as Sonora's alone.
-        on_household = bool(_service_accounts(ctl, household, sid))
+        # the service (removed in a Sonos app), the login it holds goes back on.
         if not on_household:
-            held = ctl.service_tokens[(household.id, sid, body.account_id)]
             try:
                 await commands().add_oauth_account(body.zone, sid, held["token"], held["key"], device_id)
-                on_household = True
-                ctl.forget_service_directory(household.id)
-                ctl.cloud.forget_registrations(household.cloud_id)
-                await _fan_out({"type": "services"})
             except Exception as exc:
                 log.info("%s: the speakers did not take the held login: %s", service.name, exc)
-        return {"linked": True, "registered": on_household, "service": service.name,
+                raise _not_taken(service) from exc
+            # Its account has a new number now, which the listing finds.
+            ctl.forget_service_token(household.id, sid, body.account_id)
+            ctl.remember_service_token(household.id, sid, held["token"], held["key"], "", standalone=True)
+            record = ctl.linked_services.get(household.id, {}).get(sid)
+            if record:
+                ctl.remember_linked_service(household.id, sid, {
+                    **record, "account_id": "", "sonora_only": False, "added_at": time.time()})
+            ctl.forget_service_directory(household.id)
+            ctl.cloud.forget_registrations(household.cloud_id)
+            await _fan_out({"type": "services"})
+        return {"linked": True, "registered": True, "service": service.name,
                 "nickname": ctl.linked_services.get(household.id, {})
                              .get(sid, {}).get("nickname", "")}
     try:
@@ -5453,10 +5432,6 @@ async def complete_link(sid: int, body: LinkBody) -> dict:
         if exc.pending or exc.code == "Transport":
             return {"linked": False, "pending": True}
         raise HTTPException(502, await _fault_text(service, exc) or str(exc)) from exc
-    # Keep and persist the login token so Sonora can browse the service now and
-    # after a restart. Getting it does not put the account on the Sonos system;
-    # see below.
-    known_now = ctl.cloud.last_registrations(household.cloud_id) or []
     nickname = auth.get("nickname", "")
     # Added again from the services list, for an account already on the
     # system: the provider's name for the login finds it, and the login is
@@ -5482,61 +5457,58 @@ async def complete_link(sid: int, body: LinkBody) -> dict:
     if account_id != body.account_id:
         log.info("%s: the new sign-in is account %s's, already on the system",
                  service.name, account_id)
-    ctl.remember_service_token(
-        household.id, sid, auth["token"], auth["key"], account_id,
-        standalone=not account_id,
-        seen_accounts=[r.account_id for r in known_now
-                       if r.service_id == sid and r.account_id])
-
-    # The account goes on the Sonos system too, so the speakers can play it
-    # and every Sonos app lists it: SystemProperties#AddOAuthAccountX, its
-    # token, key and device id sealed under the household cipher. Sent in the
-    # clear it was always refused with 402, and for a long time that read as
-    # Sonos having locked this down. Only when the household has
-    # no account for the service already: linking again for one it has is
-    # Sonora signing in to it, not a second account.
-    on_household = bool(_service_accounts(ctl, household, sid))
-    registered = False
-    replaced = False
+    # Whose account a Reauthorize renews: the one named, or the service's only one.
+    target = None
     if body.reauthorize and on_household:
-        # The Sonos app's Reauthorize: the household's account takes the new
-        # login in place (ReplaceAccountX), keeping its serial number, so what
-        # was saved against it goes on playing. The account is the one named,
-        # or the service's only one.
         accounts = [a for a in ctl.household_accounts(household.id) if a.service_id == sid]
         target = next((a for a in accounts if body.account_id and a.serial == body.account_id), None)
         if target is None and len(accounts) == 1:
             target = accounts[0]
-        if target is not None:
-            try:
-                await commands().replace_oauth_account(body.zone, target.udn, auth["token"], auth["key"], device_id)
-                registered = replaced = True
-                # Sonora and the speakers now hold the same login; a rotation
-                # Sonora receives is handed on (controller._refresh_service_token).
-                ctl.remember_service_token(household.id, sid, auth["token"], auth["key"],
-                                           body.account_id, system_udn=target.udn)
-            except Exception as exc:
-                log.info("%s: the speakers did not take the new login in place: %s",
-                         service.name, exc)
-    elif not on_household:
+            account_id = target.serial
+
+    # An account the household does not have goes on the Sonos system, so the
+    # speakers can play it and every Sonos app lists it, a second one for a
+    # service as much as the first: SystemProperties#AddOAuthAccountX, its
+    # token, key and device id sealed under the household cipher. Sent in the
+    # clear it was always refused with 402, and for a long time that read as
+    # Sonos having locked this down. It goes first: Sonora lists what the
+    # speakers have, so a login for an account they did not take is not kept.
+    # Signing in to an account the household has only signs Sonora in to it.
+    seen = [serial for serial, _, _ in _service_accounts(ctl, household, sid) if serial]
+    if not on_household or (not account_id and not body.reauthorize):
         try:
             await commands().add_oauth_account(body.zone, sid, auth["token"], auth["key"], device_id)
-            registered = True
-            on_household = True
         except Exception as exc:
-            log.info("%s linked in Sonora; the speakers did not take the account: %s",
+            log.info("%s: the speakers did not take the account: %s", service.name, exc)
+            raise _not_taken(service) from exc
+        # A new account gets a number of its own, which the listing finds.
+        account_id = ""
+    # Kept and persisted, so Sonora can browse the service after a restart.
+    ctl.remember_service_token(household.id, sid, auth["token"], auth["key"], account_id,
+                               standalone=not account_id, seen_accounts=seen)
+    replaced = False
+    if target is not None:
+        # The Sonos app's Reauthorize: the household's account takes the new
+        # login in place (ReplaceAccountX), keeping its serial number, so what
+        # was saved against it goes on playing.
+        try:
+            await commands().replace_oauth_account(body.zone, target.udn, auth["token"], auth["key"], device_id)
+            replaced = True
+            # Sonora and the speakers now hold the same login; a rotation
+            # Sonora receives is handed on (controller._refresh_service_token).
+            ctl.remember_service_token(household.id, sid, auth["token"], auth["key"],
+                                       account_id, system_udn=target.udn)
+        except Exception as exc:
+            log.info("%s: the speakers did not take the new login in place: %s",
                      service.name, exc)
-    # Whether the household has this service decides how the record is
-    # treated later: one the household has is dropped if the household drops
-    # it; one Sonora alone holds stays.
     ctl.remember_linked_service(household.id, sid, {
         "id": sid, "service_id": sid, "name": service.name,
         "nickname": nickname, "account_id": account_id, "initials": service.initials,
-        "icon": "", "auth": service.auth, "sonora_only": not on_household})
+        "icon": "", "auth": service.auth, "sonora_only": False})
     ctl.cloud.forget_registrations(household.cloud_id)
     ctl.forget_service_directory(household.id)
     await _fan_out({"type": "services"})
-    answer = {"linked": True, "registered": registered or on_household,
+    answer = {"linked": True, "registered": True,
               "service": service.name, "nickname": nickname}
     if body.reauthorize:
         # Whether the speakers took the new login; when they did not, Sonora
@@ -5598,8 +5570,9 @@ def _service_accounts(ctl, household, sid: int) -> list[tuple[str, str, int]]:
 async def remove_service(sid: int, body: RemoveBody) -> dict:
     """Remove a music service from Sonora, from the Sonos system, or both.
 
-    The two sides are independent. ``from_sonora`` drops Sonora's own sign-in
-    and link record. ``from_system`` takes the account off the household
+    ``from_sonora`` drops Sonora's own sign-in and link record and leaves the
+    account on the system. ``from_system`` does that too, since Sonora lists
+    only what the speakers have, and takes the account off the household
     through the speakers (``SystemProperties#RemoveAccount``, what the desktop
     app's Service Settings "Remove" does), so every Sonos app sees it go. At
     least one must be set. A service that was never on the household has no
@@ -5639,27 +5612,14 @@ async def remove_service(sid: int, body: RemoveBody) -> dict:
     # as Sonora's own (CBC on S1).
     if household_removed and service.auth == "Anonymous":
         ctl.forget_linked_service(household.id, sid)
-    if body.from_sonora:
+    if body.from_sonora or household_removed:
         ctl.forget_service_token(household.id, sid, body.account_id)
         if not body.account_id:
             ctl.forget_service_token(household.id, sid, "")
         # The link record is per service; it goes once no account's login is left.
         if not ctl.tokens_for_service(household.id, sid):
             ctl.forget_linked_service(household.id, sid)
-    elif household_removed and service.auth != "Anonymous" and (
-            ctl.tokens_for_service(household.id, sid)
-            or sid in ctl.linked_services.get(household.id, {})):
-        # Removed from Sonos but kept in Sonora: it is now Sonora's alone, so
-        # its record is marked Sonora-only and its token kept, otherwise the
-        # reconcile would purge a record the household no longer lists.
-        existing = ctl.linked_services.get(household.id, {}).get(sid, {})
-        ctl.remember_linked_service(household.id, sid, {
-            "id": sid, "service_id": sid, "name": service.name,
-            "nickname": existing.get("nickname", ""), "account_id": "",
-            "initials": service.initials, "icon": existing.get("icon", ""),
-            "auth": service.auth, "sonora_only": True})
-    # Noted after any re-record above, which would clear it. Hides the service
-    # from the household list while the cloud catches up with the speakers.
+    # Hides the service from the household list while the cloud catches up with the speakers.
     if household_removed:
         ctl.remember_removed_service(household.id, sid, body.account_id)
         # An anonymous service is known to be on the household only by probing the
@@ -5670,7 +5630,7 @@ async def remove_service(sid: int, body: RemoveBody) -> dict:
     ctl.cloud.forget_registrations(household.cloud_id)
     await _fan_out({"type": "services"})
     return {"removed": True, "household_removed": household_removed,
-            "from_sonora": body.from_sonora, "service": service.name}
+            "from_sonora": body.from_sonora or household_removed, "service": service.name}
 
 
 class NicknameBody(BaseModel):

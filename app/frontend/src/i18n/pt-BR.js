@@ -769,6 +769,7 @@ export default {
   'services.refusesSonora': '{service} só responde aos apps da Sonos, então o Sonora não consegue navegar nem pesquisar nele.',
   'services.systemLoginRefused': '{service} não aceita o login que este sistema Sonos guarda para ele e não pode ser vinculado no Sonora, então o Sonora não consegue navegar nem pesquisar nele aqui. O app da Sonos ainda consegue.',
   'services.otherAccount': 'Esse login é de {account}, que já está neste sistema. Saia do {service} no navegador e entre com a conta que você queria vincular.',
+  'services.speakersRefused': 'Seu sistema Sonos não aceitou {service}, então o serviço não foi adicionado.',
   'services.needsSignIn':
     'O {service} exige login antes de listar qualquer coisa. Vincule-o ao '
     + 'Sonora para navegar por ele aqui; o que você salvou dele nos Favoritos '
@@ -1170,15 +1171,6 @@ export default {
   'desk.add.doneSystem.solo':
     'O {service} foi adicionado ao seu sistema Sonos e está pronto nos seus '
     + 'dispositivos, tanto no Sonora quanto no aplicativo Sonos oficial.',
-  'desk.add.doneAnon.multi':
-    'O {service} já está disponível no Sonora nos seus dispositivos {gen}. '
-    + 'Não foi possível adicioná-lo ao seu sistema Sonos, então ele não vai '
-    + 'aparecer nos aplicativos Sonos. Para usá-lo nos dispositivos {other} '
-    + 'no Sonora, adicione-o de novo pelos {link}.',
-  'desk.add.doneAnon.solo':
-    'O {service} já está disponível no Sonora nos seus dispositivos. Não '
-    + 'foi possível adicioná-lo ao seu sistema Sonos, então ele não vai '
-    + 'aparecer nos aplicativos Sonos.',
   'desk.add.failed': 'Não foi possível adicionar o {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Sobre o Sonora',
@@ -1233,13 +1225,6 @@ export default {
   'services.relinkLinkText': 'serviços {other}',
   'services.caution.sonos': 'Vinculado ao Sonos {gen}, ainda não ao Sonora',
   'services.needsSonora.title': 'Vínculo com o Sonora necessário',
-  'services.needsSonos.title': 'Vínculo com o Sonos {gen} necessário',
-  'services.caution.sonora': 'Vinculado ao Sonora, ainda não ao Sonos {gen}',
-  'services.sonoraOnly.body':
-    'O {service} está vinculado no Sonora, mas não ao seu sistema Sonos '
-    + '{gen}.\nO Sonora consegue navegar por ele, mas seus dispositivos {gen} '
-    + 'não vão reproduzi-lo até que você vincule o {service} em algum dos '
-    + 'aplicativos Sonos {gen}.',
   'desk.add.doneSonora.solo':
     'O {service} agora está vinculado no Sonora.\nVocê também precisará '
     + 'vincular o {service} uma segunda vez — direto em algum dos aplicativos '

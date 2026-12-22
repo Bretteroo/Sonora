@@ -771,6 +771,7 @@ export default {
   'services.refusesSonora': '{service} svarer bare Sonos-appene, så Sonora kan ikke bla eller søke i den.',
   'services.systemLoginRefused': '{service} godtar ikke påloggingen dette Sonos-systemet har lagret for den, og den kan ikke kobles til i Sonora, så Sonora kan ikke bla eller søke i den her. Sonos-appen kan fortsatt.',
   'services.otherAccount': 'Denne påloggingen tilhører {account}, som allerede er på dette systemet. Logg ut av {service} i nettleseren, og logg deretter på med kontoen du ville koble til.',
+  'services.speakersRefused': 'Sonos-systemet ditt godtok ikke {service}, så tjenesten ble ikke lagt til.',
   'services.needsSignIn':
     '{service} må ha en pålogging før den viser noe. Koble den til Sonora '
     + 'for å bla gjennom den her; alt derfra som er lagret i Sonos-favoritter '
@@ -1159,14 +1160,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} er lagt til i Sonos-systemet ditt og er klar på enhetene '
     + 'dine, i Sonora og i den offisielle Sonos-appen.',
-  'desk.add.doneAnon.multi':
-    '{service} er nå tilgjengelig i Sonora på {gen}-enhetene dine. Den '
-    + 'kunne ikke legges til i Sonos-systemet ditt, så den vises ikke i '
-    + 'Sonos-appene. For å bruke den på {other}-enhetene dine i Sonora legger '
-    + 'du den til på nytt fra {link}.',
-  'desk.add.doneAnon.solo':
-    '{service} er nå tilgjengelig i Sonora på enhetene dine. Den kunne ikke '
-    + 'legges til i Sonos-systemet ditt, så den vises ikke i Sonos-appene.',
   'desk.add.failed': 'Kunne ikke legge til {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Om Sonora',
@@ -1220,12 +1213,6 @@ export default {
   'services.relinkLinkText': '{other}-tjenester',
   'services.caution.sonos': 'Koblet til Sonos {gen}, ikke til Sonora ennå',
   'services.needsSonora.title': 'Kobling til Sonora kreves',
-  'services.needsSonos.title': 'Kobling til Sonos {gen} kreves',
-  'services.caution.sonora': 'Koblet til Sonora, ikke til Sonos {gen} ennå',
-  'services.sonoraOnly.body':
-    '{service} er koblet til i Sonora, men ikke til Sonos {gen}-systemet '
-    + 'ditt.\nSonora kan bla gjennom den, men {gen}-enhetene dine kan ikke '
-    + 'spille den av før du kobler til {service} i en av Sonos\' {gen}-apper.',
   'desk.add.doneSonora.solo':
     '{service} er nå koblet til i Sonora.\nDu må også koble til {service} en '
     + 'gang til, direkte i en av Sonos\' {gen}-apper, for at Sonora skal kunne '

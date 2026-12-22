@@ -102,7 +102,6 @@ export default function Library({ households, zones, roomGroups, onSelectRoom, s
   const sameService = node.service != null ? (servicesByHh[node.hh] || []).filter((s) => s.id === node.service) : []
   const liveRow = sameService.find((s) => (s.account_id ?? '') === (node.account ?? '')) ?? (!node.account && sameService.length === 1 ? sameService[0] : null)
   const liveAccount = liveRow?.account_id ?? node.account ?? ''
-  const caution = liveRow ? (liveRow.on_system === false ? 'sonora' : null) : node.caution
   const page = useBrowsePage(node, liveAccount, servicesVersion + refresh + (node.id === 'FV:2' ? favoritesEpoch : 0))
   useEffect(() => {
     if (node.service == null) return
@@ -564,7 +563,7 @@ export default function Library({ households, zones, roomGroups, onSelectRoom, s
           </div>
         ) : (
           <>
-            <PageHead node={node} caution={caution} liveAccount={liveAccount} page={page} t={t} onLinkService={onLinkService}
+            <PageHead node={node} liveAccount={liveAccount} page={page} t={t} onLinkService={onLinkService}
                       isCollection={isCollection} onPlay={() => playAlbum(false)} onShuffle={() => playAlbum(true)} onAct={(how) => act(albumItem(), how)}
                       onMenu={(event) => openMenu(albumItem(), event)} count={items.length} />
             {page.error && <p className="sv-error">{page.error}</p>}
@@ -910,7 +909,7 @@ function Directory({ sections, onOpen, onAccounts, onAdd, opened, onFold, addHou
   )
 }
 
-function PageHead({ node, caution, liveAccount, page, t, onLinkService, isCollection, onPlay, onShuffle, onAct, onMenu, count }) {
+function PageHead({ node, liveAccount, page, t, onLinkService, isCollection, onPlay, onShuffle, onAct, onMenu, count }) {
   const [more, setMore] = useState(null)
   return (
     <>
@@ -946,15 +945,6 @@ function PageHead({ node, caution, liveAccount, page, t, onLinkService, isCollec
             <Btn variant="solid" size="s" icon={<G.Link size={12} />} onClick={() => onLinkService?.({ sid: node.service, householdId: node.hh, name: node.serviceName || node.title, account: liveAccount })}>
               {t('desk.browse.needsLink.action', { service: node.serviceName || node.title })}
             </Btn>
-          </div>
-        </div>
-      )}
-      {!page.loading && !page.error && caution === 'sonora' && node.item === 'root' && (
-        <div className="sv-banner">
-          <CautionBadge kind="sonora" size="large" logo={node} title={t('services.caution.sonora', { gen: node.gen ?? 'S1' })} />
-          <div>
-            <strong>{t('services.needsSonos.title', { gen: node.gen ?? 'S1' })}</strong>
-            <p>{t('services.sonoraOnly.body', { service: node.title, gen: node.gen ?? 'S1' })}</p>
           </div>
         </div>
       )}

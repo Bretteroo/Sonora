@@ -401,7 +401,7 @@ export function LinkServiceWindow({ households, preset, onClose, onLinked }) {
   if (link.status === 'needsApp') return <Page title={title} onClose={onClose}>{words(t('desk.add.needsApp', { service: name }))}</Page>
   if (link.status === 'failed') return <Page title={title} onClose={onClose}>{words(t('desk.add.failed', { service: name, error: link.error }))}</Page>
   if (link.status === 'done') {
-    const said = serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered, auth: link.chosen?.service?.auth })
+    const said = serviceLinkedMessage(t, { name, zone: link.chosen?.zone, households, registered: link.registered })
     return <Page title={title} onClose={onClose} options={done}>{art(false)}{said.text.replace('{link}', said.linkText).split('\n').map((line, i) => (line ? <p key={i}>{line}</p> : <p key={i} className="c3-wiz-gap" />))}</Page>
   }
   // Waiting: the code, where to take it, and that this page will go on by itself.

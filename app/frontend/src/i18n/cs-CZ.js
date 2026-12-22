@@ -775,6 +775,7 @@ export default {
   'services.refusesSonora': '{service} odpovídá jen aplikacím Sonos, takže ho Sonora nemůže procházet ani v něm hledat.',
   'services.systemLoginRefused': '{service} nepřijímá přihlášení, které pro něj má tento systém Sonos uložené, a v Sonoře ho propojit nelze, takže ho tu Sonora nemůže procházet ani v něm hledat. Aplikace Sonos to dál zvládne.',
   'services.otherAccount': 'Toto přihlášení patří účtu {account}, který už v tomto systému je. Odhlaste se ze služby {service} v prohlížeči a pak se přihlaste účtem, který jste chtěli propojit.',
+  'services.speakersRefused': 'Váš systém Sonos službu {service} nepřijal, takže nebyla přidána.',
   'services.needsSignIn':
     '{service} před zobrazením obsahu vyžaduje přihlášení. Propojte službu '
     + 'se Sonorou, abyste ji zde mohli procházet; cokoli z ní uloženého v '
@@ -1163,15 +1164,6 @@ export default {
   'desk.add.doneSystem.solo':
     'Služba {service} byla přidána do vašeho systému Sonos a je připravena '
     + 'na vašich zařízeních, v Sonoře i v oficiální aplikaci Sonos.',
-  'desk.add.doneAnon.multi':
-    'Služba {service} je nyní dostupná v Sonoře na vašich zařízeních {gen}. '
-    + 'Nepodařilo se ji přidat do vašeho systému Sonos, takže se v aplikacích '
-    + 'Sonos nezobrazí. Chcete-li ji v Sonoře používat na zařízeních {other}, '
-    + 'přidejte ji znovu v části {link}.',
-  'desk.add.doneAnon.solo':
-    'Služba {service} je nyní dostupná v Sonoře na vašich zařízeních. '
-    + 'Nepodařilo se ji přidat do vašeho systému Sonos, takže se v aplikacích '
-    + 'Sonos nezobrazí.',
   'desk.add.failed': 'Službu {service} nelze přidat: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'O aplikaci Sonora',
@@ -1226,13 +1218,6 @@ export default {
   'services.relinkLinkText': 'Služby {other}',
   'services.caution.sonos': 'Propojeno se Sonos {gen}, zatím ne se Sonorou',
   'services.needsSonora.title': 'Je nutné propojení se Sonorou',
-  'services.needsSonos.title': 'Je nutné propojení se Sonos {gen}',
-  'services.caution.sonora': 'Propojeno se Sonorou, zatím ne se Sonos {gen}',
-  'services.sonoraOnly.body':
-    'Služba {service} je propojena v Sonoře, ale ne s vaším systémem Sonos '
-    + '{gen}.\nSonora ji může procházet, ale vaše zařízení {gen} ji nemohou '
-    + 'přehrávat, dokud službu {service} nepropojíte v kterékoli aplikaci '
-    + 'Sonos {gen}.',
   'desk.add.doneSonora.solo':
     'Služba {service} je nyní propojena v Sonoře.\nAby Sonora mohla ovládat '
     + 'vaše zařízení {gen}, budete muset službu {service} propojit ještě '

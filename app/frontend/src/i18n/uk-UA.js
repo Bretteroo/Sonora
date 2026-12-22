@@ -757,6 +757,7 @@ export default {
   'services.refusesSonora': '{service} відповідає лише застосункам Sonos, тож Sonora не може переглядати його чи шукати в ньому.',
   'services.systemLoginRefused': '{service} не приймає вхід, який ця система Sonos зберігає для нього, а в Sonora його не можна підключити, тож Sonora не може тут переглядати його чи шукати в ньому. Застосунок Sonos і далі може.',
   'services.otherAccount': 'Цей вхід належить обліковому запису {account}, який уже є в цій системі. Вийдіть із {service} у браузері, а потім увійдіть в обліковий запис, який хотіли підключити.',
+  'services.speakersRefused': 'Ваша система Sonos не прийняла {service}, тому сервіс не додано.',
   'services.needsSignIn':
     '{service} вимагає входу, перш ніж щось показати. Приєднай його до '
     + 'Sonora, щоб переглядати тут; те, що з нього збережено в «Обраному '
@@ -1142,14 +1143,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} додано до твоєї системи Sonos, і він готовий на твоїх '
     + 'пристроях — і в Sonora, і в офіційному застосунку Sonos.',
-  'desk.add.doneAnon.multi':
-    '{service} тепер доступний у Sonora на пристроях {gen}. Додати його до '
-    + 'системи Sonos не вдалося, тож у застосунках Sonos він не з’явиться. '
-    + 'Щоб користуватися ним у Sonora на пристроях {other}, додай його ще раз '
-    + 'із {link}.',
-  'desk.add.doneAnon.solo':
-    '{service} тепер доступний у Sonora на твоїх пристроях. Додати його до '
-    + 'системи Sonos не вдалося, тож у застосунках Sonos він не з’явиться.',
   'desk.add.failed': 'Не вдалося додати {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Про Sonora',
@@ -1203,13 +1196,6 @@ export default {
   'services.relinkLinkText': 'сервіси {other}',
   'services.caution.sonos': 'Приєднано до Sonos {gen}, ще не до Sonora',
   'services.needsSonora.title': 'Потрібне приєднання до Sonora',
-  'services.needsSonos.title': 'Потрібне приєднання до Sonos {gen}',
-  'services.caution.sonora': 'Приєднано до Sonora, ще не до Sonos {gen}',
-  'services.sonoraOnly.body':
-    '{service} приєднано в Sonora, але не до твоєї системи Sonos '
-    + '{gen}.\nSonora може його переглядати, але твої пристрої {gen} не '
-    + 'зможуть його відтворювати, доки ти не приєднаєш {service} в одному із '
-    + 'застосунків Sonos {gen}.',
   'desk.add.doneSonora.solo':
     '{service} тепер приєднано в Sonora.\nПотрібно приєднати {service} ще '
     + 'раз — безпосередньо в одному із застосунків Sonos {gen} — щоб Sonora '

@@ -13,7 +13,6 @@
 }
 .svc-caution svg { width: 10px; height: 10px; }
 .svc-caution[data-kind="sonos"] { background: #f2c229; color: #1b1b1b; --icon-hole: #f2c229; }
-.svc-caution[data-kind="sonora"] { background: #2f6fe3; color: #fff; --icon-hole: #2f6fe3; }
 .svc-caution[data-size="large"] {
   position: static;
   flex: none;

@@ -781,6 +781,7 @@ export default {
   'services.refusesSonora': '{service} ne répond qu\'aux apps Sonos : Sonora ne peut donc ni le parcourir ni y faire de recherche.',
   'services.systemLoginRefused': '{service} refuse l\'identification que ce système Sonos conserve pour lui et ne peut pas être associé à Sonora : Sonora ne peut donc ni le parcourir ni y faire de recherche ici. L\'app Sonos, elle, le peut toujours.',
   'services.otherAccount': 'Cette identification est celle de {account}, déjà présent sur ce système. Déconnectez-vous de {service} dans votre navigateur, puis connectez-vous avec le compte que vous vouliez associer.',
+  'services.speakersRefused': 'Votre système Sonos n\'a pas accepté {service}, qui n\'a donc pas été ajouté.',
   'services.needsSignIn':
     '{service} exige une connexion avant d’afficher quoi que ce soit. '
     + 'Associe-le à Sonora pour le parcourir ici ; ce qui en a été enregistré '
@@ -1184,15 +1185,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} a été ajouté à ton système Sonos et est prêt sur tes '
     + 'appareils, dans Sonora comme dans l’application Sonos officielle.',
-  'desk.add.doneAnon.multi':
-    '{service} est désormais disponible dans Sonora sur tes appareils '
-    + '{gen}. Il n’a pas pu être ajouté à ton système Sonos et n’apparaîtra '
-    + 'donc pas dans les applications Sonos. Pour l’utiliser sur tes '
-    + 'appareils {other} dans Sonora, ajoute-le de nouveau depuis les {link}.',
-  'desk.add.doneAnon.solo':
-    '{service} est désormais disponible dans Sonora sur tes appareils. Il '
-    + 'n’a pas pu être ajouté à ton système Sonos et n’apparaîtra donc pas '
-    + 'dans les applications Sonos.',
   'desk.add.failed': 'Impossible d’ajouter {service} : {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'À propos de Sonora',
@@ -1247,13 +1239,6 @@ export default {
   'services.relinkLinkText': 'services {other}',
   'services.caution.sonos': 'Associé à Sonos {gen}, pas encore à Sonora',
   'services.needsSonora.title': 'Association à Sonora requise',
-  'services.needsSonos.title': 'Association à Sonos {gen} requise',
-  'services.caution.sonora': 'Associé à Sonora, pas encore à Sonos {gen}',
-  'services.sonoraOnly.body':
-    '{service} est associé à Sonora mais pas à ton système Sonos '
-    + '{gen}.\nSonora peut le parcourir, mais tes appareils {gen} ne pourront '
-    + 'pas le lire tant que tu n’auras pas associé {service} dans l’une des '
-    + 'applications Sonos {gen}.',
   'desk.add.doneSonora.solo':
     '{service} est maintenant associé dans Sonora.\nTu devras également '
     + 'associer {service} une seconde fois — directement dans l’une des '

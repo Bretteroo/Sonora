@@ -707,6 +707,7 @@ export default {
   'services.refusesSonora': 'A(z) {service} csak a Sonos alkalmazásoknak válaszol, ezért a Sonora nem tud benne böngészni vagy keresni.',
   'services.systemLoginRefused': 'A(z) {service} nem fogadja el a bejelentkezést, amelyet ez a Sonos-rendszer tárol hozzá, és a Sonorában nem kapcsolható össze, ezért a Sonora itt nem tud benne böngészni vagy keresni. A Sonos alkalmazás továbbra is képes rá.',
   'services.otherAccount': 'Ez a bejelentkezés a(z) {account} fiókhoz tartozik, amely már szerepel ebben a rendszerben. Jelentkezzen ki a(z) {service} szolgáltatásból a böngészőben, majd jelentkezzen be azzal a fiókkal, amelyet össze akart kapcsolni.',
+  'services.speakersRefused': 'A Sonos rendszered nem fogadta el a(z) {service} szolgáltatást, ezért nem lett hozzáadva.',
   'services.needsSignIn': 'A(z) {service} bejelentkezés nélkül nem listáz semmit. Kapcsold össze a Sonorával, hogy itt böngészhesd; a belőle a Sonos Kedvencekbe vagy Lejátszási listákba mentett tartalmak továbbra is lejátszhatók.',
   'desk.library.folders': 'Mappák',
   'desk.library.advanced': 'Speciális',
@@ -1014,8 +1015,6 @@ export default {
   'desk.add.authorize': 'Engedélyezés',
   'desk.add.doneSystem.multi': 'A(z) {service} hozzáadva a(z) {gen} rendszeredhez, és készen áll a(z) {gen} eszközeiden, a Sonorában és a hivatalos Sonos alkalmazásban is. Ha a(z) {other} eszközeiden is használni szeretnéd, add hozzá újra a(z) {link} közül.',
   'desk.add.doneSystem.solo': 'A(z) {service} hozzáadva a Sonos rendszeredhez, és készen áll az eszközeiden, a Sonorában és a hivatalos Sonos alkalmazásban is.',
-  'desk.add.doneAnon.multi': 'A(z) {service} mostantól elérhető a Sonorában a(z) {gen} eszközeiden. Nem sikerült hozzáadni a Sonos rendszeredhez, ezért a Sonos alkalmazásokban nem jelenik meg. Ha a(z) {other} eszközeiden szeretnéd használni a Sonorában, add hozzá újra a(z) {link} közül.',
-  'desk.add.doneAnon.solo': 'A(z) {service} mostantól elérhető a Sonorában az eszközeiden. Nem sikerült hozzáadni a Sonos rendszeredhez, ezért a Sonos alkalmazásokban nem jelenik meg.',
   'desk.add.failed': 'Nem sikerült hozzáadni: {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'A Sonoráról',
@@ -1064,9 +1063,6 @@ export default {
   'services.relinkLinkText': '{other} szolgáltatások',
   'services.caution.sonos': 'Összekapcsolva a Sonos {gen} rendszerrel, a Sonorával még nem',
   'services.needsSonora.title': 'Sonora-összekapcsolás szükséges',
-  'services.needsSonos.title': 'Sonos {gen} összekapcsolás szükséges',
-  'services.caution.sonora': 'Összekapcsolva a Sonorával, a Sonos {gen} rendszerrel még nem',
-  'services.sonoraOnly.body': 'A(z) {service} össze van kapcsolva a Sonorával, de a Sonos {gen} rendszereddel nem.\nA Sonora böngészheti, de a(z) {gen} eszközeid nem tudják lejátszani, amíg a(z) {service} szolgáltatást össze nem kapcsolod a Sonos bármelyik {gen} alkalmazásában.',
   'desk.add.doneSonora.solo': 'A(z) {service} mostantól össze van kapcsolva a Sonorával.\nA(z) {service} szolgáltatást másodszor is össze kell kapcsolnod, közvetlenül a Sonos bármelyik {gen} alkalmazásában, hogy a Sonora vezérelhesse a(z) {gen} eszközeidet.',
 
   // --- Sonofuture ---

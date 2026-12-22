@@ -768,6 +768,7 @@ export default {
   'services.refusesSonora': '{service} svarar bara Sonos-apparna, så Sonora kan inte bläddra eller söka i den.',
   'services.systemLoginRefused': '{service} godtar inte inloggningen som det här Sonos-systemet har sparat för den, och den kan inte länkas i Sonora, så Sonora kan inte bläddra eller söka i den här. Sonos-appen kan fortfarande.',
   'services.otherAccount': 'Den inloggningen tillhör {account}, som redan finns i det här systemet. Logga ut från {service} i webbläsaren och logga sedan in med kontot du ville länka.',
+  'services.speakersRefused': 'Ditt Sonos-system godtog inte {service}, så tjänsten lades inte till.',
   'services.needsSignIn':
     '{service} behöver en inloggning innan den visar något. Länka den med '
     + 'Sonora för att bläddra i den här; allt från tjänsten som sparats i '
@@ -1157,15 +1158,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} har lagts till i ditt Sonos-system och är klar att använda '
     + 'på dina enheter, i Sonora och i den officiella Sonos-appen.',
-  'desk.add.doneAnon.multi':
-    '{service} är nu tillgänglig i Sonora på dina {gen}-enheter. Tjänsten '
-    + 'kunde inte läggas till i ditt Sonos-system, så den visas inte i '
-    + 'Sonos-apparna. Om du vill använda den på dina {other}-enheter i Sonora '
-    + 'lägger du till den igen via {link}.',
-  'desk.add.doneAnon.solo':
-    '{service} är nu tillgänglig i Sonora på dina enheter. Tjänsten kunde '
-    + 'inte läggas till i ditt Sonos-system, så den visas inte i '
-    + 'Sonos-apparna.',
   'desk.add.failed': 'Det gick inte att lägga till {service}: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Om Sonora',
@@ -1219,13 +1211,6 @@ export default {
   'services.relinkLinkText': 'tjänster för {other}',
   'services.caution.sonos': 'Länkad till Sonos {gen}, inte ännu till Sonora',
   'services.needsSonora.title': 'Länk till Sonora krävs',
-  'services.needsSonos.title': 'Länk till Sonos {gen} krävs',
-  'services.caution.sonora': 'Länkad till Sonora, inte ännu till Sonos {gen}',
-  'services.sonoraOnly.body':
-    '{service} är länkad i Sonora men inte till ditt Sonos '
-    + '{gen}-system.\nSonora kan bläddra i tjänsten, men dina {gen}-enheter '
-    + 'kan inte spela upp den förrän du länkar {service} i någon av Sonos '
-    + '{gen}-appar.',
   'desk.add.doneSonora.solo':
     '{service} är nu länkad i Sonora.\nDu behöver också länka {service} en '
     + 'gång till, direkt i någon av Sonos {gen}-appar, för att Sonora ska '

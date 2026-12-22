@@ -770,6 +770,7 @@ export default {
   'services.refusesSonora': '{service} antwoordt alleen de Sonos-apps, dus Sonora kan er niet in bladeren of zoeken.',
   'services.systemLoginRefused': '{service} accepteert de aanmelding die dit Sonos-systeem ervoor bewaart niet, en kan niet in Sonora worden gekoppeld, dus Sonora kan er hier niet in bladeren of zoeken. De Sonos-app kan dat nog wel.',
   'services.otherAccount': 'Deze aanmelding is van {account}, dat al op dit systeem staat. Meld je in je browser af bij {service} en meld je daarna aan met het account dat je wilde koppelen.',
+  'services.speakersRefused': 'Je Sonos-systeem heeft {service} niet geaccepteerd, dus de dienst is niet toegevoegd.',
   'services.needsSignIn':
     '{service} vraagt om een aanmelding voordat er iets wordt getoond. '
     + 'Koppel de dienst aan Sonora om hier te bladeren; wat je ervan in '
@@ -1162,15 +1163,6 @@ export default {
   'desk.add.doneSystem.solo':
     '{service} is toegevoegd aan je Sonos-systeem en staat klaar op je '
     + 'apparaten, in Sonora en in de officiële Sonos-app.',
-  'desk.add.doneAnon.multi':
-    '{service} is nu beschikbaar in Sonora op je {gen}-apparaten. Hij kon '
-    + 'niet aan je Sonos-systeem worden toegevoegd en verschijnt dus niet in '
-    + 'de Sonos-apps. Voeg hem opnieuw toe via de {link} om hem in Sonora op '
-    + 'je {other}-apparaten te gebruiken.',
-  'desk.add.doneAnon.solo':
-    '{service} is nu beschikbaar in Sonora op je apparaten. Hij kon niet '
-    + 'aan je Sonos-systeem worden toegevoegd en verschijnt dus niet in de '
-    + 'Sonos-apps.',
   'desk.add.failed': 'Kan {service} niet toevoegen: {error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Over Sonora',
@@ -1224,13 +1216,6 @@ export default {
   'services.relinkLinkText': '{other}-diensten',
   'services.caution.sonos': 'Gekoppeld aan Sonos {gen}, nog niet aan Sonora',
   'services.needsSonora.title': 'Koppeling met Sonora nodig',
-  'services.needsSonos.title': 'Koppeling met Sonos {gen} nodig',
-  'services.caution.sonora': 'Gekoppeld aan Sonora, nog niet aan Sonos {gen}',
-  'services.sonoraOnly.body':
-    '{service} is gekoppeld in Sonora, maar niet aan je '
-    + 'Sonos-{gen}-systeem.\nSonora kan erdoor bladeren, maar je '
-    + '{gen}-apparaten kunnen het pas afspelen als je {service} koppelt in '
-    + 'een van de Sonos-{gen}-apps.',
   'desk.add.doneSonora.solo':
     '{service} is nu gekoppeld in Sonora.\nJe moet {service} ook een tweede '
     + 'keer koppelen – rechtstreeks in een van de Sonos-{gen}-apps – zodat '

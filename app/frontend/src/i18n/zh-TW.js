@@ -717,6 +717,7 @@ export default {
   'services.refusesSonora': '{service} 只回應 Sonos App，因此 Sonora 無法瀏覽或搜尋它。',
   'services.systemLoginRefused': '{service} 不接受此 Sonos 系統為其保存的登入資訊，而且無法在 Sonora 中連結，因此 Sonora 無法在這裡瀏覽或搜尋它。Sonos App 仍然可以。',
   'services.otherAccount': '此登入屬於 {account}，該帳號已在此系統中。請在瀏覽器中登出 {service}，再用你要連結的帳號登入。',
+  'services.speakersRefused': '你的 Sonos 系統未接受 {service}，因此未能新增。',
   'services.needsSignIn':
     '{service} 需要先登入才會列出內容。把它連結到 Sonora 就能在這裡瀏覽；已存到 Sonos 我的最愛或 Sonos '
     + '播放清單裡的內容仍可播放。',
@@ -1038,11 +1039,6 @@ export default {
     + '{other} 裝置上也使用，請從{link}再新增一次。',
   'desk.add.doneSystem.solo':
     '{service} 已加入你的 Sonos 系統，在你的裝置上可用，Sonora 與官方 Sonos App 都能使用。',
-  'desk.add.doneAnon.multi':
-    '{service} 現在可在 {gen} 裝置的 Sonora 中使用。它未能加入你的 Sonos 系統，因此不會出現在 Sonos App '
-    + '裡。若要在 {other} 裝置的 Sonora 中使用，請從{link}再新增一次。',
-  'desk.add.doneAnon.solo':
-    '{service} 現在可在 Sonora 中使用。它未能加入你的 Sonos 系統，因此不會出現在 Sonos App 裡。',
   'desk.add.failed': '無法新增 {service}：{error}',
   // --- About dialog ------------------------------------------------------
   'about.title': '關於 Sonora',
@@ -1095,11 +1091,6 @@ export default {
   'services.relinkLinkText': '{other} 服務',
   'services.caution.sonos': '已連結 Sonos {gen}，尚未連結 Sonora',
   'services.needsSonora.title': '需要連結 Sonora',
-  'services.needsSonos.title': '需要連結 Sonos {gen}',
-  'services.caution.sonora': '已連結 Sonora，尚未連結 Sonos {gen}',
-  'services.sonoraOnly.body':
-    '{service} 已在 Sonora 中連結，但尚未連結到你的 Sonos {gen} 系統。\nSonora 可以瀏覽它，但在你於任一 '
-    + 'Sonos {gen} App 中連結 {service} 之前，{gen} 裝置無法播放。',
   'desk.add.doneSonora.solo':
     '{service} 現在已在 Sonora 中連結。\n你還需要再連結一次 {service}——直接在任一 Sonos {gen} App '
     + '中——Sonora 才能控制你的 {gen} 裝置。',

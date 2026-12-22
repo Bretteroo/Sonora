@@ -4886,7 +4886,7 @@ class SonosController:
                    single_account: bool = False) -> dict | None:
         """The login Sonora holds itself for ``sid``, or None."""
         exact = self.service_tokens.get((household_id, sid, account_id))
-        if exact is not None:
+        if exact is not None and account_id:
             return exact
         legacy = self.service_tokens.get((household_id, sid, ""))
         if legacy is None:
@@ -4899,6 +4899,14 @@ class SonosController:
                     return next(iter(held.values()))
             return None
         if not account_id:
+            # One made beside accounts the household already had, whose own
+            # account never turned up, is nobody's here: the household's
+            # accounts answer instead.
+            listed = {a.serial for a in self.household_accounts(household_id)
+                      if a.service_id == sid and a.serial}
+            if legacy.get("standalone") and listed and listed <= set(legacy.get("seen_accounts") or []):
+                held = {a: v for a, v in self.tokens_for_service(household_id, sid).items() if a}
+                return next(iter(held.values())) if len(held) == 1 else None
             return legacy
         if legacy.get("standalone"):
             # A login made for a service as it was being added belongs to the
@@ -4993,7 +5001,8 @@ class SonosController:
             if hid == household_id and creds.get("token") == old_token:
                 log.info("service %s on %s rotated its login token", sid, hid[:22])
                 self.remember_service_token(hid, sid, token, key, account,
-                                            standalone=bool(creds.get("standalone")))
+                                            standalone=bool(creds.get("standalone")),
+                                            seen_accounts=creds.get("seen_accounts"))
                 # A login the speakers share (put there by Reauthorize) is
                 # handed to them too, or their copy would be the stale one.
                 udn = creds.get("system_udn")

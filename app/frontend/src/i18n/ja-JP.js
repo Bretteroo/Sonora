@@ -728,6 +728,7 @@ export default {
   'services.refusesSonora': '{service} は Sonos アプリにしか応答しないため、Sonora では閲覧も検索もできません。',
   'services.systemLoginRefused': '{service} はこの Sonos システムが保持しているサインインを受け付けず、Sonora で連携することもできないため、ここでは Sonora から閲覧も検索もできません。Sonos アプリでは引き続き利用できます。',
   'services.otherAccount': 'このサインインは {account} のもので、すでにこのシステムにあります。ブラウザで {service} からサインアウトし、連携したいアカウントでサインインし直してください。',
+  'services.speakersRefused': 'お使いの Sonos システムが {service} を受け付けなかったため、追加されませんでした。',
   'services.needsSignIn':
     '{service} は何かを表示する前にサインインを求めます。ここで参照するには Sonora に連携してください。Sonos '
     + 'のお気に入りや Sonos プレイリストに保存したものは引き続き再生できます。',
@@ -1064,13 +1065,6 @@ export default {
     + 'アプリでも使えます。{other} 機器でも使うには、{link}からもう一度追加してください。',
   'desk.add.doneSystem.solo':
     '{service} を Sonos システムに追加しました。お使いの機器で、Sonora でも公式 Sonos アプリでも使えます。',
-  'desk.add.doneAnon.multi':
-    '{service} は {gen} 機器の Sonora で利用できるようになりました。Sonos '
-    + 'システムには追加できなかったため、Sonos アプリには表示されません。{other} 機器の Sonora '
-    + 'で使うには、{link}からもう一度追加してください。',
-  'desk.add.doneAnon.solo':
-    '{service} は Sonora で利用できるようになりました。Sonos システムには追加できなかったため、Sonos '
-    + 'アプリには表示されません。',
   'desk.add.failed': '{service} を追加できませんでした：{error}',
   // --- About dialog ------------------------------------------------------
   'about.title': 'Sonora について',
@@ -1123,12 +1117,6 @@ export default {
   'services.relinkLinkText': '{other} のサービス',
   'services.caution.sonos': 'Sonos {gen} に連携済み、Sonora には未連携',
   'services.needsSonora.title': 'Sonora との連携が必要です',
-  'services.needsSonos.title': 'Sonos {gen} との連携が必要です',
-  'services.caution.sonora': 'Sonora に連携済み、Sonos {gen} には未連携',
-  'services.sonoraOnly.body':
-    '{service} は Sonora には連携されていますが、Sonos {gen} システムには連携されていません。\nSonora '
-    + 'では参照できますが、{gen} 機器で再生するには、Sonos の {gen} アプリのいずれかで {service} '
-    + 'を連携する必要があります。',
   'desk.add.doneSonora.solo':
     '{service} を Sonora に連携しました。\nSonora から {gen} 機器を操作するには、Sonos の {gen} '
     + 'アプリのいずれかで {service} をもう一度連携する必要があります。',

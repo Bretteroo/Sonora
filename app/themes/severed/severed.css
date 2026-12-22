@@ -1387,9 +1387,6 @@
   &:not([data-sv-art='color']) .svc-caution {
     --svc-caution-ring: var(--sv-scr); background: var(--sv-ph); color: var(--sv-scr); --icon-hole: var(--sv-ph);
   }
-  &:not([data-sv-art='color']) .svc-caution[data-kind='sonora'] {
-    background: var(--sv-scr); color: var(--sv-ph); --icon-hole: var(--sv-scr); box-shadow: 0 0 0 2px var(--sv-scr), inset 0 0 0 1.5px var(--sv-ph);
-  }
   &:not([data-sv-art='color']) .svc-caution[data-size='large'] { box-shadow: inset 0 0 0 2px var(--sv-ph); }
   &:not([data-sv-art='color']) .svc-caution-logo { background: var(--sv-ph); }
   &:not([data-sv-art='color']) .svc-caution-logo img { filter: grayscale(1) contrast(1.1); mix-blend-mode: multiply; }

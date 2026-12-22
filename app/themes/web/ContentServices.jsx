@@ -268,15 +268,16 @@ export function ServiceSettings({ household, sid, nav, version, onClose, onLink,
 
 // Where a service is removed from: two boxes, Sonora and the Sonos system,
 // each ticked where it applies and dimmed where it does not. With only one
-// side to offer there is no question, and nothing is drawn.
+// side to offer there is no question, and nothing is drawn. Removing it from the
+// system removes it from Sonora too, so the boxes follow each other (useRemoveChoice).
 function RemoveSides({ gen, canSonora, canSonos, sonora, setSonora, sonos, setSonos }) {
   const { t } = useI18n()
   if (!canSonora || !canSonos) return null
   return (
     <div className="wb-cs-sides">
-      <label><input type="checkbox" checked={sonos} onChange={(e) => setSonos(e.target.checked)} />
+      <label><input type="checkbox" checked={sonos} onChange={(e) => { setSonos(e.target.checked); if (e.target.checked) setSonora(true) }} />
         <span><strong>{t('services.removeSonos', { gen: gen || '' })}</strong>{t('services.removeSonosSub')}</span></label>
-      <label><input type="checkbox" checked={sonora} onChange={(e) => setSonora(e.target.checked)} />
+      <label><input type="checkbox" checked={sonora} onChange={(e) => { setSonora(e.target.checked); if (!e.target.checked) setSonos(false) }} />
         <span><strong>{t('services.removeSonora')}</strong>{t('services.removeSonoraSub')}</span></label>
     </div>
   )

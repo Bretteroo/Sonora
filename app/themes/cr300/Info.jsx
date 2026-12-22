@@ -172,11 +172,11 @@ export default function InfoWindow({ zone, item = null, hzone = null, serviceNam
   const favoriteAction = (menuItem) => {
     const on = /^Add\w*ToFavorites$/.test(menuItem.item)
     const off = /^Remove\w*FromFavorites$/.test(menuItem.item)
-    // Now Playing's page has no browse row: the playing item's own id then.
-    const target = item?.id || providerId
+    // The service's own id for it, never the row's: a queue row's id is its place in the queue.
+    const target = providerId || extended.item_id
     if ((!on && !off) || !extSid || !target) return null
     return async () => {
-      const done = await actions.serviceFavorite(extSid, { item: item.id, favorite: on, zone: favZone || undefined })
+      const done = await actions.serviceFavorite(extSid, { item: target, favorite: on, zone: favZone || undefined, account: extAccount })
       if (done?.ok) onMessage?.(menuItem.label)
     }
   }
@@ -216,7 +216,8 @@ export default function InfoWindow({ zone, item = null, hzone = null, serviceNam
       const forKind = fav[2] || ''
       const itemKind = kind === 'album' || kind === 'artist' || kind === 'playlist' ? kind : episode ? 'episode' : 'track'
       if (forKind && forKind.toLowerCase() !== itemKind && !(forKind === 'Show' && episode)) return false
-      return meta.can_add_to_favorites !== false
+      // Read with another account's login, there is no telling, or changing, what this one keeps.
+      return !meta.borrowed && meta.can_add_to_favorites !== false
     }
     if (m.item === 'RelatedPlay') return Boolean(extended.related_play) && !['album', 'artist', 'playlist'].includes(kind)
     return true

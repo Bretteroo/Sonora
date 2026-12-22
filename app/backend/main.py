@@ -1365,9 +1365,10 @@ async def _household_serials(zone: str | None) -> dict[int, str]:
     return found
 
 
-#: Services whose rating property is not in getExtendedMetadata either
-#: (Pandora's comes from the speakers' r:rating); see playing_item_metadata.
-_RATING_NOT_EXTENDED: set[int] = set()
+#: Items (household, service, id) whose rating property is not in
+#: getExtendedMetadata either (Pandora's comes from the speakers' r:rating);
+#: see _provider_item.
+_RATING_NOT_EXTENDED: set[tuple[str, int, str]] = set()
 
 
 @app.get("/api/zones/{uuid}/item-metadata")
@@ -1461,12 +1462,15 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
         rating_map = await ctl.presentation.ratings(service.manifest_uri)
         prop = rating_map.get("propname") or ""
         value = (item.properties or {}).get(prop, "")
-        if prop and value == "" and sid not in _RATING_NOT_EXTENDED:
+        asked = (household.id, sid, item_id)
+        if prop and value == "" and asked not in _RATING_NOT_EXTENDED:
             # Spotify's isHearted comes only with getExtendedMetadata: its
             # getMediaMetadata answer has no <dynamic> block at all, and the
             # extended one carries isHearted 0 or 1 (measured 2026-09-23, the
-            # heart play.sonos.com draws in its bar). A service that gives it
-            # neither way is not asked twice.
+            # heart play.sonos.com draws in its bar). An item answered without
+            # it is not asked about twice. Only that item: a podcast episode
+            # has no heart where the next song has, and a request that failed
+            # says nothing of either.
             try:
                 richer = await ctl.smapi.get_extended_metadata_item(
                     endpoint=service.endpoint, service_name=service.name,
@@ -1478,8 +1482,10 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
             value = ((richer.properties if richer else None) or {}).get(prop, "")
             if value != "":
                 out["properties"].update(richer.properties)
-            else:
-                _RATING_NOT_EXTENDED.add(sid)
+            elif richer is not None:
+                if len(_RATING_NOT_EXTENDED) >= 500:
+                    _RATING_NOT_EXTENDED.clear()
+                _RATING_NOT_EXTENDED.add(asked)
         if value == "":
             # A service need not return the property with the item: Pandora
             # does not, and its map instead names each set of buttons by the
@@ -1565,7 +1571,7 @@ async def _cached_service(ctl, household, sid: int):
     return directory.by_id(sid)
 
 
-class FavoriteBody(BaseModel):
+class ServiceFavoriteBody(BaseModel):
     item: str
     favorite: bool = True
     zone: str | None = None
@@ -1575,7 +1581,7 @@ class FavoriteBody(BaseModel):
 
 
 @app.post("/api/services/{sid}/favorite")
-async def service_favorite(sid: int, body: FavoriteBody) -> dict:
+async def service_favorite(sid: int, body: ServiceFavoriteBody) -> dict:
     """The service's own Favorite / Unfavorite, as its Info & Options row."""
     ctl = controller()
     household = (ctl.household_of(body.zone) if body.zone
@@ -3392,6 +3398,8 @@ async def service_item(sid: int, item: str, zone: str | None = None,
     if found is None:
         return {}
     out = found.as_dict()
+    # Read with another account's login, its favorite state is that account's.
+    out["borrowed"] = _reading_creds(ctl, household, sid, account)[1]
     # The URI a speaker plays this item with, and the DIDL that names it. The
     # Info & Options page needs them to favorite the thing it is describing:
     # a station playing a track the service can name offers "Add Song to Sonos

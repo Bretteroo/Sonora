@@ -2002,7 +2002,9 @@ class SonosController:
             # goes on behind it.
             self._directory_read(household)
             return self._stale_directories[household.id]
-        return await self._directory_read(household)
+        # Shielded: a page that leaves while it waits is canceled, and would
+        # take the one read, and so everyone else's answer, with it.
+        return await asyncio.shield(self._directory_read(household))
 
     def held_service_directory(self, household: Household) -> tuple[object | None, asyncio.Task | None]:
         """The household's catalog if one is held, for a caller that has to

@@ -189,8 +189,8 @@ export function bootSound() {
  *  page's sound start only some way after it is asked, and the first knock was lost to that. */
 export function wakeSound() { audio() }
 
-// The wheel's tick, one for each detent it turns through, whether or not anything on the screen
-// moved for it: the detent is in the wheel. Made as the CR100 theme makes its click, a single
+// The wheel's tick, one for each turn that moved something (focus.js turn): it stops at the end of
+// a list, so the ear knows the end before the eye does. Made as the CR100 theme makes its click, a single
 // sample-wide pulse through sharp resonances, so the two are plainly kin; but this wheel is
 // metal on a spring where that one was a sounder behind plastic, so it rings half as high again
 // (3,600 hertz over 1,800, where that click is 2,400 over 1,205), more narrowly, and at about

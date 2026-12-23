@@ -371,11 +371,13 @@ let spun = []
 let lettering = false
 let letterRest = 0
 /** Lets the list `handler.el` take fast turns as letters: `start()` as they begin, `step(n)` a
- *  notch at a time, `done()` when the wheel rests. Returns what takes it back. */
+ *  notch at a time and saying whether the letter changed, `done()` when the wheel rests. Returns
+ *  what takes it back. */
 export function onFastTurn(handler) {
   fast = handler
   return () => { if (fast === handler) { fast = null; clearTimeout(letterRest); lettering = false; spun = [] } }
 }
+// 'moved' or 'still' when the turn went to the letters, false when it is for the rows.
 function letters(n) {
   if (!fast || !fast.el?.isConnected || !scope()?.contains(fast.el)) return false
   const now = performance.now()
@@ -383,11 +385,12 @@ function letters(n) {
   spun = spun.filter(([at, w]) => now - at < FAST_MS && w === way)
   for (let i = 0; i < Math.abs(n); i += 1) spun.push([now, way])
   if (!lettering && spun.length < FAST_NOTCHES) return false
-  if (!lettering) { lettering = true; fast.start?.() }
-  fast.step(n)
+  const began = !lettering
+  if (began) { lettering = true; fast.start?.() }
+  const changed = fast.step(n)
   clearTimeout(letterRest)
   letterRest = setTimeout(endLetters, LETTER_REST_MS)
-  return true
+  return began || changed ? 'moved' : 'still'
 }
 function endLetters() {
   clearTimeout(letterRest)
@@ -398,30 +401,51 @@ function endLetters() {
   return true
 }
 
-/** Walks the wheel `n` stops (positive is clockwise, down a list). */
+/** Walks the wheel `n` stops (positive is clockwise, down a list). It ticks for what it moved and
+ *  is silent where there was nothing to move: past either end of a list, a slider, or a page of
+ *  words, and on a page the wheel does nothing on. */
 export function turn(n) {
   if (!n || !root) return
-  detentSound()
   handTime = performance.now()
   // A style in motion stirs when the wheel turns (motion.js).
   window.dispatchEvent(new CustomEvent('sonora:c3turn', { detail: n }))
-  if (veiled()) { veil.lift(); return }
-  if (grabbed) { nudge(grabbed, n); return }
+  if (moves(n)) detentSound()
+}
+
+// What a turn of the wheel does, and whether it did anything.
+function moves(n) {
+  if (veiled()) { veil.lift(); return true }
+  if (grabbed) return nudge(grabbed, n)
   const direct = current?.isConnected && current.closest(ADJUST) ? rangeOf(current) : null
-  if (direct) { nudge(direct, n); return }
-  if (letters(n)) return
+  if (direct) return nudge(direct, n)
+  const letter = letters(n)
+  if (letter) return letter === 'moved'
   const where = scope()
   const stops = stopsOf(where)
   if (!stops.length) {
     // Nothing to stop on: a page of words is rolled by.
-    const pane = where?.querySelector('.c3-scroll') || where
-    pane?.scrollBy?.({ top: n * 70, behavior: 'smooth' })
-    return
+    return rollBy(where?.querySelector('.c3-scroll') || where, n * 70)
   }
   const at = stops.indexOf(current)
   const next = stops[Math.max(0, Math.min(stops.length - 1, (at < 0 ? (n > 0 ? -1 : stops.length) : at) + n))]
-  if (next === current) return
+  if (next === current) return false
   set(next, { byHand: true })
+  return true
+}
+
+// Where a page of words is on its way to: it glides there, so where it is now does not say
+// whether it has further to go.
+const GLIDE_MS = 600
+let gliding = { pane: null, to: 0, at: 0 }
+function rollBy(pane, by) {
+  if (!pane?.scrollTo) return false
+  const now = performance.now()
+  const from = gliding.pane === pane && now - gliding.at < GLIDE_MS ? gliding.to : pane.scrollTop
+  const to = Math.max(0, Math.min(pane.scrollHeight - pane.clientHeight, from + by))
+  if (Math.abs(to - from) < 1) return false
+  gliding = { pane, to, at: now }
+  pane.scrollTo({ top: to, behavior: 'smooth' })
+  return true
 }
 
 /** The mouse's own wheel and the arrow keys, which say up or down themselves: down a list is
@@ -458,12 +482,13 @@ function release() {
   try { el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })) } catch { /* no PointerEvent */ }
   tell()
 }
+/** Moves a slider `n` steps. Returns whether it moved: it does not past either end. */
 function nudge(input, n) {
   const min = Number(input.min || 0)
   const max = Number(input.max || 100)
   const step = Number(input.dataset.wheelStep) || Math.max(Number(input.step) || 1, (max - min) / 50)
   const next = Math.max(min, Math.min(max, Number(input.value) + n * step))
-  if (next === Number(input.value)) return
+  if (next === Number(input.value)) return false
   // Set as the browser sets it, so the page hears of it.
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, String(next))
   input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -473,6 +498,7 @@ function nudge(input, n) {
   // held, to be turned again.
   clearTimeout(settling.get(input))
   settling.set(input, setTimeout(() => { try { input.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })) } catch { /* no PointerEvent */ } }, SETTLE_MS))
+  return true
 }
 
 function hold(el, range) {

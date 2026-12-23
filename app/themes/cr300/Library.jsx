@@ -819,9 +819,11 @@ function SpinLetters({ index }) {
       },
       step: (n) => {
         const list = present()
+        const was = at.current
         const i = Math.max(0, Math.min(list.length - 1, list.indexOf(at.current) + n))
         at.current = list[i] || at.current
         setOn(at.current)
+        return at.current !== was
       },
       done: () => {
         el.closest('.c3-oled')?.removeAttribute('data-spinning')

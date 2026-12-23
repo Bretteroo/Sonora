@@ -592,6 +592,7 @@ class SonosController:
         #: the bar showed a gray disc.
         self._vouched_path = settings.data_dir / "vouched_art.json"
         self._vouched_art: dict[str, None] = self._read_vouched()
+        self._listed_art: dict[str, None] = {}
         #: Each room's last station cover, by room: the station it came with
         #: and the speaker's and the provider's picture. A paused Pandora
         #: station is stopped by the speaker after a while, which then reports
@@ -1792,10 +1793,19 @@ class SonosController:
         # A stream's art can be an absolute URL on some other host (a radio
         # logo, a music bridge on the LAN); what a speaker reports is allowed
         # as it stands, as is the provider URL Sonora read for the track.
-        if url in self._vouched_art:
+        if url in self._vouched_art or url in getattr(self, "_listed_art", ()):
             return True
         return any(url in (self.speaker_art_url(z), z.transport.provider_art_uri)
                    for z in self.zones.values())
+
+    def list_picture(self, url: str) -> None:
+        """Vouch for a picture Sonora has just named in a list. A long library
+        names thousands, so these are kept apart from the few that must last,
+        and in memory only."""
+        self._listed_art.pop(url, None)
+        self._listed_art[url] = None
+        while len(self._listed_art) > 20_000:
+            del self._listed_art[next(iter(self._listed_art))]
 
     def remember_picture(self, url: str) -> None:
         """Vouch for a picture Sonora itself read out of a service.

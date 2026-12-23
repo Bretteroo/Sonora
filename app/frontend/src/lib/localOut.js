@@ -40,6 +40,10 @@ let ticker = null
 // again: Stop drops the element's source to end the connection, and a
 // speaker's Play after Stop goes back to the station.
 let lastLoad = null
+// Set on a page that may reach no server but Sonora (lib/themeCode.js): gives
+// Sonora's address for a stream that was going to be played from its own.
+let through = null
+const direct = (url) => /^https?:/i.test(url || '') && !url.startsWith(window.location.origin)
 // How long the service says the loaded track is, in seconds: 0 for a station,
 // and wherever it does not say.
 let stated = 0
@@ -704,6 +708,10 @@ export const localOut = {
                service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
                serviceId = 0, itemId = '', fromZone = '', duration = 0, audioMime = '', audioBitrate = 0 }) {
+    if (through && direct(url)) {
+      const own = await through(url, isHls)
+      if (own) { url = own; urls = null }
+    }
     const able = typeof window !== 'undefined' && readable(url, isHls)
     // The next track of a crossfade starts on an element of its own while the
     // one before it fades out; anything else played ends a fade under way.
@@ -723,13 +731,13 @@ export const localOut = {
     const fresh = queue !== undefined
     // A new list is shuffled anew, around the track it starts with.
     if (fresh && !reopening) forgetOrder()
-    const through = inList === undefined ? (fresh ? Boolean(queue) : current.inList) : Boolean(inList)
-    const list = fresh ? queue : (through || current.session || reopenList ? current.queue : null)
+    const inIt = inList === undefined ? (fresh ? Boolean(queue) : current.inList) : Boolean(inList)
+    const list = fresh ? queue : (inIt || current.session || reopenList ? current.queue : null)
     const held = !list ? null : (session === undefined ? current.session : session)
     if (jump !== undefined) jumpTrack = jump
     if (fresh && list) { listNext = next; listService = service; reopenList = reopen }
     if (!list) { jumpTrack = null; listNext = null; listService = ''; reopenList = null }
-    const within = Boolean(list) && through
+    const within = Boolean(list) && inIt
     stated = Math.max(0, Math.floor(Number(duration) || 0))
     firstLength = 0
     if (url !== shortUrl) { short = 0; shortUrl = url }
@@ -798,6 +806,18 @@ export const localOut = {
       current = { ...current, state: 'STOPPED', error: 'playback' }
       emit()
     }, 20000)
+  },
+
+  /**
+   * From now on play every stream by way of Sonora, `ask(url, hls)` giving its
+   * address, and move what is playing over to it, a track at the same place.
+   */
+  async passThrough(ask) {
+    through = ask
+    if (!lastLoad || !direct(current.url) || !['PLAYING', 'TRANSITIONING'].includes(current.state)) return
+    const at = Number.isFinite(element?.duration) ? element.currentTime : 0
+    await localOut.load({ ...lastLoad, queueIndex: current.queueIndex, inList: current.inList })
+    if (at > 2) localOut.seek(at)
   },
 
   /**

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 from contextvars import ContextVar
 from urllib.parse import quote, unquote
@@ -54,6 +55,7 @@ from .sonos import smb
 from . import doom
 from . import ingress, origin
 from . import release
+from . import stations
 from . import video_deal
 from . import locale as locales
 from .errorlog import ErrorLog
@@ -188,6 +190,30 @@ class _PlainRoute(APIRoute):
             response_model = None
         super().__init__(path, endpoint, response_model=response_model, **kwargs)
 
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def handler(request: Request) -> Response:
+            """What an answer names is what Sonora will then fetch: stations
+            (stations.py), and, for a page that may reach no server but this
+            one, pictures (/api/art)."""
+            response = await handle(request)
+            if isinstance(response, JSONResponse):
+                stations.hear(response.body)
+            if _closed_page.get() and isinstance(response, JSONResponse):
+                ctl = state.get("controller")
+                for found in _PICTURES_NAMED.findall(response.body) if ctl else ():
+                    ctl.list_picture(json.loads(b'"' + found + b'"'))
+            return response
+
+        return handler
+
+
+#: Whether the page asking runs a theme's own code, and so is closed to every
+#: server but Sonora (frontend/src/lib/themeCode.js). It says so in a header.
+_closed_page: ContextVar[bool] = ContextVar("closed_page", default=False)
+_PICTURES_NAMED = re.compile(rb'"[a-z_]*(?:art|icon|image|picture|logo|cover)[a-z_]*":\s*"(https?://(?:[^"\\]|\\.)+)"')
+
 
 app = FastAPI(title="Sonora", lifespan=lifespan)
 app.router.route_class = _PlainRoute
@@ -215,6 +241,7 @@ PAGE_POLICY = ("script-src 'self'; worker-src 'self' blob:; object-src 'none'; "
 
 @app.middleware("http")
 async def inert_headers(request: Request, call_next):
+    _closed_page.set(request.headers.get("x-sonora-closed") == "1")
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     if request.url.path.startswith(_PASSED_ON):
@@ -2407,6 +2434,29 @@ async def _followed(url: str, depth: int = 2) -> dict:
     return {"url": seen, "reason": ""}
 
 
+async def _station_known(uri: str) -> bool:
+    """Whether Sonora has a plain station from anywhere but the page asking:
+    named in an answer already, on in a room, or saved in a system."""
+    if stations.known(uri):
+        return True
+    ctl = controller()
+    address = stations.plain(uri)
+    for zone in list(ctl.zones.values()):
+        if address in (stations.plain(zone.transport.media_uri or ""), stations.plain(zone.transport.track_uri or "")):
+            return True
+    for household in ctl.ordered_households():
+        host = ctl.any_host(household)
+        if not host:
+            continue
+        for read in (ctl.content.radio_favorites, ctl.content.favorites):
+            try:
+                for item in await read(host):
+                    stations.remember(getattr(item, "uri", "") or "")
+            except Exception as exc:  # noqa: BLE001 - the other lists still serve
+                log.info("could not read the saved stations: %s", exc)
+    return stations.known(uri)
+
+
 @app.get("/api/stream")
 async def stream_for_browser(uri: str, zone: str | None = None, start: str = "") -> dict:
     """A URL the page can play for a Sonos URI, or why there is not one.
@@ -2425,6 +2475,8 @@ async def stream_for_browser(uri: str, zone: str | None = None, start: str = "")
     A Sonos playlist's track may also be named by its row's id on the speakers.
     """
     answer = localplay.browser_url(uri)
+    if answer["url"] and not await _station_known(uri):
+        return {"url": "", "reason": "unknown", "host": ""}
     # A container gets the same chance as a track: the service can list what
     # is inside it, even though the speakers treat it as one thing.
     if not answer["url"] and answer["reason"] in ("needs-speaker", "needs-queue"):
@@ -2850,6 +2902,22 @@ async def stream_queue_save(session: str, body: BrowserQueueSave) -> dict:
     return {"id": new_id, "title": title, "added": added}
 
 
+#: Streams handed to pages at their own addresses, newest last.
+_HANDED: dict[str, None] = {}
+
+
+@app.get("/api/stream/through")
+async def stream_through(url: str, hls: bool = False) -> dict:
+    """Sonora's address for a stream a page is playing directly, for when the
+    page may no longer reach the station itself. Only for one Sonora handed
+    out: this fetches nothing a page thought up."""
+    if url not in _HANDED:
+        raise HTTPException(404, "no such stream")
+    key = _issue_stream_ticket(url, {})
+    _STREAM_TICKETS[key]["hls"] = hls
+    return {"url": f"/api/stream/audio/{key}"}
+
+
 def _through_sonora_if_titled(answer: dict) -> dict:
     """Route a stream that names its tracks through Sonora.
 
@@ -2861,11 +2929,20 @@ def _through_sonora_if_titled(answer: dict) -> dict:
     passes and keeps the latest title. It is still one connection to the
     station. A stream without titles still goes to the page directly.
     """
-    if not answer.get("icy") or answer.get("upstream") or not answer.get("url"):
+    if answer.get("upstream") or not answer.get("url"):
+        return answer
+    # A page closed to other servers plays everything through here, HLS
+    # included, whose manifest is passed on naming its pieces here too.
+    if not answer.get("icy") and not _closed_page.get():
+        for url in [answer["url"], *(answer.get("urls") or [])]:
+            _HANDED[url] = None
+        while len(_HANDED) > 256:
+            del _HANDED[next(iter(_HANDED))]
         return answer
     url = answer["url"]
-    key = _issue_stream_ticket(url, {"Icy-MetaData": "1"})
-    _STREAM_TICKETS[key]["icy"] = True
+    key = _issue_stream_ticket(url, {"Icy-MetaData": "1"} if answer.get("icy") else {})
+    _STREAM_TICKETS[key]["icy"] = bool(answer.get("icy"))
+    _STREAM_TICKETS[key]["hls"] = bool(answer.get("hls"))
     rest = {k: v for k, v in answer.items() if k not in ("icy", "urls")}
     return {**rest, "url": f"/api/stream/audio/{key}", "upstream": url}
 
@@ -2910,7 +2987,8 @@ async def stream_format(url: str, duration: float = 0.0) -> dict:
         # The titles a stream carries are asked for when it is played; here
         # they would only break up the frames being read.
         headers = {k: v for k, v in ticket["headers"].items() if k.lower() != "icy-metadata"}
-    elif not re.match(r"https?://", url, re.I):
+    elif url not in _HANDED:
+        # Only an address Sonora gave the page: this fetches it.
         return {}
     try:
         facts = await controller().audio_header(target, headers, duration)
@@ -2924,12 +3002,78 @@ async def stream_format(url: str, duration: float = 0.0) -> dict:
     return facts
 
 
+#: Signs the addresses a passed-on manifest names, so only those are fetched
+#: and a page cannot name one of its own.
+_PIECE_SECRET = secrets.token_bytes(32)
+_MANIFEST_MAX = 4 * 1024 * 1024
+
+
+def _piece_signature(key: str, url: str) -> str:
+    return hmac.new(_PIECE_SECRET, f"{key} {url}".encode(), hashlib.sha256).hexdigest()
+
+
+def _piece_address(key: str, url: str) -> str:
+    return f"/api/stream/audio/{key}/piece?u={quote(url, safe='')}&s={_piece_signature(key, url)}"
+
+
+@app.get("/api/stream/audio/{key}/piece")
+async def stream_piece(key: str, u: str, s: str, request: Request) -> Response:
+    """One part of an HLS stream passing through Sonora: a manifest, a key, or
+    a stretch of the sound."""
+    if key not in _STREAM_TICKETS or not hmac.compare_digest(s, _piece_signature(key, u)):
+        raise HTTPException(404, "no such stream")
+    return await _hls_part(key, u, request)
+
+
+async def _hls_part(key: str, url: str, request: Request) -> Response:
+    if not fetchguard.safe_to_fetch(url):
+        fetchguard.refuse(url, "part of a stream")
+        raise HTTPException(404, "no such stream")
+    headers = {"Range": request.headers["range"]} if request.headers.get("range") else {}
+    try:
+        upstream = await state["outward"].get(
+            url, headers=headers, timeout=aiohttp.ClientTimeout(total=60, sock_connect=15))
+    except fetchguard.Refused:
+        raise HTTPException(404, "no such stream")
+    except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+        raise HTTPException(502, "the service did not answer") from exc
+    if upstream.status >= 400:
+        upstream.release()
+        raise HTTPException(502, f"the service answered {upstream.status}")
+    if localplay.looks_like_playlist(upstream.headers.get("Content-Type", ""), str(upstream.url)):
+        body = b""
+        try:
+            async for chunk in upstream.content.iter_chunked(64 * 1024):
+                body += chunk
+                if len(body) > _MANIFEST_MAX:
+                    raise HTTPException(502, "that is no manifest")
+        finally:
+            upstream.release()
+        text = localplay.hls_through(body.decode("utf-8", "replace"), str(upstream.url),
+                                     lambda part: _piece_address(key, part))
+        return Response(text, media_type="application/vnd.apple.mpegurl", headers=_NO_STORE)
+
+    async def pieces():
+        try:
+            async for chunk in upstream.content.iter_chunked(64 * 1024):
+                yield chunk
+        finally:
+            upstream.release()
+
+    passed = {name: upstream.headers[name] for name in ("Content-Length", "Content-Range", "Accept-Ranges")
+              if name in upstream.headers and "Content-Encoding" not in upstream.headers}
+    return StreamingResponse(pieces(), status_code=upstream.status,
+                             media_type=_media_type(upstream.headers.get("Content-Type", "")), headers=passed)
+
+
 @app.get("/api/stream/audio/{key}")
-async def stream_audio(key: str, request: Request) -> StreamingResponse:
+async def stream_audio(key: str, request: Request) -> Response:
     """Pass a service's stream through, for the ones that demand headers."""
     ticket = _STREAM_TICKETS.get(key)
     if ticket is None or time.time() - ticket["at"] > _STREAM_TICKET_LIFE:
         raise HTTPException(404, "no such stream")
+    if ticket.get("hls"):
+        return await _hls_part(key, ticket["url"], request)
     # A ticket is issued by Sonora, but the URL inside it came from a service
     # or from the caller, so it is checked here as well as where it was made.
     if not fetchguard.safe_to_fetch(ticket["url"]):
@@ -3957,7 +4101,7 @@ def _fill_logo(body: bytes, content_type: str) -> tuple[bytes, str]:
 @app.get("/api/themes")
 async def list_themes() -> dict:
     """Themes installed as files, beside the ones built into the bundle."""
-    return {"items": [{**t, "update": theme_updates.available(t)} for t in theme_store.installed()],
+    return {"items": [{**theme_store.listed(t), "update": theme_updates.available(t)} for t in theme_store.installed()],
             "themeEngine": theme_store.ENGINE}
 
 
@@ -4013,7 +4157,17 @@ async def install_theme(request: Request, ask: bool = False) -> dict:
         raise HTTPException(400, str(exc)) from exc
     except OSError as exc:
         raise HTTPException(500, f"could not save the theme: {exc}") from exc
-    return {"ok": True, "theme": theme}
+    return {"ok": True, "theme": theme_store.listed(theme)}
+
+
+@app.get("/api/themes/{theme_id}/code/{digest}.js")
+async def theme_code(theme_id: str, digest: str) -> Response:
+    """An installed theme's code, by the hash the browser agreed to run. A
+    theme replaced since then answers 404, never with its new code."""
+    code = theme_store.program(theme_id, digest)
+    if code is None:
+        raise HTTPException(404, "no such theme code")
+    return Response(code, media_type="text/javascript", headers={"cache-control": _NEVER_STALE})
 
 
 @app.delete("/api/themes/{theme_id}")

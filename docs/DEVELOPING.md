@@ -247,8 +247,15 @@ names are published. They write nothing to the speakers.
 
 A theme can also arrive as a file rather than in the bundle: one JSON document
 with its own version, thumbnail, layout, tokens, and stylesheet, installed and
-removed from Settings. It carries no code. `THEMES.md` is the guide to writing
-one.
+removed from Settings. It may also carry code, which each browser asks about
+before running. `THEMES.md` is the guide to writing one.
+
+What a theme's code can use is a promise, recorded in
+`app/backend/theme_engine.json` and written out in `docs/THEME-ENGINE.md`. A test
+fails when something in it is renamed or removed. Keep the old name beside the
+new one, or raise the theme engine's major number. After adding something a
+built-in theme uses, raise `ENGINE` in `app/backend/themes.py` and run
+`python tests/theme_engine_build.py` from `app/`.
 
 ## Settings
 

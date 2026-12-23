@@ -7,6 +7,7 @@ import { useOneAlert } from '../../frontend/src/lib/oneAlert.js'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { useSleepTimer, useSecondsLeft, clockText } from '../../frontend/src/lib/useSleepTimer.js'
 import AboutSonora, { useAboutRequest } from '../../frontend/src/components/AboutSonora.jsx'
+import { CodeQuestion } from '../../frontend/src/components/ThemeCodeAsk.jsx'
 import { useAlarms } from '../../frontend/src/lib/useAlarms.js'
 import { useScenes } from '../../frontend/src/lib/scenes.js'
 import { api } from '../../frontend/src/lib/api.js'
@@ -1387,6 +1388,7 @@ export function Shell() {
         <KeyboardPage fields={[{ prompt: t('c3.doom.saveName'), initial: doomName }]} doneText={t('common.ok')} backLabel={t('common.back')} spaceLabel={t('c3.space')}
                       onBack={() => endDoomName(null)} onDone={([typed]) => endDoomName(typed)} />
       )}
+      <CodeQuestion Ask={Confirm} />
       {doomAsk && doomOn && (
         <Confirm title={t('c3.doom.leaveAsk')} body={t('c3.doom.leaveMore')} action={t('desk.grouping.noneYes')} cancelLabel={t('scenes.quiet.no')} onClose={() => setDoomAsk(false)}
                  onConfirm={() => { setDoomAsk(false); go('home') }} />
@@ -1409,6 +1411,7 @@ function useClock(language) {
 
 export default {
   id: 'cr300',
+  ownQuestions: true,
   name: 'CR300',
   thumbnail,
   description: 'The future we deserve. A virtual controller representing what dedicated, handheld Sonos control could look like today. Equally functional via touchscreen actions alone or through physical button and clickwheel control.',

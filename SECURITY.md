@@ -20,7 +20,19 @@ No login doesn't mean any website can drive Sonora through your browser. Sonora 
 
 If you reach Sonora by some other name, through a reverse proxy or a tunnel, add that name to `SONORA_ALLOWED_HOSTS`.
 
-Installed themes are style and data only. A theme can't run code, and it can't load anything from elsewhere: its stylesheet may only use `data:` URLs.
+## Installed themes
+
+Most themes are style and data only. They can't run code, and they can't load anything from elsewhere: a theme's stylesheet may only use `data:` URLs.
+
+A theme can also bring its own code. **Only run one if you trust whoever made it.** It can do anything you can do in Sonora, including playing music, changing settings, updating speakers, and reading what you type into the page, such as a password.
+
+Sonora puts these limits around it:
+
+- **It asks first.** Each browser asks before it runs a theme's code, and asks again every time the theme is installed, even if nothing in it changed. A theme swapped for another under the same name doesn't run until you agree.
+- **It can't quietly reach other servers.** From the moment its code runs until you reload, the page can reach only Sonora, plus the two services Sonora's own themes use: LRCLIB for lyrics and YouTube for Karaoke Machine. Sonora fetches cover art and stations for it, but only ones it already knows about, not an address the theme makes up.
+- **It doesn't run inside Home Assistant,** where it could reach your Home Assistant sign-in. Sonora's own port still works.
+
+These limits make it harder for a theme to send your information away, but they can't rule it out. A theme could still send the whole page to another site, open a window when you click something, or have a speaker play an address of its choosing. They also don't stop it from misusing Sonora itself.
 
 ## What the Network check shows
 

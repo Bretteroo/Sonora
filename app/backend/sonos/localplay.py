@@ -151,6 +151,20 @@ def hls_is_protected(body: str) -> bool:
     return False
 
 
+def hls_through(body: str, base: str, address) -> str:
+    """An HLS manifest with every address in it replaced by ``address(url)``:
+    the variants and pieces, a line each, and the keys, maps and alternate
+    tracks that tags name as ``URI="..."``."""
+    def line(text: str) -> str:
+        bare = text.strip()
+        if not bare:
+            return text
+        if not bare.startswith("#"):
+            return address(urljoin(base, bare))
+        return re.sub(r'URI="(?!data:)([^"]+)"', lambda m: f'URI="{address(urljoin(base, m.group(1)))}"', text)
+    return "\n".join(line(text) for text in body.splitlines()) + "\n"
+
+
 def hls_first_variant(body: str, base: str) -> str:
     """The first stream a master manifest offers, as a full URL, or "".
 

@@ -137,13 +137,13 @@ const EDGE = 8
 
 export default function ThemeSwitch() {
   const { t } = useI18n()
-  const { theme, themes, themeId, selectTheme, appearance, setAppearance, systemDark } = useTheme()
+  const { theme, themes, themeId, selectTheme, appearance, setAppearance, systemDark, codeAsk } = useTheme()
   // The theme just picked, shown from the moment it is picked: the theme itself changes only
   // inside the cross-fade, after the page as it was has been photographed (a theme that holds
   // the fade back, as CR300 does for its cradle, makes that a while), and bound to the theme
   // alone the list showed the new name, then the old one again, then the new.
   const [picked, setPicked] = useState(null)
-  useEffect(() => { setPicked(null) }, [themeId])
+  useEffect(() => { setPicked(null) }, [themeId, codeAsk])
   // A theme with one look has nothing to switch between.
   const twoLooks = appearancesOf(theme).length === 2
   // 'out' is not drawn at all; 'entering' and 'leaving' are drawn off the page.

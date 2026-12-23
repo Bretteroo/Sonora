@@ -20,6 +20,10 @@ THEMES.md explains the whole process under "Publishing your theme".
 - [ ] My entry in `THEME-GALLERY.md` has a title linked to the repository, the screenshot, and one paragraph, in alphabetical order.
 - [ ] This pull request changes nothing else.
 
+## Does the theme include its own code?
+
+<!-- Say "no", or say what the code does and whether it was built from source in your repository. -->
+
 ## Anything else
 
 <!-- What you tested it on, or anything worth knowing. Optional. -->

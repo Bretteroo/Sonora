@@ -39,7 +39,8 @@ def _validator():
 
 
 def _guide_manifest() -> dict:
-    block = re.findall(r"```json\n(.*?)```", GUIDE.read_text(encoding="utf-8"), re.S)[0]
+    guide = GUIDE.read_text(encoding="utf-8")
+    block = re.search(r"```json\n(.*?)```", guide[guide.index("\n## A complete theme\n"):], re.S).group(1)
     return json.loads(block)
 
 
@@ -47,6 +48,12 @@ def test_the_guides_own_theme_passes_the_schema():
     """The example a theme author starts from has to validate against the
     thing they would validate it with."""
     assert not list(_validator().iter_errors(_guide_manifest()))
+
+
+def test_only_a_theme_that_can_have_code_may_leave_out_the_layout():
+    manifest = {k: v for k, v in _guide_manifest().items() if k != "layout"}
+    assert list(_validator().iter_errors(manifest))
+    assert not list(_validator().iter_errors({**manifest, "themeEngine": "1.2"}))
 
 
 @pytest.mark.parametrize("label,root", [

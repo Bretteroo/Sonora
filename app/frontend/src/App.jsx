@@ -33,8 +33,8 @@ export default function App() {
   }
   if (zoneList.length === 0) return <Splash kind="empty" />
 
-  // A theme installed from a file always carries its own layout, since a
-  // package cannot bring code; LayoutShell draws it and supplies the overlays a
+  // A theme installed from a file carries a layout, unless it brings code and
+  // so a Shell of its own; LayoutShell draws it and supplies the overlays a
   // package cannot. Resolved here rather than in lib/theme.jsx, which would
   // have to import it and close an import cycle back onto itself.
   if (theme.layout) return <LayoutShell layout={theme.layout} theme={theme} />

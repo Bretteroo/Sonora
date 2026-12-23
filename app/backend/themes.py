@@ -12,8 +12,9 @@ an arrangement of the parts Sonora publishes, which is what gives it a shape.
 all: no theme may be made to lend its own to another, because a theme that
 stops working when some other theme is removed is not one you can install.
 
-**A package is data, never code.** No JavaScript is accepted, loaded or run: a
-theme can restyle the interface and nothing else.
+**A package is data, unless it says otherwise.** One may hold a ``theme.js``, a
+shell of its own, which is kept here and served by the hash of what it holds.
+Whether it runs is each browser's to ask (frontend/src/lib/themeCode.js).
 
 **A package fetches nothing.** A stylesheet can still reach out: a `url()`,
 an `@import` or an `image-set()` loads from wherever it names, and paired
@@ -25,6 +26,7 @@ wants goes inside it.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import logging
 import re
@@ -45,8 +47,11 @@ log = logging.getLogger(__name__)
 #: when something is added that older themes do not use, and a file naming
 #: any minor of the right major is read.
 #: 1.1 added the ``bestArt`` prop on ``nowPlaying``.
-ENGINE = "1.1"
+#: 1.2 added ``theme.js``: a theme that brings a shell of its own.
+ENGINE = "1.2"
 ENGINE_MAJOR = 1
+#: The first minor that ran a theme's own code.
+ENGINE_CODE_MINOR = 2
 ENGINE_VERSION = re.compile(r"^(\d{1,3})\.(\d{1,3})$")
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$")
 VERSION = re.compile(r"^\d{1,4}(\.\d{1,4}){0,2}$")
@@ -175,6 +180,8 @@ SIGNATURES = {
 #: be any of the picture types below.
 MANIFEST = "theme.json"
 STYLESHEET = "theme.css"
+#: A theme's own shell, built from its source by theme-kit/build.mjs.
+PROGRAM = "theme.js"
 THUMBNAILS = {"": "thumbnail", "light": "thumbnail-light", "dark": "thumbnail-dark"}
 PICTURES = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg",
             ".jpeg": "image/jpeg", ".gif": "image/gif", ".avif": "image/avif"}
@@ -346,10 +353,21 @@ def _clean(package: dict) -> dict:
     # The layout is what gives a package a shape, and there is no other way
     # to get one: Sonora has no shell to lend and no theme may be made to
     # lend its own.
+    # A theme with code draws itself, so it needs no layout.
+    code = package.get("code", "")
+    if not isinstance(code, str):
+        raise ThemeError("theme.js must be text")
+    # A layout is checked part by part, so any minor of the major can be read.
+    # Code is not: it uses what its engine offers (theme_engine.json) or fails.
+    if code and int(declared.group(2)) < ENGINE_CODE_MINOR:
+        raise ThemeError(f"a theme with code needs theme engine {ENGINE_MAJOR}.{ENGINE_CODE_MINOR} or later")
+    if code and int(declared.group(2)) > int(ENGINE.split(".")[1]):
+        raise ThemeError(f"this theme is written for theme engine {engine}, which needs a newer Sonora; "
+                         f"this one has {ENGINE}")
     layout = package.get("layout")
-    if layout is None:
+    if layout is None and not code:
         raise ThemeError("a theme needs a layout of its own; see THEMES.md")
-    problems = validate_layout(layout)
+    problems = validate_layout(layout) if layout is not None else []
     if problems:
         raise ThemeError("this layout cannot be drawn: " + "; ".join(problems[:4]))
     tokens = package.get("tokens") or {}
@@ -430,6 +448,7 @@ def _clean(package: dict) -> dict:
         "layout": layout,
         "tokens": {str(k): str(v) for k, v in tokens.items()},
         "css": css,
+        "code": code,
         "thumbnail": thumbnail,
         "variants": variants,
     }
@@ -449,6 +468,36 @@ def installed() -> list[dict]:
             log.warning("ignoring theme %s: %s", path.name, exc)
     out.sort(key=lambda theme: theme["name"].casefold())
     return out
+
+
+def code_hash(code: str) -> str:
+    """What a browser remembers having agreed to run."""
+    return hashlib.sha256(code.encode("utf-8")).hexdigest()
+
+
+def listed(theme: dict) -> dict:
+    """A theme as the page is told of it: its code named by hash, not sent."""
+    out = {k: v for k, v in theme.items() if k != "code"}
+    if theme.get("code"):
+        out["codeHash"] = code_hash(theme["code"])
+        # Agreeing to run it is agreeing for this install: put back after it was
+        # deleted, or installed over, the same code is asked about again.
+        try:
+            out["installedAt"] = str((directory() / f"{theme['id']}.json").stat().st_mtime_ns)
+        except OSError:
+            out["installedAt"] = ""
+    return out
+
+
+def program(theme_id: str, digest: str) -> str | None:
+    """A theme's code, if it is still the code the hash names."""
+    if not ID.match(theme_id or ""):
+        return None
+    try:
+        code = json.loads((directory() / f"{theme_id}.json").read_text(encoding="utf-8")).get("code", "")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return code if isinstance(code, str) and code and code_hash(code) == digest else None
 
 
 def _unpack(raw: bytes) -> dict:
@@ -493,6 +542,15 @@ def _unpack(raw: bytes) -> dict:
             package["css"] = archive.read(STYLESHEET).decode("utf-8")
         except Exception as exc:
             raise ThemeError(f"{STYLESHEET} is not readable text: {exc}") from exc
+
+    # Only from its own file: a "code" field in the manifest is not a way in
+    # that anyone looking through the archive would notice.
+    package.pop("code", None)
+    if PROGRAM in members:
+        try:
+            package["code"] = archive.read(PROGRAM).decode("utf-8")
+        except Exception as exc:
+            raise ThemeError(f"{PROGRAM} is not readable text: {exc}") from exc
 
     # thumbnail.webp becomes the `thumbnail` field, and the two variant
     # pictures become each variant's own, so the rest of validation is the
@@ -686,7 +744,11 @@ def schema() -> dict:
                        "stylesheet and the screenshot are theme.css and "
                        "thumbnail.webp beside it, not fields here.",
         "type": "object",
-        "required": ["themeEngine", "id", "name", "version", "layout"],
+        "required": ["themeEngine", "id", "name", "version"],
+        # A theme with code draws itself. Whether there is any is not in this
+        # file, only whether the engine named can run it.
+        "anyOf": [{"required": ["layout"]},
+                  {"properties": {"themeEngine": {"pattern": rf"^{ENGINE_MAJOR}\.([{ENGINE_CODE_MINOR}-9]|\d{{2,3}})$"}}}],
         "additionalProperties": False,
         "properties": {
             # Any minor of this major is read, which a const said otherwise
@@ -719,6 +781,7 @@ def schema() -> dict:
         "x-sonora-archive": {
             "manifest": MANIFEST,
             "stylesheet": STYLESHEET,
+            "program": PROGRAM,
             "thumbnails": {k or "base": f"{v}.webp" for k, v in THUMBNAILS.items()},
             "pictureTypes": sorted(PICTURES),
             "maxBytes": MAX_BYTES,

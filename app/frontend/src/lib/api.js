@@ -100,8 +100,14 @@ function worded(data) {
   return data
 }
 
+// Set once a theme's own code runs (lib/themeCode.js): the page may then reach
+// no server but Sonora, which has to pass on what it would have fetched itself.
+let closed = false
+export function setPageClosed() { closed = true }
+
 async function request(path, { method = 'GET', body } = {}) {
   const headers = {}
+  if (closed) headers['X-Sonora-Closed'] = '1'
   if (body) headers['Content-Type'] = 'application/json'
   if (locale) headers['Accept-Language'] = locale
   // The reader's default account per service (a service row's account
@@ -140,6 +146,9 @@ export const api = {
   // A URL the page itself can play, for the "This browser" room.
   // `zone` is the room the listing was browsed through: which household,
   // and so which service login, resolves the URI.
+  // Sonora's own address for a stream it named directly, for a page that may
+  // no longer reach the station itself.
+  streamThrough: (url, hls) => request(`/api/stream/through?url=${encodeURIComponent(url)}&hls=${hls ? 1 : 0}`),
   streamUrl: (uri, zone = '', start = '') => request(
     `/api/stream?uri=${encodeURIComponent(uri)}${zone ? `&zone=${encodeURIComponent(zone)}` : ''}${start ? `&start=${encodeURIComponent(start)}` : ''}`),
   // The next track of a station the browser room is listening to.

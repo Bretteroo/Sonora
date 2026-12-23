@@ -1,4 +1,162 @@
-# Making a theme for Sonora
+# Building a theme for Sonora
+
+This guide is for an AI assistant building a Sonora theme for the person
+directing it. It is complete: with this file, the two references it links to,
+and a running Sonora, nothing else is needed. A person can follow it just as
+well.
+
+## Contents
+
+- [How to work](#how-to-work): what to ask, what to decide, and in what order
+- [The theme engine](#the-theme-engine): the version number everything rests on
+- [Installing a theme](#installing-a-theme)
+- [theme.json](#themejson), and [checking it](#checking-a-theme-before-you-install-it)
+- [A complete theme](#a-complete-theme) made of data
+- [The layout](#the-layout), [Tokens](#tokens), [The stylesheet](#the-stylesheet), [Light and dark](#light-and-dark)
+- [Themes with their own code](#themes-with-their-own-code)
+- [When Sonora refuses it](#when-sonora-refuses-it): each message, and what to do
+- [Before you publish it](#before-you-publish-it) and [Publishing your theme](#publishing-your-theme)
+
+References, both exact:
+
+- `GET /api/themes/schema` and `GET /api/themes/reference` on the person's own
+  Sonora: the rules for `theme.json`, and every class name and token.
+- [docs/THEME-ENGINE.md](docs/THEME-ENGINE.md): everything a theme's own code can
+  use, with the arguments each thing takes. Only for themes with code.
+
+## How to work
+
+### Rules that always hold
+
+1. **The speakers are real.** The person's Sonora controls the speakers in their
+   home, and someone may be listening or asleep. Do not play, stop, skip, group,
+   or change a volume to test something unless the person has said you may, and
+   named the room. Reading (`GET`) is always safe. When you test in a browser,
+   block every other kind of request.
+2. **Do not guess names.** Every class name, token, part, prop, module, and
+   function you use has to be in this guide or in a reference above. If it is
+   not there, it does not exist, whatever it would sensibly be called.
+3. **Target one theme engine,** and write its number in `theme.json`. It is the
+   only thing about Sonora you can rely on. See the next section.
+4. **Start with data.** Add code only when the person wants something data cannot
+   do, and tell them what it costs before you do.
+5. **Look at what you made.** A theme that installs can still be unreadable. If
+   you can drive a browser, look at it yourself; if you cannot, ask the person
+   for screenshots and say which views you need.
+6. **Report what is true.** Say what you checked and what you did not.
+
+### What to find out first
+
+Ask for whatever the request does not already answer, all at once:
+
+- What should it look like, or look like something they know? In a few words, or
+  a picture.
+- What is it for: a desk, a phone, a tablet on a wall, a television? That decides
+  sizes, and whether it needs to be worked without a mouse.
+- Light, dark, or both?
+- What is the address of their Sonora? `http://localhost:50205` if it runs on the
+  same machine.
+- Will they share it? Then you also need their GitHub name and a name for the
+  repository.
+
+Choose the rest yourself: an `id`, a name, a version of `1`.
+
+### Data or code
+
+| What they want | Use |
+| --- | --- |
+| New colors, type, shapes, or spacing | data |
+| Panes moved, resized, left out, or shown only in a wide or narrow window | data |
+| Tabs, or one pane at a time | data: the `paneSwitch` part, and `:has()` in the stylesheet |
+| A picture or texture behind everything | data: a `data:` URL in the stylesheet |
+| Different words | not possible as data |
+| Control by a remote, arrow keys, or a wheel | code |
+| A visualizer, an animated scene, or a new kind of control | code |
+| A screen none of the seven parts can make | code |
+| Colors that follow the album cover | code |
+
+### The order to do it in
+
+1. Read the answers above, and pick data or code.
+2. Fetch the schema and the reference from their Sonora. Check that its engine
+   (`themeEngine` in `GET /api/themes`) is at least the one you need.
+3. Start from the complete example in this guide, not from nothing.
+4. Structure first, then color, then the stylesheet.
+5. Validate `theme.json` against the schema.
+6. Install it, with the placeholder picture if you have no screenshot yet.
+7. Look at every pane, wide and narrow, and in each appearance.
+8. Fix what you find and install again. The version can stay the same until you
+   publish.
+9. Take the real screenshot last, and install once more.
+10. Tell the person how to put it on, what you checked, and anything left undone.
+
+## The theme engine
+
+Sonora's own version number is not the one that matters to a theme. The part of
+Sonora that runs themes has a version of its own, the **theme engine**. This
+Sonora has engine **1.2**. `GET /api/themes` gives the engine of any running
+Sonora, as `themeEngine`.
+
+Every theme says which engine it was made for, in `theme.json`:
+
+```json
+"themeEngine": "1.2"
+```
+
+That number is a promise in both directions, and the only one there is. A theme
+that names an engine keeps working on every later Sonora with the same major
+number. Anything a theme uses that is not part of its engine can change in the
+next release without notice.
+
+### What the numbers mean
+
+- **The minor number** (the 2 in 1.2) goes up when something is added. Nothing is
+  taken away, so a theme for 1.0 works on 1.2 and on 1.9.
+- **The major number** (the 1) goes up only when themes made for the last one
+  would stop working. Sonora refuses a theme with a different major number and
+  says why, instead of drawing it wrong.
+
+| engine | added |
+| --- | --- |
+| 1.0 | everything in this guide not listed below |
+| 1.1 | the `bestArt` prop on `nowPlaying` |
+| 1.2 | `theme.js`: a theme with its own code |
+
+### Which number to write
+
+Write the lowest one that has everything you use, so that the theme installs on
+as many Sonoras as it can: `1.0` for most themes made of data, `1.1` if you set
+`bestArt`, and `1.2` if you bring code.
+
+A theme made of data can name a minor number newer than the Sonora it is
+installed on. It is accepted as long as it uses nothing that Sonora does not
+know, and otherwise the refusal names the part, condition, or prop. Nothing
+checks that the number is honest: a theme that says `1.0` and sets `bestArt`
+installs on a 1.1 Sonora and is refused by a 1.0 one.
+
+A theme with code is held to its number. It must say `1.2` or later, and no later
+than the Sonora it is installed on, because code cannot be checked part by part.
+
+### What each engine covers
+
+| For a theme made of | the engine promises |
+| --- | --- |
+| data | the parts, regions, conditions, and props below; the tokens in `tokens.read`; the fields of `theme.json`; `.pt-` classes and `data-path` |
+| code | everything in [docs/THEME-ENGINE.md](docs/THEME-ENGINE.md): modules and what they export, `api`, `actions`, the fields of a room, and translated wording |
+
+Class names starting with `dk-` are listed by `GET /api/themes/reference` for the
+Sonora you ask. They change rarely, but they are not part of the promise. Prefer
+a token to a class, and check your classes against the reference again when you
+update a theme.
+
+### When a new engine comes out
+
+A new minor number asks nothing of you. For a new major number, read what changed
+here, update the theme, set the new `themeEngine`, and raise the theme's own
+`version`. Until then, a Sonora with the new engine tells people the theme needs
+an update.
+
+## Installing a theme
 
 A theme is a **.zip**. Install it from Sonora's settings, under **Manage
 Themes** → *Install theme…*, and remove it there with *Delete theme*. Where the
@@ -45,8 +203,9 @@ Three files, at the root of the archive:
     ├── theme.css        how it is drawn, where color is not enough
     └── thumbnail.webp   a screenshot of it, 640×400
 
-`theme.json` and the screenshot are both required. `theme.css` is optional. Put
-all three at the root: nothing is read from a folder inside the archive, and
+`theme.json` and the screenshot are both required. `theme.css` is optional, and
+so is a fourth, `theme.js`, for a theme with its own code. Put them all at the
+root: nothing is read from a folder inside the archive, and
 anything else in there is ignored. 640×400 is the shape the chooser draws the
 screenshot in, so take it at that size or at the same proportions; the size is
 not checked.
@@ -70,7 +229,10 @@ repaint — Sonora has no layout of its own to fall back on.
 
 Four things to know before you start.
 
-**A theme is data, never code.** No JavaScript is read, loaded or run.
+**A theme needs no code.** Everything in this guide up to *Themes with their
+own code* is data: Sonora draws it, and none of it runs. A theme that has to do
+something Sonora's own parts do not can bring code as well, at a cost to the
+people who install it. Try it as data first.
 
 **A theme loads nothing from elsewhere.** Every `url()` in the stylesheet and
 the tokens has to be a `data:` URL, and `@import` is refused, as is an
@@ -94,12 +256,12 @@ another element, or `pointer-events: none` on it, takes that away.
 
 | field | |
 | --- | --- |
-| `themeEngine` | `1.0` — which theme engine you wrote against. Any `1.x` is accepted. See below. |
+| `themeEngine` | **Required.** The theme engine this theme is made for, like `1.0`. See *The theme engine*. |
 | `id` | 3–32 characters of lowercase letters, digits, and hyphens, starting and ending with a letter or digit. Names the file on disk and keys your CSS. |
 | `name` | What the chooser lists. Anything past 60 characters is cut off. |
 | `version` | `1`, `1.2` or `1.2.3`. Shown beside the theme. Ship an update as the same `id` with a higher version. |
 | `repository` | Optional. The public GitHub repository your theme comes from, like `https://github.com/you/midnight`. Sonora looks there for a newer version. See *Publishing your theme*. |
-| `layout` | **Required.** Where the parts go. See below. |
+| `layout` | **Required,** except in a theme with its own code, which draws itself. Where the parts go. See below. |
 | `tokens` | A flat map of name to value. Each becomes `--t-<name>` on the document. |
 | `description` | Optional, a line or two under the name. Anything past 400 characters is cut off. |
 | `colorScheme` | `light`, `dark`, or `light dark` to follow the system. It tells the browser which way to draw what a theme does not paint: scrollbars, checkboxes, and the dropdowns in the settings. A variant's own `colorScheme` replaces it while that variant is worn. |
@@ -157,34 +319,6 @@ If you have no screenshot yet, `GET /api/themes/reference` carries a real
 look at what you made, then screenshot it and install again over the same id —
 the second install replaces the first. A made-up data URL will not do: the
 first bytes are checked against the type it claims.
-
-### `themeEngine`
-
-Your theme says which engine it was written against, and this Sonora has
-**1.1**. The point of the stamp is that your file outlives the version of
-Sonora you wrote it on.
-
-The major number is the compatibility line. It changes only when a theme
-written against an earlier engine would no longer draw correctly, and a file
-naming a different major is refused outright rather than drawn wrong — so an
-old theme on a new Sonora tells its owner to fetch an update, instead of
-rendering a mess. The minor number rises when something is added that existing
-themes do not use, and any minor of the right major is read: a theme declaring
-`1.0` keeps working on 1.4. Reading is not the same as accepting, though. A
-Sonora checks every part, condition and prop against its own list, so a theme
-that uses something added after that Sonora's version is refused there, and
-the refusal names the thing it does not know.
-
-| engine | added |
-| --- | --- |
-| 1.0 | everything in this guide not listed below |
-| 1.1 | the `bestArt` prop on `nowPlaying` |
-
-Write `1.0` unless you use something the table says needs a later one, so that
-the theme installs on as many Sonoras as it can. Nothing checks the number
-against what the theme uses: a theme that declares `1.0` and sets `bestArt`
-installs on a 1.1 Sonora and is refused by a 1.0 one. Keeping the number
-truthful is up to you.
 
 ## A complete theme
 
@@ -410,7 +544,7 @@ the Settings button opens with its chooser showing.
 ### Overlays are not yours
 
 Dialogs, sheets, transient messages, and the Mini Controller are not part of a
-layout. A file carries no code, so it cannot bring them; when a part asks to
+layout, and a theme without code cannot bring its own; when a part asks to
 open one, Sonora answers.
 
 ## Tokens
@@ -637,6 +771,366 @@ laid over the base tokens, and its `colorScheme` (which defaults to the
 variant's own name) replaces the base one while it is worn. A theme that
 declares only a `light` variant wears its base when the setting says Dark.
 
+## Themes with their own code
+
+A theme can bring a `theme.js` and draw everything itself, the way the themes
+that come with Sonora do. That is how a theme gets its own navigation, its own
+player, or a screen no layout can describe.
+
+Everything it uses comes from the theme engine it names, and is listed with its
+arguments in [docs/THEME-ENGINE.md](docs/THEME-ENGINE.md). Search that file before
+you write a call; do not work from memory or from how another project does it.
+
+Think about whether you need it. Before it runs, each person who chooses your
+theme is told that it can do anything they can do in Sonora, and is asked
+whether they trust you. They are asked again each time they install a new
+version. It does not run inside Home Assistant at all. A theme made of data
+asks nothing of anyone.
+
+### What you write
+
+A folder like the ones in [`app/themes`](app/themes), which are the best
+examples there are:
+
+    midnight/
+    ├── theme.json
+    ├── index.jsx        the theme
+    ├── midnight.css     imported by index.jsx, along with anything else
+    └── thumbnail.webp
+
+`theme.json` has no `layout`, and names an engine that runs code:
+
+```json
+{
+  "themeEngine": "1.2",
+  "id": "midnight",
+  "name": "Midnight",
+  "version": "1",
+  "description": "Blue-black, with the queue down the side.",
+  "repository": "https://github.com/you/midnight",
+  "colorScheme": "dark"
+}
+```
+
+`index.jsx` has a default export. Only `Shell` is required:
+
+| | |
+| --- | --- |
+| `Shell` | The React component that draws the whole page. It is given no props. |
+| `tokens` | The same tokens as in `theme.json`. Shared components, like the theme chooser, draw themselves with these. |
+| `variants` | `{ light: { tokens, colorScheme }, dark: { tokens, colorScheme } }`, for a theme with both. |
+| `strings` | Words of your own, by language: `{ 'en-US': { 'mn.greeting': 'Hello' } }`. A language you leave out gets the English. Begin each key with a prefix of your own. |
+| `localOutput` | `false` to leave out "This browser", the room that plays in the page. |
+
+`id`, `name`, `version`, and `description` come from `theme.json`, not from here.
+
+### A complete example
+
+This works as it stands, and shows how the pieces fit together:
+
+```jsx
+import React, { useRef, useState } from 'react'
+import { useSystem } from '../frontend/src/lib/store.jsx'
+import { useI18n } from '../frontend/src/i18n/index.jsx'
+import { useShellSelection } from '../frontend/src/lib/shellSelection.js'
+import { useThemeLanding } from '../frontend/src/lib/theme.jsx'
+import { useElapsed } from '../frontend/src/lib/useElapsed.js'
+import { useQueue } from '../frontend/src/lib/useQueue.js'
+import { canAct, nextTransport, togglePlay } from '../frontend/src/lib/transport.js'
+import { describeNowPlaying, formatDuration } from '../frontend/src/lib/format.js'
+import { groupTitle } from '../frontend/src/lib/groups.js'
+import Art, { nowPlayingArt } from '../frontend/src/components/Art.jsx'
+import AboutSonora, { useAboutRequest } from '../frontend/src/components/AboutSonora.jsx'
+import ThemeChooser from '../frontend/src/components/ThemeChooser.jsx'
+import UpdateNotice from '../frontend/src/components/UpdateNotice.jsx'
+import './midnight.css'
+
+function Shell() {
+  const { zones, connected, actions, notices, dismiss } = useSystem()
+  const { t } = useI18n()
+  const { activeZone, activeGroup, visibleGroups, select } = useShellSelection({ byMember: true })
+  const [settings, setSettings] = useState(false)
+  const [about, setAbout] = useState(false)
+  useThemeLanding(() => setSettings(true))
+  useAboutRequest(() => setAbout(true))
+
+  return (
+    <div className="mn-root">
+      <nav className="mn-rooms" aria-label={t('desk.rooms.title')}>
+        {visibleGroups.map((group) => (
+          <button key={group.id} type="button" aria-pressed={group.id === activeGroup?.id}
+                  onClick={() => select(group.coordinator)}>
+            <strong>{groupTitle(group, zones, t)}</strong>
+            <span>{describeNowPlaying(group.transport, t).primary}</span>
+          </button>
+        ))}
+        <button type="button" onClick={() => setSettings((open) => !open)}>{t('common.settings')}</button>
+      </nav>
+      <main className="mn-main">
+        {!connected && <p role="status">{t('common.reconnecting')}</p>}
+        {settings && (
+          <section className="mn-settings">
+            <ThemeChooser />
+            <button type="button" onClick={() => setAbout(true)}>{t('about.menu')}</button>
+          </section>
+        )}
+        {!settings && activeZone && <Player zone={activeZone} />}
+        {!settings && activeZone && <Queue zone={activeZone} />}
+      </main>
+      <div className="mn-notices" role="alert">
+        {notices.map((notice) => (
+          <p key={notice.id}>
+            {t(notice.titleKey)} {notice.detail || (notice.detailKey ? t(notice.detailKey, notice.detailParams) : '')}
+            <button type="button" onClick={() => dismiss(notice.id)}>{t('common.close')}</button>
+          </p>
+        ))}
+      </div>
+      {about && <AboutSonora onClose={() => setAbout(false)} />}
+      <UpdateNotice />
+    </div>
+  )
+}
+
+function Player({ zone }) {
+  const { actions } = useSystem()
+  const { t } = useI18n()
+  const tr = zone.transport
+  const { elapsed, duration, live } = useElapsed(tr)
+  const { primary, secondary } = describeNowPlaying(tr, t)
+  return (
+    <section className="mn-player">
+      <Art src={nowPlayingArt(zone.host, tr)} size={320} className="mn-cover" fade />
+      <h1>{primary}</h1>
+      <p>{secondary}</p>
+      {duration > 0 && !live && (
+        <p className="mn-time">
+          {formatDuration(elapsed)}
+          <progress max={duration} value={elapsed} aria-label={t('common.seek')} />
+          {formatDuration(duration)}
+        </p>
+      )}
+      <p className="mn-keys">
+        <button type="button" disabled={!tr.can_previous} onClick={() => actions.previous(zone.uuid)}>{t('common.previous')}</button>
+        <button type="button" disabled={!canAct(tr)} onClick={() => togglePlay(actions, zone)}>{t(`common.${nextTransport(tr)}`)}</button>
+        <button type="button" disabled={!tr.can_next} onClick={() => actions.next(zone.uuid)}>{t('common.next')}</button>
+      </p>
+      <Volume zone={zone} />
+    </section>
+  )
+}
+
+// What the slider shows while it is dragged is its own. The speakers are told
+// at most ten times a second, and always the last place it came to rest.
+function Volume({ zone }) {
+  const { actions } = useSystem()
+  const { t } = useI18n()
+  const [held, setHeld] = useState(null)
+  const timer = useRef(null)
+  const wanted = useRef(0)
+  const move = (level) => {
+    setHeld(level)
+    wanted.current = level
+    if (timer.current) return
+    timer.current = setTimeout(() => { timer.current = null; actions.setGroupVolume(zone.uuid, wanted.current) }, 100)
+  }
+  return (
+    <input type="range" min="0" max="100" aria-label={t('desk.transport.groupVolume')} disabled={zone.fixed_output}
+           value={held ?? zone.group_volume} onChange={(event) => move(Number(event.target.value))}
+           onPointerUp={() => setHeld(null)} onBlur={() => setHeld(null)} />
+  )
+}
+
+function Queue({ zone }) {
+  const { actions } = useSystem()
+  const { t } = useI18n()
+  const { items, total } = useQueue(zone, { count: 50 })
+  const current = zone.transport.source === 'queue' ? zone.transport.track_number : 0
+  return (
+    <section className="mn-queue">
+      <h2>{t('desk.queue.title')} ({total})</h2>
+      <ol>
+        {items.map((item, index) => (
+          <li key={`${item.id}-${index}`} aria-current={index + 1 === current || undefined}>
+            <button type="button" onClick={() => actions.seekTrack(zone.uuid, index + 1)}>
+              <Art src={item.art} size={40} />
+              <span>{item.title}<small>{item.artist}</small></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+export default {
+  Shell,
+  tokens: {
+    bg: '#0b1120', surface: '#111a2e', 'surface-hover': '#1b2740', border: '#1e2b47', 'border-strong': '#33486f',
+    fg: '#dbe6ff', 'fg-muted': '#8ea2c8', 'fg-dim': '#8ea2c8', accent: '#4f8dff', 'accent-fg': '#0b1120', focus: '#dbe6ff',
+    font: 'system-ui, sans-serif',
+  },
+}
+```
+
+`midnight.css`:
+
+```css
+.mn-root { display: grid; grid-template-columns: 260px 1fr; height: 100dvh; background: var(--t-bg); color: var(--t-fg); font-family: var(--t-font); }
+.mn-root button { font: inherit; color: inherit; background: var(--t-surface); border: 1px solid var(--t-border-strong); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.mn-root button:hover:not(:disabled) { background: var(--t-surface-hover); }
+.mn-root button:disabled { opacity: 0.45; cursor: default; }
+.mn-root :focus-visible { outline: 2px solid var(--t-focus); outline-offset: 2px; }
+.mn-rooms { display: flex; flex-direction: column; gap: 8px; padding: 16px; overflow-y: auto; }
+.mn-rooms button { display: grid; gap: 2px; text-align: left; }
+.mn-rooms button[aria-pressed='true'] { background: var(--t-accent); color: var(--t-accent-fg); }
+.mn-rooms span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-main { min-width: 0; padding: 24px; overflow-y: auto; }
+.mn-player { text-align: center; }
+.mn-cover { display: block; margin: 0 auto; width: 320px; height: 320px; max-width: 100%; object-fit: cover; border-radius: 12px; }
+.mn-time, .mn-keys { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.mn-queue ol { list-style: none; margin: 0; padding: 0; }
+.mn-queue button { display: flex; align-items: center; gap: 12px; width: 100%; border-color: transparent; background: none; text-align: left; }
+.mn-queue li[aria-current] button { background: var(--t-surface); }
+.mn-queue img, .mn-queue svg { width: 40px; height: 40px; flex: none; object-fit: cover; }
+.mn-queue small { display: block; color: var(--t-fg-muted); }
+.mn-notices { position: fixed; right: 16px; bottom: 16px; max-width: 360px; }
+.mn-notices p { padding: 12px; background: var(--t-surface); border: 1px solid var(--t-border-strong); border-radius: 8px; }
+@media (max-width: 700px) {
+  .mn-root { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .mn-rooms { flex-direction: row; overflow-x: auto; }
+  .mn-rooms button { flex: none; max-width: 180px; }
+}
+```
+
+Import Sonora's own modules by a path ending in `frontend/src/` and the file,
+as here. It does not matter where your folder is. They are not copied into your
+theme: it uses the ones in the page, and so the same rooms and the same state.
+Import React as usual. Any other package is built into your theme.
+
+### What every theme owes the person using it
+
+Sonora draws none of these for a theme with code. Each is one or two lines in the
+example:
+
+- **A way out.** A `ThemeChooser` somewhere people can find it. Without one, the
+  only way out is the Ctrl+Y switcher (Command+Y on a Mac).
+- **`useThemeLanding`**, to open the page with the chooser when someone has just
+  put your theme on from it.
+- **Notices.** When a speaker refuses something, `useSystem().notices` says so.
+  Show each one, with a way to call `dismiss(id)`. Without this, a refused press
+  looks like a broken button.
+- **`connected`.** When it is false, what is on screen may be out of date. Say so.
+- **`AboutSonora`**, opened by `useAboutRequest` and from somewhere of your own.
+- **`UpdateNotice`**, which says when there is a new Sonora.
+
+### How Sonora behaves
+
+These cause most of the bugs in a new theme:
+
+- **Playback belongs to the group's leader.** Get the room in view from
+  `useShellSelection()`, which gives `activeZone` as the leader. Send `play`,
+  `next`, `seek`, and the like there. Read `transport` from there too.
+- **`volume` is one room and `group_volume` is all of them.** `setVolume` and
+  `setGroupVolume` match. For a room on its own they are the same.
+- **Not everything can be paused, skipped, or moved through.** Use `canAct` and
+  `nextTransport` for the play button, and `transport.can_next`, `can_previous`,
+  and `can_seek` for the others. Radio has no length: `useElapsed` gives
+  `live: true` and a `duration` of 0.
+- **The cover of what is playing comes from `nowPlayingArt`.** An item in a list, like
+  a queue, has an `art` that is ready to use. Draw either with `Art`, which copes
+  with covers that are missing, slow, or on the speaker itself.
+- **Nothing is ever certain to be there.** A house can have no speakers playing,
+  one room, or two systems. `title` can be empty while a station plays;
+  `describeNowPlaying` handles that, and gives `{ primary, secondary }`.
+- **Lists are long.** A queue can hold thousands of songs. `useQueue` reads the
+  first 500 and `more()` reads on. Draw what is in view with `useQueueRows`.
+- **Do not poll.** `useSystem()` updates by itself when anything changes.
+- **Words are already translated.** `t('common.play')` and hundreds more are in
+  the reference under *Words*. Use those before writing your own.
+
+### Building it
+
+You need [Node.js](https://nodejs.org) 22 or later and a copy of Sonora's
+source:
+
+    git clone https://github.com/Bretteroo/Sonora.git
+    cd Sonora/app/frontend && npm ci && cd ..
+    node theme-kit/build.mjs path/to/midnight midnight.zip
+
+That gives you a .zip to install like any other. It has to stay under 2 MB. The
+kit builds for the engine of the copy it comes from, and stops with the name of
+anything the engine does not offer.
+
+To see your changes, build, install the .zip, and reload the page. Sonora asks
+before it runs each new build.
+
+### What you can rely on
+
+The theme engine's number, and nothing else. What engine 1.2 offers is listed in
+[`app/backend/theme_engine.json`](app/backend/theme_engine.json): Sonora's
+modules and what each one exports, the calls on `api`, the speaker `actions`, and
+the wording Sonora has already translated. All of it stays, under the same
+names, in every 1.x engine. The build refuses anything that is not on the list.
+
+Anything else in Sonora can change at any time: how its components are built
+inside, their class names, and its files that are not listed. If you need
+something that is missing, copy it into your theme, or open a
+[discussion](https://github.com/Bretteroo/Sonora/discussions) about adding it.
+
+### What your theme cannot do
+
+While a theme's own code runs, and until the page is next loaded, the page
+cannot reach other servers. Requests, pictures, fonts, frames, and media from
+elsewhere are blocked, apart from what Sonora's own themes use: LRCLIB for lyrics,
+and YouTube for Karaoke Machine. Cover art and stations still work, because
+Sonora fetches them for you. `eval` and scripts written into the page are blocked
+too.
+
+If your theme freezes the page as it starts, Sonora does not start it again
+without asking. If it fails to start, the reason is shown.
+
+### Being trusted with it
+
+- **Publish the source,** in the same repository as the .zip, so that anyone can
+  read what they are about to run and build it themselves. Do not minify or
+  scramble it there.
+- **Say what it does** that a person might not expect, such as changing the
+  volume by itself.
+- **Keep it small.** Each package you build in is more for people to trust.
+
+## When Sonora refuses it
+
+A refusal is a 400 with the reason in `detail`. Fix the one thing it names and
+install again.
+
+| It says | Do this |
+| --- | --- |
+| `themeEngine must look like "1.2"` | Write it as text with two numbers: `"1.0"`. |
+| `a theme declares themeEngine, not format` | Rename the field. |
+| `this theme is written for theme engine 2.0; this Sonora has 1.2` | The major number has to match. |
+| `a theme with code needs theme engine 1.2 or later` | Set `themeEngine` to `1.2`. |
+| `...which needs a newer Sonora` | Update Sonora, or build with an older kit. |
+| `id must be 3-32 characters...` | Lowercase letters, digits, and hyphens, starting and ending with a letter or digit. |
+| `version must look like 1, 1.2 or 1.2.3` | Numbers and dots only. No `v`, no `-beta`. |
+| `repository must be the address of a repository on GitHub...` | `https://github.com/name/repository`, with nothing after it. |
+| `a theme needs a layout of its own` | Add `layout`, or `theme.js`. |
+| `this layout cannot be drawn: root...` | The path names the node. The rest says what it does not know. |
+| `tokens must be a flat object of names to values` | No objects inside. Light and dark go in `variants`. |
+| `the stylesheet loads from somewhere else` | Turn the file into a `data:` URL. Take out any `@import`. |
+| `the stylesheet writes its own words into About Sonora` | Remove `content:` text from rules that name an `about-` class. |
+| `a theme needs a screenshot of itself` | Add `thumbnail.webp` at the root of the .zip, not in a folder. |
+| `the thumbnail is not a picture...` | Its contents do not match its type. Convert it; do not rename it. |
+| `a theme archive needs a theme.json at its root` | You zipped the folder. Zip the files inside it. |
+| `that file is too large to be a theme` (413) | Under 2 MB in all. Make the pictures smaller. |
+| `theme_installed` (409) | Only with `?ask=1`: that `id` is already installed. |
+
+The build kit has two of its own: `theme.json says themeEngine 1.1; this kit
+builds for 1.2`, and `theme engine 1.2 does not offer: ...`, which lists what to
+do without or copy into your theme.
+
+If it installs and then looks wrong, open the browser's console and read the
+first error.
+
 ## Before you publish it
 
 - **Read every pane at every size.** Your layout reflows however you wrote it,
@@ -651,6 +1145,15 @@ declares only a `light` variant wears its base when the setting says Dark.
   Options. Both are drawn in your theme's page and neither is in your layout.
 - **Try each appearance** if you declared variants: Light, Dark, and System.
 - **Take the screenshot last,** once the theme looks the way you want it.
+
+For a theme with its own code, also:
+
+- **Reload with it on.** It should come back without errors in the console.
+- **Try a house that is not the one you built it in:** one room, a group, nothing
+  playing, a radio station, a soundbar playing TV, and an S1 and an S2 system
+  together.
+- **Work it with the keyboard alone,** and with a finger.
+- **Switch to another theme and back,** while something plays in "This browser".
 
 ## Publishing your theme
 
@@ -672,6 +1175,8 @@ Use one public GitHub repository per theme, with these at its root:
     ├── theme.css
     ├── thumbnail.webp
     └── midnight.zip     the theme, ready to install
+
+A theme with its own code has its source here in place of `theme.css`.
 
 Name the repository in `theme.json`:
 

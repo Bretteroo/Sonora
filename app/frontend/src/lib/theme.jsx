@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { THEMES, DEFAULT_THEME } from '../../../themes/index.js'
 import { api } from './api.js'
 import { APP } from './meta.js'
+import { agreed, agree, codeAllowed, runThemeCode, stalled } from './themeCode.js'
 
 // The theming engine.
 //
@@ -28,6 +29,11 @@ const APPEARANCE_KEY = 'sonora.appearance'
 const LANDING_KEY = 'sonora.themeLanding'
 // The same, for a theme chosen from the fast theme switch: it opens on its main page.
 const HOME_KEY = 'sonora.themeHome'
+// The background an installed theme last had, to open its next page on: the
+// theme itself arrives a moment after the page does.
+const GROUND_KEY = 'sonora.themeGround'
+//: The longest a page waits for an installed theme before wearing the default.
+const ARRIVE_MS = 5000
 
 // The themes that come with Sonora are as new as the Sonora serving them, so each
 // shows its version; a theme installed from a file keeps the version it carries.
@@ -167,6 +173,9 @@ function fromPackage(pkg) {
     css: pkg.css || '',
     installed: true,
     layout: pkg.layout,
+    codeHash: pkg.codeHash || '',
+    // This code as it was installed this time, which is what is agreed to.
+    codeInstall: pkg.codeHash ? `${pkg.codeHash}@${pkg.installedAt || ''}` : '',
     // Where the theme is published, and the newer version found there, if any.
     repository: pkg.repository || '',
     update: pkg.update || '',
@@ -195,6 +204,7 @@ export function ThemeProvider({ children }) {
   // are the whole list, which is why a saved id that belongs to a package
   // falls back to the default for that moment and then resolves.
   const [packages, setPackages] = useState({})
+  const [listed, setListed] = useState(false)
   useEffect(() => {
     let canceled = false
     api.themes().then((r) => {
@@ -202,12 +212,58 @@ export function ThemeProvider({ children }) {
       const map = {}
       for (const pkg of r?.items || []) map[pkg.id] = fromPackage(pkg)
       setPackages(map)
-    }).catch(() => { /* the built-ins are enough */ })
+    }).catch(() => { /* the built-ins are enough */ }).finally(() => { if (!canceled) setListed(true) })
     return () => { canceled = true }
   }, [])
 
-  const all = useMemo(() => ({ ...BUILT_IN, ...packages }), [packages])
-  const theme = all[themeId] ?? all[DEFAULT_THEME] ?? BUILT_IN[DEFAULT_THEME]
+  // Themes that bring code, once this browser has agreed to it and it has run:
+  // { id: { install, entry } }. Until then such a theme is listed but not worn.
+  const [programs, setPrograms] = useState({})
+  const [codeAsk, setCodeAsk] = useState(null)
+  const all = useMemo(() => {
+    const list = { ...BUILT_IN, ...packages }
+    for (const [id, { install, entry }] of Object.entries(programs)) {
+      if (list[id]?.codeInstall !== install) continue
+      const variants = {}
+      for (const key of Object.keys(entry.variants || {})) {
+        variants[key] = { ...entry.variants[key], thumbnail: list[id].variants?.[key]?.thumbnail || '' }
+      }
+      list[id] = { ...list[id], tokens: entry.tokens || list[id].tokens, strings: entry.strings,
+                   localOutput: entry.localOutput, Shell: entry.Shell, layout: undefined,
+                   variants: Object.keys(variants).length ? variants : list[id].variants }
+    }
+    return list
+  }, [packages, programs])
+  const wanted = all[themeId]
+  const theme = (wanted && (!wanted.codeHash || wanted.Shell) ? wanted : null) ?? BUILT_IN[DEFAULT_THEME]
+
+  // What stands in the way of a theme that brings code, or '' when this
+  // browser has agreed to this very code and may run it.
+  const standing = (pkg) => (!codeAllowed() ? 'ingress' : stalled(pkg) ? 'stalled' : agreed(pkg) ? '' : 'new')
+  const start = useCallback((pkg, then) => runThemeCode(pkg)
+    .then((entry) => {
+      setPrograms((prev) => ({ ...prev, [pkg.id]: { install: pkg.codeInstall, entry } }))
+      then?.()
+    })
+    .catch((error) => setCodeAsk({ pkg, why: 'failed', detail: error?.message || String(error) })), [])
+  // A page opened on such a theme: the default theme is worn until it is ready.
+  const waiting = wanted?.codeHash && !wanted.Shell ? wanted : null
+  useEffect(() => {
+    if (!waiting) return
+    const why = standing(waiting)
+    if (why) setCodeAsk({ pkg: waiting, why }); else start(waiting)
+  }, [waiting?.id, waiting?.codeInstall]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A page opened on an installed theme shows nothing of the default one while
+  // it waits: for the list of what is installed, and then for the theme's code.
+  // Over for good once the theme is on, has to be asked about, or is not there.
+  const [arriving, setArriving] = useState(() => !BUILT_IN[themeId])
+  const here = !arriving || (listed && !(waiting && !codeAsk))
+  useLayoutEffect(() => { if (here) setArriving(false) }, [here])
+  useEffect(() => {
+    const late = setTimeout(() => setArriving(false), ARRIVE_MS)
+    return () => clearTimeout(late)
+  }, [])
 
   const [appearance, setAppearanceState] = useState(readStoredAppearance)
   const [systemDark, setSystemDark] = useState(systemPrefersDark)
@@ -234,17 +290,30 @@ export function ThemeProvider({ children }) {
   // theme page rather than wherever it was last left.
   // `home`: chosen from the fast theme switch, so the new theme opens on its main page.
   const selectTheme = useCallback((id, { land = false, home = false } = {}) => {
-    if (!all[id]) return
-    if (land || home) {
-      try { window.sessionStorage.setItem(land ? LANDING_KEY : HOME_KEY, id) } catch { /* it opens where it was */ }
+    const next = all[id]
+    if (!next) return
+    const wear = () => {
+      if (land || home) {
+        try { window.sessionStorage.setItem(land ? LANDING_KEY : HOME_KEY, id) } catch { /* it opens where it was */ }
+      }
+      setThemeId(id)
+      try {
+        window.localStorage.setItem(STORAGE_KEY, id)
+      } catch {
+        // Selection still applies for this session even if it cannot persist.
+      }
+      // A theme's code cannot be taken back off the page. Leaving one is no
+      // reason to load the page again, which would stop what this browser is
+      // playing: the limits it ran under stay until the next load, and every
+      // theme works within them.
     }
-    setThemeId(id)
-    try {
-      window.localStorage.setItem(STORAGE_KEY, id)
-    } catch {
-      // Selection still applies for this session even if it cannot persist.
-    }
-  }, [all])
+    if (!next.codeHash || next.Shell) { wear(); return }
+    // One that brings code: the theme on now stays on while the question is
+    // asked and the code is fetched.
+    const go = () => start(next, () => fadeThemeChange(wear))
+    const why = standing(next)
+    if (why) setCodeAsk({ pkg: next, why, go }); else go()
+  }, [all, start])
 
   // Unlock every hidden theme until the page reloads, and switch to the first.
   const unlockHidden = useCallback(() => {
@@ -260,6 +329,16 @@ export function ThemeProvider({ children }) {
   const value = useMemo(() => ({
     theme,
     themeId: theme.id,
+    arriving: !here,
+    codeAsk,
+    answerCodeAsk: (yes) => {
+      if (!codeAsk) return
+      const { pkg, go } = codeAsk
+      setCodeAsk(null)
+      if (yes) { agree(pkg); if (go) go(); else start(pkg) }
+      // Asked as the page opened: there is no theme to go back to but this one.
+      else if (themeId === pkg.id) selectTheme(DEFAULT_THEME)
+    },
     themes: [...Object.values(BUILT_IN), ...Object.values(packages)]
       .filter((entry) => !entry.hidden || unlocked.has(entry.id) || entry.id === theme.id),
     unlockHidden,
@@ -278,7 +357,7 @@ export function ThemeProvider({ children }) {
     systemDark,
     // Whether the theme in hand answers to the setting at all.
     appearanceSupported: Boolean(variant) || appearancesOf(theme).length > 0,
-  }), [theme, packages, selectTheme, unlocked, unlockHidden, all, appearance, setAppearance, resolved, variant, systemDark])
+  }), [theme, packages, here, codeAsk, start, selectTheme, unlocked, unlockHidden, all, appearance, setAppearance, resolved, variant, systemDark])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
@@ -315,7 +394,25 @@ export function ThemeRoot() {
     // rename the tab.
     document.title = 'Sonora'
   }, [theme, variant, resolved])
+  // Kept as the page is left, when whatever colors the theme works out for
+  // itself have long settled.
+  useEffect(() => {
+    if (!theme.installed) return undefined
+    const keep = () => {
+      const color = [document.body, document.documentElement].map((el) => window.getComputedStyle(el).backgroundColor)
+        .find((value) => value && value !== 'transparent' && !/, 0\)$/.test(value))
+      try { if (color) window.localStorage.setItem(GROUND_KEY, color) } catch { /* the page's own, then */ }
+    }
+    window.addEventListener('pagehide', keep)
+    return () => window.removeEventListener('pagehide', keep)
+  }, [theme])
   return null
+}
+
+// What a page shows while an installed theme is on its way (`arriving`).
+export function ThemeGround() {
+  const [color] = useState(() => { try { return window.localStorage.getItem(GROUND_KEY) || 'Canvas' } catch { return 'Canvas' } })
+  return <div style={{ position: 'fixed', inset: 0, background: color, colorScheme: systemPrefersDark() ? 'dark' : 'light' }} />
 }
 
 /**

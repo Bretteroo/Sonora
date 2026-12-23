@@ -204,7 +204,7 @@ h2 { margin: 10px 0 0; font: 700 clamp(30px, 4vw, 46px)/1.12 var(--display); let
 }
 .theme-picker button:hover { color: var(--ink); background: var(--card-hover); }
 .theme-picker .break { flex-basis: 100%; height: 0; }
-.theme-picker button[aria-pressed="true"] { color: #2a0f12; background: var(--peach); border-color: var(--peach); font-weight: 600; }
+.theme-picker button[aria-pressed="true"] { color: #2a0f12; background: var(--peach); border-color: var(--peach); }
 .theme-stage { margin-top: 30px; }
 .theme-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 24px; }
 .theme-head h3 { margin: 0; font: 700 28px/1.2 var(--display); }
@@ -419,7 +419,7 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
       <span><b>No server</b> required</span>
       <span><b>S1 and S2</b> in one controller</span>
       <span><b>Physical</b> controls</span>
-      <span><b>48</b> styles</span>
+      <span><b>50</b> styles</span>
       <span><b>Free</b> and open source</span>
     </div>
   </div>
@@ -490,7 +490,7 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
         <p class="section-lede">Dress the screen to suit the room, from a motionless black background to a goopy lava lamp.</p>
       </div>
       <div class="style-stage reveal">
-        <div class="shot-top"><div class="shot" id="style-shot"><img class="player" src="img/styles/player.webp" width="840" height="1318" alt="" loading="lazy"><img class="screen on" alt="" src="img/styles/screen-midnight-silk.webp" loading="lazy"><img class="screen" alt=""><video class="film" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
+        <div class="shot-top"><div class="shot" id="style-shot"><img class="player" src="img/styles/player.webp" width="840" height="1318" alt="" loading="lazy"><img class="screen on" alt="" src="img/styles/screen-running-neon.webp" loading="lazy"><img class="screen" alt=""><video class="film" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
         <div>
           <div class="style-tabs" role="group" aria-label="Kinds of style"></div>
           <h3 id="style-name"></h3>
@@ -593,6 +593,7 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
 
 <script>
 const STYLES = [
+  ['afterglow', 'Afterglow', 'Amber, rose, and violet, fading into the dark.'],
   ['basic-black', 'Basic Black', 'Black, with one accent from the cover.'],
   ['midnight-blue', 'Midnight Blue', 'A deep night blue.'],
   ['slate', 'Slate', 'Cool, dark gray stone.'],
@@ -617,6 +618,7 @@ const STYLES = [
   ['aluminum', 'Aluminum', 'Brushed metal, cool and bright.'],
   ['watercolor', 'Watercolor', 'Washes of color on paper.'],
   ['graph-paper', 'Graph Paper', 'A grid of fine lines on white.'],
+  ['running-neon', 'Running Neon', 'Light running along lines of neon.'],
   ['midnight-silk', 'Midnight Silk', 'Violet silk folding in the dark.'],
   ['lava', 'Lava Lamp', 'Warm blobs rising and falling.'],
   ['warp', 'Warp', 'Stars streaking past.'],
@@ -651,7 +653,9 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 // How long each is shown: one that moves, long enough to be seen moving.
 const STEP_MS = 2000
 const MOVING_MS = 5000
-const moves = (i) => i >= 24
+// Where each of the four headings' styles begin in the list, and its end.
+const STARTS = [0, 13, 25, 38, STYLES.length]
+const moves = (i) => i >= STARTS[2]
 const film = shot.querySelector('.film')
 let current = 0
 let timer = null
@@ -666,7 +670,7 @@ async function show(i) {
   document.getElementById('style-name').textContent = style.name
   document.getElementById('style-blurb').textContent = style.blurb
   for (const b of panels.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === style.id))
-  const group = Math.floor(i / 12)
+  const group = STARTS.findIndex((start) => i < start) - 1
   ;[...tabs.children].forEach((b, n) => b.setAttribute('aria-pressed', String(n === group)))
   ;[...panels.children].forEach((panel, n) => panel.classList.toggle('on', n === group))
   film.classList.remove('on')
@@ -715,7 +719,7 @@ function schedule() {
 }
 
 // Under the four headings the player's own Style screen uses, a tab to each
-// with twelve styles, in the order of the list above.
+// with its styles, in the order of the list above.
 const button = (words, press) => {
   const b = document.createElement('button')
   b.type = 'button'
@@ -724,20 +728,20 @@ const button = (words, press) => {
   return b
 }
 ;['Dark', 'Light', 'Dark, animated', 'Light, animated'].forEach((name, group) => {
-  tabs.append(button(name, () => show(group * 12)))
+  tabs.append(button(name, () => show(STARTS[group])))
   const panel = document.createElement('div')
   panel.className = 'theme-picker'
   panel.setAttribute('role', 'group')
   panel.setAttribute('aria-label', name)
-  STYLES.slice(group * 12, group * 12 + 12).forEach((style, n) => {
-    const b = button(style.name, () => show(group * 12 + n))
+  STYLES.slice(STARTS[group], STARTS[group + 1]).forEach((style, n) => {
+    const b = button(style.name, () => show(STARTS[group] + n))
     b.dataset.id = style.id
     panel.append(b)
   })
   panels.append(panel)
 })
 // It opens on the first that moves, whose still the page already has.
-show(24)
+show(STARTS[2])
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { if (film.paused) play(current) } else film.pause(); schedule() }, { threshold: 0.4 }).observe(shot)
 
 // Feature pictures without hover: a tap on a card (touch screens) or its

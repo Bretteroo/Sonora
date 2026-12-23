@@ -1,0 +1,46 @@
+name: Check new issues for the form
+
+# GitHub asks for the issue form only on its own New Issue page: an issue made
+# through its API (the gh tool, an app, a coding assistant) can leave it out.
+# One without the form's headings is thanked for, closed, and pointed to the form.
+# Not checked: the maintainer's own issues, and those from bots.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    if: >-
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
+      && github.event.issue.user.type != 'Bot'
+      && github.event.issue.user.login != 'unraid-bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close an issue made without the form
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          # Read from the environment and never put into the script itself,
+          # since anyone can write anything here.
+          BODY: ${{ github.event.issue.body }}
+          MESSAGE: |
+            Thank you for taking the time to report this!
+
+            This issue was created without Sonora's issue form, so it's missing some details that help track a problem down, such as the Sonora version, the theme, and how Sonora is installed. It has been closed automatically for that reason alone.
+
+            Please report it again [using the form](https://github.com/Bretteroo/Sonora/issues/new?template=bug_report.yml). You're welcome to copy over what you wrote here. If you have a question or an idea instead, please post it in [Discussions](https://github.com/Bretteroo/Sonora/discussions).
+        run: |
+          # Labels of required fields in ISSUE_TEMPLATE/bug_report.yml, which
+          # GitHub writes into the issue as headings.
+          for heading in 'Sonora version' 'What actually happened'; do
+            if ! grep -qxF "### $heading" <<< "${BODY//$'\r'/}"; then
+              gh issue close "$ISSUE" --reason 'not planned' --comment "$MESSAGE"
+              echo "Closed #$ISSUE: no \"$heading\" heading"
+              exit 0
+            fi
+          done
+          echo "#$ISSUE was made with the form"

@@ -176,7 +176,7 @@ function wavePath(thin, flat) {
     for (let x = -length; x < 4000; x += length) {
       d += ` Q${x + length / 4} ${cy - peak} ${x + length / 2} ${cy} Q${x + (3 * length) / 4} ${cy + peak} ${x + length} ${cy}`
     }
-    WAVES[key] = `path("${d}")`
+    WAVES[key] = d
   }
   return WAVES[key]
 }
@@ -191,13 +191,15 @@ export function WavySeek({ zone, remaining = false, thin = false }) {
   const shown = drag ?? elapsed
   const pct = duration ? Math.max(0, Math.min(100, (shown / duration) * 100)) : (live && tr.state === 'PLAYING' ? 100 : 0)
   const playing = tr.state === 'PLAYING'
+  const wave = wavePath(thin, !playing || drag != null)
   return (
     <div className={cx('mg-wavy', thin && 'mg-wavy-thin')} data-playing={playing || undefined} data-seekable={seekable || undefined} data-dragging={drag != null || undefined}
          style={{ '--mg-pct': pct }}>
       {!thin && <time className="mg-wavy-time">{duration ? formatDuration(shown) : (live && isLoaded(tr) ? t('common.live') : '')}</time>}
       <div className="mg-wavy-track">
         <span className="mg-wavy-done" aria-hidden="true">
-          <svg className="mg-wavy-svg"><g className="mg-wavy-phase"><path style={{ d: wavePath(thin, !playing || drag != null) }} /></g></svg>
+          {/* As its own `d` too, for Safari, which has no such style property (see PlayMorph). */}
+          <svg className="mg-wavy-svg"><g className="mg-wavy-phase"><path d={wave} style={{ d: `path("${wave}")` }} /></g></svg>
         </span>
         <span className="mg-wavy-rest" aria-hidden="true" />
         {seekable && <span className="mg-wavy-handle" aria-hidden="true" />}

@@ -46,7 +46,9 @@ export const Stop = (p) => <G {...p}><rect x="6" y="6" width="12" height="12" rx
 // Play, pause and stop as one glyph that morphs between them, as Android's own media controls do:
 // the pause bars fold into the two halves of the play triangle, or close up into the stop square,
 // over 333ms. Each half is the same four-point outline in every state, so the browser can tween
-// it; a round stroke of the same color softens the corners the outlines lose.
+// it; a round stroke of the same color softens the corners the outlines lose. The outline is the
+// path's own `d` as well: Safari has no such style property, and drew an empty button. There the
+// glyph changes at once.
 const MORPH = {
   pause: ['M6 5L10.2 5L10.2 19L6 19Z', 'M13.8 5L18 5L18 19L13.8 19Z'],
   play: ['M8 5L13.6 8.5L13.6 15.5L8 19Z', 'M13.6 8.5L19.2 12L19.2 12L13.6 15.5Z'],
@@ -56,8 +58,8 @@ export function PlayMorph({ what = 'play', ...p }) {
   const [left, right] = MORPH[what] || MORPH.play
   return (
     <G {...p} className={['mg-morph', p.className].filter(Boolean).join(' ')}>
-      <path style={{ d: `path("${left}")` }} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      <path style={{ d: `path("${right}")` }} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d={left} style={{ d: `path("${left}")` }} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d={right} style={{ d: `path("${right}")` }} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
     </G>
   )
 }

@@ -1190,8 +1190,10 @@
   & .mg-hero-item { position: relative; flex: 0 0 56px; height: 100%; border-radius: 28px; overflow: hidden; cursor: pointer; background: var(--mg-surface-container-highest);
     transition: flex-basis 650ms var(--mg-spring-slow); }
   & .mg-hero-item[data-active] { flex: 1 0 min(560px, 70%); }
-  & .mg-hero-bg { position: absolute; inset: 0; display: grid; place-items: center; background: var(--mg-tertiary-container); color: var(--mg-on-tertiary-container); }
-  & .mg-hero-bg img, & .mg-hero-bg > span { width: 100%; height: 100%; object-fit: cover; }
+  /* One row exactly as tall as the item. Left to the cover it was as tall as the cover is wide, and
+     Safari centered a cover of the item's height in it, out of sight. */
+  & .mg-hero-bg { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--mg-tertiary-container); color: var(--mg-on-tertiary-container); }
+  & .mg-hero-bg img, & .mg-hero-bg > span { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
   /* The placeholder sits in the room above the text. A percentage margin
      is a share of the card's width, and on a wide card it lifted the note
      out through the top. */

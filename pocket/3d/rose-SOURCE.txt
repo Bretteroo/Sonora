@@ -1,0 +1,4 @@
+rose.glb is "Single Red Rose Stem" from Mint's free model library
+(https://mint.gg/free-3d-models/single-red-rose-stem), dedicated to the
+public domain under CC0 1.0. It was reduced to about 6,000 triangles and
+512-pixel textures for this page.

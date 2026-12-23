@@ -39,7 +39,7 @@ def _answers(monkeypatch, **pages):
 
     async def read(_session, url):
         asked.append(url)
-        return pages["release"] if "api.github.com" in url else pages["manifest"]
+        return pages["release"] if url.startswith("https://api.github.com/") else pages["manifest"]
 
     monkeypatch.setattr(theme_updates, "_read", read)
     return asked

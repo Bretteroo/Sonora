@@ -710,7 +710,11 @@ export const localOut = {
                serviceId = 0, itemId = '', fromZone = '', duration = 0, audioMime = '', audioBitrate = 0 }) {
     if (through && direct(url)) {
       const own = await through(url, isHls)
-      if (own) { url = own; urls = null }
+      if (own) {
+        url = own
+        // What follows it (a pre-roll, then the station) goes the same way.
+        urls = urls && [own, ...(await Promise.all(urls.slice(1).map((next) => through(next, false)))).filter(Boolean)]
+      }
     }
     const able = typeof window !== 'undefined' && readable(url, isHls)
     // The next track of a crossfade starts on an element of its own while the

@@ -2944,7 +2944,12 @@ def _through_sonora_if_titled(answer: dict) -> dict:
     _STREAM_TICKETS[key]["icy"] = bool(answer.get("icy"))
     _STREAM_TICKETS[key]["hls"] = bool(answer.get("hls"))
     rest = {k: v for k, v in answer.items() if k not in ("icy", "urls")}
-    return {**rest, "url": f"/api/stream/audio/{key}", "upstream": url}
+    own = f"/api/stream/audio/{key}"
+    # A pre-roll and then the station, or mirrors of it, which the page plays in
+    # turn: each comes through here.
+    if _closed_page.get() and len(answer.get("urls") or []) > 1:
+        rest["urls"] = [own, *(f"/api/stream/audio/{_issue_stream_ticket(u, {})}" for u in answer["urls"][1:])]
+    return {**rest, "url": own, "upstream": url}
 
 
 @app.get("/api/stream/title")

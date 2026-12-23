@@ -59,3 +59,16 @@ def test_a_stream_already_playing_moves_over_only_if_sonora_named_it(monkeypatch
     assert answer["url"].startswith("/api/stream/audio/")
     with pytest.raises(HTTPException):
         asyncio.run(main.stream_through("https://elsewhere.example/?s=1"))
+
+
+def test_everything_in_a_stations_list_comes_through():
+    token = main._closed_page.set(True)
+    try:
+        answer = main._through_sonora_if_titled({
+            "url": "https://radio.example/intro.mp3", "reason": "",
+            "urls": ["https://radio.example/intro.mp3", "https://radio.example/live"]})
+    finally:
+        main._closed_page.reset(token)
+    assert answer["urls"][0] == answer["url"]
+    assert [main._STREAM_TICKETS[u.rsplit("/", 1)[1]]["url"] for u in answer["urls"]] == [
+        "https://radio.example/intro.mp3", "https://radio.example/live"]

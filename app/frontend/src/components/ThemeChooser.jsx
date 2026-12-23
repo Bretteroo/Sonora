@@ -3,6 +3,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { useI18n, LANGUAGES } from '../i18n/index.jsx'
 import { useTheme, APPEARANCES, appearancesOf, thumbnailFor, fadeThemeChange } from '../lib/theme.jsx'
 import { api } from '../lib/api.js'
+import AskCard from './AskCard.jsx'
 import { DEFAULT_THEME } from '../../../themes/index.js'
 
 // The one theme chooser, worn by every settings page.
@@ -36,8 +37,13 @@ function DefaultRow({ c, label, hint, children }) {
 // `changed` marks settings of the theme's own beside the chooser that took
 // effect as they were pressed: Apply is offered for them too, since a reader
 // who changed something looks for it, and `onApply` tells the page it was.
+//
+// `Action` draws what can be done as a row of the shell's own, after the still,
+// for one whose still is only to be read (CR300, worked by a wheel that never
+// reaches it): Apply and a waiting update, each while there is one. `Ask` is
+// that shell's own question, for the same reason.
 export default function ThemeChooser({ classes = {}, title = null, Field = null, Select = 'select',
-                                       changed = false, onApply = null }) {
+                                       changed = false, onApply = null, Action = null, Ask = null }) {
   const { themes, themeId, selectTheme, reloadThemes, appearance, setAppearance, theme,
           systemDark } = useTheme()
   const { t, language, selectLanguage } = useI18n()
@@ -144,18 +150,25 @@ export default function ThemeChooser({ classes = {}, title = null, Field = null,
     return () => { gone = true; document.fonts?.removeEventListener?.('loadingdone', fit) }
   }, [themes, language, fitId])
 
-  const install = async (picked) => {
+  // A file for a theme already installed is offered as its replacement, held
+  // here with what the server said of the two versions.
+  const [offer, setOffer] = useState(null)
+  const install = async (picked, replace = false) => {
     if (!picked) return
     setError('')
+    setOffer(null)
     try {
-      const answer = await api.installTheme(picked)
+      const answer = await api.installTheme(picked, replace)
       await reloadThemes?.()
       if (answer?.theme?.id) setPending(answer.theme.id)
     } catch (exc) {
-      setError(exc?.message || String(exc))
+      if (exc?.kind === 'theme_installed') setOffer({ file: picked, ...exc.detail })
+      else setError(exc?.message || String(exc))
     }
   }
+  const [deleting, setDeleting] = useState(false)
   const remove = async () => {
+    setDeleting(false)
     if (!chosen?.installed) return
     setError('')
     try {
@@ -167,6 +180,17 @@ export default function ThemeChooser({ classes = {}, title = null, Field = null,
       setError(exc?.message || String(exc))
     }
   }
+
+  const apply = () => {
+    onApply?.()
+    if (unchanged) return
+    fadeThemeChange(() => {
+      if (hasBoth && pendingAppearance !== appearance) setAppearance(pendingAppearance)
+      if (pending !== themeId) selectTheme(pending, { land: true })
+    })
+  }
+  const offered = offer && t({ newer: 'desk.prefs.themeReplaceNewer', older: 'desk.prefs.themeReplaceOlder' }[offer.change] || 'desk.prefs.themeReplaceSame',
+    { name: offer.name, installed: offer.installed, version: offer.version })
 
   const c = {
     field: 'dk-field', label: '', select: '', button: 'dk-win-btn', primary: 'dk-win-btn',
@@ -218,33 +242,55 @@ export default function ThemeChooser({ classes = {}, title = null, Field = null,
           <p className={c.version}>
             {chosen?.name || pending}
             {chosen?.installed && <em> {t('desk.prefs.themeInstalled')}</em>}
-            {chosen?.version && <span className="theme-version-num">{t('desk.prefs.themeVersion', { version: chosen.version })}</span>}
+            {chosen?.version && (
+              <span className="theme-version-num">
+                {t('desk.prefs.themeVersion', { version: chosen.version })}
+                {chosen.update && <>{' '}{Action ? <span className="theme-update-said">{t('desk.prefs.themeUpdate')}</span>
+                  : <a className="theme-update" href={chosen.repository} target="_blank" rel="noopener noreferrer">{t('desk.prefs.themeUpdate')}</a>}</>}
+              </span>
+            )}
           </p>
           {chosen?.description && <p className={c.blurb}>{chosen.description}</p>}
           {/* Apply commits both, and is offered whenever either differs. The
               appearance is only worth committing where the theme in hand has
               two ways up: a theme with one look would otherwise change the
               setting for whatever is worn next. */}
-          <button type="button" className={`${c.primary} theme-apply`} data-default="true"
-                  disabled={!changed && unchanged}
-                  onClick={() => {
-                    onApply?.()
-                    if (unchanged) return
-                    fadeThemeChange(() => {
-                      if (hasBoth && pendingAppearance !== appearance) setAppearance(pendingAppearance)
-                      if (pending !== themeId) selectTheme(pending, { land: true })
-                    })
-                  }}>{t('common.apply')}</button>
+          {!Action && <button type="button" className={`${c.primary} theme-apply`} data-default="true"
+                  disabled={!changed && unchanged} onClick={apply}>{t('common.apply')}</button>}
         </div>
       </div>
+      {Action && (changed || !unchanged) && <Action kind="apply" label={t('common.apply')} shown={chosen?.name || ''} onClick={apply} />}
+      {Action && chosen?.update && (
+        <Action kind="update" label={t('desk.prefs.themeUpdate')} shown={t('desk.prefs.themeVersion', { version: chosen.update })}
+                onClick={() => window.open(chosen.repository, '_blank', 'noopener')} />
+      )}
+      {Ask && offer && <Ask title={offered} action={t('desk.prefs.themeReplace')} onConfirm={() => install(offer.file, true)} onClose={() => setOffer(null)} />}
+      {Ask && deleting && chosen?.installed && (
+        <Ask title={t('desk.prefs.themeDeleteAsk', { name: chosen.name })} body={t('desk.prefs.themeDeleteSay')}
+             action={t('desk.prefs.themeDelete')} onConfirm={remove} onClose={() => setDeleting(false)} />
+      )}
+      {!Ask && deleting && chosen?.installed && (
+        <AskCard title={t('desk.prefs.themeDeleteAsk', { name: chosen.name })} lines={[t('desk.prefs.themeDeleteSay')]}
+                 choices={[{ label: t('desk.prefs.themeDelete'), onChoose: remove },
+                           { label: t('common.cancel'), onChoose: () => setDeleting(false) }]} />
+      )}
       <div className={c.manage}>
         <h4>{t('desk.prefs.manageThemes')}</h4>
         {error && <p className={c.error}>{error}</p>}
+        {!Ask && offer && (
+          <div className="theme-offer" role="group">
+            <p>{offered}</p>
+            <div className={c.actions}>
+              <button type="button" className={c.primary} autoFocus onClick={() => install(offer.file, true)}>{t('desk.prefs.themeReplace')}</button>
+              <button type="button" className={c.button} onClick={() => setOffer(null)}>{t('common.cancel')}</button>
+            </div>
+          </div>
+        )}
         <div className={c.actions}>
           <button type="button" className={c.button} onClick={() => file.current?.click()}>{t('desk.prefs.themeUpload')}</button>
           <button type="button" className={c.button} disabled={!chosen?.installed}
                   title={chosen?.installed ? undefined : t('desk.prefs.themeBuiltIn')}
-                  onClick={remove}>{t('desk.prefs.themeDelete')}</button>
+                  onClick={() => setDeleting(true)}>{t('desk.prefs.themeDelete')}</button>
           <input ref={file} type="file" accept="application/zip,.zip" hidden
                  onChange={(event) => { install(event.target.files?.[0]); event.target.value = '' }} />
         </div>

@@ -251,6 +251,8 @@ Sonora ships with over a dozen themes, selectable from within the Settings menu.
 
 You can make your own themes, too! [THEMES.md](THEMES.md) shows how.
 
+Themes made by other people will be listed in the [theme gallery](THEME-GALLERY.md).
+
 <details open>
 <summary><b>Coromar</b></summary>
 <br>

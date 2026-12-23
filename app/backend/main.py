@@ -32,6 +32,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
 from . import themes as theme_store
+from . import theme_updates
 from .config import settings
 from .sonos.controller import Commands, SonosController
 from .sonos.hhsettings import SettingsError, SettingsUnauthorized
@@ -157,6 +158,7 @@ async def lifespan(app: FastAPI):
 
     starting = asyncio.create_task(bring_up(), name="bring-up")
     release.start()
+    theme_updates.start()
     try:
         yield
     finally:
@@ -164,6 +166,7 @@ async def lifespan(app: FastAPI):
         for task in background:
             task.cancel()
         await release.stop()
+        await theme_updates.stop()
         await controller.stop()
         await session.close()
         await outward.close()
@@ -3954,7 +3957,7 @@ def _fill_logo(body: bytes, content_type: str) -> tuple[bytes, str]:
 @app.get("/api/themes")
 async def list_themes() -> dict:
     """Themes installed as files, beside the ones built into the bundle."""
-    return {"items": theme_store.installed(),
+    return {"items": [{**t, "update": theme_updates.available(t)} for t in theme_store.installed()],
             "themeEngine": theme_store.ENGINE}
 
 
@@ -3976,8 +3979,12 @@ async def theme_reference() -> dict:
 
 
 @app.post("/api/themes")
-async def install_theme(request: Request) -> dict:
+async def install_theme(request: Request, ask: bool = False) -> dict:
     """Install one theme: the request body is the .zip itself.
+
+    One already installed under the same id is replaced. With ``ask``, which
+    the theme chooser sends, that is refused with a 409 naming both versions,
+    so the page can offer it first.
 
     A theme is data -- identity, version, screenshot, tokens, a stylesheet and
     a layout of the parts Sonora publishes. Nothing in it executes.
@@ -3993,6 +4000,14 @@ async def install_theme(request: Request) -> dict:
         if len(raw) > theme_store.MAX_BYTES:
             raise HTTPException(413, "that file is too large to be a theme")
     try:
+        if ask:
+            new = theme_store.read(bytes(raw))
+            held = next((t for t in theme_store.installed() if t["id"] == new["id"]), None)
+            if held is not None:
+                was, now = theme_updates.key(held["version"]), theme_updates.key(new["version"])
+                raise HTTPException(409, {
+                    "error": "theme_installed", "name": held["name"], "installed": held["version"],
+                    "version": new["version"], "change": "newer" if now > was else "older" if now < was else "same"})
         theme = theme_store.install(bytes(raw))
     except theme_store.ThemeError as exc:
         raise HTTPException(400, str(exc)) from exc

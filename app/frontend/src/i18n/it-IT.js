@@ -479,6 +479,13 @@ export default {
   'desk.prefs.themeVersion': 'versione {version}',
   'desk.prefs.themeInstalled': 'installato',
   'desk.prefs.manageThemes': 'Gestisci i temi',
+  'desk.prefs.themeUpdate': 'Aggiornamento disponibile',
+  'desk.prefs.themeReplaceNewer': 'Sostituire {name} {installed} con la versione più recente {version}?',
+  'desk.prefs.themeReplaceSame': '{name} {version} è già installato. Sostituirlo?',
+  'desk.prefs.themeReplaceOlder': 'Sostituire {name} {installed} con la versione precedente {version}?',
+  'desk.prefs.themeReplace': 'Sostituisci',
+  'desk.prefs.themeDeleteAsk': 'Eliminare {name}?',
+  'desk.prefs.themeDeleteSay': 'Verrà rimosso da questa installazione di Sonora. Per riaverlo, dovrai caricarlo di nuovo in Sonora.',
   'desk.prefs.themeUpload': 'Installa un tema…',
   'desk.prefs.themeDelete': 'Elimina il tema',
   'desk.prefs.themeBuiltIn':

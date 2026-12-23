@@ -13,7 +13,7 @@ import { serviceLinkedMessage } from '../../frontend/src/lib/serviceLinkedMessag
 import { readLibraryPrefs, writeLibraryPrefs, FOLDER_SORTS } from '../../frontend/src/lib/libraryPrefs.js'
 import { canStereoPair } from '../../frontend/src/lib/rooms.js'
 import ThemeChooser from '../../frontend/src/components/ThemeChooser.jsx'
-import { useTheme, thumbnailFor, APPEARANCES, fadeThemeChange } from '../../frontend/src/lib/theme.jsx'
+import { useTheme, thumbnailFor, APPEARANCES } from '../../frontend/src/lib/theme.jsx'
 import deviceGlyph from '../../frontend/src/components/DeviceGlyphs.jsx'
 import SpeakerUpdateNotice from '../../frontend/src/components/SpeakerUpdateNotice.jsx'
 import { versionLabel, updateForPlayer, updateNoticeText, speakerUpdateTitle, updateTitle } from '../../frontend/src/lib/version.js'
@@ -943,10 +943,14 @@ function AccountPage({ account, t, onClose }) {
   )
 }
 
+// The theme picked in the chooser and not yet put on, for the rows beside it.
+const InHand = React.createContext({ looking: '', setLooking: () => {} })
+
 // The one page that is Sonora's and not the controller's: the theme chooser every theme
 // carries, which is the way out of this one.
 function ThemeField({ label, children, hint = '' }) {
-  const { setAppearance, themes, themeId, systemDark } = useTheme()
+  const { themes, themeId, systemDark } = useTheme()
+  const { looking } = React.useContext(InHand)
   // A dropdown is the controller's own settings row and writes the label into itself,
   // "Theme (CR300)", so it wants no second label standing over it. Everything else -- the
   // appearance buttons -- keeps the label above, the way the rest of the settings read.
@@ -965,16 +969,11 @@ function ThemeField({ label, children, hint = '' }) {
     const keys = React.Children.toArray(kids[0].props.children).filter(React.isValidElement)
     const options = keys.map((key, i) => ({ value: String(i), label: key.props.children }))
     const on = keys.findIndex((key) => key.props['aria-pressed'])
-    // Put on as it is chosen: the chooser's own keys only hold the answer for its Apply key,
-    // which this page does without. (They are Light, Dark, and System, in the order of the
-    // appearances; anything else is pressed as the chooser would have it pressed.)
-    const pick = (next) => {
-      const mode = keys.length === APPEARANCES.length ? APPEARANCES[Number(next)] : null
-      if (mode) fadeThemeChange(() => setAppearance(mode)); else keys[Number(next)]?.props.onClick?.()
-    }
-    // At the left of the answers, the picture of this theme under the appearance the wheel is on,
+    // Held, like the theme, until Apply is pressed.
+    const pick = (next) => keys[Number(next)]?.props.onClick?.()
+    // At the left of the answers, the picture of the theme in hand under the appearance the wheel is on,
     // as the list of themes shows a theme's: System shows the one the system would choose now.
-    const entry = themes.find((it) => it.id === themeId)
+    const entry = themes.find((it) => it.id === (looking || themeId))
     const detail = keys.length === APPEARANCES.length && entry ? (at) => {
       const shot = thumbnailFor(entry, APPEARANCES[Number(at)] || APPEARANCES[on], systemDark)
       return shot ? <img key={shot} src={shot} alt="" /> : null
@@ -993,7 +992,8 @@ function ThemeField({ label, children, hint = '' }) {
 // at the left of its list, the picture of the theme the wheel is on and what that theme says of
 // itself, so a theme can be looked at before it is chosen.
 function ThemeSelect(props) {
-  const { themes, appearance, systemDark, selectTheme, themeId } = useTheme()
+  const { themes, appearance, systemDark } = useTheme()
+  const { setLooking } = React.useContext(InHand)
   const { languages } = useI18n()
   const ids = React.Children.toArray(props.children).map((child) => String(child?.props?.value ?? ''))
   const ofThemes = ids.length > 1 && ids.every((id) => themes.some((entry) => entry.id === id))
@@ -1011,19 +1011,32 @@ function ThemeSelect(props) {
   // The language is set in one place, Controller Settings > Advanced Settings, where each has its
   // flag: the chooser's own list of languages is left out of this page.
   if (ids.length > 1 && ids.every((id) => languages.some((l) => l.code === id))) return null
-  // A theme is put on as it is chosen, with no key to say so after.
-  if (ofThemes) return <Select {...props} value={themeId} detail={detail} onChange={(event) => { const id = event.target.value; if (id !== themeId) fadeThemeChange(() => selectTheme(id, { land: true })) }} />
+  if (ofThemes) return <Select {...props} detail={detail} onChange={(event) => { setLooking(event.target.value); props.onChange(event) }} />
   return <Select {...props} detail={detail} />
+}
+
+// What the chooser offers to do is a row of the list, where the wheel can stop on it; the column at
+// the left only says what the theme is.
+function ThemeAction({ kind, label, shown, onClick }) {
+  return (
+    <button type="button" className="c3-lens-row c3-theme-action" data-kind={kind} onClick={onClick}>
+      <span className="c3-row-text"><span className="c3-row-title">{label}</span></span>
+      <span className="c3-row-trail">{shown}</span>
+    </button>
+  )
 }
 
 function ThemePage() {
   const { t } = useI18n()
   const prefs = usePrefs()
+  const [looking, setLooking] = useState('')
+  const inHand = React.useMemo(() => ({ looking, setLooking }), [looking])
   return (
+    <InHand.Provider value={inHand}>
     <div className="c3-setup-page" data-page="appearance" data-c3-page="theme">
       <header className="c3-header"><h1>{t('c3.set.sonoraTheme')}</h1></header>
       <div className="c3-stack">
-        <ThemeChooser Field={ThemeField} Select={ThemeSelect} changed={false} onApply={() => {}} classes={{
+        <ThemeChooser Field={ThemeField} Select={ThemeSelect} changed={false} onApply={() => {}} Action={ThemeAction} Ask={Confirm} classes={{
           select: 'c3-select', button: 'c3-btn c3-btn-line c3-btn-s', primary: 'c3-btn c3-btn-solid c3-btn-s',
           preview: 'c3-theme-preview', version: 'c3-theme-version', blurb: 'c3-dim',
           noshot: 'c3-theme-noshot', actions: 'c3-inline', error: 'c3-error', manage: 'c3-theme-manage',
@@ -1038,6 +1051,7 @@ function ThemePage() {
         )}
       </div>
     </div>
+    </InHand.Provider>
   )
 }
 

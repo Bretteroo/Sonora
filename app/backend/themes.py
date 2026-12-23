@@ -50,6 +50,10 @@ ENGINE_MAJOR = 1
 ENGINE_VERSION = re.compile(r"^(\d{1,3})\.(\d{1,3})$")
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$")
 VERSION = re.compile(r"^\d{1,4}(\.\d{1,4}){0,2}$")
+#: Where a theme is published, which is where an update to it is looked for
+#: (theme_updates.py): a public repository on GitHub.
+GITHUB = "https://github.com/"
+REPOSITORY = re.compile(r"^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$")
 #: A CSS escape: a backslash and up to six hex digits (and the one space that
 #: may end them), or a backslash and any other character.
 _CSS_ESCAPE = re.compile(r"\\([0-9a-fA-F]{1,6})[ \t\r\n\f]?|\\(.)", re.S)
@@ -335,6 +339,10 @@ def _clean(package: dict) -> dict:
     version = str(package.get("version", ""))
     if not VERSION.match(version):
         raise ThemeError("version must look like 1, 1.2 or 1.2.3")
+    repository = str(package.get("repository") or "").strip().rstrip("/").removesuffix(".git")
+    if repository and not REPOSITORY.match(repository):
+        raise ThemeError("repository must be the address of a repository on GitHub, "
+                         "like https://github.com/you/your-theme")
     # The layout is what gives a package a shape, and there is no other way
     # to get one: Sonora has no shell to lend and no theme may be made to
     # lend its own.
@@ -416,6 +424,7 @@ def _clean(package: dict) -> dict:
         "id": theme_id,
         "name": name[:60],
         "version": version,
+        "repository": repository,
         "description": str(package.get("description", ""))[:400],
         "colorScheme": scheme,
         "layout": layout,
@@ -504,14 +513,19 @@ def _unpack(raw: bytes) -> dict:
     return package
 
 
-def install(raw: bytes) -> dict:
-    """Validate and store a theme archive, replacing any earlier copy of its id."""
+def read(raw: bytes) -> dict:
+    """The theme an archive holds, validated and not yet stored."""
     if len(raw) > MAX_BYTES:
         raise ThemeError("that file is too large to be a theme")
     if not raw[:2] == b"PK":
         raise ThemeError("a theme is a .zip holding theme.json, theme.css and "
                          "a thumbnail; see THEMES.md")
-    theme = _clean(_unpack(raw))
+    return _clean(_unpack(raw))
+
+
+def install(raw: bytes) -> dict:
+    """Validate and store a theme archive, replacing any earlier copy of its id."""
+    theme = read(raw)
     folder = directory()
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{theme['id']}.json").write_text(
@@ -684,6 +698,7 @@ def schema() -> dict:
             "id": {"type": "string", "pattern": ID.pattern},
             "name": {"type": "string", "minLength": 1, "maxLength": 60},
             "version": {"type": "string", "pattern": VERSION.pattern},
+            "repository": {"type": "string", "pattern": REPOSITORY.pattern},
             "description": {"type": "string", "maxLength": 400},
             "colorScheme": {"enum": ["light", "dark", "light dark"]},
             "layout": {

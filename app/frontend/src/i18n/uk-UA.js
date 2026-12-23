@@ -466,6 +466,13 @@ export default {
   'desk.prefs.themeVersion': 'версія {version}',
   'desk.prefs.themeInstalled': 'встановлено',
   'desk.prefs.manageThemes': 'Керувати темами',
+  'desk.prefs.themeUpdate': 'Доступне оновлення',
+  'desk.prefs.themeReplaceNewer': 'Замінити {name} {installed} новішою версією {version}?',
+  'desk.prefs.themeReplaceSame': '{name} {version} уже встановлено. Замінити?',
+  'desk.prefs.themeReplaceOlder': 'Замінити {name} {installed} старішою версією {version}?',
+  'desk.prefs.themeReplace': 'Замінити',
+  'desk.prefs.themeDeleteAsk': 'Видалити {name}?',
+  'desk.prefs.themeDeleteSay': 'Її буде вилучено з цього екземпляра Sonora. Щоб повернути її, потрібно буде знову завантажити її в Sonora.',
   'desk.prefs.themeUpload': 'Встановити тему…',
   'desk.prefs.themeDelete': 'Видалити тему',
   'desk.prefs.themeBuiltIn':

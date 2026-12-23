@@ -30,8 +30,13 @@ Installing does not put the theme on. Which theme is worn is each browser's
 own choice, kept in that browser: choosing one in the settings and pressing
 *Apply* changes that browser only, and a browser whose chosen theme is later
 deleted falls back to the default. *Apply* opens the new theme on its own theme
-chooser, wherever that theme keeps it, so the next choice is one step away. Installing again with the same `id`
-replaces the theme in place.
+chooser, wherever that theme keeps it, so the next choice is one step away.
+
+Installing again with the same `id` replaces the theme in place. The settings
+page asks first, naming both versions, and says whether the new one is newer,
+older, or the same. Over HTTP the replacement happens at once, unless you add
+`?ask=1`: then an `id` already installed answers 409, with both versions in the
+body, and nothing changes.
 
 Three files, at the root of the archive:
 
@@ -93,6 +98,7 @@ another element, or `pointer-events: none` on it, takes that away.
 | `id` | 3–32 characters of lowercase letters, digits, and hyphens, starting and ending with a letter or digit. Names the file on disk and keys your CSS. |
 | `name` | What the chooser lists. Anything past 60 characters is cut off. |
 | `version` | `1`, `1.2` or `1.2.3`. Shown beside the theme. Ship an update as the same `id` with a higher version. |
+| `repository` | Optional. The public GitHub repository your theme comes from, like `https://github.com/you/midnight`. Sonora looks there for a newer version. See *Publishing your theme*. |
 | `layout` | **Required.** Where the parts go. See below. |
 | `tokens` | A flat map of name to value. Each becomes `--t-<name>` on the document. |
 | `description` | Optional, a line or two under the name. Anything past 400 characters is cut off. |
@@ -645,3 +651,110 @@ declares only a `light` variant wears its base when the setting says Dark.
   Options. Both are drawn in your theme's page and neither is in your layout.
 - **Try each appearance** if you declared variants: Light, Dark, and System.
 - **Take the screenshot last,** once the theme looks the way you want it.
+
+## Publishing your theme
+
+Themes from other people are not added to Sonora itself. Publish yours as a
+.zip in a public repository of your own. People download the file and install
+it from their settings, you release updates whenever you like, and the work
+stays under your name. A pull request that adds a theme to Sonora's own code
+will be declined, however good the theme is. The gallery is the place for it:
+see *Getting into the gallery*.
+
+### Setting up the repository
+
+Use one public GitHub repository per theme, with these at its root:
+
+    midnight/
+    ├── README.md        what it looks like, and how to install it
+    ├── LICENSE          what other people may do with it
+    ├── theme.json
+    ├── theme.css
+    ├── thumbnail.webp
+    └── midnight.zip     the theme, ready to install
+
+Name the repository in `theme.json`:
+
+```json
+"repository": "https://github.com/you/midnight"
+```
+
+Keep `theme.json` at the root, even though it is in the .zip as well. Sonora
+may read the version from it, as described below.
+
+In the README, show a screenshot or two and link straight to the .zip. These
+steps can be copied as they are:
+
+> 1. Download `midnight.zip`. Leave it zipped.
+> 2. In Sonora, open the settings and find **Manage Themes**.
+> 3. Choose **Install theme…** and pick the file.
+> 4. Pick the theme in the list and press **Apply**.
+
+Say which Sonora you tested with. If your theme uses pictures, fonts, or other
+work that is not yours, check that you may share it, and credit whoever made
+it.
+
+### Releasing an update
+
+1. Raise `version` in `theme.json`. Leave the `id` alone: a new `id` is a new
+   theme, and nobody who has the old one will hear about it.
+2. Build the .zip again, and install it over the old one to check it.
+3. Commit the new files.
+4. Publish a GitHub release tagged with the same version (`1.3` or `v1.3`), say
+   what changed, and attach the .zip.
+
+The release is optional. Without any releases, Sonora goes by the `version` in
+the `theme.json` on your default branch. Once you have published one, Sonora
+goes by your latest release, so publish one for every version after that.
+Drafts and pre-releases are not counted.
+
+### How people hear about it
+
+Once a week, Sonora checks the repository of each installed theme that names
+one. If the version there is higher than the installed one, **Update
+available** appears beside the version number in the theme chooser, linked to
+your repository. There is no other notice, and Sonora downloads nothing by
+itself.
+
+People then download the new .zip and install it the same way as before.
+Sonora sees that the `id` is already installed and offers to replace the old
+version.
+
+If your update does not show up, check these:
+
+- `repository` was in the version people already have. A theme installed
+  without it is never checked.
+- The new version is higher. `1.10` is above `1.9`, and `1.2` is the same as
+  `1.2.0`.
+- The release tag is only a version, with or without a `v` in front.
+  `midnight-1.3` is not read as one.
+- With no releases, the `id` in the repository's `theme.json` matches the
+  installed theme's.
+
+A check happens about two minutes after Sonora starts, and then every seven
+days, so restarting your own Sonora is the quick way to test this.
+
+### Getting into the gallery
+
+The [theme gallery](THEME-GALLERY.md) lists themes by other people. Each
+entry is a screenshot, a title, and one paragraph, all written by the theme's
+author.
+
+Your theme needs to be in a public repository, install in the current Sonora,
+and name its `repository` in `theme.json`. Then:
+
+1. [Fork Sonora](https://github.com/Bretteroo/Sonora/fork) and make a branch
+   for your entry.
+2. Add your screenshot to `docs/theme-gallery/`, named for your theme's `id`:
+   `midnight.webp`. Use a WebP picture, 1280 pixels wide or more and under
+   500 KB. Show the whole window, with nothing private in it: room names,
+   account names, and playlists all show.
+3. Add your entry to `THEME-GALLERY.md`, in alphabetical order. The page
+   has one to copy.
+4. Open the pull request with the gallery's own form. This address does that,
+   with your GitHub name and your branch filled in:
+   `https://github.com/Bretteroo/Sonora/compare/main...YOU:Sonora:BRANCH?expand=1&template=theme-gallery.md`
+
+Change nothing else in the pull request. Each one is looked at by hand, so it
+may take a while. You do not need another one when you release an update, only
+if your entry itself should change.

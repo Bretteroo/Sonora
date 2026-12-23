@@ -167,6 +167,9 @@ function fromPackage(pkg) {
     css: pkg.css || '',
     installed: true,
     layout: pkg.layout,
+    // Where the theme is published, and the newer version found there, if any.
+    repository: pkg.repository || '',
+    update: pkg.update || '',
   })
 }
 

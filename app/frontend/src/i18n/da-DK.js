@@ -476,6 +476,13 @@ export default {
   'desk.prefs.themeVersion': 'version {version}',
   'desk.prefs.themeInstalled': 'installeret',
   'desk.prefs.manageThemes': 'Administrer temaer',
+  'desk.prefs.themeUpdate': 'Opdatering tilgængelig',
+  'desk.prefs.themeReplaceNewer': 'Vil du erstatte {name} {installed} med den nyere version {version}?',
+  'desk.prefs.themeReplaceSame': '{name} {version} er allerede installeret. Vil du erstatte det?',
+  'desk.prefs.themeReplaceOlder': 'Vil du erstatte {name} {installed} med den ældre version {version}?',
+  'desk.prefs.themeReplace': 'Erstat',
+  'desk.prefs.themeDeleteAsk': 'Vil du slette {name}?',
+  'desk.prefs.themeDeleteSay': 'Det fjernes fra denne Sonora-installation. For at få det tilbage skal du uploade det til Sonora igen.',
   'desk.prefs.themeUpload': 'Installer tema…',
   'desk.prefs.themeDelete': 'Slet tema',
   'desk.prefs.themeBuiltIn':

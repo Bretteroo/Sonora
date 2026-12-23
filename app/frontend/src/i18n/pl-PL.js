@@ -485,6 +485,13 @@ export default {
   'desk.prefs.themeVersion': 'wersja {version}',
   'desk.prefs.themeInstalled': 'zainstalowany',
   'desk.prefs.manageThemes': 'Zarządzaj motywami',
+  'desk.prefs.themeUpdate': 'Dostępna aktualizacja',
+  'desk.prefs.themeReplaceNewer': 'Zastąpić {name} {installed} nowszą wersją {version}?',
+  'desk.prefs.themeReplaceSame': '{name} {version} jest już zainstalowany. Zastąpić go?',
+  'desk.prefs.themeReplaceOlder': 'Zastąpić {name} {installed} starszą wersją {version}?',
+  'desk.prefs.themeReplace': 'Zastąp',
+  'desk.prefs.themeDeleteAsk': 'Usunąć {name}?',
+  'desk.prefs.themeDeleteSay': 'Zostanie usunięty z tej instalacji Sonory. Aby go odzyskać, trzeba będzie ponownie przesłać go do Sonory.',
   'desk.prefs.themeUpload': 'Zainstaluj motyw…',
   'desk.prefs.themeDelete': 'Usuń motyw',
   'desk.prefs.themeBuiltIn':

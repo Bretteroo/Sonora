@@ -479,6 +479,13 @@ export default {
   'desk.prefs.themeVersion': 'Version {version}',
   'desk.prefs.themeInstalled': 'installiert',
   'desk.prefs.manageThemes': 'Designs verwalten',
+  'desk.prefs.themeUpdate': 'Update verfügbar',
+  'desk.prefs.themeReplaceNewer': '{name} {installed} durch die neuere Version {version} ersetzen?',
+  'desk.prefs.themeReplaceSame': '{name} {version} ist bereits installiert. Ersetzen?',
+  'desk.prefs.themeReplaceOlder': '{name} {installed} durch die ältere Version {version} ersetzen?',
+  'desk.prefs.themeReplace': 'Ersetzen',
+  'desk.prefs.themeDeleteAsk': '{name} löschen?',
+  'desk.prefs.themeDeleteSay': 'Es wird aus dieser Sonora-Installation entfernt. Um es zurückzubekommen, musst du es erneut in Sonora hochladen.',
   'desk.prefs.themeUpload': 'Design installieren…',
   'desk.prefs.themeDelete': 'Design löschen',
   'desk.prefs.themeBuiltIn':

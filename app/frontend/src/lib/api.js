@@ -48,6 +48,7 @@ export class ApiError extends Error {
     this.action = payload?.action
     this.hint = payload?.hint
     this.room = payload?.room || ''
+    this.detail = payload || null
   }
 
   get isConflict() {
@@ -351,7 +352,9 @@ export const api = {
   themes: () => request('/api/themes'),
   // The body is the theme archive itself, posted byte for byte: the server
   // opens the zip, so nothing here reads or repacks it.
-  installTheme: (file) => fetch('/api/themes', {
+  // `replace`: over the copy already installed, which is otherwise a 409 that
+  // names both versions.
+  installTheme: (file, replace = false) => fetch(`/api/themes${replace ? '' : '?ask=1'}`, {
     method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file,
   }).then(async (response) => {
     const payload = await response.json().catch(() => null)

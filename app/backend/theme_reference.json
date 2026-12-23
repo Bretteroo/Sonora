@@ -158,7 +158,10 @@
    "pt-settings-about",
    "theme-about",
    "theme-apply",
+   "theme-offer",
    "theme-pill",
+   "theme-update",
+   "theme-update-said",
    "theme-version-num"
   ],
   "sliders": [

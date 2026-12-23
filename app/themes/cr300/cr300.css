@@ -897,8 +897,6 @@
   & .c3-updates-version em { font-style: normal; display: flex; align-items: center; gap: 4px; color: var(--c3-accent); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .c3-updates .c3-li[data-due] .c3-li-title { color: var(--c3-accent); }
   & .c3-updates-go .c3-row-title, & .c3-updates-go .c3-row-lead { color: var(--c3-accent); }
-  /* The theme chooser's Apply key: a theme and its appearance are put on as they are chosen. */
-  & .c3-setup-page .theme-apply { display: none; }
   /* A question too long for a page's name is set smaller, whole. */
   & .c3-confirm-long .c3-window-titles h2 { font-size: 19px; line-height: 1.28; letter-spacing: 0; display: block; -webkit-line-clamp: unset; }
   /* What a page shows at the left for the answer the wheel is on. */

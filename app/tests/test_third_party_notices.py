@@ -93,9 +93,9 @@ def test_no_picture_is_in_the_repository_that_is_not_accounted_for():
     renders = {f for f in pictures if re.fullmatch(r"app/themes/karaoke/img/[a-z]+(-[a-z]+)*\.webp", f)}
     # The desks the CR themes' docked controllers stand on, and CR300's Linen, Rain on Glass, and
     # Dune screens (Dune's sky, sun, and land are cut from its picture): made with an image
-    # generator for the themes.
+    # generator for the themes. Its Afterglow screen is drawn by a script.
     renders |= {f for f in pictures if re.fullmatch(r"app/themes/cr[123]00/backdrops/[a-z]+\.webp", f)}
-    renders |= {f for f in pictures if re.fullmatch(r"app/themes/cr300/screens/(linen|rain-garden|dune(-[a-z]+)?)\.webp", f)}
+    renders |= {f for f in pictures if re.fullmatch(r"app/themes/cr300/screens/(afterglow|linen|rain-garden|dune(-[a-z]+)?)\.webp", f)}
     assert pictures - thumbnails - screenshots - renders - set(THIRD_PARTY_FILES) == OWN_PICTURES
 
 

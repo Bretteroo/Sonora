@@ -1,11 +1,11 @@
-// The screen's styles: forty-eight ways of lighting the same screen, twenty-four dark and twenty-four light.
+// The screen's styles: fifty ways of lighting the same screen, twenty-six dark and twenty-four light.
 // Basic Black is the screen as it was first drawn, and is what the stylesheet draws when nothing
 // here is applied: its entry sets no variable at all. Every other style is a ground, an ink, a
 // highlight, and a backdrop drawn to the screen's own geometry (the arc the list's rows start
 // on, about the wheel's middle; the 56 pixels of a row; the middle of the left half), and
 // everything else the screen needs is worked out from those.
 //
-// Twenty-four of them stand still. The rest are in motion: behind everything on the screen, one
+// Twenty-five of them stand still. The rest are in motion: behind everything on the screen, one
 // picture that moves (pictures.js draws it, motion.js stages it to the page). Such a style
 // names its picture, the six colors the picture is made of, and a bound: the lightest the
 // picture may get on a dark screen, the darkest on a light one. The type is worked out against
@@ -115,6 +115,8 @@ const band = ({ fill, line }) => picture(`${fill ? `<path d="${BAND}" fill="${fi
 // `art`: what is drawn over it where the screen is laid out as a list beside a page.
 // `band`: the row on the line, picked out. `photo`: in place of `base` and `art`, a picture of the
 // screen's size, for a backdrop no drawing here could match.
+// `dim` and `faint`: how much of the ink the dimmer type has, for a style that asks for more than
+// its ground alone would need.
 // `sky`: for a photograph, the same picture in three layers (its sky with `rise` more over it,
 // its sun, its land), which the screen pans up into the sky where there is no list (Now Playing's
 // stage, the screen at rest), as a drawn style leaves its `art` off there: the sun going `drop`
@@ -197,6 +199,12 @@ const STYLES_RAW = [
     art: () => `<defs><filter id="w" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></defs>`
       + `<g filter="url(#w)">${ring(ARC + 18, '#f2f2ea', 0.3, 2.2, ' stroke-dasharray="180 6 90 4 240 5"')}${ring(ARC + 26, '#f2f2ea', 0.16, 1.6, ' stroke-dasharray="120 9 300 7"')}</g>`,
     band: { fill: 'rgba(242, 242, 234, 0.07)' } },
+
+  // Afterglow: six soft lights over near-black, drawn by a script (sonora-notes
+  // research/cr300-afterglow). It and Running Neon take their colors from Sonora Pocket's wordmark.
+  { id: 'afterglow', name: 'Afterglow', tone: 'dark', ground: '#0a0408', ink: '#fff3ea', accent: '#f7a54a', dim: 0.74, faint: 0.52,
+    photo: new URL('./screens/afterglow.webp', import.meta.url).href,
+    band: { fill: 'rgba(0, 0, 0, 0.36)', line: 'rgba(247, 165, 74, 0.26)' } },
 
   { id: 'paper-white', name: 'Paper White', tone: 'light', ground: '#f6f4ee', ink: '#1c1b1a', accent: null, idle: '#a8501a', lamp: '#ffb86b',
     base: () => `<defs>${down('a', [[0, '#fcfbf8'], [1, '#eeebe2']])}</defs>${all('url(#a)')}`,
@@ -363,6 +371,10 @@ const STYLES_RAW = [
   { id: 'kaleidoscope', name: 'Kaleidoscope', tone: 'dark', ground: '#07060b', ink: '#f6f3ff', accent: null, idle: '#c9a0ff', lamp: '#c9a0ff', still: ['#120c1c', '#07060b'],
     motion: { picture: 'kaleidoscope', peak: 0.085, colors: ['#050408', '#000000', '#000000', '#000000', '#000000', '#000000'], rim: ['#ffffff', 0.3],
               cover: { sharp: true, reach: 1.5, idle: ['#3a1a6e', '#0a3a5a', '#6e1a3a', '#c9a0ff'] } } },
+  // Its bound is as high as leaves the highlight its own color.
+  { id: 'running-neon', name: 'Running Neon', tone: 'dark', ground: '#0a0408', ink: '#fff3ea', accent: '#f7a54a', dim: 0.74, faint: 0.52, still: ['#0a0408', '#1c0814'],
+    band: { fill: 'rgba(0, 0, 0, 0.36)', line: 'rgba(247, 165, 74, 0.26)' },
+    motion: { picture: 'trails', peak: 0.065, colors: ['#f7a54a', '#e85a2a', '#f03cd8', '#5c1a3e', '#7a2cf0', '#8c1f4a'], rim: ['#f7a54a', 0.45] } },
 
   // --- in motion: light --------------------------------------------------------------------
   { id: 'cumulus', name: 'Cumulus', tone: 'light', ground: '#dcebfa', ink: '#0d2238', accent: '#0b56ad', lamp: '#6bb4ff', still: ['#b9d6f4', '#e6f1fc'],
@@ -395,7 +407,8 @@ const STYLES_RAW = [
 ]
 
 // A style in motion wears its still picture where no moving one can be drawn, has the row on the
-// line as a pane of darker glass (lighter, on a light screen) between two hairlines, and has a
+// line (unless it brings its own) as a pane of darker glass (lighter, on a light screen) between two
+// hairlines, and has a
 // highlight that reads against its bound as well as its ground.
 for (const style of STYLES_RAW) {
   if (!style.motion) continue
@@ -404,7 +417,7 @@ for (const style of STYLES_RAW) {
   style.base = () => `<defs>${down('a', [[0, head], [1, foot]])}</defs>${all('url(#a)')}`
   style.art = () => ''
   if (style.accent) style.accent = reads(...toHsl(style.accent), style.tone, [style.ground, boundOf(style)])
-  style.band = { fill: light ? 'rgba(255, 255, 255, 0.44)' : 'rgba(0, 0, 0, 0.3)', line: tint(style.accent || style.ink, light ? 0.2 : 0.26) }
+  style.band ??= { fill: light ? 'rgba(255, 255, 255, 0.44)' : 'rgba(0, 0, 0, 0.3)', line: tint(style.accent || style.ink, light ? 0.2 : 0.26) }
   Object.freeze(style.motion)
 }
 
@@ -434,8 +447,8 @@ export function styleTokens(id) {
   const vars = {
     '--c3-ink': ink,
     '--c3-ink-rgb': rgb(ink).join(', '),
-    '--c3-dim': tint(ink, inkAt(ink, ground, 5, 0.62, 0.9)),
-    '--c3-faint': tint(ink, inkAt(ink, ground, 3.2, 0.38, 0.72)),
+    '--c3-dim': tint(ink, style.dim ?? inkAt(ink, ground, 5, 0.62, 0.9)),
+    '--c3-faint': tint(ink, style.faint ?? inkAt(ink, ground, 3.2, 0.38, 0.72)),
     '--c3-line': tint(ink, 0.14),
     '--c3-ground': ground,
     '--c3-ground-rgb': rgb(ground).join(', '),
@@ -464,8 +477,8 @@ export function styleTokens(id) {
   if (style.motion) {
     // The dimmer inks, made to read on the picture at its bound as they do on the ground.
     const edge = boundOf(style)
-    vars['--c3-dim'] = tint(ink, Math.max(inkAt(ink, ground, 5, 0.62, 0.94), inkAt(ink, edge, 4.5, 0.62, 0.94)))
-    vars['--c3-faint'] = tint(ink, Math.max(inkAt(ink, ground, 3.2, 0.38, 0.84), inkAt(ink, edge, 3, 0.38, 0.84)))
+    vars['--c3-dim'] = tint(ink, Math.max(style.dim ?? 0, inkAt(ink, ground, 5, 0.62, 0.94), inkAt(ink, edge, 4.5, 0.62, 0.94)))
+    vars['--c3-faint'] = tint(ink, Math.max(style.faint ?? 0, inkAt(ink, ground, 3.2, 0.38, 0.84), inkAt(ink, edge, 3, 0.38, 0.84)))
     // The lens as glass over the picture: the ground, part of the way, and further toward its rim.
     const through = style.motion.glass ?? (light ? 0.5 : 0.46)
     vars['--c3-glass-pic'] = picture(`<defs>${round('s', WX, WY, ARC, [[n(((ARC - 46) / ARC) * 1000) / 1000, ground, 0], [1, ground, 0.3]])}</defs><path d="${LENS}" fill="${ground}" fill-opacity="${through}"/><circle cx="${WX}" cy="${WY}" r="${ARC}" fill="url(#s)"/>`)

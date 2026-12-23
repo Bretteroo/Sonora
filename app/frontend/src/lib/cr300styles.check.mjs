@@ -1,5 +1,5 @@
 // node frontend/src/lib/cr300styles.check.mjs
-// CR300's screen styles: there are forty-eight, twenty-four of them in motion; Basic Black changes nothing,
+// CR300's screen styles: there are fifty, twenty-five of them in motion; Basic Black changes nothing,
 // and every other one keeps its type, its dimmer type, and its highlight readable on its own
 // ground. A style in motion keeps them readable on its picture at its lightest (or, on a light
 // screen, its darkest) as well, has a picture to draw, and a still one for where it cannot.
@@ -20,13 +20,13 @@ const flat = (color, ground) => {
 
 const STILL = STYLES.filter((s) => !s.motion)
 const MOVING = STYLES.filter((s) => s.motion)
-ok(STYLES.length === 48, 'forty-eight styles', `got ${STYLES.length}`)
-for (const [name, list, dark, light] of [['still', STILL, 12, 12], ['in motion', MOVING, 12, 12]]) {
+ok(STYLES.length === 50, 'fifty styles', `got ${STYLES.length}`)
+for (const [name, list, dark, light] of [['still', STILL, 13, 12], ['in motion', MOVING, 13, 12]]) {
   ok(list.length === dark + light, `${dark + light} ${name}`, `got ${list.length}`)
   ok(list.filter((s) => s.tone === 'dark').length === dark, `${dark} of those ${name} dark`)
   ok(list.filter((s) => s.tone === 'light').length === light, `${light} of those ${name} light`)
 }
-ok(STYLES.findIndex((s) => s.motion) === 24, 'the still ones come first, as they were')
+ok(STYLES.findIndex((s) => s.motion) === 25, 'the still ones come first, as they were')
 ok(new Set(MOVING.map((s) => s.motion.picture)).size === MOVING.length, 'no two styles share a picture')
 ok(Object.keys(PICTURES).length === MOVING.length, 'no picture without a style')
 ok(!/`/.test(HEAD + FOOT) && HEAD.includes('uniform vec4 u_art') && FOOT.includes('void main()'), 'the pictures have their head and their foot')

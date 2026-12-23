@@ -1380,6 +1380,44 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
 }
 `
 
+// Running Neon: nine thin lines of amber, pink, and violet sweeping up from the lower left as a long
+// exposure draws them, and a light with a tail running along each at its own pace.
+const trails = `
+vec3 picture(vec2 p, float t, out vec3 spark) {
+  spark = vec3(0.0);
+  vec2 q = p + 0.25 * g_pan;
+  float x = max(q.x / W, 0.0);
+  float y = q.y / H;
+  vec3 col = u_c3 * (0.02 + 0.2 * smoothstep(1.1, 0.1, length(vec2(x - 0.1, y - 1.05))));
+  for (int n = 0; n < 9; n++) {
+    float fn = float(n);
+    float o = fn / 8.0;
+    float e = 1.5 + 0.25 * o;
+    float sway = 0.12 + 0.05 * sin(t * 0.11 + o * 1.1);
+    float wave = x * 3.1 + o * 1.5 + t * 0.05;
+    float rise = pow(max(x, 0.0001), e - 1.0);
+    float line = 0.95 - 0.62 * x * rise + sway * sin(wave) * (1.0 - x * 0.3) - o * 0.17;
+    // How far off the line a point is, by how steeply the line goes there.
+    float slope = (sway * (3.1 * cos(wave) * (1.0 - x * 0.3) - 0.3 * sin(wave)) - 0.62 * e * rise) * H / W;
+    float d = abs(y - line) / sqrt(1.0 + slope * slope);
+    if (d > 0.07) continue;
+    // One light to a line, off the screen for a while between runs: bright at its head, with a
+    // tail behind it.
+    float runner = fract(t * (0.045 + 0.012 * hash1(fn + 3.0)) + hash1(fn * 5.1)) * 1.9 - 0.4;
+    float behind = runner - x;
+    float ahead = behind / 0.018;
+    float run = behind < 0.0 ? exp(-ahead * ahead) : exp(-behind / 0.22);
+    float light = (0.3 + 0.5 * (1.0 - abs(o - 0.45))) * smoothstep(-0.12, 0.3, x) * (0.42 + 1.5 * run);
+    light *= 1.0 + 0.4 * u_move.w;
+    vec3 ink = mod(fn, 3.0) < 0.5 ? mix(u_c1, u_c0, clamp(x, 0.0, 1.0)) : mix(u_c4, u_c2, clamp(x * 1.2 - 0.1 + 0.2 * o, 0.0, 1.0));
+    float core = exp(-(d / 0.0034) * (d / 0.0034));
+    col += ink * (light * (0.2 * core + 0.05 * exp(-d / 0.016)));
+    spark += ink * (light * 0.1 * core);
+  }
+  return col;
+}
+`
+
 export const PICTURES = {
   lava: { source: lava },
   lights: { source: lights, fine: true },
@@ -1405,4 +1443,5 @@ export const PICTURES = {
   pointillist: { source: pointillist, fine: true },
   curtain: { source: curtain, fine: true },
   scales: { source: scales, fine: true },
+  trails: { source: trails, fine: true },
 }

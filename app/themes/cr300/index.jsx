@@ -35,8 +35,9 @@ import SetupProgram, { LinkServiceWindow, forgetSettingsRow } from './Setup.jsx'
 import InfoWindow, { ProseWindow } from './Info.jsx'
 import ScenesProgram, { SceneQuietAsk } from './Scenes.jsx'
 import { keySound, seatSound, dropSound, wakeSound, bootSound } from './sound.js'
-import { usePrefs, showsClock, writePref, useTriedStyle } from './prefs.js'
-import { styleFor } from './styles.js'
+import { usePrefs, readPrefs, showsClock, writePref, useTriedStyle } from './prefs.js'
+import { styleFor, styleOf, paintOf } from './styles.js'
+import { fetchPicture } from './pictures.js'
 import MotionWall from './MotionWall.jsx'
 import { attachFade, crossfade, noFade } from './fade.js'
 import { loadFaces } from './fonts.js'
@@ -64,6 +65,12 @@ import strings from './strings.js'
 // their ring, the cover of what plays, or the picture and the full name of whatever the wheel is
 // on. The right is the lens: the list of what can be chosen, drawn as the rim of a drum the wheel
 // turns. The screen takes its one color from the cover of what is playing.
+
+// The style kept in this browser: its picture may have to be fetched (pictures.js), and is asked
+// for as the page opens, so that it is here when the screen is. The screen would otherwise open on
+// the style's still picture.
+const keptPicture = paintOf(styleOf(readPrefs().style))?.picture
+if (keptPicture) fetchPicture(keptPicture)
 
 const DOOM_VOLUME_KEY = 'sonora.cr300.doomVolume'
 const PROGRAMS = ['home', 'player', 'queue', 'library', 'scenes', 'clock', 'alarms', 'setup']
@@ -855,8 +862,8 @@ export function Shell() {
   // the screen and the other keys answer nothing.
   const [locked, setLocked] = useState(false)
   const prefs = usePrefs()
-  // A style in motion has a picture drawn behind everything (MotionWall.jsx). Until one is on
-  // the screen, and wherever none can be drawn, the style's still picture is worn.
+  // Most styles have a picture drawn behind everything (MotionWall.jsx), one that moves or one that
+  // is drawn once. Until it is on the screen, and wherever none can be drawn, a plain ground is worn.
   const [pictured, setPictured] = useState(false)
   // The keys' legends light after sunset whatever the appearance, and under the Dark appearance by day.
   const night = useSunDown()
@@ -1256,9 +1263,9 @@ export function Shell() {
           <div className="c3-glass">
             <div className="c3-oled" ref={oledRef} data-program={program} data-dark={(asleep && !resting) || off || undefined} data-rest={resting || undefined}
                  data-screen-style={worn.vars ? worn.style.id : undefined} data-tone={worn.vars ? worn.style.tone : undefined}
-                 data-motion={worn.style.motion && pictured ? '' : undefined}
+                 data-motion={paintOf(worn.style) && pictured ? (worn.style.motion ? '' : 'still') : undefined}
                  style={{ '--c3-screen': 0.35 + 0.65 * (prefs.screenBrightness / 100), ...worn.vars }}>
-              {worn.style.motion && (!doomOn || doomAsk || doomName !== null) && <MotionWall style={worn.style} cover={colorArt} transport={colorZone?.transport} hand={activeZone?.transport} room={colorZone?.uuid || ''} onLive={setPictured} />}
+              {paintOf(worn.style) && (!doomOn || doomAsk || doomName !== null) && <MotionWall style={worn.style} cover={colorArt} transport={colorZone?.transport} hand={activeZone?.transport} room={colorZone?.uuid || ''} onLive={setPictured} />}
               <header className="c3-status">
                 <button type="button" className="c3-status-room" data-c3-skip onClick={() => { clearScreen(); go('home') }} aria-label={t('c3.home')}>
                   {activeZone ? <RoomMark uri={activeZone.room_icon} size={22} /> : <G.Rooms size={15} />}<span><MarqueeProvider enabled style="bounce"><MarqueeText>{activeZone ? groupLabel : t('desk.browse.selectRoom')}</MarqueeText></MarqueeProvider></span>
@@ -1397,14 +1404,17 @@ export function Shell() {
   )
 }
 
-// The time on the status line, in the reader's own form, kept to the minute.
+// The time on the status line, in the reader's own form. It goes over as the minute does, since a
+// style may be telling the time beside it; and it looks again every fifteen seconds in any case,
+// for a computer that has been asleep.
 function useClock(language) {
   const read = () => new Date().toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' })
   const [now, setNow] = useState(read)
   useEffect(() => {
-    setNow(read())
-    const id = setInterval(() => setNow(read()), 15000)
-    return () => clearInterval(id)
+    let id = 0
+    const look = () => { setNow(read()); id = setTimeout(look, Math.min(15000, 60020 - (Date.now() % 60000))) }
+    look()
+    return () => clearTimeout(id)
   }, [language]) // eslint-disable-line react-hooks/exhaustive-deps
   return now
 }

@@ -3,11 +3,12 @@ import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { Window, WindowBar, Row } from './kit.jsx'
 import { useFocus } from './focus.js'
 import { usePrefs, writePref, tryStyle, useTriedStyle } from './prefs.js'
-import { STYLES, styleOf, swatchOf } from './styles.js'
+import { STYLES, styleOf, swatchOf, paintOf } from './styles.js'
 import { crossfade } from './fade.js'
+import { fetchPicture } from './pictures.js'
 import { Page } from './pages.jsx'
 
-// Controller Settings > Style: the four kinds of style, dark, light, dark in motion and light in
+// Controller Settings > Style: the four kinds of style, dark, light, dark in motion, and light in
 // motion, each a row that opens a page of its own styles.
 // On a kind's page the screen puts on the style the wheel is on, a moment after the wheel comes
 // to rest there, so each can be looked at on the very page it is chosen from. A press keeps it;
@@ -18,6 +19,9 @@ import { Page } from './pages.jsx'
 // How long the wheel rests on a style before the screen wears it: a turn through the list
 // does not flash each one by.
 const REST_MS = 140
+// How long it waits after that for a style's picture to be fetched (pictures.js), before the screen
+// goes over to the style without it.
+const FETCH_MS = 500
 
 // The four kinds, each with its own page.
 const GROUPS = [
@@ -49,7 +53,7 @@ export default function StyleMenu({ onClose }) {
   )
 }
 
-// A kind's page: its styles as a list.
+// A kind's page: its styles as a list, by name.
 function StylePage({ group, onBack, onDone }) {
   const { t } = useI18n()
   const prefs = usePrefs()
@@ -63,12 +67,16 @@ function StylePage({ group, onBack, onDone }) {
     const next = on.id === kept ? '' : on.id
     // Already worn: nothing to fade, and a copy laid over the page would only ghost its title.
     if (next === tried) return undefined
-    const timer = setTimeout(() => {
+    let left = false
+    const timer = setTimeout(async () => {
+      const paint = paintOf(on)
+      if (paint) await Promise.race([fetchPicture(paint.picture), new Promise((done) => { setTimeout(done, FETCH_MS) })])
+      if (left) return
       // One style fades into the next, as one page does into another.
       crossfade({ sure: true })
       tryStyle(next)
     }, REST_MS)
-    return () => clearTimeout(timer)
+    return () => { left = true; clearTimeout(timer) }
   }, [on.id, kept, tried])
   useEffect(() => () => tryStyle(''), [])
   const keep = (id) => { if (id !== kept) writePref('style', id); onDone() }

@@ -1241,15 +1241,16 @@
   & .c3-style-detail .c3-style-note { margin: 16px 0 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); }
 }
 
-/* --- styles in motion (motion.js, pictures.js) -----------------------------------------------
-   A style in motion has one moving picture behind everything on the screen, drawn on a canvas
-   under all of it. Whatever covers the screen is then glass over that one picture, and has no
-   ground of its own: what a cover would have hidden is taken out of sight instead. The screen's
-   own surfaces lie over the picture, drawn here so that their edges stay sharp however coarsely
-   the picture under them is drawn: the lens as a pane of glass, the row the wheel is on, and the
-   veil that a page of words draws across. motion.js says which are wanted (data-lens,
-   data-band, data-quiet). Until a picture is on the screen (data-motion), and wherever none can
-   be drawn, none of this applies and the style's still picture is worn as any other style's is. */
+/* --- styles with a picture (motion.js, pictures.js) -------------------------------------------
+   Most styles have one picture behind everything on the screen, drawn on a canvas under all of
+   it: one that moves, or one drawn once (data-motion='still'). Whatever covers the screen is then
+   glass over that one picture, and has no ground of its own: what a cover would have hidden is
+   taken out of sight instead. The screen's own surfaces lie over the picture, drawn here so that
+   their edges stay sharp however coarsely the picture under them is drawn: the lens as a pane of
+   glass, the row the wheel is on, and the veil that a page of words draws across. motion.js says
+   which are wanted (data-lens, data-band, data-quiet). Until a picture is on the screen
+   (data-motion), and wherever none can be drawn, none of this applies and the style's still
+   picture is worn as any other style's is. */
 :root[data-theme='cr300'] {
   /* Out of sight by being clear, and never by being hidden: made visible by name, the picture
      showed by itself through a controller that was still hidden whole (while it waits for its
@@ -1270,6 +1271,19 @@
      rim waits at the screen's edge with the arc (the page moves it: Player.jsx). */
   & .c3-oled[data-stage]:has(> .c3-oled-layer:empty) > .c3-motion > .c3-motion-glass { opacity: 1; transform: translateX(438px); }
 
+  /* Where nothing else moves, neither do these. And with the list put away, the words of the page
+     lie on the picture itself: a little of the ground is let in under them (a picture that moves
+     sees to that for itself). */
+  & .c3-oled[data-motion='still'] .c3-motion-band::after { content: none; }
+  & .c3-oled[data-motion='still'] > .c3-motion::after { content: ''; position: absolute; left: 0; top: 0; width: 800px; height: 450px; border-radius: 26px; opacity: 0; transition: opacity 240ms ease;
+    background: linear-gradient(90deg, rgba(var(--c3-ground-rgb), 0) 340px, rgba(var(--c3-ground-rgb), var(--c3-hush)) 460px); }
+  & .c3-oled[data-motion='still'][data-stage]:has(> .c3-oled-layer:empty) > .c3-motion::after { opacity: 1; }
+  /* The same at the lower left of Now Playing, under the small type below the cover, for a style that
+     is busy there and asks for it (styles.js, `words`). */
+  & .c3-oled[data-motion='still'] > .c3-motion::before { content: ''; position: absolute; z-index: 1; left: 0; top: 190px; width: 346px; height: 260px; opacity: 0; transition: opacity 240ms ease;
+    background: linear-gradient(180deg, rgba(var(--c3-ground-rgb), 0), rgba(var(--c3-ground-rgb), var(--c3-words, 0)) 44px); mask-image: linear-gradient(90deg, #000 262px, transparent); }
+  & .c3-oled[data-motion='still']:has(> .c3-oled-layer:empty):has(.c3-np-stage) > .c3-motion::before { opacity: 1; }
+
   & .c3-oled[data-motion] { background-image: none; }
   & .c3-oled[data-motion] :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer) { background: none; }
   /* Under a window, a menu, or a page, what it covers is out of sight. */
@@ -1284,8 +1298,8 @@
   & .c3-oled[data-motion] .c3-ticker:not(:empty)::before { background: rgba(var(--c3-ground-rgb), 0.78); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); clip-path: circle(652px at 654px 207px); }
   /* The opening screen keeps its own ground: the picture is found under it when it goes. */
   & .c3-oled[data-motion] .c3-boot { background: var(--c3-ground) var(--c3-calm) 0 0 / 800px 450px no-repeat; }
-  /* The song's progress has a light that runs along what has played. */
-  & .c3-oled[data-motion] .c3-seek[data-playing] .c3-seek-done { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent) -70px 0 / 60px 100% no-repeat, var(--c3-accent); animation: c3-seek-glint 5.5s ease-in-out infinite; }
+  /* The song's progress has a light that runs along what has played, over a picture that moves. */
+  & .c3-oled[data-motion=''] .c3-seek[data-playing] .c3-seek-done { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent) -70px 0 / 60px 100% no-repeat, var(--c3-accent); animation: c3-seek-glint 5.5s ease-in-out infinite; }
 }
 @keyframes c3-band-glint { 0%, 34% { transform: translateX(-240px); } 66%, 100% { transform: translateX(490px); } }
 /* The glint ends just past the bar's right end, however wide a window draws

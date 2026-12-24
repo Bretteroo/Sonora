@@ -1,14 +1,15 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react'
 import { startMotion } from './motion.js'
 import { isLiveStream, parseDuration, positionNow } from '../../frontend/src/lib/format.js'
+import { useI18n } from '../../frontend/src/i18n/index.jsx'
 
-// The picture behind a style in motion (styles.js), and the screen's own surfaces over it: the
-// lens as glass, the row on the line, and the veil a page of words draws across. motion.js draws
-// the picture and says which of the surfaces are wanted; this hands it the canvas and tells it
-// what plays. Of the room in view (`transport`, `cover`, `room`: at Home, the room the wheel is
-// on): its cover, for the picture's colors, and whether it plays. Of the room in hand (`hand`):
-// how far through its song it is, which is what a picture's sun goes by, so that
-// they stay where they are while the wheel only passes over the other rooms.
+// The picture behind a style (styles.js), one that moves or one drawn once, and the screen's own
+// surfaces over it: the lens as glass, the row on the line, and the veil a page of words draws
+// across. motion.js draws the picture and says which of the surfaces are wanted; this hands it the
+// canvas and tells it what plays. Of the room in view (`transport`, `cover`, `room`: at Home, the
+// room the wheel is on): its cover, for the picture's colors, and whether it plays. Of the room in
+// hand (`hand`): how far through its song it is, which is what a picture's sun goes by, so that it
+// stays where it is while the wheel only passes over the other rooms.
 
 export default function MotionWall({ style, cover, transport, hand, room = '', onLive }) {
   const wrapRef = useRef(null)
@@ -39,6 +40,9 @@ export default function MotionWall({ style, cover, transport, hand, room = '', o
       onLive(false)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // By the same hours as the clock on the screen: twelve or twenty-four, as the language has it.
+  const { language } = useI18n()
+  useLayoutEffect(() => { engine.current?.hours(new Intl.DateTimeFormat(language, { hour: 'numeric' }).resolvedOptions().hour12) }, [language])
   useLayoutEffect(() => { engine.current?.wear(style) }, [style])
 
   const album = tr.album || tr.container_title || tr.title || ''

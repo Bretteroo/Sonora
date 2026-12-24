@@ -26,11 +26,15 @@
 // besides (a flare of the lights, a brighter beam), and a picture that is of the music itself
 // goes over to another figure for it (u_tune).
 //
+// A style that stands still may have a picture as well (styles.js, `drawn`). It is drawn once, told
+// nothing of the above, and nothing runs after that until the screen is shown at another size.
+//
 // The screen's own surfaces (the lens as glass, the row on the line, a page of words) are not
 // drawn here but laid over the picture by the stylesheet, where their edges stay sharp however
 // coarsely the picture under them is drawn; this only says which of them are wanted.
 
-import { VERTEX, HEAD, FOOT, PICTURES } from './pictures.js'
+import { VERTEX, programOf, pictureOf, fetchPicture } from './pictures.js'
+import { paintOf } from './styles.js'
 import { FADE_MS } from '../../frontend/src/lib/crossfade.js'
 
 // A record turns at 33 1/3 while the music plays (pictures.js, Long Play).
@@ -47,6 +51,12 @@ const SLOW_S = 0.6              // how long a record takes to come out of its sl
 const RING_R = 74              // half the side of the cover among the rooms at Home, in the screen's pixels
 const HUE_S = 0.55              // how quickly the colors taken from a cover go over to another's, in seconds
 const WRAP = 4 * 3600           // the picture's clock starts over after this long, under a fade
+const COMING_MS = 150           // how long the last picture stays up for one that has to be fetched
+// A still picture is drawn this many times, each this far aside (in points of the canvas), and the
+// whole laid together, which makes its edges smooth. The first alone does for the moment it takes.
+const ASIDE = [[1, -3], [-1, 3], [5, 1], [-3, -5], [-5, 5], [-7, -1], [3, 7], [7, -7]].map(([x, y]) => [x / 16, y / 16])
+const STILL_DAY = 431.7         // the day it always is in one
+const LOOK_MS = 1500            // how often the screen is looked at, to see if it is another size
 const COVER = '.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer'
 /** The wheel says so here when it turns (focus.js): how many stops, and which way. */
 export const TURN_EVENT = 'sonora:c3turn'
@@ -205,6 +215,12 @@ function dayNumber() {
   const day = new Date()
   return numberOf(`${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`)
 }
+
+// The time of day here, in seconds since midnight.
+function timeOfDay() {
+  const d = new Date()
+  return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000
+}
 // A canvas to copy the picture onto. On a phone it is kept in ordinary memory and not on the
 // graphics card: there Firefox gave a new canvas the last one's memory, and had it on the screen
 // before the new picture was in it, so that going from one style to the next showed, for a moment,
@@ -216,11 +232,11 @@ const FIGURES = 5
 
 /** Starts drawing on `canvas`, a child of `wrap`, itself in the screen `oled`. `was` is a second
  *  canvas over the first, for the picture to fade from over itself the once in hours that its
- *  clock starts over. `onLive(true)` once a picture is on the screen, `onLive(false)` if none can
- *  be (no graphics card to draw with, or a picture it will not take): the screen then wears the
- *  style's still picture.
- *  Returns `wear(style)`, `subject({ cover, song, room })`, `music({ playing, at, rate })`,
- *  `gentle(bool)`, and `stop()`. */
+ *  clock starts over, and for a still picture to be laid together on. `onLive(true)` once a
+ *  picture is on the screen, `onLive(false)` if none can be (no graphics card to draw with, or a
+ *  picture it will not take): the screen then wears the style's still picture.
+ *  Returns `wear(style)`, `hours(twelve)`, `subject({ cover, song, room })`,
+ *  `music({ playing, at, rate })`, `gentle(bool)`, and `stop()`. */
 export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   let gl = null
   let texture = null
@@ -229,7 +245,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   let sleeveWas = null
   let photo = null        // the style's photograph, if it brings one
   let photoOf = ''        // the address it was read from
-  let photoOn = 0         // and whether it has come
+  let photoOn = 0         // and whether it came
+  let print = { of: '', image: null } // the one last fetched, until the card has it
   let sleeveBytes = null
   let wasBytes = null
   let over = 1
@@ -243,6 +260,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   let lead = null
   const programs = new Map()
   let style = null
+  let wanted = null       // the style last asked for, which may be waiting for its picture
+  let waiting = 0
   let look = null
   let pic = null
   let live = false
@@ -255,11 +274,14 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   let grade = 1
   let slow = { n: 0, sum: 0 }
   let sized = 0
+  let laid = 0            // how many times over the still picture has been drawn
+  let begun = 0           // and when the first of them was
   let gentle = false
   // What is wanted, and where each has got to on its way there.
   const want = { lens: 0, quiet: 0, band: false, depth: 0, rows: 0, place: 0, art: null, ring: null, playing: 0 }
   const now = { lens: 0, playing: 0, progress: 0.5, toward: 0.5, depth: 0, rows: 0, place: 0, stir: 0, moment: 0, art: 0, out: 0, ax: 110, ay: 132, ar: 84, ring: 0, rx: 152, ry: 243, rr: RING_R }
   const seed = dayNumber()
+  let twelve = true       // whether a clock goes round every twelve hours here, or twenty-four
   // The figure a picture of the music draws, the one it drew before, and how far it has gone
   // over from that one to this (0 to 1).
   const tune = { now: Math.floor(seed) % FIGURES, was: 0, over: 1 }
@@ -308,9 +330,9 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
 
   function programFor(name) {
     if (programs.has(name)) return programs.get(name)
-    const source = PICTURES[name]?.source
+    const picture = pictureOf(name)
     let made = null
-    if (source) {
+    if (picture) {
       const shader = (type, text) => {
         const s = gl.createShader(type)
         gl.shaderSource(s, text)
@@ -319,7 +341,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
         console.warn(`cr300 motion: ${name} would not compile:\n${gl.getShaderInfoLog(s)}`)
         return null
       }
-      const [v, f] = [shader(gl.VERTEX_SHADER, VERTEX), shader(gl.FRAGMENT_SHADER, HEAD + source + FOOT)]
+      const [v, f] = [shader(gl.VERTEX_SHADER, VERTEX), shader(gl.FRAGMENT_SHADER, programOf(picture))]
       if (v && f) {
         const program = gl.createProgram()
         gl.attachShader(program, v)
@@ -328,7 +350,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
         gl.linkProgram(program)
         if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
           const at = {}
-          for (const u of ['res', 'time', 'page', 'move', 'place', 'art', 'ring', 'spin', 'seed', 'tune', 'look', 'rim', 'ground', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'cover', 'coverLook', 'sleeve', 'sleeveWas', 'photo', 'photoOn']) at[u] = gl.getUniformLocation(program, `u_${u}`)
+          for (const u of ['res', 'time', 'page', 'move', 'place', 'art', 'ring', 'spin', 'seed', 'hours', 'tune', 'look', 'rim', 'ground', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'cover', 'coverLook', 'sleeve', 'sleeveWas', 'photo', 'photoOn', 'shift']) at[u] = gl.getUniformLocation(program, `u_${u}`)
           made = { program, at }
         } else console.warn(`cr300 motion: ${name} would not link:\n${gl.getProgramInfoLog(program)}`)
       }
@@ -372,26 +394,32 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     }
     gl.activeTexture(gl.TEXTURE0)
   }
-  // A photograph the style's picture paints from, read once and given mipmaps so that the picture
-  // can ask for it as soft as it likes. It must be a power of two each way.
-  function loadPhoto(url) {
-    if (url === photoOf) return
-    photoOf = url
-    photoOn = 0
-    if (!url) return
+  // A photograph the style's picture paints from. It is fetched before the picture is drawn, as the
+  // picture itself is; one that does not come is done without.
+  const fetchPhoto = (url) => new Promise((done) => {
     const image = new Image()
-    image.onload = () => {
-      if (!gl || photoOf !== url) return
-      gl.activeTexture(gl.TEXTURE3)
-      gl.bindTexture(gl.TEXTURE_2D, photo)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-      gl.generateMipmap(gl.TEXTURE_2D)
-      gl.activeTexture(gl.TEXTURE0)
-      photoOn = 1
-      dirty = true
-    }
+    image.onload = () => done(image)
+    image.onerror = () => done(null)
     image.src = url
+  })
+  // It is given to the card once, with mipmaps, so that the picture can ask for it as soft as it
+  // likes. It must be a power of two each way. `round`: its left edge meets its right, as a map of a
+  // globe's does. `gray`: it is all one channel, and is kept as one, in a quarter of the room.
+  function usePhoto({ image: url = '', round = false, gray = false }) {
+    if (photoOf === url) return
+    const { image } = print
+    print = { of: '', image: null }
+    photoOf = url
+    photoOn = url && image ? 1 : 0
+    if (!photoOn) return
+    const kind = gray ? gl.LUMINANCE : gl.RGBA
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_2D, photo)
+    gl.texImage2D(gl.TEXTURE_2D, 0, kind, kind, gl.UNSIGNED_BYTE, image)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, round ? gl.REPEAT : gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.activeTexture(gl.TEXTURE0)
   }
   function upload() {
     if (!gl || !fieldNow) return
@@ -436,9 +464,9 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   function resize() {
     const r = oled.getBoundingClientRect()
     const scale = (Math.hypot(r.width, r.height) / Math.hypot(W, H)) * (window.devicePixelRatio || 1)
-    const q = Math.max(0.5, Math.min(1.5, scale || 1)) * (pic?.fine ? 1 : 0.5) * grade
+    const q = look?.still ? Math.max(0.5, Math.min(2, scale || 1)) : Math.max(0.5, Math.min(1.5, scale || 1)) * (pic?.fine ? 1 : 0.5) * grade
     const [w, h] = [Math.max(160, Math.round(W * q)), Math.max(90, Math.round(H * q))]
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; laid = 0 }
   }
 
   // Which page is up, read off the screen whenever it has changed.
@@ -505,14 +533,24 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.uniform1i(at.cover, 0)
     gl.uniform2f(at.res, canvas.width, canvas.height)
-    gl.uniform1f(at.time, clock)
-    gl.uniform4f(at.page, now.lens, want.quiet, now.playing, now.progress)
-    gl.uniform4f(at.move, now.depth, now.rows, now.stir, now.moment)
-    gl.uniform1f(at.place, now.place)
+    if (look.still) {
+      gl.uniform2f(at.shift, ...ASIDE[laid % ASIDE.length])
+      gl.uniform1f(at.time, 0)
+      gl.uniform4f(at.page, 0, 0, 0, 0)
+      gl.uniform4f(at.move, 0, 0, 0, 0)
+      gl.uniform1f(at.place, 0.5)
+    } else {
+      gl.uniform2f(at.shift, 0, 0)
+      gl.uniform1f(at.time, clock)
+      gl.uniform4f(at.page, now.lens, want.quiet, now.playing, now.progress)
+      gl.uniform4f(at.move, now.depth, now.rows, now.stir, now.moment)
+      gl.uniform1f(at.place, now.place)
+    }
     gl.uniform4f(at.art, now.ax, now.ay, now.ar, now.art)
     gl.uniform4f(at.ring, now.rx, now.ry, now.rr, now.ring)
     gl.uniform1f(at.spin, spin)
-    gl.uniform1f(at.seed, seed)
+    gl.uniform1f(at.seed, look.still ? STILL_DAY : seed)
+    gl.uniform2f(at.hours, timeOfDay(), twelve ? 1 : 0)
     gl.uniform4f(at.tune, tune.now, tune.was, tune.over, 0)
     gl.uniform4f(at.look, look.peak, look.rings, now.out, look.light ? 1 : 0)
     gl.uniform4f(at.rim, look.rim[0], look.rim[1], look.rim[2], look.rim[3])
@@ -523,6 +561,20 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     return true
   }
+
+  // The still picture, drawn once more, a part of a point aside from the last time, and laid with
+  // the others on the second canvas, which is the one that is seen.
+  function lay() {
+    if (!draw()) return false
+    if (!laid) { was.width = canvas.width; was.height = canvas.height }
+    const g = paper(was)
+    g.globalAlpha = 1 / (laid + 1)
+    g.drawImage(canvas, 0, 0)
+    laid += 1
+    return true
+  }
+  function rest() { cancelAnimationFrame(raf); raf = 0 }
+  function wake() { if (!raf && !stopped) raf = requestAnimationFrame(frame) }
 
   // The picture as it stands is put over the one being drawn, and fades from over it: for the
   // once in hours that the picture's clock starts over, which would otherwise be a jump. One put
@@ -621,6 +673,15 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     if (since < FRAME_MS - 3) return
     last = time
     if (dirty) readPage()
+    if (look?.still) {
+      if (dark || lost || !pic) { rest(); return }
+      resize()
+      if (!laid) begun = time
+      // (On a slow graphics card, half as many will do.)
+      if (laid < ASIDE.length && (laid < ASIDE.length / 2 || time - begun < 1000)) report(lay())
+      else rest()
+      return
+    }
     if (dark || document.hidden || lost || !pic) return
     step(Math.min(0.1, since / 1000))
     if (time - sized > 900) { sized = time; resize() }
@@ -630,7 +691,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     // that answers the wheel late is not worth any picture.
     if (since < 400) { slow.n += 1; slow.sum += since }
     if (slow.n >= 90) {
-      if (slow.sum / slow.n > 52 && grade > 0.45) { grade *= 0.75; resize() }
+      // (at the next frame, just before it is drawn: a canvas is empty from when its size changes)
+      if (slow.sum / slow.n > 52 && grade > 0.45) { grade *= 0.75; sized = 0 }
       slow = { n: 0, sum: 0 }
     }
   }
@@ -642,16 +704,26 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     now.stir = Math.min(1, now.stir + 0.3 * Math.abs(n))
   }
   const onLost = (event) => { event.preventDefault(); lost = true; report(false) }
-  const onBack = () => { lost = false; if (build()) { upload(); uploadSleeve(); dirty = true } }
-  const watch = new MutationObserver(() => { dirty = true })
+  const onBack = () => {
+    lost = false
+    if (!build()) return
+    upload()
+    uploadSleeve()
+    dirty = true
+    laid = 0
+    if (paintOf(style)?.image) wear(wanted)
+    wake()
+  }
+  const watch = new MutationObserver(() => { dirty = true; wake() })
+  const looking = setInterval(() => { if (look?.still) wake() }, LOOK_MS)
 
   // The fade from one page to the next (fade.js) copies the screen, and a copied canvas is
   // blank: it asks here for the picture as it stands.
   canvas.c3snap = (target) => {
-    if (!live || !draw()) return
+    if (!live || (!look.still && !draw())) return
     target.width = canvas.width
     target.height = canvas.height
-    paper(target)?.drawImage(canvas, 0, 0)
+    paper(target)?.drawImage(look.still ? was : canvas, 0, 0)
   }
 
   if (build()) {
@@ -662,29 +734,57 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     raf = requestAnimationFrame(frame)
   } else onLive(false)
 
+  // The style to draw: its picture, its colors, its bound.
+  function wear(next) {
+    const m = paintOf(next)
+    if (!gl || !m) return
+    wanted = next
+    clearTimeout(waiting)
+    const { picture: name, image: url } = m
+    const found = pictureOf(name)
+    const pictured = !url || photoOf === url || print.of === url
+    if (!found || !pictured) {
+      // It has to be fetched, or the photograph it paints from has. What was drawn stays up a
+      // moment, so that one that comes at once takes its place directly; for one that is longer
+      // in coming, or never comes, the screen has its style's still picture.
+      const without = () => { pic = null; report(false) }
+      waiting = setTimeout(without, COMING_MS)
+      Promise.all([found || fetchPicture(name), pictured ? null : fetchPhoto(url)]).then(([came, image]) => {
+        if (stopped || wanted !== next) return
+        if (!pictured) print = { of: url, image }
+        if (came) wear(next)
+        else { clearTimeout(waiting); without() }
+      })
+      return
+    }
+    style = next
+    const rim = lightOf(m.rim?.[0] || style.ink)
+    look = { picture: m.picture, colors: m.colors, peak: m.peak, light: style.tone === 'light', ground: lightOf(style.ground), cover: m.cover || null,
+             rim: [...rim, m.rim?.[1] ?? 0], rings: m.rings ?? 0, gain: 1, still: Boolean(style.drawn) }
+    pic = found
+    usePhoto(m)
+    recolor()
+    refield()
+    settle()
+    resize()
+    dirty = true
+    // Drawn at once, so the screen never shows a frame of the still picture on the way.
+    readPage()
+    now.lens = want.lens
+    readArt()
+    if (want.art) Object.assign(now, { ax: want.art.x, ay: want.art.y, ar: want.art.r, art: 1 })
+    laid = 0
+    begun = performance.now()
+    report(look.still ? lay() : draw())
+    was.style.transition = 'none'
+    was.style.opacity = look.still ? '1' : '0'
+    wake()
+  }
+
   return {
-    /** The style to draw: its picture, its colors, its bound. */
-    wear(next) {
-      if (!gl || !next?.motion) return
-      style = next
-      const m = style.motion
-      const rim = lightOf(m.rim?.[0] || style.ink)
-      look = { picture: m.picture, colors: m.colors, peak: m.peak, light: style.tone === 'light', ground: lightOf(style.ground), cover: m.cover || null,
-               rim: [...rim, m.rim?.[1] ?? 0], rings: m.rings ?? 0, gain: 1 }
-      pic = PICTURES[m.picture] || null
-      loadPhoto(m.image || '')
-      recolor()
-      refield()
-      settle()
-      resize()
-      dirty = true
-      // Drawn at once, so the screen never shows a frame of the still picture on the way.
-      readPage()
-      now.lens = want.lens
-      readArt()
-      if (want.art) Object.assign(now, { ax: want.art.x, ay: want.art.y, ar: want.art.r, art: 1 })
-      report(draw())
-    },
+    wear,
+    /** Whether a clock goes round every twelve hours, in the language the screen is in. */
+    hours(isTwelve) { twelve = Boolean(isTwelve) },
     /** What is in view: its cover's address (or none), a name for what plays (its album), and the
      *  room it plays in. Nothing in the picture starts over for it: the colors taken from the
      *  cover go over to the new cover's by degrees, and whatever was moving goes on. A new song
@@ -746,6 +846,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     stop() {
       stopped = true
       cancelAnimationFrame(raf)
+      clearInterval(looking)
+      clearTimeout(waiting)
       watch.disconnect()
       window.removeEventListener(TURN_EVENT, onTurn)
       canvas.removeEventListener('webglcontextlost', onLost)

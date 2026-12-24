@@ -6,6 +6,7 @@
 // color there, as light (linear, not the screen's own curve). `spark` is for points of light too
 // small to matter to the type over them (a star, a mote of dust): everything else is held within
 // the style's own bound of lightness afterwards, so the type reads wherever the picture has got to.
+// On a light screen it may be less than nothing, for a line of ink too fine to matter in the same way.
 //
 // A picture is staged to the page it is behind. It is told where the cover of what plays stands
 // on the page (u_art, u_ring), how far through its song the music is and whether it plays at all
@@ -22,6 +23,15 @@
 // that go out from the cover while the music plays, the bound, and a grain fine enough to keep a
 // slow gradient from banding).
 
+// The later pictures each have a file of their own (pictures/), written to the same rules, and
+// fetched only when a style that draws one is put on, since the screen wears one of them at a time.
+//
+// Some pictures do not move (styles.js, `drawn`). They are the same function, drawn once: `t` is
+// always nothing in them, the day's number is always the same, and they are told of no page, cover,
+// or music. Their edges need no softening of their own (motion.js draws each eight times over).
+
+import LATER from './pictures/index.js'
+
 export const VERTEX = 'attribute vec2 a_at; void main() { gl_Position = vec4(a_at, 0.0, 1.0); }'
 
 export const HEAD = `
@@ -31,6 +41,7 @@ precision highp float;
 precision mediump float;
 #endif
 uniform vec2 u_res;
+uniform vec2 u_shift;     // how far aside to draw, in points of the canvas: nothing, except for a picture drawn several times over
 uniform float u_time;
 uniform vec4 u_page;      // the lens showing, a quiet page, music playing, how far through its song: each 0 to 1
 uniform vec4 u_move;      // pages deep, rows the wheel has gone, the wheel's stir (0 to 1), a new song's moment (1 down to 0)
@@ -39,6 +50,7 @@ uniform vec4 u_art;       // the cover on the Now Playing page: its middle, half
 uniform vec4 u_ring;      // the same for the cover among the rooms at Home
 uniform float u_spin;     // how far a record has turned, in radians
 uniform float u_seed;     // a number for the day
+uniform vec2 u_hours;     // the time of day here, in seconds since midnight, and whether a clock goes round every twelve hours (1) or twenty-four (0)
 uniform vec4 u_tune;      // the figure to draw for the song, the one drawn before it, and how far over from that to this (0 to 1)
 uniform vec4 u_look;      // the bound of lightness, how strong the rings of sound, how far a record is out of its sleeve, and light (1) or dark (0)
 uniform vec4 u_rim;       // the light on the lens's rim: its color, and how much of it
@@ -69,9 +81,12 @@ const float TAU = 6.2831853;
 // place and not the turns, so it stays in bounds however long the page is up.
 vec2 g_pan;
 
-float hash1(float n) { return fract(sin(n * 91.3458 + 7.13) * 47453.5453); }
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec2 hash22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+// A number between 0 and 1 for a number, or for a place on a grid: always the same one for the same,
+// and nothing like its neighbor's. What goes in is wrapped first, since the sine some graphics cards
+// give is wrong for a large enough angle (past 131072 on one of them) and the numbers then repeat.
+float hash1(float n) { return fract(sin(mod(n, 719.0) * 91.3458 + 7.13) * 47453.5453); }
+float hash2(vec2 p) { return fract(sin(dot(mod(p, 149.0), vec2(127.1, 311.7))) * 43758.5453); }
+vec2 hash22(vec2 p) { p = mod(p, 149.0); return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 // Somewhere of the day's own in a field of noise: the same day, the same place.
 vec2 own(float k) { return 37.0 * vec2(hash1(u_seed + k), hash1(u_seed * 1.37 + k + 4.1)); }
 
@@ -143,6 +158,62 @@ float edgeOf(vec2 p, vec4 art, float more) {
 float coverEdge(vec2 p, float more) { return edgeOf(p, u_art, more); }
 `
 
+// What most of the pictures that do not move draw with besides, and only they (`kit`, in a picture's
+// file): a line, a box, points scattered one to a cell, six-sided tiles, veins, a leaf, the light on
+// something that stands up a little from what it lies on, and a pen.
+export const KIT = `
+float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a; vec2 d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
+float box(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
+// Points, one to a cell, each up to half of j from the middle of its own: how far off the nearest is,
+// and the next nearest, and which cell the nearest is in.
+vec4 cells(vec2 p, float j) {
+  vec2 g = floor(p);
+  vec4 r = vec4(9.0, 9.0, 0.0, 0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 c = g + vec2(float(x), float(y));
+    float d = distance(c + 0.5 + j * (hash22(c) - 0.5), p);
+    if (d < r.x) r = vec4(d, r.x, c); else if (d < r.y) r.y = d;
+  }
+  return r;
+}
+// Six-sided tiles, a unit from side to side: where in its tile a place is, from the middle, and the
+// middle of that tile. hexEdge: how far that is from the nearest side.
+vec4 hexes(vec2 p) {
+  const vec2 S = vec2(1.0, 1.7320508);
+  vec2 a = mod(p, S) - 0.5 * S;
+  vec2 b = mod(p - 0.5 * S, S) - 0.5 * S;
+  vec2 q = dot(a, a) < dot(b, b) ? a : b;
+  return vec4(q, p - q);
+}
+float hexEdge(vec2 q) { q = abs(q); return 0.5 - max(q.x, dot(q, vec2(0.5, 0.8660254))); }
+// A vein: 1 along a line that wanders, and less the farther from it.
+float vein(vec2 p) {
+  p += 0.6 * (vec2(fbm3(p * 1.6), fbm3(p * 1.6 + 8.3)) - 0.5);
+  p += 0.09 * (vec2(noise(p * 7.0), noise(p * 7.0 + 3.1)) - 0.5);
+  return 1.0 - abs(2.0 * noise(p) - 1.0);
+}
+// A leaf from a to b, twice w across at its middle and pointed at both ends: less than nothing inside it.
+float leaf(vec2 p, vec2 a, vec2 b, float w) {
+  vec2 d = b - a;
+  float l = length(d);
+  d /= l;
+  p -= a;
+  float y = dot(p, d) / l;
+  return max(abs(p.y * d.x - p.x * d.y) - w * sin(3.14159265 * clamp(y, 0.0, 1.0)), (abs(y - 0.5) - 0.5) * l);
+}
+// How the light falls, from the upper left, on something h high here, hx a step to the right, and
+// hy a step down: 1 where it lies level. The more level_, the less it all counts.
+float lit(float h, float hx, float hy, float level_) { return dot(normalize(vec3(h - hx, h - hy, level_)), vec3(-0.46, -0.6, 0.654)) / 0.654; }
+// A fine line: 1 within w of it, d being how far off it is.
+float hair(float d, float w) { return smoothstep(w + 0.45, w - 0.45, abs(d)); }
+// Ink over a light picture, as much of it as a says. It may go deeper than the bound does, by less
+// from where the list begins, x being how far across the screen this is.
+void pen(inout vec3 col, inout vec3 spark, vec3 ink, float a, float deep, float x) {
+  col = mix(col, ink, a);
+  spark = spark * (1.0 - a) - a * deep * (1.0 - 0.62 * smoothstep(310.0, 430.0, x)) * (1.0 - ink);
+}
+`
+
 export const FOOT = `
 vec3 shown(vec3 c) {
   c = clamp(c, 0.0, 1.0);
@@ -163,7 +234,7 @@ float rings(vec2 p, vec4 art, float circle) {
   return art.w * (1.0 - 0.3 * large) * swell * exp(-max(d, 0.0) / 58.0) * smoothstep(5.0, 34.0, d);
 }
 void main() {
-  vec2 p = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) / u_res * vec2(W, H);
+  vec2 p = (vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) + u_shift) / u_res * vec2(W, H);
   g_pan = vec2(u_move.x * 26.0, 70.0 * (2.0 * u_place - 1.0));
   vec3 spark = vec3(0.0);
   vec3 col = max(picture(p, u_time, spark), 0.0);
@@ -624,82 +695,6 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   float glint = step(0.993, hash2(cell + floor(t * 1.7 + hash2(cell) * 9.0))) * smoothstep(0.05, 0.2, in_)
               * smoothstep(0.32, 0.0, distance(fract(q / 7.0), vec2(0.5)));
   spark = vec3(0.45 * glint);
-  return col;
-}
-`
-
-// Leaves coming down on a still autumn day past a pale wall: each turning as it falls, now flat to
-// us, now edge-on, rocking from side to side the way a leaf does, with its shadow on the wall.
-const leaves = `
-// A leaf: two arcs meeting in a point at each end, l long, centered at the origin.
-float leaf(vec2 p, float l) {
-  p = abs(p) / l;
-  float b = 0.48;
-  float r = 0.55;
-  float d = sqrt(r * r - b * b);
-  return ((p.y - b) * d > p.x * b ? length(p - vec2(0.0, b)) : length(p + vec2(d, 0.0)) - r) * l;
-}
-vec3 picture(vec2 p, float t, out vec3 spark) {
-  spark = vec3(0.0);
-  vec3 col = mix(u_c0, u_c1, smoothstep(0.0, 1.0, (p.y + 0.3 * p.x) / 600.0)) * (0.985 + 0.03 * noise(p * 0.6));
-  for (int i = 0; i < 16; i++) {
-    float f = float(i);
-    vec2 h = hash22(vec2(f, 5.0 + u_seed));
-    float near = h.x;
-    float l = 24.0 + 30.0 * near;
-    float fall = 10.0 + 16.0 * near;
-    float span = H + 2.0 * l + 120.0;
-    float y = mod(t * fall + h.y * span, span) - l - 60.0;
-    // It rocks from side to side as it comes down, and drifts a little with what air there is.
-    float rock = sin(t * (0.5 + 0.4 * h.y) + TAU * h.x);
-    float x = mod(h.y * 811.0 + f * 157.0, W + 80.0) - 40.0 + 34.0 * rock + 12.0 * sin(t * 0.07 + f) + (0.2 + 0.5 * near) * g_pan.x;
-    float spin = 0.9 * rock + t * (h.x - 0.5) * 0.5 + TAU * h.y;
-    // Turning over as it falls: seen edge-on it is thin, then flat to us again.
-    float flat_ = 0.25 + 0.75 * abs(cos(t * (0.3 + 0.5 * h.x) + f));
-    vec2 at = vec2(x, y);
-    vec2 q = turn(p - at, -spin);
-    q.x /= flat_;
-    vec2 qs = turn(p - at - vec2(6.0, 10.0) * (0.6 + near), -spin);
-    qs.x /= flat_;
-    // The leaf, and its stalk from the end it grew by.
-    float d = min(leaf(q, l), max(abs(q.x) - 1.1 / flat_, abs(q.y - 0.62 * l) - 0.16 * l)) * flat_;
-    col = mix(col, u_c5, 0.12 * smoothstep(5.0, -4.0, leaf(qs, l) * flat_));
-    vec3 paint = pal(2.0 + floor(3.0 * hash1(f * 7.3 + u_seed)));
-    // Paler toward its edge and its tip, darker along the vein, and darker turned away.
-    paint = mix(paint, u_c5, 0.18 * smoothstep(1.0, 0.0, abs(q.x)) * step(abs(q.y), 0.9 * l) + 0.12 * (1.0 - flat_));
-    paint = mix(paint, u_c1, 0.1 * smoothstep(-5.0, 0.0, leaf(q, l)));
-    col = mix(col, paint, smoothstep(0.7, -0.7, d));
-  }
-  return col;
-}
-`
-
-// Soap bubbles going up through still air in a bright room: each a thin skin, clear across its
-// middle and colored at its edge where the light goes through more of it, the colors moving as
-// the skin thins, and a window shining small on its upper side.
-const bubbles = `
-vec3 picture(vec2 p, float t, out vec3 spark) {
-  spark = vec3(0.0);
-  vec3 col = mix(u_c0, u_c1, smoothstep(0.0, 1.0, (p.x * 0.3 + p.y) / 560.0));
-  for (int i = 0; i < 12; i++) {
-    float f = float(i);
-    vec2 h = hash22(vec2(f, 3.0 + u_seed));
-    float r = 16.0 + 44.0 * h.x * h.x;
-    // Small ones rise quicker, and none comes up twice where it came up before.
-    float rise = 8.0 + 14.0 * (1.0 - h.x);
-    float span = H + 2.0 * r + 80.0;
-    float y = H + r + 40.0 - mod(t * rise + h.y * span, span);
-    float x = mod(h.y * 937.0 + f * 131.0, W - 60.0) + 30.0 + 26.0 * sin(t * (0.15 + 0.25 * h.x) + f * 2.3) + (0.2 + 0.4 * h.x) * g_pan.x;
-    vec2 d = (p - vec2(x, y)) / r;
-    float l = length(d);
-    if (l > 1.04) continue;
-    float skin = smoothstep(0.45, 1.0, l) * smoothstep(1.02, 0.985, l);
-    float thick = 0.7 * l + 0.45 * noise(d * 2.2 + vec2(t * 0.12, f)) - 0.25 * d.y;
-    vec3 sheen = 0.5 + 0.5 * cos(TAU * (1.2 * thick + vec3(0.0, 0.33, 0.67)));
-    col = mix(col, sheen, 0.5 * pow(skin, 1.5));
-    col *= 1.0 - 0.07 * smoothstep(0.93, 1.0, l) * smoothstep(1.03, 1.0, l);
-    spark += vec3(0.7) * smoothstep(0.17, 0.1, length(d - vec2(-0.38, -0.44))) + vec3(0.25) * smoothstep(0.1, 0.05, length(d - vec2(0.42, 0.5)));
-  }
   return col;
 }
 `
@@ -1431,8 +1426,6 @@ export const PICTURES = {
   pool: { source: pool, fine: true },
   ridges: { source: ridges, fine: true },
   shore: { source: shore, fine: true },
-  bubbles: { source: bubbles, fine: true },
-  leaves: { source: leaves, fine: true },
   rain: { source: rain, fine: true },
   snow: { source: snow, fine: true },
   mobile: { source: mobile, fine: true },
@@ -1444,4 +1437,26 @@ export const PICTURES = {
   curtain: { source: curtain, fine: true },
   scales: { source: scales, fine: true },
   trails: { source: trails, fine: true },
+}
+
+/** The whole of the program that draws a picture. */
+export const programOf = (picture) => HEAD + (picture.kit ? KIT : '') + picture.source + FOOT
+
+/** Every picture there is, by name: those above, and those that have to be fetched. */
+export const PICTURE_NAMES = [...Object.keys(PICTURES), ...Object.keys(LATER)]
+
+const fetched = new Map()
+const coming = new Map()
+/** A picture by its name, if it is here to be drawn; null if it is still to be fetched, or is none. */
+export const pictureOf = (name) => PICTURES[name] || fetched.get(name) || null
+/** The same picture, fetched first if it has to be. Null if it cannot be had (the server is out of
+ *  reach, or has been updated since this page was opened); asked for again, it is tried again. */
+export function fetchPicture(name) {
+  const here = pictureOf(name)
+  if (here || !LATER[name]) return Promise.resolve(here)
+  if (!coming.has(name)) {
+    coming.set(name, LATER[name]().then((file) => { fetched.set(name, file.default); return file.default }, () => null)
+      .finally(() => coming.delete(name)))
+  }
+  return coming.get(name)
 }

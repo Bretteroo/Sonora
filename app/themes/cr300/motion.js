@@ -205,6 +205,12 @@ function dayNumber() {
   const day = new Date()
   return numberOf(`${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`)
 }
+// A canvas to copy the picture onto. On a phone it is kept in ordinary memory and not on the
+// graphics card: there Firefox gave a new canvas the last one's memory, and had it on the screen
+// before the new picture was in it, so that going from one style to the next showed, for a moment,
+// the style before them both.
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+const paper = (canvas) => canvas.getContext('2d', { willReadFrequently: TOUCH })
 // How many figures a picture of the music itself has to draw (pictures.js, the oscilloscope's).
 const FIGURES = 5
 
@@ -524,7 +530,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   function keep() {
     if (!live || dark || !was) return
     if (!draw()) return
-    const g = was.getContext('2d')
+    const g = paper(was)
     const left = Number(getComputedStyle(was).opacity) || 0
     let old = null
     if (left > 0.02 && was.width === canvas.width && was.height === canvas.height) {
@@ -645,7 +651,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     if (!live || !draw()) return
     target.width = canvas.width
     target.height = canvas.height
-    target.getContext('2d')?.drawImage(canvas, 0, 0)
+    paper(target)?.drawImage(canvas, 0, 0)
   }
 
   if (build()) {

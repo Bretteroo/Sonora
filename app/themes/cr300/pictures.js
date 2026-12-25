@@ -6,6 +6,8 @@
 // color there, as light (linear, not the screen's own curve). `spark` is for points of light too
 // small to matter to the type over them (a star, a mote of dust): everything else is held within
 // the style's own bound of lightness afterwards, so the type reads wherever the picture has got to.
+// (A style can give its type a shade to stand in instead, `halo`, and then its picture may go well past
+// the bound this way: the earth, with the sun on it.)
 // On a light screen it may be less than nothing, for a line of ink too fine to matter in the same way.
 //
 // A picture is staged to the page it is behind. It is told where the cover of what plays stands
@@ -51,6 +53,7 @@ uniform vec4 u_ring;      // the same for the cover among the rooms at Home
 uniform float u_spin;     // how far a record has turned, in radians
 uniform float u_seed;     // a number for the day
 uniform vec2 u_hours;     // the time of day here, in seconds since midnight, and whether a clock goes round every twelve hours (1) or twenty-four (0)
+uniform vec3 u_sun;       // which way the sun is from the earth now: how much toward the equator at 90 degrees east, the north pole, and the equator at Greenwich
 uniform vec4 u_tune;      // the figure to draw for the song, the one drawn before it, and how far over from that to this (0 to 1)
 uniform vec4 u_look;      // the bound of lightness, how strong the rings of sound, how far a record is out of its sleeve, and light (1) or dark (0)
 uniform vec4 u_rim;       // the light on the lens's rim: its color, and how much of it

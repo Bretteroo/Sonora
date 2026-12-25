@@ -1284,7 +1284,11 @@
     background: linear-gradient(180deg, rgba(var(--c3-ground-rgb), 0), rgba(var(--c3-ground-rgb), var(--c3-words, 0)) 44px); mask-image: linear-gradient(90deg, #000 262px, transparent); }
   & .c3-oled[data-motion='still']:has(> .c3-oled-layer:empty):has(.c3-np-stage) > .c3-motion::before { opacity: 1; }
 
-  & .c3-oled[data-motion] { background-image: none; }
+  & .c3-oled[data-motion] { background-image: none; text-shadow: var(--c3-halo, none); }
+  & .c3-oled[data-motion]:has(> .c3-motion:not([data-lens])) { text-shadow: var(--c3-halo-bare, none); }
+  & .c3-oled[data-motion] :where(button, input) { text-shadow: inherit; }
+  /* (Not what is written dark on something light, which stands on that and not on the picture.) */
+  & .c3-oled :is(.c3-btn-solid, .c3-btn[aria-pressed='true'], .c3-chip[aria-pressed='true'], .c3-badge, .c3-format-tag[data-kind='codec'], .c3-kb-wide[aria-pressed='true'], .c3-kb-bar button:last-child) { text-shadow: none; }
   & .c3-oled[data-motion] :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer) { background: none; }
   /* Under a window, a menu, or a page, what it covers is out of sight. */
   & .c3-oled[data-motion]:has(> .c3-oled-layer > :is(.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer):not([data-exiting])) > .c3-main { opacity: 0; }

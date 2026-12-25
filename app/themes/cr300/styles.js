@@ -572,8 +572,8 @@ const STYLES_RAW = [
     motion: { picture: 'saturn', peak: 0.085, colors: ['#030306', '#f0d2a0', '#b89268', '#fff2d6', '#6a5a78', '#000000'], rim: ['#ffe6bc', 0.2] } },
   { id: 'solar-flare', name: 'Solar Flare', tone: 'dark', ground: '#0b0301', ink: '#fff4e4', accent: '#ffb84a', still: ['#050201', '#3a1002'],
     motion: { picture: 'solarflare', peak: 0.085, glass: 0.26, colors: ['#030101', '#8a1200', '#ff4a00', '#ff9a14', '#ffe9a8', '#000000'], rim: ['#ffb84a', 0.35] } },
-  { id: 'low-orbit', name: 'Low Orbit', tone: 'dark', ground: '#04060c', ink: '#eef6ff', accent: '#8fd4ff', still: ['#060d1c', '#04060c'],
-    motion: { picture: 'loworbit', image: new URL('./screens/earth-night.webp', import.meta.url).href, round: true, gray: true, peak: 0.08, colors: ['#010206', '#071228', '#ffb45a', '#3f9cff', '#57e0a0', '#fff4e0'], rim: ['#7fc8ff', 0.35] } },
+  { id: 'low-orbit', name: 'Low Orbit', tone: 'dark', ground: '#04060c', ink: '#ffffff', dim: 0.86, faint: 0.7, accent: '#8fd4ff', still: ['#060d1c', '#04060c'],
+    motion: { picture: 'loworbit', image: new URL('./screens/earth-night.webp', import.meta.url).href, round: true, gray: true, peak: 0.1, glass: 0.4, halo: 1, colors: ['#010206', '#071228', '#ffb45a', '#3f9cff', '#57e0a0', '#fff4e0'], rim: ['#7fc8ff', 0.35] } },
   { id: 'harmonics', name: 'Harmonics', tone: 'dark', ground: '#04050c', ink: '#f2f6ff', accent: '#86c8ff', still: ['#0a1030', '#04050c'],
     motion: { picture: 'harmonics', peak: 0.08, colors: ['#020309', '#2a5cff', '#18d8d0', '#b44cff', '#ff4a8a', '#ffb24a'], rim: ['#86c8ff', 0.45] } },
   { id: 'late-show', name: 'Late Show', tone: 'dark', ground: '#06070a', ink: '#f4f7ff', accent: null, idle: '#8fc4ff', lamp: '#8fc4ff', still: ['#10141c', '#06070a'],
@@ -816,6 +816,13 @@ export function styleTokens(id) {
     // And one that does not move is told apart from the words of the player by as much of the ground as this.
     if (style.drawn) vars['--c3-hush'] = light ? '0.62' : '0.52'
     if (paint.words) vars['--c3-words'] = String(paint.words)
+    // Where a picture goes well past its bound (a globe with the sun on it, and its cities by night), the type has
+    // a soft shade of the ground to stand in: a wider one where there is no glass between the two.
+    if (paint.halo) {
+      const shade = (...reach) => reach.map((far) => `0 0 ${far}px ${tint(ground, paint.halo)}`).join(', ')
+      vars['--c3-halo'] = shade(2, 3, 6)
+      vars['--c3-halo-bare'] = shade(2, 3, 6, 10, 18)
+    }
   }
   fixed.set(style.id, Object.freeze(vars))
   return fixed.get(style.id)

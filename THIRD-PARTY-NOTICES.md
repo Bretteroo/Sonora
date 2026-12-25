@@ -43,7 +43,7 @@ Bundled into the JavaScript every browser loads:
 | [WPF](https://github.com/dotnet/wpf), Aero2 theme | main | MIT | The Windows theme's checkbox tick (`app/frontend/src/parts/window-chrome.css`), the path from `Aero2.NormalColor.xaml`. |
 | [SoCo](https://github.com/SoCo/SoCo), `AUDIO_INPUT_FORMATS` | master, 18effdc | MIT | The names of the audio formats a soundbar reports on its TV input, by HTAudioIn code (`app/frontend/src/lib/tvFormat.js` and the `tvFormat.*` strings). |
 | [IANA Time Zone Database](https://www.iana.org/time-zones), `zone.tab` and `zone1970.tab` | 2026f | Public domain | The place each time zone is named for, to a tenth of a degree (`app/frontend/src/lib/sunZones.js`), from which the CR200 and CR300 themes work out sunset and sunrise to light their keys. |
-| [NASA imagery](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/), from the Earth Observatory and the Scientific Visualization Studio | Black Marble 2016; SVS [3615](https://svs.gsfc.nasa.gov/3615/) and [4720](https://svs.gsfc.nasa.gov/4720/) | Public domain | CR300's Low Orbit: the earth's lights at night, its land, and its clouds, made into one gray map (`app/themes/cr300/screens/earth-night.webp`). Its Earthrise: the moon's colors and heights, shaded from the side, and the earth by day (`app/themes/cr300/screens/earth-moon.webp`). |
+| [NASA imagery](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/), from the Earth Observatory and the Scientific Visualization Studio | Black Marble 2016; [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/), October 2004; [Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/), 2002; SVS [3615](https://svs.gsfc.nasa.gov/3615/) and [4720](https://svs.gsfc.nasa.gov/4720/) | Public domain | CR300's Low Orbit: the earth's lights at night, its land and seas by day, and its clouds, made into one gray map (`app/themes/cr300/screens/earth-night.webp`). Its Earthrise: the moon's colors and heights, shaded from the side, and the earth by day (`app/themes/cr300/screens/earth-moon.webp`). |
 | [Natural Earth](https://www.naturalearthdata.com/) | 4.1.0 (land) and 5.0.0 | Public domain | The coasts, lakes, rivers, mountains, and deserts on the globe of CR300's Terra Incognita (`app/themes/cr300/screens/world-map.webp`). Its woods come from the NASA imagery above. |
 | [IM Fell English](https://fonts.google.com/specimen/IM+Fell+English), by Igino Marini | 2010 | OFL-1.1 | The names on that globe, set into its map; the font itself is not shipped. |
 
@@ -574,7 +574,7 @@ https://creativecommons.org/publicdomain/zero/1.0/
 ### NASA imagery
 
 ```
-NASA Earth Observatory: Black Marble 2016.
+NASA Earth Observatory: Black Marble 2016; and Blue Marble: Next Generation and the clouds of the Blue Marble of 2002, by Reto Stockli (NASA Goddard Space Flight Center).
 NASA's Scientific Visualization Studio: 3615, the earth with clouds, by Greg Shirah (the Blue Marble data is courtesy of Reto Stockli, NASA/GSFC), and 4720, the CGI Moon Kit, by Ernie Wright (from the camera and the laser altimeter of the Lunar Reconnaissance Orbiter; NASA/GSFC/Arizona State University).
 NASA's material is generally not subject to copyright in the United States. NASA has not endorsed Sonora.
 https://www.nasa.gov/nasa-brand-center/images-and-media/

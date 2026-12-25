@@ -18,7 +18,9 @@
 //   - a number for the day, so each day has hills and a sky of its own, and the cover of what
 //     plays: as a soft field of color for the pictures made of it, as two or three of its
 //     colors for the ones lit by it, and as the cover itself (a hundred and twenty-eight points
-//     across) for the ones that draw with it.
+//     across) for the ones that draw with it;
+//   - what time it is here, for one with a clock in it, and which way the sun is from the earth, for
+//     one with the earth in it.
 //
 // Nothing in a picture starts over. Another room brought into view, or another song begun, and
 // whatever was moving goes on from where it was: only the colors taken from the cover change, and
@@ -35,6 +37,7 @@
 
 import { VERTEX, programOf, pictureOf, fetchPicture } from './pictures.js'
 import { paintOf } from './styles.js'
+import { sunlight } from './sunlight.js'
 import { FADE_MS } from '../../frontend/src/lib/crossfade.js'
 
 // A record turns at 33 1/3 while the music plays (pictures.js, Long Play).
@@ -351,7 +354,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
         gl.linkProgram(program)
         if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
           const at = {}
-          for (const u of ['res', 'time', 'page', 'move', 'place', 'art', 'ring', 'spin', 'seed', 'hours', 'tune', 'look', 'rim', 'ground', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'cover', 'coverLook', 'sleeve', 'sleeveWas', 'photo', 'photoOn', 'shift']) at[u] = gl.getUniformLocation(program, `u_${u}`)
+          for (const u of ['res', 'time', 'page', 'move', 'place', 'art', 'ring', 'spin', 'seed', 'hours', 'sun', 'tune', 'look', 'rim', 'ground', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'cover', 'coverLook', 'sleeve', 'sleeveWas', 'photo', 'photoOn', 'shift']) at[u] = gl.getUniformLocation(program, `u_${u}`)
           made = { program, at }
         } else console.warn(`cr300 motion: ${name} would not link:\n${gl.getProgramInfoLog(program)}`)
       }
@@ -552,6 +555,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     gl.uniform1f(at.spin, spin)
     gl.uniform1f(at.seed, look.still ? STILL_DAY : seed)
     gl.uniform2f(at.hours, timeOfDay(), twelve ? 1 : 0)
+    if (at.sun) gl.uniform3f(at.sun, ...sunlight(Date.now()))
     gl.uniform4f(at.tune, tune.now, tune.was, tune.over, 0)
     gl.uniform4f(at.look, look.peak, look.rings, now.out, look.light ? 1 : 0)
     gl.uniform4f(at.rim, look.rim[0], look.rim[1], look.rim[2], look.rim[3])

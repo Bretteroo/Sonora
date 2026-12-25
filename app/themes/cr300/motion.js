@@ -276,6 +276,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   let sized = 0
   let laid = 0            // how many times over the still picture has been drawn
   let begun = 0           // and when the first of them was
+  let fresh = true        // whether the picture has yet to be put in its place (put)
   let gentle = false
   // What is wanted, and where each has got to on its way there.
   const want = { lens: 0, quiet: 0, band: false, depth: 0, rows: 0, place: 0, art: null, ring: null, playing: 0 }
@@ -630,8 +631,25 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     lead = fade
   }
 
+  // How far through its song the room in hand is by now; half way, where the song has no length.
+  const along = () => (song.at === null ? 0.5 : Math.max(0, Math.min(1, song.at + (song.rate * (performance.now() - song.stamp)) / 1000)))
+
+  // Puts the picture where the pages, the wheel, and the song have it now, all at once: for one with
+  // no moving picture before it. What step() goes over stands still while a still picture is worn,
+  // so this one would set off from wherever the last to move was left, or from nowhere, and slide
+  // into its place.
+  function put() {
+    const by = gentle ? 0 : 1
+    Object.assign(now, { depth: by * want.depth, rows: by * want.rows, place: by * want.place, stir: 0, moment: 0, toward: along() })
+    now.progress = now.toward
+    tune.over = 1
+  }
+
   function step(dt) {
     if (dirty) readPage()
+    // (Once more at its first frame: by then the wheel is on its row, if the page has only just come
+    // up, and a page that closed as the style was put on is gone.)
+    if (fresh) { put(); fresh = false }
     readArt()
     watchCover()
     now.lens = ease(now.lens, want.lens, dt, 0.09)
@@ -655,8 +673,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     now.moment = Math.max(0, now.moment - dt / 5)
     // How far through its song: followed in two steps, so that when another song takes its place
     // (or another room is taken in hand) what goes by it sets off slowly and arrives slowly.
-    const at = song.at === null ? 0.5 : Math.max(0, Math.min(1, song.at + (song.rate * (performance.now() - song.stamp)) / 1000))
-    now.toward = ease(now.toward, at, dt, 1.5)
+    now.toward = ease(now.toward, along(), dt, 1.5)
     now.progress = ease(now.progress, now.toward, dt, 1.5)
     tune.over = Math.min(1, tune.over + dt / 2.6)
     blend(dt)
@@ -758,6 +775,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
       return
     }
     style = next
+    if (!live || look.still) fresh = true
     const rim = lightOf(m.rim?.[0] || style.ink)
     look = { picture: m.picture, colors: m.colors, peak: m.peak, light: style.tone === 'light', ground: lightOf(style.ground), cover: m.cover || null,
              rim: [...rim, m.rim?.[1] ?? 0], rings: m.rings ?? 0, gain: 1, still: Boolean(style.drawn) }
@@ -771,6 +789,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     // Drawn at once, so the screen never shows a frame of the still picture on the way.
     readPage()
     now.lens = want.lens
+    if (fresh) put()
     readArt()
     if (want.art) Object.assign(now, { ax: want.art.x, ay: want.art.y, ar: want.art.r, art: 1 })
     laid = 0

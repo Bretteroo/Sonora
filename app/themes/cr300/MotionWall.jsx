@@ -43,23 +43,19 @@ export default function MotionWall({ style, cover, transport, hand, room = '', o
   // By the same hours as the clock on the screen: twelve or twenty-four, as the language has it.
   const { language } = useI18n()
   useLayoutEffect(() => { engine.current?.hours(new Intl.DateTimeFormat(language, { hour: 'numeric' }).resolvedOptions().hour12) }, [language])
-  useLayoutEffect(() => { engine.current?.wear(style) }, [style])
-
-  const album = tr.album || tr.container_title || tr.title || ''
-  useEffect(() => { engine.current?.subject({ cover: cover || '', song: album, room }) }, [cover, album, room, style])
 
   const playing = tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'
   // The song's place moves only once the speaker says PLAYING; a track still buffering has not begun.
   const going = held.state === 'PLAYING' && !held.position_waiting
   const duration = isLiveStream(held.track_duration, held.media_uri) ? 0 : parseDuration(held.track_duration)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const at = duration ? Math.min(1, positionNow(held, { exact: true }) / duration) : null
     engine.current?.music({ playing, at, rate: duration && going ? 1 / duration : 0 })
   }, [playing, going, duration, held.rel_time, held.received_at, held.track_uri, style]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Less motion asked for: the picture still drifts, since the style was chosen for that, but
   // nothing in it answers the wheel or the turning of a page.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const query = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     if (!query) return undefined
     const tell = () => engine.current?.gentle(query.matches)
@@ -67,6 +63,11 @@ export default function MotionWall({ style, cover, transport, hand, room = '', o
     query.addEventListener?.('change', tell)
     return () => query.removeEventListener?.('change', tell)
   }, [])
+
+  // The style last, since its picture is drawn as it is put on, by all it has been told above.
+  useLayoutEffect(() => { engine.current?.wear(style) }, [style])
+  const album = tr.album || tr.container_title || tr.title || ''
+  useEffect(() => { engine.current?.subject({ cover: cover || '', song: album, room }) }, [cover, album, room, style])
 
   return (
     <div className="c3-motion" ref={wrapRef} data-c3-skip aria-hidden="true">

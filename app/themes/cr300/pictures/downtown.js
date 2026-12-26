@@ -3,18 +3,18 @@
 export default { fine: true, source: `
 const float LOT = 66.0;    // from one avenue to the next
 const float WAY = 11.0;    // half as wide as an avenue is
+const float TOP = 150.0;   // where the lines of sight begin: a taller tower would be met from inside, with no roof
 float tallAt(vec2 c) {
   vec2 h = hash22(c + 5.0 + floor(u_seed));
   float mid = noise(c * 0.31 + own(1.0));
   if (h.y > 0.93) return 3.0;                       // a square with trees
-  return 16.0 + 92.0 * h.x * h.x * (0.4 + 1.1 * mid) + 26.0 * mid;
+  return min(16.0 + 92.0 * h.x * h.x * (0.4 + 1.1 * mid) + 26.0 * mid, TOP);
 }
 vec3 neon(float k) { return k < 0.34 ? u_c3 : k < 0.67 ? u_c4 : u_c2; }
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
   // The whole of it slides by, slowly.
   vec2 q = p + 0.4 * g_pan + vec2(5.0 * t, 2.2 * t);
-  const float TOP = 150.0;
   // The line of sight comes in over the rooftops from the near side, and goes back a step for every
   // step it goes down.
   float a = q.x / 0.8660254;

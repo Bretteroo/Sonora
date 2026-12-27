@@ -24,8 +24,8 @@ float wound(float lr, float a, float t, out float foam) {
 }
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
-  vec2 mid = mix(u_ring.xy, u_art.xy, u_art.w);
-  float body = mix(u_ring.z, u_art.z, u_art.w);
+  vec2 mid = mix(u_ring.xy, u_art.xy, u_move.x);
+  float body = mix(u_ring.z, u_art.z, u_move.x);
   vec2 d = p - mid;
   // Seen a little aslant, so the far wall of the funnel stands up and the near one falls away.
   d.y *= 1.16;

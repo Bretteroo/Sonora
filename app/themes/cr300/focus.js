@@ -205,6 +205,7 @@ let handTime = 0
 function set(el, { scroll = true, now = false, byHand = false } = {}) {
   if (byHand) { auto = false; handTime = performance.now() }
   if (el === current) { if (el && scroll) center(el, now); return }
+  const left = current
   current?.removeAttribute('data-c3-focus')
   current = el
   // On something that is no row of the list (the place in a song, a key at the left): the row
@@ -214,10 +215,11 @@ function set(el, { scroll = true, now = false, byHand = false } = {}) {
   if (grabbed && grabbed !== el) release()
   if (el) {
     el.setAttribute('data-c3-focus', '')
-    // How far down its list, from the first row to the last, for a picture that moves with it (motion.js).
-    const rows = lens && tableOf(lens).els
-    const at = rows ? rows.indexOf(el.closest(DRUMMED) || el) : -1
-    if (at >= 0) root?.setAttribute('data-c3-place', rows.length > 1 ? (at / (rows.length - 1)).toFixed(3) : '0')
+    // How many rows of its list have gone by under the hand, for a picture that moves with them (motion.js).
+    if (byHand && lens && left) {
+      const [from, to] = [left, el].map((stop) => tableOf(lens).els.indexOf(stop.closest(DRUMMED) || stop))
+      if (from >= 0 && to >= 0 && to !== from) window.dispatchEvent(new CustomEvent('sonora:c3rows', { detail: to - from }))
+    }
     if (scroll) center(el, now)
     // How far down its page, for when the page is come back to.
     const where = scope()

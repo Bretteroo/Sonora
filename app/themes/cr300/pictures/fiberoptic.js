@@ -8,8 +8,8 @@ vec3 fiberHue(float h) {
 }
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
-  vec2 mid = mix(u_ring.xy, u_art.xy, u_art.w);
-  float body = mix(u_ring.z, u_art.z, u_art.w);
+  vec2 mid = mix(u_ring.xy, u_art.xy, u_move.x);
+  float body = mix(u_ring.z, u_art.z, u_move.x);
   vec2 foot = mid + vec2(0.0, 0.72 * body);
   vec3 col = u_c0 + u_c5 * 0.5 * exp(-distance(p, foot) / 330.0);
   for (int i = 0; i < 6; i++) {

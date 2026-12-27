@@ -31,8 +31,8 @@ float braid(vec2 p, float mid, float high, float wave, float t, float flip) {
 }
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
-  vec2 mid = mix(u_ring.xy, u_art.xy, u_art.w);
-  float body = mix(u_ring.z, u_art.z, u_art.w);
+  vec2 mid = mix(u_ring.xy, u_art.xy, u_move.x);
+  float body = mix(u_ring.z, u_art.z, u_move.x);
   // The ground: a tint of the finest lines, that rise and fall over a shape too faint to name.
   vec3 paper = mix(u_c0, u_c4, 0.3 + 0.4 * noise(p * 0.004 + own(1.0)));
   float lift = 5.0 * sin(p.x * 0.011 + 0.09 * t) * sin(p.y * 0.017 - 0.05 * t);

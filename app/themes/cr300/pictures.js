@@ -12,8 +12,8 @@
 //
 // A picture is staged to the page it is behind. It is told where the cover of what plays stands
 // on the page (u_art, u_ring), how far through its song the music is and whether it plays at all
-// (u_page), how deep in the pages the screen is and how far down its list the wheel is (g_pan,
-// for what is near to pass quicker than what is far), and a number for the day (u_seed), so that
+// (u_page), how far the rows that go by under the wheel have carried it (g_pan, for what is near
+// to pass quicker than what is far), and a number for the day (u_seed), so that
 // each day has hills and a sky of its own. That number never changes while a picture is up:
 // nothing in one is put somewhere else because another room or another song has come into view.
 // What is of the music itself (the figure on the oscilloscope) is told which figure to draw and
@@ -46,10 +46,12 @@ uniform vec2 u_res;
 uniform vec2 u_shift;     // how far aside to draw, in points of the canvas: nothing, except for a picture drawn several times over
 uniform float u_time;
 uniform vec4 u_page;      // the lens showing, a quiet page, music playing, how far through its song: each 0 to 1
-uniform vec4 u_move;      // pages deep, rows the wheel has gone, the wheel's stir (0 to 1), a new song's moment (1 down to 0)
-uniform float u_place;    // how far down its list the wheel is: 0 on the first row, 1 on the last
+uniform vec4 u_move;      // which cover it is set about (below), rows the wheel has gone, the wheel's stir (0 to 1), a new song's moment (1 down to 0)
+uniform float u_place;    // where the rows that go by under the wheel have carried it: from 0 to 1, and halfway to begin with
 uniform vec4 u_art;       // the cover on the Now Playing page: its middle, half its side, and how much it is there (0 to 1)
 uniform vec4 u_ring;      // the same for the cover among the rooms at Home
+// (A picture set about the cover goes by u_move.x: 1 is Now Playing's, 0 the one at Home. A page with
+// neither leaves it at the last there was, so that no picture moves because a page has opened over it.)
 uniform float u_spin;     // how far a record has turned, in radians
 uniform float u_seed;     // a number for the day
 uniform vec2 u_hours;     // the time of day here, in seconds since midnight, and whether a clock goes round every twelve hours (1) or twenty-four (0)
@@ -79,9 +81,9 @@ const float ARC = 652.0;  // the arc the lens's rows start on
 const float LX = 152.0;   // the middle of the left half
 const float TAU = 6.2831853;
 
-// How far what is nearest has slid: across with the pages gone into, and up or down with the
-// wheel's place in its list, the first row at one end and the last at the other. It follows the
-// place and not the turns, so it stays in bounds however long the page is up.
+// How far what is nearest has slid: up and down, with the rows that go by under the wheel, to one
+// end of its way and back again, so it stays in bounds however long a list is. Nothing slides it
+// across, and no page that opens or closes moves it at all.
 vec2 g_pan;
 
 // A number between 0 and 1 for a number, or for a place on a grid: always the same one for the same,
@@ -238,7 +240,7 @@ float rings(vec2 p, vec4 art, float circle) {
 }
 void main() {
   vec2 p = (vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) + u_shift) / u_res * vec2(W, H);
-  g_pan = vec2(u_move.x * 26.0, 70.0 * (2.0 * u_place - 1.0));
+  g_pan = vec2(0.0, 70.0 * (2.0 * u_place - 1.0));
   vec3 spark = vec3(0.0);
   vec3 col = max(picture(p, u_time, spark), 0.0);
   // A light on the rim of the lens, going slowly up it and down again as if the glass were turned.
@@ -584,16 +586,16 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
 const record = `
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
-  // By itself the record is bigger than the screen, centered behind the cover among the rooms
-  // (or where that cover was last, or would be, when it is not on the page).
+  // By itself the record is bigger than the screen, centered behind the cover among the rooms.
   // Where the cover of what plays stands on its own page, it is the size of the cover and out of
-  // it to the right by u_look.z, as out of its sleeve (motion.js, SLEEVE): it shrinks behind the
-  // cover as quickly as the page changes, and comes out and goes back in at its own slower pace.
+  // it to the right by u_look.z, as out of its sleeve (motion.js, SLOW_S): it is behind the cover
+  // as soon as the page is there, and comes out at its own slower pace. A page with no cover
+  // leaves it as it was.
   // Going to the big player, the cover among the rooms grows into the player's place before the
   // player is there, and the record shrinks behind it as it grows.
   float grown = clamp((u_ring.z - 74.0) / 76.0, 0.0, 1.0);
-  vec2 mid = mix(u_ring.xy, u_art.xy + vec2(u_look.z, 0.0), u_art.w);
-  float edge = mix(mix(322.0, 0.95 * u_ring.z, grown), 0.95 * u_art.z, u_art.w);
+  vec2 mid = mix(u_ring.xy, u_art.xy + vec2(u_look.z, 0.0), u_move.x);
+  float edge = mix(mix(322.0, 0.95 * u_ring.z, grown), 0.95 * u_art.z, u_move.x);
   float unit = edge / 322.0;
   vec2 d = p - mid;
   float r = length(d);
@@ -1019,8 +1021,8 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
 const kaleidoscope = `
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
-  // About the middle of the left half, and nearer the cover where one stands on the page.
-  vec2 mid = mix(vec2(LX + 40.0, WY), u_art.xy, 0.6 * u_art.w);
+  // About the middle of the left half, and nearer the cover of the page that has one large.
+  vec2 mid = mix(vec2(LX + 40.0, WY), u_art.xy, 0.6 * u_move.x);
   vec2 d = p - mid + 0.3 * g_pan;
   float r = length(d);
   float wedge = TAU / 12.0;

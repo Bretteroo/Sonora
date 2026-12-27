@@ -84,8 +84,8 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   float sw = fract(a / TAU + 0.5 - 0.055 * t);
   lit += u_c2 * 0.05 * smoothstep(0.86, 1.0, sw) * step(200.0, r) * step(r, ARC + 6.0);
   // The sight about the cover: four corners, a broken ring, and what it has to say about it.
-  vec2 m = mix(u_ring.xy, u_art.xy, u_art.w);
-  float body = mix(u_ring.z, u_art.z, u_art.w);
+  vec2 m = mix(u_ring.xy, u_art.xy, u_move.x);
+  float body = mix(u_ring.z, u_art.z, u_move.x);
   float lock_ = smoothstep(0.0, 1.0, 1.0 - u_move.w);
   float big = body * (1.2 + 0.9 * (1.0 - lock_) * (1.0 - lock_)) + 1.2 * sin(t * 2.0);
   vec2 c = p - m;

@@ -12,9 +12,11 @@
 //     and where it stands among the rooms at Home: in some, while the music plays, rings go out from it;
 //   - how far through its song the music is, and whether it plays at all: paused, a picture slows
 //     almost to a stop, and a record stops turning;
-//   - how deep in the pages the screen is and how far the wheel has gone, so that what is near in
-//     a picture passes quicker than what is far; a turn of the wheel stirs the picture, too, and
-//     it settles again when the wheel rests;
+//   - how many rows of a list have gone by under the wheel or a finger, so that what is near in a
+//     picture passes quicker than what is far; a turn of the wheel stirs the picture, too, and it
+//     settles again when the wheel rests. Nothing else carries it: a page that opens or closes
+//     leaves the picture where it is, whatever row it begins on, and one set about the cover stays
+//     where it was when the page has none;
 //   - a number for the day, so each day has hills and a sky of its own, and the cover of what
 //     plays: as a soft field of color for the pictures made of it, as two or three of its
 //     colors for the ones lit by it, and as the cover itself (a hundred and twenty-eight points
@@ -63,6 +65,10 @@ const LOOK_MS = 1500            // how often the screen is looked at, to see if 
 const COVER = '.c3-layer, .c3-menu, .c3-kbpage, .c3-sliderpop-layer'
 /** The wheel says so here when it turns (focus.js): how many stops, and which way. */
 export const TURN_EVENT = 'sonora:c3turn'
+/** And a list, when rows of it have gone by under the wheel or a finger: how many, and which way. */
+export const ROWS_EVENT = 'sonora:c3rows'
+const SWAY = 1 / 15             // how far a row carries the picture, as an angle: a quarter turn brings it to the end of its way
+const LEASH = 3                 // how many rows it lets the list get ahead, however fast that goes by
 
 // --- color ----------------------------------------------------------------------------------
 const toLight = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -201,7 +207,6 @@ function standInSharp(colors) {
 // out of the cover at its usual size, and most of the way in beside a cover grown large, so that it
 // stops short of the song's words.
 const sleeved = (art) => {
-  if (!art) return 0
   const big = Math.min(1, Math.max(0, (art.r - 84) / 66))
   return art.r * (0.94 - 0.66 * big * big * (3 - 2 * big))
 }
@@ -282,8 +287,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   let fresh = true        // whether the picture has yet to be put in its place (put)
   let gentle = false
   // What is wanted, and where each has got to on its way there.
-  const want = { lens: 0, quiet: 0, band: false, depth: 0, rows: 0, place: 0, art: null, ring: null, playing: 0 }
-  const now = { lens: 0, playing: 0, progress: 0.5, toward: 0.5, depth: 0, rows: 0, place: 0, stir: 0, moment: 0, art: 0, out: 0, ax: 110, ay: 132, ar: 84, ring: 0, rx: 152, ry: 243, rr: RING_R }
+  const want = { lens: 0, quiet: 0, band: false, rows: 0, gone: 0, art: null, ring: null, playing: 0 }
+  const now = { lens: 0, playing: 0, progress: 0.5, toward: 0.5, rows: 0, gone: 0, stir: 0, moment: 0, art: 0, about: 0, out: 0, ax: 110, ay: 132, ar: 84, ring: 0, rx: 152, ry: 243, rr: RING_R }
   const seed = dayNumber()
   let twelve = true       // whether a clock goes round every twelve hours here, or twenty-four
   // The figure a picture of the music draws, the one it drew before, and how far it has gone
@@ -492,8 +497,6 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     want.lens = lens ? 1 : 0
     want.quiet = quiet ? 1 : 0
     want.band = lens && !oled.hasAttribute('data-c3-off')
-    want.depth = covers.length + (program === 'home' ? 0 : 1)
-    want.place = Number(oled.getAttribute('data-c3-place')) || 0
     artEl = (rest ? oled.querySelector(':scope > .c3-asleep') : top || main)?.querySelector('.c3-np-art') || null
     ringEl = (!rest && !top && main?.querySelector('.c3-orbit-cover')) || null
     wrap.toggleAttribute('data-lens', lens)
@@ -547,8 +550,9 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
       gl.uniform2f(at.shift, 0, 0)
       gl.uniform1f(at.time, clock)
       gl.uniform4f(at.page, now.lens, want.quiet, now.playing, now.progress)
-      gl.uniform4f(at.move, now.depth, now.rows, now.stir, now.moment)
-      gl.uniform1f(at.place, now.place)
+      gl.uniform4f(at.move, now.about, now.rows, now.stir, now.moment)
+      // To one end of its way and back again, so every row moves it, however long the list.
+      gl.uniform1f(at.place, 0.5 + 0.5 * Math.sin(now.gone * SWAY))
     }
     gl.uniform4f(at.art, now.ax, now.ay, now.ar, now.art)
     gl.uniform4f(at.ring, now.rx, now.ry, now.rr, now.ring)
@@ -638,41 +642,43 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
   // How far through its song the room in hand is by now; half way, where the song has no length.
   const along = () => (song.at === null ? 0.5 : Math.max(0, Math.min(1, song.at + (song.rate * (performance.now() - song.stamp)) / 1000)))
 
-  // Puts the picture where the pages, the wheel, and the song have it now, all at once: for one with
-  // no moving picture before it. What step() goes over stands still while a still picture is worn,
-  // so this one would set off from wherever the last to move was left, or from nowhere, and slide
-  // into its place.
+  // Puts the picture where the wheel and the song have it now, all at once: for one with no moving
+  // picture before it. What step() goes over stands still while a still picture is worn, so this
+  // one would set off from wherever the last to move was left, or from nowhere, and slide into its
+  // place.
   function put() {
     const by = gentle ? 0 : 1
-    Object.assign(now, { depth: by * want.depth, rows: by * want.rows, place: by * want.place, stir: 0, moment: 0, toward: along() })
+    Object.assign(now, { rows: by * want.rows, gone: by * want.gone, stir: 0, moment: 0, toward: along() })
     now.progress = now.toward
     tune.over = 1
   }
 
   function step(dt) {
     if (dirty) readPage()
-    // (Once more at its first frame: by then the wheel is on its row, if the page has only just come
-    // up, and a page that closed as the style was put on is gone.)
+    // (Once more at its first frame: what plays is told a moment after the style is put on.)
     if (fresh) { put(); fresh = false }
     readArt()
     watchCover()
     now.lens = ease(now.lens, want.lens, dt, 0.09)
     now.playing = ease(now.playing, want.playing, dt, 0.7)
     // The cover is where it stands on the page, at once: one that moves on its page (Now Playing
-    // putting its list away) is moved by the page itself, a little at each frame.
+    // putting its list away) is moved by the page itself, a little at each frame. Whether it is there
+    // at all is at once, too: a page that brings it or takes it away fades over the one before it, and
+    // the picture as it was then with it (fade.js).
+    now.art = want.art ? 1 : 0
+    now.ring = want.ring ? 1 : 0
     if (want.art) Object.assign(now, { ax: want.art.x, ay: want.art.y, ar: want.art.r })
-    now.art = ease(now.art, want.art ? 1 : 0, dt, want.art ? 0.32 : 0.14)
-    // How far a record is out of its sleeve, the cover, at its own slower pace and not the page's;
-    // going from the page with the cover, it goes with the page.
-    now.out = ease(now.out, sleeved(want.art), dt, want.art ? SLOW_S : 0.14)
     if (want.ring) Object.assign(now, { rx: want.ring.x, ry: want.ring.y, rr: want.ring.r })
     // With neither cover on the page, the ring's cover is taken to be its usual size again, not
     // the size it last grew to on its way to the big player.
     else if (!want.art) now.rr = RING_R
-    now.ring = ease(now.ring, want.ring ? 1 : 0, dt, want.ring ? 0.32 : 0.14)
-    now.depth = gentle ? 0 : ease(now.depth, want.depth, dt, 0.42)
+    // A picture set about the cover is set about the last there was: a page with none leaves it there.
+    if (want.art || want.ring) now.about = now.art
+    // How far a record is out of its sleeve, the cover, at its own slower pace and not the page's.
+    if (want.art) now.out = ease(now.out, sleeved(want.art), dt, SLOW_S)
+    else if (want.ring) now.out = 0
     now.rows = gentle ? 0 : ease(now.rows, want.rows, dt, 0.3)
-    now.place = gentle ? 0 : ease(now.place, want.place, dt, 0.42)
+    now.gone = gentle ? 0 : ease(now.gone, want.gone, dt, 0.2)
     now.stir = gentle ? 0 : ease(now.stir, 0, dt, 1.1)
     now.moment = Math.max(0, now.moment - dt / 5)
     // How far through its song: followed in two steps, so that when another song takes its place
@@ -724,6 +730,9 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     want.rows += n
     now.stir = Math.min(1, now.stir + 0.3 * Math.abs(n))
   }
+  const onRows = (event) => {
+    if (!gentle) want.gone = Math.max(now.gone - LEASH, Math.min(now.gone + LEASH, want.gone + (Number(event.detail) || 0)))
+  }
   const onLost = (event) => { event.preventDefault(); lost = true; report(false) }
   const onBack = () => {
     lost = false
@@ -751,7 +760,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     canvas.addEventListener('webglcontextlost', onLost)
     canvas.addEventListener('webglcontextrestored', onBack)
     window.addEventListener(TURN_EVENT, onTurn)
-    watch.observe(oled, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-program', 'data-c3-off', 'data-dark', 'data-rest', 'data-stage', 'data-kb', 'data-exiting', 'hidden', 'data-c3-page', 'data-c3-place'] })
+    window.addEventListener(ROWS_EVENT, onRows)
+    watch.observe(oled, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-program', 'data-c3-off', 'data-dark', 'data-rest', 'data-stage', 'data-kb', 'data-exiting', 'hidden', 'data-c3-page'] })
     raf = requestAnimationFrame(frame)
   } else onLive(false)
 
@@ -852,7 +862,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
       want.playing = playing ? 1 : 0
       song = { at, rate, stamp: performance.now() }
     },
-    /** Less motion asked for: the picture still drifts, but nothing answers the wheel or the pages. */
+    /** Less motion asked for: the picture still drifts, but nothing answers the wheel. */
     gentle(on) { gentle = Boolean(on) },
     /** For a test: the picture as it is at `seconds` on its clock, drawn now. */
     at(seconds) {
@@ -862,8 +872,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
       step(0)
       settle()
       tune.over = 1
-      Object.assign(now, { lens: want.lens, playing: want.playing, art: want.art ? 1 : 0, out: sleeved(want.art), ring: want.ring ? 1 : 0, place: want.place })
-      if (want.art) Object.assign(now, { ax: want.art.x, ay: want.art.y, ar: want.art.r })
+      Object.assign(now, { lens: want.lens, playing: want.playing })
+      if (want.art) now.out = sleeved(want.art)
       return draw()
     },
     stop() {
@@ -873,6 +883,7 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
       clearTimeout(waiting)
       watch.disconnect()
       window.removeEventListener(TURN_EVENT, onTurn)
+      window.removeEventListener(ROWS_EVENT, onRows)
       canvas.removeEventListener('webglcontextlost', onLost)
       canvas.removeEventListener('webglcontextrestored', onBack)
       delete canvas.c3snap

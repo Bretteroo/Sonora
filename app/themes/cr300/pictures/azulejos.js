@@ -61,7 +61,7 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   vec2 f = (fract(g) - 0.5) * 2.0;
   // The waves: out from the cover, one after another, slowly; each turns every tile it passes a
   // quarter round, or half, as chance has it.
-  vec2 from = mix(u_ring.xy, u_art.xy, u_art.w);
+  vec2 from = mix(u_ring.xy, u_art.xy, u_move.x);
   float far = distance((c + 0.5) * AZ - 0.4 * g_pan - vec2(17.0, 21.0), from) / 108.0;
   float clock = t * 0.11 - 0.115 * far + 0.02 * hash2(c + 3.0);
   float n = floor(clock);

@@ -22,8 +22,8 @@ vec3 orSkin(float k, vec3 v, float t) {
 }
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
-  vec2 mid = mix(u_ring.xy, u_art.xy, u_art.w);
-  float body = mix(u_ring.z, u_art.z, u_art.w);
+  vec2 mid = mix(u_ring.xy, u_art.xy, u_move.x);
+  float body = mix(u_ring.z, u_art.z, u_move.x);
   vec2 lean = vec2(cos(-0.17), sin(-0.17));
   vec2 d0 = p - mid;
   vec2 d = vec2(lean.x * d0.x - lean.y * d0.y, lean.y * d0.x + lean.x * d0.y);

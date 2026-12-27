@@ -54,7 +54,7 @@ export default function MotionWall({ style, cover, transport, hand, room = '', o
   }, [playing, going, duration, held.rel_time, held.received_at, held.track_uri, style]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Less motion asked for: the picture still drifts, since the style was chosen for that, but
-  // nothing in it answers the wheel or the turning of a page.
+  // nothing in it answers the wheel.
   useLayoutEffect(() => {
     const query = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     if (!query) return undefined

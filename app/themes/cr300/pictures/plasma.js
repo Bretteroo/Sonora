@@ -6,8 +6,8 @@ float plasmaWalk(float u, float k, float t) {
     + 0.05 * (noise(vec2(exp(u) * 11.0 - t * 2.1, k * 2.3 + t * 0.7)) - 0.5);
 }
 vec3 picture(vec2 p, float t, out vec3 spark) {
-  vec2 mid = mix(u_ring.xy, u_art.xy, u_art.w);
-  float body = mix(u_ring.z, u_art.z, u_art.w);
+  vec2 mid = mix(u_ring.xy, u_art.xy, u_move.x);
+  float body = mix(u_ring.z, u_art.z, u_move.x);
   vec2 d = p - mid;
   float r = max(length(d), 1.0);
   float a = atan(d.y, d.x);

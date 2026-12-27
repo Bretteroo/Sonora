@@ -556,17 +556,20 @@ vec2 beamOf(vec2 q, float which, float ph, float size) {
 }
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
-  vec2 mid = vec2(384.0, 243.0);
+  vec2 mid = vec2(400.0, 243.0);
   float size = 186.0;
   vec2 q = (p - mid) / size;
   vec3 col = mix(u_c0, u_c1, exp(-dot(q, q) * 0.7));
   // The tube's ruling: a line on every row of the list, the same across, heavier through the middle.
+  // The song's words on the big player begin where the upright stands, so it is one line of the
+  // ruling like the others down the height of them.
+  float upright = 1.0 - (1.0 - u_page.x) * smoothstep(82.0, 102.0, p.y) * smoothstep(390.0, 370.0, p.y);
   vec2 lined = p + 0.5 * g_pan;
   vec2 cell = abs(mod(lined - vec2(mid.x, WY) + 28.0, 56.0) - 28.0);
   float rule = smoothstep(1.1, 0.0, min(cell.x, cell.y));
-  float axis = smoothstep(1.3, 0.0, min(abs(lined.x - mid.x), abs(p.y - WY)));
+  float axis = max(upright * smoothstep(1.3, 0.0, abs(lined.x - mid.x)), smoothstep(1.3, 0.0, abs(p.y - WY)));
   vec2 tick = abs(mod(lined - vec2(mid.x, WY) + 5.6, 11.2) - 5.6);
-  float ticks = smoothstep(1.0, 0.0, tick.x) * smoothstep(5.0, 3.0, abs(p.y - WY)) + smoothstep(1.0, 0.0, tick.y) * smoothstep(5.0, 3.0, abs(lined.x - mid.x));
+  float ticks = smoothstep(1.0, 0.0, tick.x) * smoothstep(5.0, 3.0, abs(p.y - WY)) + upright * smoothstep(1.0, 0.0, tick.y) * smoothstep(5.0, 3.0, abs(lined.x - mid.x));
   col += u_c3 * (0.035 * rule + 0.07 * axis + 0.07 * ticks);
   // The figure goes on turning whatever comes into view. A new song has other notes: the beam
   // leaves the one figure for the next, brighter for a moment as it does.

@@ -1,5 +1,80 @@
 # Changelog
 
+## 1.5.0
+
+The Style Release.
+
+1.5.0 lays the groundwork for Sonora Pocket to reach its full potential, updates the theme engine to help creators build cooler stuff, gives CR300 four times as many styles, and brings another long list of fixes.
+
+### <img src="https://sonoracontroller.com/pocket/img/pocket-icon.webp" width="40" align="absmiddle" alt=""> Sonora Pocket
+
+<img src="https://sonoracontroller.com/img/pocket-y2.webp" width="120" align="right" alt="An Innioasis Y2 starting Sonora Pocket, its logo on the screen">There's a new Sonora in town!  Check out *Sonora Pocket*.  It's a self-contained version of Sonora that runs on inexpensive handheld MP3 players.
+
+https://sonoracontroller.com/pocket/
+
+Watch the [launch video](https://youtu.be/-lERkCXZq10).
+
+A lot of work was done behind the scenes in this release to keep Sonora and Sonora Pocket in sync, visually and behaviorally.
+
+Sonora Pocket only has one theme - a port of Sonora's CR300.  CR300 now has 200 styles to choose from, however!<br clear="right">
+
+### Theme engine improvements
+
+Sonora got its first user-submitted theme this month and it made me realize how limited external theme support was previously.
+
+A theme installed from a .zip can now bring its own code and draw everything itself, just as Sonora's own themes do. Each browser asks before it runs a theme's code, and while that theme is in use, the page can reach only Sonora, LRCLIB, and YouTube. That can't rule out every misuse, so only run one if you trust whoever made it.
+
+A theme can also name the GitHub repository it comes from. When a newer version is out, the theme chooser says "Update available" beside it, and uploading the new .zip offers to replace the one you have.
+
+There's a new [theme gallery](https://github.com/Bretteroo/Sonora/blob/main/THEME-GALLERY.md) for the themes people make. It's empty so far, so yours could be the first. [THEMES.md](https://github.com/Bretteroo/Sonora/blob/main/THEMES.md) is now a complete guide to making a theme, publishing it, and getting it listed. It's written so you can hand it to an AI and describe the theme you want.
+
+### 200 styles for CR300
+
+CR300 arrived with 48 styles. Now it has a total of 200: 50 each of dark, light, dark animated, and light animated. You'll find them under Style, now the first row in Controller Settings.
+
+CR300 also gains:
+
+* A Power Settings page, for when the screen turns off, how long Now Playing stays on, and when the dimmed clock goes dark. You can also keep the screen on all the time.
+* A place to sign in to your Sonos account.
+* Play from Here, in a song's menu.
+* The audio's format on Now Playing.
+* The song, artist, and service under the cover on the lyrics page, which now keeps the screen on.
+
+### What's new
+
+* Pick a song on an album or playlist page, and the whole album or playlist plays from there, as in the Sonos apps. Double-click it in the desktop themes, or tap it in the phone-style ones (#50). Thanks to @kdorepos for the idea and the code.
+* The "This browser" room can crossfade between songs.
+* Hearts and thumbs are now on the playing bar in Liquid Glass, Sonofuture, and Material Girl (#55). Thanks again to @kdorepos for the idea.
+* Queues of any length are shown in full. Only the first 500 songs were listed before.
+* Sonora starts faster, and a speaker that doesn't answer no longer holds up the others.
+* The list of music services is now exactly what's on your Sonos system. Linking an account in Sonora puts it on your speakers, and removing one takes it off.
+* In Liquid Glass, Sonofuture, and Hi-Fi, a service with several accounts now has a button for choosing between them.
+* CR100's Button Brightness now goes all the way down to off.
+
+### Fixes
+
+* Hi-Fi's Tape deck no longer freezes with a long queue (#49). Thanks to @tom-da-cat for reporting it.
+* A station started in another app could take up to a minute to show in Sonora. It now shows right away.
+* Some songs in the queue showed a long web address instead of a title. They now show their title, artist, and album.
+* In a theme installed from a .zip, music now plays in the room you chose. It used to play in the first room of the system.
+* Albums and playlists play from Spotify's home page, and stations play from the home pages of TuneIn (New) and Sonos Radio.
+* Favorites are saved under their own names. A Plex album held in several libraries used to be saved as "Music".
+* Lyrics and the playback clock start over when a song repeats.
+* In "This browser", a song picked from a Sonos playlist starts at that song instead of the first one.
+* Spotify's heart no longer goes missing after one failed lookup, and the add and remove rows in Info & Options work.
+* A service that needs no sign-in can be removed from S2.
+* A room no longer looks muted for several seconds after it starts playing.
+* Repeat no longer gets stuck on All where a single track can't repeat.
+* A sleep timer set in another app now shows in Sonora.
+* TuneIn's station art is sharper.
+* A paused Spotify Connect session keeps its name instead of turning into "AirPlay or Spotify Connect".
+* Material Girl's play button, progress line, and large cover now show in Safari.
+* CR300 no longer stops working in a browser with no working 3D graphics. Its moving styles show a still picture there.
+* The fine lines on CR100 and CR200 stay whole at every size.
+* On phones in Firefox, the wheels on CR100 and CR300 no longer have a moire effect across them.
+* With "This browser" selected, CR300's Music menu lists the sources from all of your systems, not only the first.
+* CR300's wheel clicks only when it moves something.
+
 ## 1.4.0
 
 The Controller Release.

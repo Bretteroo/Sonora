@@ -361,7 +361,7 @@ vec3 stars(vec2 p, float size, float seed, float t, float glint) {
   float r = 1.15 + 1.5 * mag;
   float core = smoothstep(r, 0.0, length(d));
   float rays = glint * mag * mag * (exp(-abs(d.x) * 2.2 - abs(d.y) * 0.16) + exp(-abs(d.y) * 2.2 - abs(d.x) * 0.16));
-  float twinkle = 0.72 + 0.28 * sin(t * (0.35 + 1.3 * h.y) + 50.0 * h.y);
+  float twinkle = 0.66 + 0.34 * sin(t * (0.5 + 1.8 * h.y) + 50.0 * h.y);
   vec3 hue = mix(vec3(0.72, 0.82, 1.0), vec3(1.0, 0.84, 0.66), step(0.72, h.y));
   // One cell in five holds a star, so the sky keeps its dark and the stars fall unevenly.
   float there = step(0.8, hash2(cell + seed + 57.0 + u_seed));
@@ -369,7 +369,7 @@ vec3 stars(vec2 p, float size, float seed, float t, float glint) {
 }
 vec3 picture(vec2 p, float t, out vec3 spark) {
   vec2 q = (p - vec2(400.0, 225.0) + 0.08 * g_pan) / 225.0 + own(1.0);
-  vec2 drift = vec2(t * 0.0072, t * 0.0019);
+  vec2 drift = vec2(t * 0.04, t * 0.011);
   vec2 w = vec2(fbm3(q * 0.9 + drift + 3.0), fbm3(q * 0.9 + drift - 5.0));
   float gas = fbm(q * 0.8 + drift + 1.9 * w);
   float more = fbm(q * 1.1 - drift * 1.4 + vec2(9.0, 2.0) + 1.2 * w);
@@ -381,9 +381,9 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   // What plays has a faint light of its own about it.
   col += (u_c1 + u_c2) * 0.2 * u_art.w * exp(-max(coverEdge(p, 0.0), 0.0) / 46.0);
   float lit = 1.0 + 0.6 * u_move.w;
-  spark = 0.34 * lit * stars(p + vec2(t * 1.4, t * 0.4) + 0.15 * g_pan, 9.0, 0.0, t, 0.0);
-  spark += 0.6 * lit * stars(p + vec2(t * 2.8, t * 0.8) + 0.4 * g_pan, 19.0, 40.0, t, 0.0);
-  spark += 0.9 * lit * stars(p + vec2(t * 5.0, t * 1.5) + g_pan, 43.0, 80.0, t, 1.0);
+  spark = 0.34 * lit * stars(p + vec2(t * 5.0, t * 1.4) + 0.15 * g_pan, 9.0, 0.0, t, 0.0);
+  spark += 0.6 * lit * stars(p + vec2(t * 10.0, t * 2.8) + 0.4 * g_pan, 19.0, 40.0, t, 0.0);
+  spark += 0.9 * lit * stars(p + vec2(t * 18.0, t * 5.0) + g_pan, 43.0, 80.0, t, 1.0);
   return col;
 }
 `
@@ -442,11 +442,11 @@ const silk = `float cloth(vec2 q, float t) {
   vec2 across = vec2(0.83, -0.56);
   float u = dot(q, across);
   float v = dot(q, along);
-  u += 0.2 * sin(v * 1.3 + t * 0.17) + 0.12 * (noise(vec2(v * 0.9, t * 0.05) + own(1.0)) - 0.5);
-  float h = 0.5 * sin(u * 3.1 + 0.8 * sin(v * 0.7 - t * 0.11));
-  h += 0.26 * sin(u * 6.7 + t * 0.13 + 1.6 * sin(v * 1.1 + t * 0.09));
-  h += 0.12 * sin(u * 13.0 - t * 0.16 + 2.0 * sin(v * 1.9));
-  return h + 0.16 * noise(q * 1.3 + vec2(t * 0.04, -t * 0.03));
+  u += 0.2 * sin(v * 1.3 + t * 0.62) + 0.12 * (noise(vec2(v * 0.9, t * 0.2) + own(1.0)) - 0.5);
+  float h = 0.5 * sin(u * 3.1 + 0.8 * sin(v * 0.7 - t * 0.42));
+  h += 0.26 * sin(u * 6.7 + t * 0.5 + 1.6 * sin(v * 1.1 + t * 0.35));
+  h += 0.12 * sin(u * 13.0 - t * 0.6 + 2.0 * sin(v * 1.9));
+  return h + 0.16 * noise(q * 1.3 + vec2(t * 0.15, -t * 0.11));
 }
 vec3 picture(vec2 p, float t, out vec3 spark) {
   spark = vec3(0.0);
@@ -1228,8 +1228,8 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   // In scales: the body runs left to right, slowly sliding toward the right and rising and
   // falling as the snake breathes; across it, a slow bend.
   vec2 q = (p + 0.2 * g_pan) / 46.0;
-  q.y += 0.55 * sin(q.x * 0.16 + t * 0.05) + 0.06 * sin(t * 0.4);
-  q.x -= t * 0.035;
+  q.y += 0.7 * sin(q.x * 0.16 + t * 0.22) + 0.1 * sin(t * 0.7);
+  q.x -= t * 0.22;
   const float SY = 0.5;
   float row = floor(q.y / SY + 0.5);
   // The scale on top here: of the nine nearest, the one farthest toward the head (left) that
@@ -1265,13 +1265,13 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   // top and bottom of the screen.
   float dome = 1.0 - shape * shape;
   vec3 n = normalize(vec3(-l.x * 0.6, -l.y * 0.9 + (p.y - 225.0) / 300.0, 0.9 + 0.6 * dome));
-  vec3 light = normalize(vec3(0.55 * sin(t * 0.07), -0.45 + 0.15 * cos(t * 0.05), 1.0));
+  vec3 light = normalize(vec3(0.55 * sin(t * 0.21), -0.45 + 0.15 * cos(t * 0.15), 1.0));
   vec3 hv = normalize(light + vec3(0.0, 0.0, 1.0));
   float lit = max(dot(n, light), 0.0);
   float face = max(dot(n, hv), 0.0);
   // The color sweeping across: bands that travel the length of the body, each scale bending them
   // by the way it faces, so neighbors are never quite the same.
-  float sweep = (p.x * 0.85 + p.y * 0.5) / 560.0 - t * 0.085;
+  float sweep = (p.x * 0.85 + p.y * 0.5) / 560.0 - t * 0.14;
   float film = sweep + 1.3 * (1.0 - face) + 0.08 * own1;
   float k = fract(film) * 3.0;
   vec3 iri = k < 1.0 ? mix(u_c3, u_c4, smoothstep(0.0, 1.0, k))

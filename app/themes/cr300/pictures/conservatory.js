@@ -52,7 +52,7 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   col = mix(col, u_c0, 0.5 * hash2(pane + 3.0));
   col = mix(col, mix(u_c1, u_c3, 0.26), 0.55 * max(smoothstep(2.2, 1.0, bar), smoothstep(3.4, 2.0, arch)));
   col = mix(col, mix(u_c2, u_c1, 0.5), 0.5 * smoothstep(0.42, 0.62, fbm3(q * 0.009 + own(1.0))) * smoothstep(120.0, 420.0, q.y));
-  float sway = sin(t * 0.5);
+  float sway = sin(t * 0.64);
   // The leaves: the far ones first, small and pale; the near ones great, and dark, from the corners.
   for (int i = 0; i < 15; i++) {
     float k = float(i);
@@ -63,13 +63,13 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
     // Round the edge of the screen, all pointing in.
     vec2 root = turn_ < 0.3 ? vec2(-46.0, 470.0 * turn_ / 0.3) : turn_ < 0.72 ? vec2(-20.0 + 860.0 * (turn_ - 0.3) / 0.42, 478.0) : vec2(850.0, 470.0 * (1.0 - (turn_ - 0.72) / 0.28));
     vec2 aim = vec2(400.0, 150.0) + vec2(330.0, 150.0) * (hash22(vec2(k + 9.0, 3.0)) - 0.5) - root;
-    float a = atan(aim.y, aim.x) + 0.5 * (h.y - 0.5) + (0.026 + 0.03 * h.x) * sin(t * (0.4 + 0.3 * h.y) + 6.0 * h.x) + 0.012 * sway;
+    float a = atan(aim.y, aim.x) + 0.5 * (h.y - 0.5) + (0.05 + 0.05 * h.x) * sin(t * (0.56 + 0.4 * h.y) + 6.0 * h.x) + 0.035 * sin(t * 0.64 - 0.004 * root.x);
     vec2 e = p + (0.12 + 0.4 * near) * g_pan - root;
     // Its shade falls on those behind it.
     vec2 es = turn(e - vec2(9.0, 15.0) * (0.4 + near), -a) / long_;
     vec2 el = turn(e, -a) / long_;
     if (el.x < -0.3 || el.x > 1.1 || abs(el.y) > 0.75) continue;
-    float bend = 0.16 * (h.x - 0.5);
+    float bend = 0.16 * (h.x - 0.5) + 0.035 * sin(t * (0.8 + 0.4 * h.y) + 6.0 * h.x + 1.0);
     el.y += bend * el.x * el.x * 2.0;
     es.y += bend * es.x * es.x * 2.0;
     float kind = mod(k, 3.0);
@@ -87,7 +87,7 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
     green *= 1.0 + 0.13 * dot(nrm, vec2(-0.5, -0.86)) + 0.12 * (s.y - 0.2);
     green = mix(green, u_c5, 0.2 * smoothstep(0.1, 0.5, s.y) * smoothstep(-0.2, 0.9, dot(nrm, vec2(-0.5, -0.86))));
     // Light through it, where nothing is in the way.
-    float sun = smoothstep(0.48, 0.68, fbm3(p * 0.0075 + vec2(0.05 * sway, 0.013 * t) + 3.0 * near));
+    float sun = smoothstep(0.48, 0.68, fbm3(p * 0.0075 + vec2(0.12 * sway, 0.04 * t) + 3.0 * near));
     green = mix(green, mix(u_c2, u_c5, 0.45), 0.42 * sun);
     float mid = smoothstep(2.0, 0.6, abs(el.y) * long_);
     float rib = kind < 1.5 && kind > 0.5 ? 0.0 : smoothstep(1.1, 0.2, (kind < 0.5 ? (0.5 - s.y) / 7.0 : (0.5 - s.y) / 26.0) * long_) * 0.55;
@@ -97,9 +97,9 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   }
   // Shafts of the sun, with motes in them.
   float ray = p.x * 0.8 + p.y * 0.6;
-  float shaft = smoothstep(0.46, 0.7, noise(vec2(ray * 0.012 + 0.02 * t, 2.0))) * smoothstep(460.0, 60.0, p.y);
+  float shaft = smoothstep(0.46, 0.7, noise(vec2(ray * 0.012 + 0.056 * t, 2.0))) * smoothstep(460.0, 60.0, p.y);
   col = mix(col, u_c5, 0.3 * shaft);
-  vec2 m = p / 27.0 + vec2(0.05 * t, -0.03 * t);
+  vec2 m = p / 27.0 + vec2(0.16 * t, -0.104 * t);
   spark = vec3(0.35) * shaft * step(0.6, hash2(floor(m) + 5.0)) * smoothstep(0.055, 0.02, distance(fract(m), 0.2 + 0.6 * hash22(floor(m))));
   return mix(col, u_c0, 0.52 * smoothstep(340.0, 470.0, p.x) * (1.0 - u_page.x));
 }

@@ -32,7 +32,7 @@ float inked(vec2 q, float up, float f, float tall, float side, float age, float 
   float a = (body * (1.0 + 0.8 * fresh) + cun * done(age, 0.8, 2.2) + edge * (1.0 + 1.6 * fresh) + tree * done(age, 1.4, 2.4)) * wet * come;
   // Where it has run to, a line of it gathers.
   a += 0.3 * fresh * exp(-abs(down - ran + 5.0) / 3.0) * step(2.0, down);
-  float fog = fbm3(vec2(q.x * 0.0056 - 0.045 * t, q.y * 0.015 + 0.012 * t) + 3.0 * f);
+  float fog = fbm3(vec2(q.x * 0.0056 - 0.11 * t, q.y * 0.015 + 0.03 * t) + 3.0 * f);
   a *= 1.0 - 0.75 * smoothstep(0.4, 0.68, fog) * smoothstep(0.0, 70.0, down);
   return clamp(a * smoothstep(-6.0, 34.0, up), 0.0, 0.94);
 }
@@ -55,7 +55,7 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   float aSeal = step(0.93, which) * step(which, 1.0);
   // Which hill it is, if it is a hill: one of those standing in view as its turn comes.
   float rank = which < 0.44 ? floor(hash1(n_ + 11.3) * 3.999) : 9.0;
-  float col_ = floor((hash1(n_ + 23.7) * 800.0 + 0.7 * (64.0 + n_ * TURN) * (0.4 + 0.3 * rank)) / (74.0 + 22.0 * rank));
+  float col_ = floor((hash1(n_ + 23.7) * 800.0 + 6.0 * (64.0 + n_ * TURN) * (0.4 + 0.3 * rank)) / (74.0 + 22.0 * rank));
   for (int i = 0; i < 3; i++) if (hash22(vec2(col_, 3.0 + 7.0 * rank + floor(u_seed))).x < 0.22) col_ += 1.0;
   // The paper: long fibers in it, and a tide-mark or two.
   float fib = noise(turn(p, 0.4) * vec2(0.03, 0.9)) * 0.5 + 0.5 * noise(turn(p, -0.9) * vec2(0.04, 1.1));
@@ -65,13 +65,13 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   // A red sun, small, not round.
   vec2 s = p + 0.04 * g_pan - vec2(604.0, 84.0);
   float sun = length(s) + 1.6 * noise(s * 0.2);
-  float mist0 = fbm3(vec2(p.x * 0.004 - 0.03 * t, p.y * 0.012));
+  float mist0 = fbm3(vec2(p.x * 0.004 - 0.08 * t, p.y * 0.012));
   vec3 red = u_c4;
   float red_ = 0.72 * smoothstep(23.0, 20.0, sun) * mix(1.0, (1.0 - gone) * smoothstep(0.0, 0.12, 1.12 * done(now, 0.2, 1.9) - fract(atan(s.x, -s.y) / TAU)), aSun) * (0.72 + 0.4 * noise(s * 0.13 + 4.0)) * (1.0 - 0.6 * smoothstep(0.45, 0.7, mist0));
   // Four ranks of hills, the last the darkest.
   for (int i = 0; i < 4; i++) {
     float f = float(i);
-    vec2 q = p + (0.05 + 0.06 * f) * g_pan + vec2(0.7 * t * (0.4 + 0.3 * f), 0.0);
+    vec2 q = p + (0.05 + 0.06 * f) * g_pan + vec2(6.0 * t * (0.4 + 0.3 * f), 0.0);
     float up = 236.0 + 37.0 * f - q.y;
     float x = q.x + 1.6 * noise(q * 0.13);
     float mine = abs(f - rank) < 0.5 ? col_ : -999.0;
@@ -112,15 +112,15 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   float o = z.y - 352.0;
   if (o > -8.0) {
     float k = o / 98.0;
-    float line = abs(fract(o / 17.0 + 0.12 * sin(z.x * 0.012 + floor(o / 17.0) * 2.0 + 0.3 * t)) - 0.5) * 17.0;
-    float where_ = smoothstep(0.0, 70.0, 900.0 * mix(1.0, done(now, 0.45 * floor(o / 17.0), 1.8 + 0.45 * floor(o / 17.0)), aRiver) - z.x) * smoothstep(0.52, 0.72, noise(vec2(z.x * 0.0072 + 0.02 * t + 3.0 * floor(o / 17.0), floor(o / 17.0) * 5.0)));
+    float line = abs(fract(o / 17.0 + 0.12 * sin(z.x * 0.012 + floor(o / 17.0) * 2.0 + 0.9 * t)) - 0.5) * 17.0;
+    float where_ = smoothstep(0.0, 70.0, 900.0 * mix(1.0, done(now, 0.45 * floor(o / 17.0), 1.8 + 0.45 * floor(o / 17.0)), aRiver) - z.x) * smoothstep(0.52, 0.72, noise(vec2(z.x * 0.0072 + 0.06 * t + 3.0 * floor(o / 17.0), floor(o / 17.0) * 5.0)));
     where_ *= 1.0 - gone * aRiver;
     ink = max(ink, 0.24 * where_ * smoothstep(1.5, 0.2, 8.5 - line) * smoothstep(-8.0, 6.0, o));
-    ink = max(ink, 0.09 * smoothstep(0.5, 0.8, noise(vec2(z.x * 0.01 - 0.03 * t, o * 0.06))) * (1.0 - k) * mix(1.0, (1.0 - gone) * done(now, 0.5, 3.0), aRiver));
+    ink = max(ink, 0.09 * smoothstep(0.5, 0.8, noise(vec2(z.x * 0.01 - 0.08 * t, o * 0.06))) * (1.0 - k) * mix(1.0, (1.0 - gone) * done(now, 0.5, 3.0), aRiver));
   }
   // The man in the boat. He has not caught anything, and there is a bird watching to see that he doesn't.
-  vec2 e = z - vec2(168.0 + 40.0 * sin(t * 0.043), 386.0 + 1.3 * sin(t * 0.9));
-  e = turn(e, 0.02 * sin(t * 0.8));
+  vec2 e = z - vec2(190.0 + 80.0 * sin(t * 0.08), 386.0 + 1.9 * sin(t * 1.3));
+  e = turn(e, 0.035 * sin(t * 1.1));
   float drawn = mix(1.0, (1.0 - gone) * smoothstep(0.0, 9.0, 178.0 * done(now, 0.0, 2.6) - 78.0 - e.x), aBoat);
   if (abs(e.x) < 90.0 && abs(e.y) < 70.0 && drawn > 0.0) {
     float hull = max(-e.y - 1.0 - 0.0035 * e.x * e.x, max(e.y - 6.0, abs(e.x) - 47.0 + 1.1 * max(e.y, 0.0)));
@@ -140,7 +140,7 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   // Geese, in a line, not a straight one, about once a minute.
   for (int i = 0; i < 7; i++) {
     float k = float(i);
-    vec2 m = vec2(850.0 - 46.0 * mod(t + 14.0, 57.0) + 21.0 * abs(k - 2.0) + 3.0 * sin(k * 3.0), 66.0 + 10.0 * k + 4.0 * sin(t * 0.5 + 0.6 * k));
+    vec2 m = vec2(850.0 - 54.0 * mod(t + 14.0, 37.0) + 21.0 * abs(k - 2.0) + 3.0 * sin(k * 3.0), 66.0 + 10.0 * k + 4.0 * sin(t * 0.5 + 0.6 * k));
     vec2 g = p - m;
     if (abs(g.x) > 14.0 || abs(g.y) > 11.0) continue;
     float flap = sin(t * 4.0 - 0.8 * k);
@@ -149,7 +149,7 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
   }
   // Bamboo, close to, wet ink and dry: stalks in one push each, joint to joint; leaves in one pull.
   vec2 b = p + 0.5 * g_pan;
-  float wind = 0.5 * sin(t * 0.6) + 0.3 * sin(t * 1.3 + 1.0) + 0.8 * u_move.z;
+  float wind = 0.85 * sin(t * 0.8) + 0.5 * sin(t * 1.7 + 1.0) + 0.8 * u_move.z;
   if (b.x < 210.0) {
     float cane = 0.0;
     float its = floor(hash1(n_ + 31.0) * 2.999);
@@ -181,7 +181,7 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
       vec2 j0 = b - vec2(22.0 + 47.0 * k + 34.0 * (0.2 + 0.4 * k) * jh * jh + 13.0 * wind * jh * jh, jy);
       for (int m = 0; m < 5; m++) {
         float f = float(m);
-        float a = 0.5 + 0.5 * f + 0.4 * sin(n * 3.0 + f * 1.7) + 0.12 * wind * (1.0 + 0.2 * f) + (f > 2.5 ? 2.1 : 0.0);
+        float a = 0.5 + 0.5 * f + 0.4 * sin(n * 3.0 + f * 1.7) + 0.17 * wind * (1.0 + 0.2 * f) + (f > 2.5 ? 2.1 : 0.0);
         vec2 v = turn(j0 - vec2(6.0 * cos(a), 3.0), 1.5708 - a);
         float L = (50.0 + 12.0 * sin(f * 2.3 + n)) * (1.0 - 0.42 * abs(sin(a)));     // those that hang are shorter
         float pull = done(since, 2.0 + 1.9 * jh + 0.18 * f, 2.35 + 1.9 * jh + 0.18 * f);

@@ -800,6 +800,11 @@ function ControllerMenu({ push, t, onLock, households }) {
   return (
     <>
       <Screen title={t('c3.setup.appearance')}>
+        {/* The screen's style: the row says which it wears, and a press brings up the list of them. */}
+        <button type="button" className="c3-setrow" aria-haspopup="menu" aria-expanded={open === 'style'} data-c3-say={t('c3.set.styleSay')} onClick={() => setOpen('style')}>
+          <span className="c3-setrow-text">{t('c3.set.style')}</span>
+          <span className="c3-row-trail">{styleOf(prefs.style).name}</span>
+        </button>
         <Row title={t('c3.lock')} data-c3-say={t('c3.set.lockSay')} onClick={() => setOpen('lock')} />
         <SetRow label={t('c3.set.sounds')} data-c3-say={t('c3.set.soundsSay')} shown={sounds[prefs.sound]} value={prefs.sound} data-on={prefs.sound !== 'off' || undefined} options={Object.entries(sounds).map(([value, label]) => ({ value, label }))}
                 onPick={(next) => { writePref('sound', next); setTimeout(() => keySound(next === 'keyboard' ? 'key' : 'down'), 0) }} />
@@ -812,11 +817,6 @@ function ControllerMenu({ push, t, onLock, households }) {
         )}
         <Go title={t('c3.set.power')} data-c3-say={t('c3.set.powerSay')} onClick={() => push('controllerPower')} />
         <Go title={t('c3.set.brightness')} data-c3-say={t('c3.set.brightnessSay')} onClick={() => setOpen('brightness')} />
-        {/* The screen's style: the row says which it wears, and a press brings up the list of them. */}
-        <button type="button" className="c3-setrow" aria-haspopup="menu" aria-expanded={open === 'style'} data-c3-say={t('c3.set.styleSay')} onClick={() => setOpen('style')}>
-          <span className="c3-setrow-text">{t('c3.set.style')}</span>
-          <span className="c3-row-trail">{styleOf(prefs.style).name}</span>
-        </button>
         <Go title={t('c3.set.advanced')} data-c3-say={t('c3.set.advancedSay')} onClick={() => push('controllerAdvanced')} />
         <Go title={t('c3.set.sonoraTheme')} data-c3-say={t('c3.set.sonoraThemeSay')} onClick={() => push('theme')} />
       </Screen>

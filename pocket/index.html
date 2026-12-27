@@ -343,10 +343,10 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
   -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent); mask-image: linear-gradient(to bottom, #000 82%, transparent); }
 .style-stage .shot { position: relative; }
 .style-stage .shot .player { display: block; width: 100%; height: auto; }
-/* Two layers over the player's screen, cut to match it exactly: a new
-   style fades in on the top layer over the one shown. */
+/* Over the player's screen, cut to match it exactly: a new style fades in
+   on top of the one shown, sooner when it was asked for (.quick). */
 .style-stage .shot .screen { position: absolute; left: 14.2857%; top: 8.7253%; width: 70.8333%; height: 34.0668%; opacity: 0; transition: opacity 0.5s ease; }
-.style-stage .shot .film { position: absolute; z-index: 2; left: 14.2857%; top: 8.7253%; width: 70.8333%; height: 34.0668%; overflow: hidden; opacity: 0; transition: opacity 0.5s ease; pointer-events: none; }
+.style-stage .shot .film { position: absolute; left: 14.2857%; top: 8.7253%; width: 70.8333%; height: 34.0668%; overflow: hidden; opacity: 0; transition: opacity 0.5s ease; pointer-events: none; }
 /* A film is 608 by 464, of which 596 by 450 are the screen; the rest is cut
    off here. H.264 stores sizes that are multiples of 16. A film of any other
    is cut as it plays, and Firefox on Android does that twice, so the picture
@@ -354,7 +354,8 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
 .style-stage .shot .film video { display: block; width: 102.0134%; height: 103.1111%; max-width: none; object-fit: fill; }
 .style-stage .shot .film.on { opacity: 1; }
 .style-stage .shot .screen.on { opacity: 1; }
-.style-stage .shot .screen.top { z-index: 1; }
+.style-stage .shot.quick .screen, .style-stage .shot.quick .film { transition-duration: 0.25s; }
+@media (prefers-reduced-motion: reduce) { .style-stage .shot .screen { transition: none; } }
 .style-stage #style-blurb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .style-stage .theme-picker button { font-size: 13px; padding: 5px 11px; }
 .style-tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-bottom: 26px; border-bottom: 1px solid var(--line); }
@@ -363,13 +364,20 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
 .style-tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--peach); }
 /* The four sets of styles share one place, as tall as the tallest, so that
    nothing below moves as they change. */
-.style-panels { display: grid; }
-.style-panels .theme-picker { grid-area: 1 / 1; align-content: flex-start; visibility: hidden; }
+.style-panels { display: grid; grid-template-columns: minmax(0, 1fr); }
+.style-panels .theme-picker { position: relative; grid-area: 1 / 1; align-content: flex-start; visibility: hidden; }
 .style-panels .theme-picker.on { visibility: visible; }
 .style-stage h3 { margin: 0; font: 700 28px/1.2 var(--display); }
 .style-stage p { color: var(--ink-soft); }
 .style-stage .theme-picker { margin-top: 22px; }
-@media (max-width: 880px) { .style-stage { grid-template-columns: 1fr; gap: 28px; } }
+@media (max-width: 880px) { .style-stage { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+/* On a phone fifty names would push the player's screen out of sight, so
+   they stand five high there, and go by sideways to the screen's edges. */
+@media (max-width: 600px) {
+  .style-panels { margin: 0 -16px; }
+  .style-panels .theme-picker { display: grid; grid: repeat(5, auto) / auto-flow max-content; overflow-x: auto; overscroll-behavior-x: contain; padding: 0 16px 6px; scrollbar-width: thin; }
+  .style-stage .theme-picker button { padding: 8px 13px; }
+}
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; counter-reset: step; }
 .step { padding: 24px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); counter-increment: step; }
 .step::before { content: counter(step); display: block; font: 700 30px var(--display); color: var(--peach); }
@@ -493,10 +501,10 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
       <div class="reveal">
         <div class="eyebrow">Styles</div>
         <h2>200 ways to look at your music</h2>
-        <p class="section-lede">Dress the screen to suit the room, from a motionless black background to a goopy lava lamp. Here are 48 of them.</p>
+        <p class="section-lede">Dress the screen to suit the room, from a motionless black background to a goopy lava lamp.</p>
       </div>
       <div class="style-stage reveal">
-        <div class="shot-top"><div class="shot" id="style-shot"><img class="player" src="img/styles/player.webp" width="840" height="1318" alt="" loading="lazy"><img class="screen on" alt="" src="img/styles/screen-running-neon.webp" loading="lazy"><img class="screen" alt=""><div class="film"><video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div></div>
+        <div class="shot-top"><div class="shot" id="style-shot"><img class="player" src="img/styles/player.webp" width="840" height="1318" alt="" loading="lazy"><img class="screen on" alt="" src="img/styles/screen-running-neon.webp" loading="lazy"></div></div>
         <div>
           <div class="style-tabs" role="group" aria-label="Kinds of style"></div>
           <h3 id="style-name"></h3>
@@ -598,133 +606,355 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
 </footer>
 
 <script>
+// Fifty to a heading, by name, as the player lists them.
 const STYLES = [
+  // Dark.
+  ['abyss', 'Abyss', 'Shafts of light in deep water.'],
+  ['acoustic-foam', 'Acoustic Foam', 'Ridged foam from the walls of a studio.'],
   ['afterglow', 'Afterglow', 'Amber, rose, and violet, fading into the dark.'],
-  ['basic-black', 'Basic Black', 'Black, with one accent from the cover.'],
-  ['midnight-blue', 'Midnight Blue', 'A deep night blue.'],
-  ['slate', 'Slate', 'Cool, dark gray stone.'],
-  ['racing-green', 'Racing Green', 'The deep green of an old sports car.'],
-  ['ember', 'Ember', 'Dark, with the glow of embers below.'],
+  ['arcade-carpet', 'Arcade Carpet', "A bowling alley's carpet under black light."],
   ['aurora', 'Aurora', 'A dark sky with a green shimmer.'],
-  ['deco', 'Deco', 'Gold lines on black, from the 1920s.'],
+  ['basalt', 'Basalt', 'The tops of wet, six-sided stone columns.'],
+  ['basic-black', 'Basic Black', 'Black, with one accent from the cover.'],
+  ['bathymetry', 'Bathymetry', 'The sea floor, cut from layers of paper.'],
+  ['blue-hour', 'Blue Hour', 'A still mountain lake after sunset.'],
   ['blueprint', 'Blueprint', 'White lines on drafting blue.'],
-  ['denim', 'Denim', 'Woven blue cloth.'],
-  ['pinstripe', 'Pinstripe', 'Fine stripes on charcoal, like a suit.'],
+  ['byzantium', 'Byzantium', 'A mosaic in gold and lapis glass.'],
   ['carbon', 'Carbon', 'The weave of carbon fiber.'],
   ['chalkboard', 'Chalkboard', 'A green board with chalk smudges.'],
-  ['paper-white', 'Paper White', 'Plain and light, for bright rooms.'],
-  ['sky', 'Sky', 'A pale blue sky.'],
-  ['porcelain', 'Porcelain', 'White glaze with fine blue lines.'],
-  ['dune', 'Dune', 'A warm sky over sand, the sun low.'],
-  ['mint', 'Mint', 'A cool, pale green.'],
-  ['blossom', 'Blossom', 'Soft pink petals on white.'],
-  ['terrazzo', 'Terrazzo', 'Chips of color set in pale stone.'],
-  ['origami', 'Origami', 'Folded paper in soft facets.'],
-  ['linen', 'Linen', 'Woven cloth in warm cream.'],
+  ['cyanotype', 'Cyanotype', 'Ferns printed by sunlight on blue paper.'],
+  ['damask', 'Damask', 'Wine-red silk with a woven pattern.'],
+  ['deco', 'Deco', 'Gold lines on black, from the 1920s.'],
+  ['denim', 'Denim', 'Woven blue cloth.'],
+  ['dichroic', 'Dichroic', 'Overlapping discs of colored glass.'],
+  ['ember', 'Ember', 'Dark, with the glow of embers below.'],
+  ['galaxy-granite', 'Galaxy Granite', 'Black granite, flecked with bronze.'],
+  ['ginkgo', 'Ginkgo', 'Golden ginkgo leaves, falling at night.'],
+  ['graphite', 'Graphite', 'Pencil strokes, shaded edge to edge.'],
+  ['gunmetal', 'Gunmetal', 'Dark steel, turned on a lathe.'],
+  ['herringbone', 'Herringbone', 'Gray wool with flecks of rust.'],
+  ['lapis', 'Lapis', 'Deep blue stone with flecks of gold.'],
+  ['linocut', 'Linocut', 'A moon over plowed fields, cut in lino.'],
+  ['merlot', 'Merlot', 'Candlelight through a glass of red wine.'],
+  ['microgroove', 'Microgroove', "A record's grooves, seen up close."],
+  ['midnight-blue', 'Midnight Blue', 'A deep night blue.'],
+  ['milky-way', 'Milky Way', 'Our galaxy above a hill with one tree.'],
+  ['monstera', 'Monstera', 'Dark leaves in a hothouse at night.'],
+  ['nero-marquina', 'Nero Marquina', 'Black marble with white veins.'],
+  ['nightfall', 'Nightfall', 'The last of the sunset under a starry sky.'],
+  ['northern-pines', 'Northern Pines', 'Pine ridges with mist between them.'],
+  ['oxblood', 'Oxblood', 'Dark red leather with saddle stitching.'],
+  ['perforated', 'Perforated', 'A steel grille with a warm glow behind it.'],
+  ['petrol', 'Petrol', 'Deep blue-green, stepped in rings.'],
+  ['pinstripe', 'Pinstripe', 'Fine stripes on charcoal, like a suit.'],
+  ['plum', 'Plum', 'Long curves of purple, one over another.'],
+  ['portoro', 'Portoro', 'Black marble with veins of gold.'],
+  ['quilted', 'Quilted', 'Black quilted leather, stitched in orange.'],
+  ['racing-green', 'Racing Green', 'The deep green of an old sports car.'],
+  ['sashiko', 'Sashiko', 'White stitching on indigo cloth.'],
+  ['slate', 'Slate', 'Cool, dark gray stone.'],
+  ['smoke', 'Smoke', 'A drift of smoke in a dark room.'],
+  ['supergraphic', 'Supergraphic', 'Brown, orange, and gold stripes from 1974.'],
+  ['tolex', 'Tolex', 'The black covering of a guitar amplifier.'],
+  ['ultraviolet', 'Ultraviolet', 'Violet, blue, and magenta, run together.'],
+  ['verde', 'Verde', 'Green marble with pale veins.'],
+  ['versailles', 'Versailles', 'A waxed oak floor in a palace pattern.'],
+  // Light.
+  ['above-the-clouds', 'Above the Clouds', 'Bright clouds from an airplane window.'],
   ['aluminum', 'Aluminum', 'Brushed metal, cool and bright.'],
-  ['watercolor', 'Watercolor', 'Washes of color on paper.'],
+  ['apricot', 'Apricot', 'Rings of apricot, each a little riper.'],
+  ['atomic-age', 'Atomic Age', 'Starbursts from 1950s curtains.'],
+  ['bargello', 'Bargello', 'Flame stitch in colored wool.'],
+  ['blossom', 'Blossom', 'Soft pink petals on white.'],
+  ['boomerang', 'Boomerang', 'The countertop of an old diner.'],
+  ['cable-knit', 'Cable Knit', "A cream fisherman's sweater."],
+  ['calacatta', 'Calacatta', 'White marble with gray and gold veins.'],
+  ['confetti', 'Confetti', 'Bits of colored paper on a tablecloth.'],
+  ['cotton-candy', 'Cotton Candy', 'Spun sugar in pink and blue.'],
+  ['dawn', 'Dawn', 'The first light reaching the clouds.'],
+  ['de-stijl', 'De Stijl', 'Black lines, white space, and three colors.'],
+  ['delft', 'Delft', 'Dutch tiles, each with a small blue picture.'],
+  ['dune', 'Dune', 'A warm sky over sand, the sun low.'],
+  ['eyelet', 'Eyelet', 'White cotton with cut and sewn flowers.'],
+  ['glacier', 'Glacier', 'Blue cracks in the ice, from the air.'],
+  ['golden-section', 'Golden Section', 'Squares and arcs in the golden ratio.'],
   ['graph-paper', 'Graph Paper', 'A grid of fine lines on white.'],
-  ['running-neon', 'Running Neon', 'Light running along lines of neon.'],
-  ['midnight-silk', 'Midnight Silk', 'Violet silk folding in the dark.'],
-  ['lava', 'Lava Lamp', 'Warm blobs rising and falling.'],
-  ['warp', 'Warp', 'Stars streaking past.'],
-  ['lissajous', 'Lissajous', 'Glowing curves tracing loops.'],
-  ['deep-field', 'Deep Field', 'Galaxies drifting in deep space.'],
+  ['gray-code', 'Gray Code', 'The printed code inside a click wheel.'],
+  ['hyperbolic', 'Hyperbolic', 'Seven-sided tiles in curved space.'],
+  ['hypotrochoid', 'Hypotrochoid', 'Loops drawn with toothed wheels and pens.'],
+  ['koch-snowflake', 'Koch Snowflake', 'Snowflakes that fit together exactly.'],
+  ['linen', 'Linen', 'Woven cloth in warm cream.'],
+  ['magnolia', 'Magnolia', 'Pink magnolias on a bare branch.'],
+  ['memphis', 'Memphis', 'Squiggles, grids, and shapes from 1981.'],
+  ['menger-sponge', 'Menger Sponge', 'Cubes with cubes cut out of them.'],
+  ['mint', 'Mint', 'A cool, pale green.'],
+  ['morning-fog', 'Morning Fog', 'Hills fading into morning mist.'],
+  ['newtons-method', "Newton's Method", 'An equation with three answers, in color.'],
+  ['origami', 'Origami', 'Folded paper in soft facets.'],
+  ['paper-white', 'Paper White', 'Plain and light, for bright rooms.'],
+  ['parquet', 'Parquet', 'A chevron floor in slanting sunlight.'],
+  ['platonic-solids', 'Platonic Solids', 'The five regular solids, in clear colors.'],
+  ['porcelain', 'Porcelain', 'White glaze with fine blue lines.'],
+  ['reuleaux', 'Reuleaux', 'Shapes as wide one way as any other.'],
+  ['rose-quartz', 'Rose Quartz', 'Cloudy pink crystal, lit from behind.'],
+  ['shallows', 'Shallows', 'Warm, clear water over white sand.'],
+  ['sherbet', 'Sherbet', 'Orange, raspberry, and lilac, melting.'],
+  ['sky', 'Sky', 'A pale blue sky.'],
+  ['snowdrift', 'Snowdrift', 'Fresh snow with blue shadows.'],
+  ['sombrero', 'Sombrero', 'A rippling surface, drawn as a grid.'],
+  ['swiss', 'Swiss', 'Red arcs from a Swiss concert poster.'],
+  ['terrazzo', 'Terrazzo', 'Chips of color set in pale stone.'],
+  ['truchet', 'Truchet', 'One curved tile, turned at random.'],
+  ['vortex-street', 'Vortex Street', 'Eddies in a stream behind a post.'],
+  ['watercolor', 'Watercolor', 'Washes of color on paper.'],
+  ['wave-field', 'Wave Field', 'Two swells crossing a field of dots.'],
+  ['white-oak', 'White Oak', 'Pale, wide oak floorboards.'],
+  ['willow', 'Willow', 'Willow boughs, like an 1887 wallpaper.'],
+  // Dark, animated.
   ['city-lights', 'City Lights', 'Blurred lights past a night window.'],
-  ['northern-lights', 'Northern Lights', 'Green curtains over a dark horizon.'],
-  ['poolside', 'Poolside', 'Light rippling on the floor of a pool.'],
-  ['long-play', 'Long Play', 'A record turning behind the list.'],
+  ['dance-floor', 'Dance Floor', 'Lit squares that change on the beat.'],
+  ['deep-field', 'Deep Field', 'Galaxies drifting in deep space.'],
+  ['double-helix', 'Double Helix', 'A strand of DNA, unzipped to the beat.'],
+  ['downtown', 'Downtown', 'A city at night, seen from above.'],
+  ['earthrise', 'Earthrise', 'The Earth coming up behind the moon.'],
+  ['fiber-optic', 'Fiber Optic', 'Glass threads of light behind the cover.'],
   ['halftone', 'Halftone', "The cover's colors, printed in dots."],
-  ['stained-glass', 'Stained Glass', 'Light moving through colored glass.'],
+  ['harmonics', 'Harmonics', 'A note, split into its overtones.'],
+  ['heads-up', 'Heads-Up', 'The instrument display of a spaceship.'],
+  ['incense', 'Incense', 'Smoke rising from one burning stick.'],
   ['kaleidoscope', 'Kaleidoscope', "The cover's colors, turning."],
+  ['laser-show', 'Laser Show', 'Beams of light over a dark crowd.'],
+  ['late-show', 'Late Show', 'The cover on an old television.'],
+  ['lava', 'Lava Lamp', 'Warm blobs rising and falling.'],
+  ['linked-rings', 'Linked Rings', 'Circles linked through one another.'],
+  ['lissajous', 'Lissajous', 'Glowing curves tracing loops.'],
+  ['long-play', 'Long Play', 'A record turning behind the list.'],
+  ['low-orbit', 'Low Orbit', 'The Earth below, lit as it is right now.'],
+  ['loxodrome', 'Loxodrome', 'Lines winding from one pole to another.'],
+  ['maelstrom', 'Maelstrom', 'Black water spiraling around the cover.'],
+  ['mainframe', 'Mainframe', 'The cover, typed out in characters.'],
+  ['midnight-silk', 'Midnight Silk', 'Violet silk folding in the dark.'],
+  ['moon-jellies', 'Moon Jellies', 'Jellyfish glowing in deep water.'],
+  ['moonlight', 'Moonlight', 'The moon over a calm sea.'],
+  ['night-blossoms', 'Night Blossoms', 'Cherry blossoms lit by lanterns.'],
+  ['night-cab', 'Night Cab', 'A rainy city from the back of a cab.'],
+  ['night-flight', 'Night Flight', 'Coming in low over a lit city.'],
+  ['night-train', 'Night Train', 'Moonlit hills from a train window.'],
+  ['nixie', 'Nixie', 'Glowing number tubes that tell the time.'],
+  ['northern-lights', 'Northern Lights', 'Green curtains over a dark horizon.'],
+  ['orrery', 'Orrery', 'Brass planets circling the cover.'],
+  ['planisphere', 'Planisphere', 'A gilded star map that turns with the wheel.'],
+  ['plasma-globe', 'Plasma Globe', 'Violet lightning around the cover.'],
+  ['poolside', 'Poolside', 'Light rippling on the floor of a pool.'],
+  ['pursuit', 'Pursuit', 'Triangles nested into turning spirals.'],
+  ['rings-of-saturn', 'Rings of Saturn', "Saturn's rings, seen from over the pole."],
+  ['rose-window', 'Rose Window', "A cathedral's round window, turning."],
+  ['running-neon', 'Running Neon', 'Light running along lines of neon.'],
+  ['rush-hour', 'Rush Hour', 'Evening traffic, from a helicopter.'],
+  ['sea-sparkle', 'Sea Sparkle', 'Waves that glow blue as they break.'],
+  ['serpent', 'Serpent', 'A jeweled snake, coil on coil.'],
+  ['sky-lanterns', 'Sky Lanterns', 'Paper lanterns rising over a lake.'],
+  ['slipstream', 'Slipstream', 'A frame of light tumbling along a curve.'],
+  ['snow-globe', 'Snow Globe', 'Snow falling on a village at night.'],
+  ['solar-flare', 'Solar Flare', 'Fire erupting from the edge of the sun.'],
+  ['spiral-galaxy', 'Spiral Galaxy', "A galaxy's arms, blue with young stars."],
+  ['stained-glass', 'Stained Glass', 'Light moving through colored glass.'],
+  ['synthwave', 'Synthwave', 'A neon grid and a 1985 sunset.'],
+  ['warp', 'Warp', 'Stars streaking past.'],
+  // Light, animated.
+  ['azulejos', 'Azulejos', 'Painted tiles that turn in waves.'],
+  ['balloon-fiesta', 'Balloon Fiesta', 'Hot-air balloons on a still morning.'],
+  ['bauhaus', 'Bauhaus', 'Circles and bars, turning tile by tile.'],
+  ['block-party', 'Block Party', 'White blocks rising and falling.'],
+  ['chiffon', 'Chiffon', 'Sheer fabric drifting, color over color.'],
+  ['cloud-nine', 'Cloud Nine', 'Pink clouds at sunrise.'],
+  ['coil', 'Coil', 'A wave running along a rainbow spring.'],
+  ['conservatory', 'Conservatory', 'Big leaves swaying in a greenhouse.'],
   ['cumulus', 'Cumulus', 'Clouds drifting across a blue sky.'],
-  ['ridgeline', 'Ridgeline', 'Misty hills, one ridge behind another.'],
-  ['shoreline', 'Shoreline', 'Waves washing up a sandy beach.'],
-  ['first-snow', 'First Snow', 'Snow falling softly.'],
-  ['rain-on-glass', 'Rain on Glass', 'Raindrops on a window.'],
-  ['mobile', 'Mobile', 'Shapes turning on a hanging mobile.'],
-  ['sheer-curtain', 'Sheer Curtain', 'A sheer curtain in a breeze.'],
-  ['tilework', 'Tilework', 'Tiles changing color one by one.'],
-  ['pointillist', 'Pointillist', 'A picture painted in tiny dots.'],
+  ['curve-stitching', 'Curve Stitching', 'Curves made of straight threads.'],
+  ['dappled-shade', 'Dappled Shade', 'Leaf shadows swaying on a pale wall.'],
+  ['donut-shop', 'Donut Shop', 'Iced donuts that jump to the beat.'],
   ['snake-scales', 'Dragon Skin', "Pale scales on a dragon's back."],
+  ['first-class', 'First Class', 'A stamp album that comes to life.'],
+  ['first-snow', 'First Snow', 'Snow falling softly.'],
+  ['fresh-tracks', 'Fresh Tracks', 'Skiers drawing lines down fresh snow.'],
+  ['gondolas', 'Gondolas', 'Bright cable cars over snowy firs.'],
+  ['guilloche', 'Guilloche', 'The fine, turning lines of a banknote.'],
+  ['holo-foil', 'Holo Foil', 'Silver foil that breaks light into colors.'],
+  ['impossible', 'Impossible', "Beams that cross in ways they can't."],
+  ['ink-in-water', 'Ink in Water', 'Two colors of ink, mixing in water.'],
+  ['ink-wash', 'Ink Wash', 'A brush painting that repaints itself.'],
+  ['kites', 'Kites', 'Kites in the wind over a beach.'],
+  ['knotwork', 'Knotwork', "Celtic knots in the cover's colors."],
+  ['koi-pond', 'Koi Pond', 'Koi swimming in a pale jade pool.'],
+  ['marbled-paper', 'Marbled Paper', 'Combed ink, still wet and moving.'],
+  ['mobile', 'Mobile', 'Shapes turning on a hanging mobile.'],
+  ['murmuration', 'Murmuration', 'Thousands of starlings at sunset.'],
+  ['parasol', 'Parasol', 'Sunlight through a paper parasol.'],
+  ['patchwork', 'Patchwork', 'A quilt moving in the wind.'],
+  ['peloton', 'Peloton', 'A bicycle race, seen from above.'],
+  ['penrose', 'Penrose', 'Tiles whose pattern never repeats.'],
+  ['plumage', 'Plumage', 'Pale feathers lifted by a breeze.'],
+  ['pointillist', 'Pointillist', 'A picture painted in tiny dots.'],
+  ['rain-on-glass', 'Rain on Glass', 'Raindrops on a window.'],
+  ['rain-rings', 'Rain Rings', 'Raindrops spreading rings on a pond.'],
+  ['ridgeline', 'Ridgeline', 'Misty hills, one ridge behind another.'],
+  ['ruled-surface', 'Ruled Surface', 'Threads twisting between two hoops.'],
+  ['sea-of-clouds', 'Sea of Clouds', 'Mountain peaks above a floor of cloud.'],
+  ['seigaiha', 'Seigaiha', 'An old Japanese wave pattern, rolling.'],
+  ['sheer-curtain', 'Sheer Curtain', 'A sheer curtain in a breeze.'],
+  ['shoreline', 'Shoreline', 'Waves washing up a sandy beach.'],
+  ['slot-canyon', 'Slot Canyon', 'Sandstone walls in warm colors.'],
+  ['snapshots', 'Snapshots', 'Instant photos of the cover, developing.'],
+  ['sundial', 'Sundial', 'A stone dial that shows the right time.'],
+  ['swell', 'Swell', 'Waves drawn in single, flowing lines.'],
+  ['terra-incognita', 'Terra Incognita', 'A turning globe with an antique map.'],
+  ['tilework', 'Tilework', 'Tiles changing color one by one.'],
+  ['torsion', 'Torsion', 'A twist running down a row of cards.'],
+  ['window-cat', 'Window Cat', 'A ginger cat watching a bird.'],
 ].map(([id, name, blurb]) => ({ id, name, blurb }))
 
 const tabs = document.querySelector('.style-tabs')
 const panels = document.querySelector('.style-panels')
 const shot = document.getElementById('style-shot')
-const layers = [...shot.querySelectorAll('.screen')]
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-// How long each is shown: one that moves, long enough to be seen moving.
+// How long each is shown: one that moves, long enough to be seen moving. How
+// long the pointer rests on a name before its style shows, so that those it
+// only passes don't. How long a film may take before its still stands in for
+// it. And how long the steps wait for a finger on the names.
 const STEP_MS = 2000
 const MOVING_MS = 5000
+const REST_MS = 60
+const SLOW_MS = 1500
+const TOUCH_MS = 12000
 // Where each of the four headings' styles begin in the list, and its end.
-const STARTS = [0, 13, 25, 38, STYLES.length]
-const moves = (i) => i >= STARTS[2]
-const pane = shot.querySelector('.film')
-const film = pane.querySelector('video')
-let current = 0
+const STARTS = [0, 50, 100, 150, STYLES.length]
+const moves = (i) => i >= STARTS[2] && !reduced
+let current = -1
 let timer = null
+let early = null
+let near = false
 let visible = false
+let hovered = false
+const still = (i) => `img/styles/screen-${STYLES[i].id}.webp`
+const fade = () => (reduced ? 0 : shot.classList.contains('quick') ? 270 : 520)
 
-// Only the screen changes: the new style's picture is decoded, then fades
-// in on the top layer over the one shown, and the old layer is let go.
-let front = 0
-async function show(i) {
+// Over the player's screen lie the pictures, the newest on top: the still of a
+// style that stands still, the film of one that moves. Each fades in once it
+// is ready, and what is under it is then let go.
+function lay(layer) {
+  // Laid out once while it can't be seen, or it would not fade.
+  layer.getBoundingClientRect()
+  layer.classList.add('on')
+  const under = []
+  for (let each = layer.previousElementSibling; !each.matches('.player'); each = each.previousElementSibling) under.push(each)
+  setTimeout(() => under.forEach(drop), fade())
+}
+function drop(layer) {
+  layer.remove()
+  const film = layer.querySelector('video')
+  if (film) { film.removeAttribute('src'); film.load() }
+}
+
+// The one film that is on its way: loading, on top of the rest, not seen yet.
+const coming = () => shot.querySelector('.film:not(.on)')
+function fetchFilm(i) {
+  const { id } = STYLES[i]
+  if (coming()?.dataset.id === id) return coming()
+  if (coming()) drop(coming())
+  const pane = document.createElement('div')
+  const film = document.createElement('video')
+  pane.className = 'film'
+  pane.dataset.id = id
+  Object.assign(film, { muted: true, loop: true, playsInline: true, preload: 'auto', tabIndex: -1, src: `img/styles/film-${id}.mp4` })
+  film.setAttribute('aria-hidden', 'true')
+  pane.append(film)
+  shot.append(pane)
+  return pane
+}
+
+// A style that moves comes in moving, over the one shown until then. Its still
+// stands in only where the film can't be played, or is long in coming.
+async function picture(i) {
+  // One that is still playing goes on: the pointer was on another name so
+  // briefly that nothing came of it.
+  const playing = [...shot.querySelectorAll('.on')].pop()?.dataset.id === STYLES[i].id
+  if (playing || !moves(i)) {
+    if (coming()) drop(coming())
+    return playing ? undefined : layStill(i)
+  }
+  const pane = fetchFilm(i)
+  const late = setTimeout(layStill, SLOW_MS, i)
+  const plays = await pane.firstChild.play().then(() => true, () => false)
+  clearTimeout(late)
+  if (current !== i || !pane.isConnected) return
+  if (!plays) { drop(pane); return layStill(i) }
+  lay(pane)
+  if (!near) pane.firstChild.pause()
+}
+async function layStill(i) {
+  if (current !== i) return
+  const next = new Image()
+  next.className = 'screen'
+  next.alt = ''
+  next.src = still(i)
+  await next.decode().catch(() => {})
+  if (current !== i || shot.querySelector(`.film.on[data-id="${STYLES[i].id}"]`)) return
+  if (coming()) coming().before(next)
+  else shot.append(next)
+  lay(next)
+}
+
+// The words beside the player, and the name that is lit.
+function title(i) {
   current = i
   const style = STYLES[i]
   document.getElementById('style-name').textContent = style.name
   document.getElementById('style-blurb').textContent = style.blurb
+  shot.querySelector('.player').alt = `A Y2 showing the rooms of a house in the ${style.name} style`
   for (const b of panels.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === style.id))
   const group = STARTS.findIndex((start) => i < start) - 1
   ;[...tabs.children].forEach((b, n) => b.setAttribute('aria-pressed', String(n === group)))
   ;[...panels.children].forEach((panel, n) => panel.classList.toggle('on', n === group))
-  pane.classList.remove('on')
-  const src = `img/styles/screen-${style.id}.webp`
-  const alt = `A Y2 showing the rooms of a house in the ${style.name} style`
-  shot.querySelector('.player').alt = alt
-  if (layers[front].getAttribute('src') === src) return play(i)
-  const next = layers[1 - front]
-  next.src = src
-  await next.decode().catch(() => {})
-  if (current !== i) return
-  const back = layers[front]
-  back.classList.remove('top')
-  next.classList.add('top')
-  next.style.transition = reduced ? 'none' : ''
-  next.classList.add('on')
-  front = 1 - front
-  play(i)
-  setTimeout(() => { if (layers[1 - front] === back) back.classList.remove('on') }, reduced ? 0 : 520)
-  // Fetch the one after, so the next step has its picture ready.
-  new Image().src = `img/styles/screen-${STYLES[(i + 1) % STYLES.length].id}.webp`
+  // On a phone the names go by sideways: bring this one into sight. (Not
+  // from under a pointer that is on it.)
+  const strip = panels.children[group]
+  const name = strip.children[i - STARTS[group]]
+  if (!hovered && (name.offsetLeft < strip.scrollLeft || name.offsetLeft + name.offsetWidth > strip.scrollLeft + strip.clientWidth)) {
+    strip.scrollTo({ left: name.offsetLeft - 16, behavior: reduced ? 'auto' : 'smooth' })
+  }
 }
 
-// A style that moves: its film, whose first frame is the still, comes in over
-// the still once that is all there. Until it can play, the still stays.
-let filming = 0
-function play(i) {
-  const turn = ++filming
-  clearTimeout(play.after)
-  if (reduced || !moves(i)) { film.pause(); return }
-  play.after = setTimeout(async () => {
-    if (turn !== filming || !visible) return
-    film.src = `img/styles/film-${STYLES[i].id}.mp4`
-    try { await film.play() } catch { return }
-    if (turn === filming) pane.classList.add('on')
-  }, 520)
+// `quick` is for a style that was asked for, by a pointer or a finger.
+function show(i, quick = false) {
+  if (i === current) return
+  title(i)
+  shot.classList.toggle('quick', quick)
+  picture(i)
 }
 
-// The styles step on by themselves, every two seconds or five, while the section is on
-// screen, from one tab into the next; a click picks a tab or a style and the
-// steps go on from it.
-function schedule() {
+// The styles step on by themselves, every two seconds or five, while the
+// section is on screen, from one tab into the next. A click picks a tab or a
+// style and the steps go on from it. They wait while the pointer is on a name,
+// and in a tab that isn't being looked at.
+function schedule(after) {
   clearTimeout(timer)
-  if (reduced || !visible) return
-  timer = setTimeout(() => { show((current + 1) % STYLES.length); schedule() }, moves(current) ? MOVING_MS : STEP_MS)
+  clearTimeout(early)
+  if (reduced || !visible || hovered || document.hidden) return
+  early = setTimeout(fetchNext, 400)
+  timer = setTimeout(() => { show((current + 1) % STYLES.length); schedule() }, after || (moves(current) ? MOVING_MS : STEP_MS))
+}
+// The next style is fetched while this one shows, so that it comes in at once;
+// but not before this one is all there itself.
+function fetchNext() {
+  const next = (current + 1) % STYLES.length
+  if (coming()?.dataset.id === STYLES[current].id) early = setTimeout(fetchNext, 400)
+  else if (moves(next)) fetchFilm(next)
+  else new Image().src = still(next)
 }
 
 // Under the four headings the player's own Style screen uses, a tab to each
-// with its styles, in the order of the list above.
+// with its styles.
 const button = (words, press) => {
   const b = document.createElement('button')
   b.type = 'button'
@@ -733,21 +963,56 @@ const button = (words, press) => {
   return b
 }
 ;['Dark', 'Light', 'Dark, animated', 'Light, animated'].forEach((name, group) => {
-  tabs.append(button(name, () => show(STARTS[group])))
+  tabs.append(button(name, () => show(STARTS[group], true)))
   const panel = document.createElement('div')
   panel.className = 'theme-picker'
   panel.setAttribute('role', 'group')
   panel.setAttribute('aria-label', name)
   STYLES.slice(STARTS[group], STARTS[group + 1]).forEach((style, n) => {
-    const b = button(style.name, () => show(STARTS[group] + n))
+    const b = button(style.name, () => show(STARTS[group] + n, true))
     b.dataset.id = style.id
+    // A name shows its style as soon as the pointer rests on it. A finger
+    // doesn't hover: it taps.
+    let rest = null
+    b.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'touch') return
+      hovered = true
+      schedule()
+      rest = setTimeout(() => show(STARTS[group] + n, true), REST_MS)
+    })
+    b.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'touch') return
+      hovered = false
+      clearTimeout(rest)
+      schedule()
+    })
     panel.append(b)
   })
+  // Once the pointer comes among the names of styles that stand still, their
+  // pictures are fetched, so that each is there when it is rested on: one after
+  // another, to leave the way free for the one that is wanted now.
+  panel.addEventListener('pointerenter', async (event) => {
+    if (event.pointerType === 'touch' || moves(STARTS[group])) return
+    for (let i = STARTS[group]; i < STARTS[group + 1]; i++) {
+      await new Promise((done) => { const ahead = new Image(); ahead.onload = ahead.onerror = done; ahead.src = still(i) })
+    }
+  }, { once: true })
+  // The names don't move on under a finger that is looking through them.
+  for (const touch of ['touchstart', 'touchmove']) panel.addEventListener(touch, () => schedule(TOUCH_MS), { passive: true })
   panels.append(panel)
 })
-// It opens on the first that moves, whose still the page already has.
-show(STARTS[2])
-new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { if (film.paused) play(current) } else film.pause(); schedule() }, { threshold: 0.4 }).observe(shot)
+// It opens on the style a new player has, whose still the page already has. Its
+// film begins a little before it comes on screen, and rests when it is gone.
+title(STYLES.findIndex((style) => style.id === 'running-neon'))
+new IntersectionObserver(([e]) => {
+  near = e.isIntersecting
+  const films = shot.querySelectorAll('.film.on video')
+  if (!near) films.forEach((film) => film.pause())
+  else if (films.length) films.forEach((film) => film.play().catch(() => {}))
+  else if (moves(current)) picture(current)
+}, { rootMargin: '300px 0px' }).observe(shot)
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; schedule() }, { threshold: 0.4 }).observe(shot)
+document.addEventListener('visibilitychange', () => schedule())
 
 // Feature pictures without hover: a tap on a card (touch screens) or its
 // picture button (anywhere) shows that card's picture and puts any other

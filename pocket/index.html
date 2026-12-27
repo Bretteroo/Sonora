@@ -346,7 +346,12 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
 /* Two layers over the player's screen, cut to match it exactly: a new
    style fades in on the top layer over the one shown. */
 .style-stage .shot .screen { position: absolute; left: 14.2857%; top: 8.7253%; width: 70.8333%; height: 34.0668%; opacity: 0; transition: opacity 0.5s ease; }
-.style-stage .shot .film { position: absolute; z-index: 2; left: 14.2857%; top: 8.7253%; width: 70.8333%; height: 34.0668%; object-fit: fill; opacity: 0; transition: opacity 0.5s ease; pointer-events: none; }
+.style-stage .shot .film { position: absolute; z-index: 2; left: 14.2857%; top: 8.7253%; width: 70.8333%; height: 34.0668%; overflow: hidden; opacity: 0; transition: opacity 0.5s ease; pointer-events: none; }
+/* A film is 608 by 464, of which 596 by 450 are the screen; the rest is cut
+   off here. H.264 stores sizes that are multiples of 16. A film of any other
+   is cut as it plays, and Firefox on Android does that twice, so the picture
+   jumped as the film came in. */
+.style-stage .shot .film video { display: block; width: 102.0134%; height: 103.1111%; max-width: none; object-fit: fill; }
 .style-stage .shot .film.on { opacity: 1; }
 .style-stage .shot .screen.on { opacity: 1; }
 .style-stage .shot .screen.top { z-index: 1; }
@@ -491,7 +496,7 @@ footer nav a.support svg { width: 15px; height: 15px; color: var(--orange); }
         <p class="section-lede">Dress the screen to suit the room, from a motionless black background to a goopy lava lamp.</p>
       </div>
       <div class="style-stage reveal">
-        <div class="shot-top"><div class="shot" id="style-shot"><img class="player" src="img/styles/player.webp" width="840" height="1318" alt="" loading="lazy"><img class="screen on" alt="" src="img/styles/screen-running-neon.webp" loading="lazy"><img class="screen" alt=""><video class="film" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
+        <div class="shot-top"><div class="shot" id="style-shot"><img class="player" src="img/styles/player.webp" width="840" height="1318" alt="" loading="lazy"><img class="screen on" alt="" src="img/styles/screen-running-neon.webp" loading="lazy"><img class="screen" alt=""><div class="film"><video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div></div>
         <div>
           <div class="style-tabs" role="group" aria-label="Kinds of style"></div>
           <h3 id="style-name"></h3>
@@ -657,7 +662,8 @@ const MOVING_MS = 5000
 // Where each of the four headings' styles begin in the list, and its end.
 const STARTS = [0, 13, 25, 38, STYLES.length]
 const moves = (i) => i >= STARTS[2]
-const film = shot.querySelector('.film')
+const pane = shot.querySelector('.film')
+const film = pane.querySelector('video')
 let current = 0
 let timer = null
 let visible = false
@@ -674,7 +680,7 @@ async function show(i) {
   const group = STARTS.findIndex((start) => i < start) - 1
   ;[...tabs.children].forEach((b, n) => b.setAttribute('aria-pressed', String(n === group)))
   ;[...panels.children].forEach((panel, n) => panel.classList.toggle('on', n === group))
-  film.classList.remove('on')
+  pane.classList.remove('on')
   const src = `img/styles/screen-${style.id}.webp`
   const alt = `A Y2 showing the rooms of a house in the ${style.name} style`
   shot.querySelector('.player').alt = alt
@@ -704,9 +710,9 @@ function play(i) {
   if (reduced || !moves(i)) { film.pause(); return }
   play.after = setTimeout(async () => {
     if (turn !== filming || !visible) return
-    film.src = `img/styles/screen-${STYLES[i].id}.mp4`
+    film.src = `img/styles/film-${STYLES[i].id}.mp4`
     try { await film.play() } catch { return }
-    if (turn === filming) film.classList.add('on')
+    if (turn === filming) pane.classList.add('on')
   }, 520)
 }
 

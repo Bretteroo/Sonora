@@ -317,6 +317,9 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
 
   function build() {
     gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' })
+    // A browser whose graphics card is not to be had may hand out a context that is lost already. It
+    // makes nothing, and the screen has its style's still picture, as where there is none at all.
+    if (gl?.isContextLost()) gl = null
     if (!gl) return false
     const buffer = gl.createBuffer()
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
@@ -344,6 +347,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
     if (picture) {
       const shader = (type, text) => {
         const s = gl.createShader(type)
+        // (None, once the context is lost, which it can be before the page is told.)
+        if (!s) return null
         gl.shaderSource(s, text)
         gl.compileShader(s)
         if (gl.getShaderParameter(s, gl.COMPILE_STATUS)) return s
@@ -351,8 +356,8 @@ export function startMotion({ canvas, was, wrap, oled, onLive = () => {} }) {
         return null
       }
       const [v, f] = [shader(gl.VERTEX_SHADER, VERTEX), shader(gl.FRAGMENT_SHADER, programOf(picture))]
-      if (v && f) {
-        const program = gl.createProgram()
+      const program = v && f ? gl.createProgram() : null
+      if (program) {
         gl.attachShader(program, v)
         gl.attachShader(program, f)
         gl.bindAttribLocation(program, 0, 'a_at')

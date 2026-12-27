@@ -32,3 +32,8 @@ def test_a_removed_anonymous_service_is_dropped():
 def test_nothing_removed_keeps_every_row():
     rows = [row(204), row(12, "3")]
     assert _drop_recently_removed(rows, set()) == rows
+
+
+def test_a_service_removed_whole_takes_every_row_of_it():
+    """A removal that named no account, while the cloud still lists the service with its serial."""
+    assert _drop_recently_removed([row(336, "51"), row(12, "3")], {(336, "")}) == [row(12, "3")]

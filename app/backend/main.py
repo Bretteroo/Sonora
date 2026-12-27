@@ -4264,13 +4264,15 @@ def _drop_recently_removed(in_use: list[dict], gone: set[tuple[int, str]]) -> li
     is dropped when any account of its service was just removed: the speakers'
     account list loses the account at once, while the service probe still lists
     the service until its next refresh, so the row that is left carries no
-    account to match by.
+    account to match by. A removal that named no account took off the whole
+    service, and every row of it goes.
     """
     sids = {sid for sid, _ in gone}
     kept = []
     for entry in in_use:
         account = str(entry.get("account_id", "") or "")
-        if (entry.get("id"), account) in gone or (not account and entry.get("id") in sids):
+        if ((entry.get("id"), account) in gone or (entry.get("id"), "") in gone
+                or (not account and entry.get("id") in sids)):
             continue
         kept.append(entry)
     return kept
@@ -5771,11 +5773,11 @@ async def remove_service(sid: int, body: RemoveBody) -> dict:
         # The speakers identify an account by its logon string, not by the
         # serial number the cloud list and playback URIs use: given the serial
         # (28) the firmware matched nothing and took off the oldest account of
-        # that type (9). An account-less service has neither and is removed by
-        # type alone.
+        # that type (9). A service that needs no sign-in has no logon string,
+        # though an S2 system gives it a serial, and is removed by type alone.
         reg = next((r for r in same if r[0] == body.account_id), None)
         account_key = ""
-        if body.account_id:
+        if body.account_id and service.auth != "Anonymous":
             if reg is None or not reg[1]:
                 raise HTTPException(
                     409, f"{service.name}: the account's identifier on the speakers "

@@ -137,6 +137,27 @@ def test_removing_from_sonos_drops_sonoras_login_whatever_was_asked(house):
     assert house.service_tokens == {}
 
 
+def test_a_service_with_no_sign_in_is_removed_by_its_type(house):
+    """An S2 system gives it a serial number, and it still has no logon string to name it by."""
+    house.service.auth = "Anonymous"
+    house.cloud.last_registrations = lambda hid: [SimpleNamespace(
+        account_id="51", username="", service_type=SID * 256 + 7, service_id=SID)]
+    answer = asyncio.run(main.remove_service(SID, main.RemoveBody(
+        zone="Z", account_id="51", from_sonora=True, from_system=True)))
+    assert answer["household_removed"]
+    assert house.commands.calls == [("remove_account", SID, "")]
+
+
+def test_an_account_whose_logon_is_not_known_is_left_alone(house):
+    """By its type alone the speakers would take off another account of the service."""
+    house.cloud.last_registrations = lambda hid: [SimpleNamespace(
+        account_id="51", username="", service_type=SID * 256 + 7, service_id=SID)]
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(main.remove_service(SID, main.RemoveBody(zone="Z", account_id="51", from_system=True)))
+    assert refused.value.status_code == 409
+    assert house.commands.calls == []
+
+
 def test_a_login_that_is_no_listed_accounts_is_not_used_for_one(house):
     house.accounts = [_account("1")]
     house.remember_service_token(HH, SID, "extra", "k", "", standalone=True, seen_accounts=["1"])

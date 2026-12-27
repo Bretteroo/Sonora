@@ -62,6 +62,14 @@ def test_every_python_dependency_is_credited():
         assert re.search(rf"\[{re.escape(req)}\]", NOTICES, re.I), req
 
 
+def test_every_package_in_the_docker_image_is_credited():
+    # The packages Sonora asks for bring others with them, and the image installs them all.
+    def names(pattern, text):
+        return {re.sub(r"[-_.]+", "-", name).lower() for name in re.findall(pattern, text, re.M)}
+    shipped = names(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==", (ROOT / "requirements.lock").read_text())
+    assert shipped and not shipped - names(r"^\| \[([^\]]+)\]", NOTICES)
+
+
 def test_the_license_texts_are_there():
     assert "Permission is hereby granted, free of charge" in NOTICES
     assert "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION" in NOTICES

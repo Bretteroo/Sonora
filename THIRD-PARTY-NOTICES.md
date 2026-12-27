@@ -12,15 +12,15 @@ Bundled into the JavaScript every browser loads:
 
 | Component | Version | License | What it does |
 |---|---|---|---|
-| [react](https://react.dev/) | 19.3.0 | MIT | The user interface library the page is built with. |
-| [react-dom](https://react.dev/) | 19.3.0 | MIT | Renders it in the browser. |
+| [react](https://react.dev/) | 19.3.1 | MIT | The user interface library the page is built with. |
+| [react-dom](https://react.dev/) | 19.3.1 | MIT | Renders it in the browser. |
 | [scheduler](https://react.dev/) | 0.28.0 | MIT | React DOM's task scheduler, bundled with it. |
-| [hls.js](https://github.com/video-dev/hls.js) | 1.7.3 | Apache-2.0 | Plays HLS radio streams in the "This browser" room. |
+| [hls.js](https://github.com/video-dev/hls.js) | 1.7.5 | Apache-2.0 | Plays HLS radio streams in the "This browser" room. |
 | [@material/material-color-utilities](https://github.com/material-foundation/material-color-utilities) | 0.4.0 | Apache-2.0 | Material Girl's dynamic color: picks the seed from the playing cover and builds the Material scheme from it. |
 | [three](https://threejs.org/) | 0.187.0 | MIT | Renders CR100's, CR200's, and CR300's cradles in 3D, lit and shaded, with its room environment, rounded box geometry, and creased-normals helper; loaded only when a cradle is shown. |
 | [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) | 0.0.19 | MIT | Cuts the hollows, the indents, and the thumb scoop out of the cradles' solid blocks when their models are built. |
-| [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.10.0 | MIT | three-bvh-csg's spatial index, bundled with it. |
-| [vite](https://vite.dev) | 8.3.0 | MIT | The build tool; only its small module-preload helper is in the page. |
+| [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.10.1 | MIT | three-bvh-csg's spatial index, bundled with it. |
+| [vite](https://vite.dev) | 8.4.4 | MIT | The build tool; only its small module-preload helper is in the page. |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/), "speaker-multiple" | 7.x | Apache-2.0 | The room-speaker glyph (`RoomSpeaker` in `app/frontend/src/components/Icons.jsx`). |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/), "link-off" | 7.x | Apache-2.0 | Sonofuture's and Liquid Glass's leave-group glyph (`LeaveGroup` in each theme's `icons.jsx`). |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/), "movie-open" | 7.x | Apache-2.0 | The Scenes glyph (`Scenes` in `app/frontend/src/components/Icons.jsx` and `app/themes/hifi/glyphs.jsx`). |
@@ -68,34 +68,35 @@ inside the image, under `/venv/lib/python3.*/site-packages/<package>.dist-info/`
 | Package | Version | License |
 |---|---|---|
 | [aiohappyeyeballs](https://github.com/aio-libs/aiohappyeyeballs) | 2.7.1 | Python Software Foundation License |
-| [aiohttp](https://github.com/aio-libs/aiohttp) | 3.14.3 | Apache-2.0 AND MIT |
+| [aiohttp](https://github.com/aio-libs/aiohttp) | 3.14.5 | Apache-2.0 AND MIT |
 | [aiosignal](https://github.com/aio-libs/aiosignal) | 1.4.0 | Apache Software License |
-| [annotated-doc](https://github.com/fastapi/annotated-doc) | 0.0.5 | MIT |
+| [annotated-doc](https://github.com/fastapi/annotated-doc) | 0.0.7 | MIT |
 | [annotated-types](https://github.com/annotated-types/annotated-types) | 0.8.0 | MIT |
-| [anyio](https://github.com/agronholm/anyio) | 4.15.0 | MIT |
+| [anyio](https://github.com/agronholm/anyio) | 4.16.0 | MIT |
 | [attrs](https://github.com/python-attrs/attrs) | 26.1.0 | MIT |
-| [click](https://github.com/pallets/click/) | 8.5.0 | BSD-3-Clause |
+| [click](https://github.com/pallets/click/) | 8.5.1 | BSD-3-Clause |
 | [defusedxml](https://github.com/tiran/defusedxml) | 0.7.1 | Python Software Foundation License |
-| [fastapi](https://github.com/fastapi/fastapi) | 0.141.1 | MIT |
+| [fastapi](https://github.com/fastapi/fastapi) | 0.168.4 | MIT |
 | [frozenlist](https://github.com/aio-libs/frozenlist) | 1.8.0 | Apache-2.0 |
 | [h11](https://github.com/python-hyper/h11) | 0.16.0 | MIT License |
-| [httptools](https://github.com/MagicStack/httptools) | 0.8.0 | MIT |
-| [idna](https://github.com/kjd/idna) | 3.19 | BSD-3-Clause |
-| [multidict](https://github.com/aio-libs/multidict) | 6.7.1 | Apache License 2.0 |
-| [pillow](https://python-pillow.github.io) | 12.3.0 | MIT-CMU |
-| [propcache](https://github.com/aio-libs/propcache) | 0.5.2 | Apache Software License |
-| [pydantic](https://github.com/pydantic/pydantic) | 2.13.5 | MIT |
-| [pydantic_core](https://github.com/pydantic/pydantic) | 2.46.5 | MIT |
-| [python-dotenv](https://github.com/theskumar/python-dotenv) | 1.2.3 | BSD-3-Clause |
-| [PyYAML](https://pyyaml.org/) | 6.0.3 | MIT License |
-| [starlette](https://github.com/Kludex/starlette) | 1.6.0 | BSD-3-Clause |
-| [typing-inspection](https://github.com/pydantic/typing-inspection) | 0.4.4 | MIT |
+| [httptools](https://github.com/MagicStack/httptools) | 0.9.0 | MIT |
+| [idna](https://github.com/kjd/idna) | 3.22 | BSD-3-Clause |
+| [multidict](https://github.com/aio-libs/multidict) | 7.3.0 | Apache-2.0 |
+| [opentelemetry-api](https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api) | 1.46.2 | Apache-2.0 |
+| [pillow](https://python-pillow.org) | 13.0.0 | MIT-CMU |
+| [propcache](https://github.com/aio-libs/propcache) | 0.5.4 | Apache-2.0 |
+| [pydantic](https://github.com/pydantic/pydantic) | 2.14.4 | MIT |
+| [pydantic_core](https://github.com/pydantic/pydantic) | 2.50.5 | MIT |
+| [python-dotenv](https://github.com/theskumar/python-dotenv) | 1.2.4 | BSD-3-Clause |
+| [PyYAML](https://pyyaml.org/) | 6.0.5 | MIT License |
+| [starlette](https://github.com/Kludex/starlette) | 1.11.2 | BSD-3-Clause |
+| [typing-inspection](https://github.com/pydantic/typing-inspection) | 0.4.5 | MIT |
 | [typing_extensions](https://github.com/python/typing_extensions) | 4.16.0 | PSF-2.0 |
-| [uvicorn](https://uvicorn.dev/) | 0.54.0 | BSD-3-Clause |
-| [uvloop](https://github.com/MagicStack/uvloop) | 0.22.1 | Apache Software License |
-| [watchfiles](https://github.com/samuelcolvin/watchfiles) | 1.2.0 | MIT License |
-| [websockets](https://github.com/python-websockets/websockets) | 17.1 | BSD-3-Clause |
-| [yarl](https://github.com/aio-libs/yarl) | 1.24.5 | Apache-2.0 |
+| [uvicorn](https://uvicorn.dev/) | 0.58.0 | BSD-3-Clause |
+| [uvloop](https://github.com/MagicStack/uvloop) | 0.24.0 | Apache Software License |
+| [watchfiles](https://github.com/samuelcolvin/watchfiles) | 1.3.0 | MIT License |
+| [websockets](https://github.com/python-websockets/websockets) | 17.4 | BSD-3-Clause |
+| [yarl](https://github.com/aio-libs/yarl) | 1.25.1 | Apache-2.0 |
 
 ## Doom, a separate program
 

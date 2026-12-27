@@ -48,22 +48,47 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
       vec3 V = (g * ic) * (s.x * X + s.y * Y + up * Z);
       float rho = sqrt(1.0 - c2);
       vec2 d = q - rho * U.xy;
-      // How far off the ellipse it makes on the screen the point is.
+      // No nearer than its far ends allow: at any one point, most of the circles are too far off to be seen.
+      float size = dot(U.xy, U.xy) + dot(V.xy, V.xy);
+      if ((length(d) - sqrt(size)) * S > 26.0) continue;
+      // The least that the point can be off the ellipse the circle makes on the screen.
       float det = U.x * V.y - U.y * V.x;
-      det = det < 0.0 ? min(det, -0.02) : max(det, 0.02);
       vec2 k = vec2(V.y * d.x - V.x * d.y, U.x * d.y - U.y * d.x);
       float l = length(k);
       vec2 n = vec2(V.y * k.x - U.y * k.y, U.x * k.y - V.x * k.x);
-      float off = abs(l - abs(det)) * l * S / max(length(n), 0.000001);
-      if (off > 26.0) continue;
+      if ((l - abs(det)) * l * S > 26.0 * length(n)) continue;
+      // Near enough: then where on the ellipse is nearest. The first guess is straight out from its middle or, as
+      // for one seen nearly edge on, straight across its narrow way, whichever is nearer. Three steps along it from
+      // there, and the nearest of them all is taken.
+      float wide = 0.5 * (size + sqrt(max(size * size - 4.0 * det * det, 0.0)));
       k *= sign(det) / max(l, 0.000001);
+      vec2 w = vec2(dot(U.xy, d), dot(V.xy, d)) / wide;
+      float c = length(w);
+      w /= max(c, 0.000001);
+      c = min(c, 1.0);
+      vec2 side = vec2(-w.y, w.x);
+      w = c * w + (dot(side, k) < 0.0 ? -1.0 : 1.0) * sqrt(1.0 - c * c) * side;
+      vec2 gap = d - k.x * U.xy - k.y * V.xy;
+      vec2 reach = d - w.x * U.xy - w.y * V.xy;
+      if (dot(reach, reach) < dot(gap, gap)) { k = w; gap = reach; } else { w = k; reach = gap; }
+      for (int m = 0; m < 3; m++) {
+        vec2 T = w.x * V.xy - w.y * U.xy;
+        float v = dot(T, T);
+        w = normalize(w + vec2(-w.y, w.x) * dot(reach, T) / max(v + dot(reach, d - reach), 0.4 * v + 0.00001));
+        reach = d - w.x * U.xy - w.y * V.xy;
+        if (dot(reach, reach) < dot(gap, gap)) { k = w; gap = reach; }
+      }
+      float off = length(gap) * S;
+      if (off > 26.0) continue;
       float near = 0.5 + 0.5 * clamp((rho * U.z + U.z * k.x + V.z * k.y) * 0.42, -1.0, 1.0);
       float fi = float(i);
       float go = fract(atan(k.y, k.x) / TAU - 0.09 * t + hash1(fi * 3.0 + fj * 17.0));
       float run = exp(-go * 7.0) + exp(-(1.0 - go) * 90.0);
       vec3 ink = ringOf(5.0 * fi / 16.0 + 0.8 * fj);
       // The largest sweep by quickest, and are the faintest.
-      float light = lit * (0.2 + 1.0 * near * near) * (0.6 + 1.3 * run) * (0.3 + 0.7 * smoothstep(0.012, 0.07, c2));
+      float light = (0.2 + 1.0 * near * near) * (0.6 + 1.3 * run);
+      // Edge on, its near side and its far side are one line, and that is evenly lit.
+      light = lit * mix(0.45, light, smoothstep(0.0, 5.0, abs(det) * S / sqrt(wide))) * (0.3 + 0.7 * smoothstep(0.012, 0.07, c2));
       float core = exp(-off * off / 1.1);
       col += ink * (light * (0.16 * core + 0.022 * exp(-off / 5.0)));
       spark += ink * (light * 0.15 * core);

@@ -203,6 +203,7 @@ class SoapClient:
         timeout: float | None = None,
         retries: int | None = None,
         again: Callable[[], bool] | None = None,
+        steer: bool = True,
     ) -> SoapResult:
         """Invoke ``action`` on ``service`` at ``host``.
 
@@ -217,6 +218,10 @@ class SoapClient:
         ``again`` is asked before a request that had no answer is repeated,
         and ends the call there with False: something newer has taken its
         place, or what it was for has come about.
+
+        ``steer`` False leaves ``is_silent`` as it was when no answer comes:
+        a player asked in the very second the network is back may well miss
+        that question and answer the next.
         """
         tier = classify(service.name, action)
 
@@ -286,7 +291,7 @@ class SoapClient:
                         called_off = True
                         break
                     continue
-        if not called_off:
+        if steer and not called_off:
             self._silent[host] = time.monotonic()
         raise ConnectionError(
             f"{host} did not answer {service.name}#{action}: {last_exc}"

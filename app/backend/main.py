@@ -415,6 +415,14 @@ async def refresh() -> dict:
             "households": len(controller().households)}
 
 
+@app.post("/api/zones/{uuid}/refresh")
+async def refresh_zone(uuid: str) -> dict:
+    """Read one room again from its speakers: how it is grouped, what plays,
+    and its volume. Answers with the room as it then stands, as a ``zone``
+    message has it, or 504 where a speaker did not answer in time."""
+    return await controller().read_room(uuid)
+
+
 async def _until_closed(websocket: WebSocket) -> None:
     """Listen for as long as a page is open. The protocol is server to client
     only; reading keeps the socket alive and detects a disconnect promptly."""

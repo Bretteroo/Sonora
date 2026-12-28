@@ -1377,25 +1377,30 @@ class SonosController:
         for task in done:
             task.result()
 
-    async def _refresh_transport(self, state: ZoneState) -> None:
+    async def _refresh_transport(self, state: ZoneState, once: bool = False) -> None:
+        """Read what a room plays from its speaker. With ``once``, each
+        question is put one time, and no answer is raised to the caller."""
         transport = state.transport
         before = (self._told[state.uuid], transport.media_uri, transport.track_uri)
+        ask = self.ONCE if once else {}
         try:
             info = await self.soap.call(
                 state.host, const.AV_TRANSPORT, "GetTransportInfo",
-                {"InstanceID": 0})
+                {"InstanceID": 0}, **ask)
             asked = monotonic()
             position = await self.soap.call(
                 state.host, const.AV_TRANSPORT, "GetPositionInfo",
-                {"InstanceID": 0})
+                {"InstanceID": 0}, **ask)
             read_at = (asked + monotonic()) / 2
             settings = await self.soap.call(
                 state.host, const.AV_TRANSPORT, "GetTransportSettings",
-                {"InstanceID": 0})
+                {"InstanceID": 0}, **ask)
             media = await self.soap.call(
                 state.host, const.AV_TRANSPORT, "GetMediaInfo",
-                {"InstanceID": 0})
+                {"InstanceID": 0}, **ask)
         except Exception as exc:
+            if once and isinstance(exc, ConnectionError):
+                raise
             log.info("transport seed failed for %s: %s", state.name, exc)
             return
         if (before != (self._told[state.uuid], transport.media_uri, transport.track_uri)
@@ -1406,6 +1411,8 @@ class SonosController:
             # meanwhile went back to playing.
             return
 
+        if media.get("CurrentURI", "") != transport.media_uri:
+            self._forget_source(transport)
         transport.media_uri = media.get("CurrentURI", "")
         self._apply_media_metadata(transport, media.get("CurrentURIMetaData", ""))
         transport.state = info.get("CurrentTransportState", transport.state)
@@ -1423,7 +1430,7 @@ class SonosController:
         transport.position_exact = False
         transport.position_waiting = False
         (transport.can_pause, transport.can_seek,
-         transport.can_next, transport.can_previous, transport.can_stop) = await self._transport_actions(state.host)
+         transport.can_next, transport.can_previous, transport.can_stop) = await self._transport_actions(state.host, **ask)
         if position.get("TrackMetaData") or transport.track_uri:
             self._apply_track_metadata(transport, position.get("TrackMetaData", ""))
         else:
@@ -1437,6 +1444,67 @@ class SonosController:
             self._track_changed(state)
         if transport.track_uri != prev_track:
             self._audio_changed(state)
+
+    #: How read_room puts a question: one time, with no bearing on where
+    #: other questions go if nothing comes back.
+    ONCE = {"retries": 0, "steer": False}
+    #: How long it gives the speakers for each of its two steps.
+    ROOM_READ_S = 4.0
+
+    async def read_room(self, uuid: str) -> dict:
+        """Read one room from its speakers now, and answer with it as it then
+        stands, in the form of a ``zone`` message.
+
+        For a client whose machine has just come back on the network. It may
+        hold the room as it was hours ago, and a volume worked out from that
+        one can be far too loud; and since nothing is sent where nothing has
+        changed, it cannot tell that from a room not read yet. What has
+        changed is published before the answer.
+
+        The room's own speaker says how the rooms are grouped, and the lead
+        of its group what plays. No answer in time is a ConnectionError, for
+        the caller to ask again.
+        """
+        async def level(state: ZoneState, held: str, service: const.Service, action: str) -> None:
+            before = getattr(state, held)
+            args = {"InstanceID": 0, "Channel": "Master"} if service is const.RENDERING_CONTROL else {"InstanceID": 0}
+            try:
+                said = await self.soap.call(state.host, service, action, args, **self.ONCE)
+            except SoapFault as exc:
+                log.info("%s would not say: %s", state.name, exc)
+                return
+            # The room may have been built anew since, and an event that came
+            # meanwhile is the later word.
+            now = self.zones.get(state.uuid)
+            if now is not None and getattr(now, held) == before:
+                setattr(now, held, said.bool_("CurrentMute", before) if isinstance(before, bool)
+                        else said.int_("CurrentVolume", before))
+
+        room = self.zone(uuid)
+        try:
+            async with asyncio.timeout(self.ROOM_READ_S):
+                said = await self.soap.call(room.host, const.ZONE_GROUP_TOPOLOGY, "GetZoneGroupState", **self.ONCE)
+            grouping = said.get("ZoneGroupState", "")
+            if grouping and not await self._apply_topology(room.host, grouping):
+                # More than the grouping is new: a name, an address, a pair.
+                # One look serves all who ask.
+                if self._retopology is None or self._retopology.done():
+                    self._retopology = asyncio.create_task(self._debounced_retopology())
+                await asyncio.wait({self._retopology})
+            room, lead = self.zone(uuid), self.coordinator_of(uuid)
+            async with asyncio.timeout(self.ROOM_READ_S):
+                await asyncio.gather(
+                    level(room, "volume", const.RENDERING_CONTROL, "GetVolume"),
+                    level(room, "muted", const.RENDERING_CONTROL, "GetMute"),
+                    level(lead, "group_volume", const.GROUP_RENDERING_CONTROL, "GetGroupVolume"),
+                    level(lead, "group_muted", const.GROUP_RENDERING_CONTROL, "GetGroupMute"),
+                    self._refresh_transport(lead, once=True))
+        except TimeoutError:
+            raise ConnectionError(f"{room.name} could not be read within {self.ROOM_READ_S:.0f} s") from None
+        await self._publish_zone(lead)
+        await self._publish_zone(room)
+        self._follow_reading(self.zones.get(lead.uuid, lead))
+        return self._zone_payload(self.zone(uuid))
 
     def _track_changed(self, state: ZoneState) -> None:
         """A new track: drop the old provider art and go and ask for the new."""
@@ -2209,6 +2277,22 @@ class SonosController:
             transport.container_title = items[0].title
 
     @staticmethod
+    def _forget_source(transport: TransportState) -> None:
+        """Everything the last source said about itself, gone. A station's
+        DIDL carries no artist, album or item id, and its stream text only
+        arrives once the stream is up, so without this a room that had been
+        playing a service track kept naming that track's artist under the new
+        station (Amazon Music followed by a TuneIn stream)."""
+        transport.container_title = ""
+        transport.stream_content = ""
+        transport.stream_show = ""
+        transport.stream_show_id = ""
+        transport.item_id = ""
+        transport.rating = 0
+        transport.next_title = ""
+        transport.next_artist = ""
+
+    @staticmethod
     def _forget_track(transport: TransportState) -> None:
         """Everything the last track said about itself, gone."""
         # The stream text too: a queue emptied while a stream was opening
@@ -2309,7 +2393,7 @@ class SonosController:
             transport.title = named[0] or transport.title
             transport.album_art_uri = named[1] or transport.album_art_uri
 
-    async def _transport_actions(self, host: str) -> tuple[bool, bool, bool, bool, bool]:
+    async def _transport_actions(self, host: str, **ask) -> tuple[bool, bool, bool, bool, bool]:
         """What the player will take for what it plays now: pause, seek, next,
         previous, stop.
 
@@ -2329,7 +2413,7 @@ class SonosController:
         try:
             result = await self.soap.call(
                 host, const.AV_TRANSPORT, "GetCurrentTransportActions",
-                {"InstanceID": 0})
+                {"InstanceID": 0}, **ask)
         except Exception:
             return True, True, True, True, True
         return actions_of(result.get("Actions", ""))
@@ -2892,20 +2976,7 @@ class SonosController:
             # stopped AccuRadio station lost "AccuRadio".
             self._name_service(transport)
         if media_changed:
-            transport.container_title = ""
-            # Everything else the old source had said about itself goes with
-            # it. A station's DIDL carries no artist, album or item id, and
-            # its stream text only arrives once the stream is up, so without
-            # this a room that had been playing a service track kept naming
-            # that track's artist under the new station (Amazon Music
-            # followed by a TuneIn stream).
-            transport.stream_content = ""
-            transport.stream_show = ""
-            transport.stream_show_id = ""
-            transport.item_id = ""
-            transport.rating = 0
-            transport.next_title = ""
-            transport.next_artist = ""
+            self._forget_source(transport)
         if "NumberOfTracks" in props:
             transport.queue_length = _as_int(props["NumberOfTracks"])
         # Commands that hand the transport to the queue set a kept play mode
@@ -3653,10 +3724,18 @@ class SonosController:
         log.info("%s is %s, which no event of its own has said; reading it again", state.name, said)
         await self._refresh_transport(state)
         await self._publish_zone(state)
-        if state.transport.state == "PLAYING":
-            self._ask_soon(state, "position", self._settle_position(state, state.transport.track_uri))
-        elif state.transport.state == "TRANSITIONING":
+        self._follow_reading(state)
+
+    def _follow_reading(self, state: ZoneState) -> None:
+        """Ask what an event of the same news would have asked, where a room
+        was read instead."""
+        transport = state.transport
+        if transport.state == "PLAYING":
+            self._ask_soon(state, "position", self._settle_position(state, transport.track_uri))
+        elif transport.state == "TRANSITIONING":
             self._ask_soon(state, "press", self._ask_doing(state, PRESS_ASKED))
+        if transport.is_home_theater:
+            self._ask_soon(state, "TV input", self._read_tv_input(state))
 
     async def _note_software_update(self, event: Event) -> None:
         """Pass on a change in a household's speaker update as the speakers

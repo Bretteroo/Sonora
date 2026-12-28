@@ -76,3 +76,11 @@ def test_setting_a_source_is_given_time_to_resolve():
     assert _limits("SetAVTransportURI") == [30.0]
     assert _limits("GetPositionInfo") == [8.0]
     assert _limits("SetAVTransportURI", timeout=3) == [3]
+
+
+def test_a_question_can_go_unanswered_with_nothing_held_against_the_player():
+    for how, silent in (({}, True), ({"steer": False}, False)):
+        client = SoapClient(_Session(asyncio.TimeoutError()), retries=0)
+        with pytest.raises(ConnectionError):
+            asyncio.run(client.call("192.168.0.110", const.AV_TRANSPORT, "GetMediaInfo", {"InstanceID": 0}, **how))
+        assert client.is_silent("192.168.0.110") is silent

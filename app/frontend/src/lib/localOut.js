@@ -195,11 +195,13 @@ let current = {
   album: '',
   art: '',
   service: '',
-  // The service's id, the playing item's id there, and the room the source
-  // was browsed from: what the panes' rating buttons are asked for by.
+  // The service's id, the playing item's id there, the room the source was
+  // browsed from, and whose account it is where the service has more than
+  // one: what the panes' rating buttons are asked for by.
   serviceId: 0,
   itemId: '',
   fromZone: '',
+  account: '',
   //  Seconds. `duration` is 0 for a live stream, which has none.
   position: 0,
   duration: 0,
@@ -707,7 +709,7 @@ export const localOut = {
   async load({ url, urls = null, title = '', sub = '', artist = '', album = '', art = '',
                service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
-               serviceId = 0, itemId = '', fromZone = '', duration = 0, audioMime = '', audioBitrate = 0 }) {
+               serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0 }) {
     if (through && direct(url)) {
       const own = await through(url, isHls)
       if (own) {
@@ -748,11 +750,11 @@ export const localOut = {
     // The list is not kept here: Play after Stop keeps whatever list the
     // room holds by then, which an edit may have changed.
     lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, hls: isHls, next,
-                 serviceId, itemId, fromZone, duration: stated, audioMime, audioBitrate }
+                 serviceId, itemId, fromZone, account, duration: stated, audioMime, audioBitrate }
     nextTrack = next
     replay = null
     current = { ...current, url, title, sub, artist, album, art, service, mediaUri, station, serviceId, itemId, fromZone,
-                audioMime, audioBitrate, audioPending: Boolean(url), audioCodec: '', audioVariable: null, audioSampleRate: 0, audioBitDepth: 0,
+                account, audioMime, audioBitrate, audioPending: Boolean(url), audioCodec: '', audioVariable: null, audioSampleRate: 0, audioBitDepth: 0,
                 audioLossless: null, restored: false, readable: able,
                 position: 0, duration: stated, hasNext: Boolean(next), streamText: '',
                 queue: list || null, queueIndex: within ? queueIndex : -1, inList: within, session: held,
@@ -892,7 +894,7 @@ export const localOut = {
     // The service it came from is in its address, and names the room's service badge; the item's
     // id is not kept, so nothing is asked of the service until it plays again.
     current = { ...current, title, sub, artist, album, art, service, mediaUri, station, restored: true,
-                serviceId: Number((/[?&]sid=(\d+)/.exec(mediaUri || '') || [])[1]) || 0, itemId: '', fromZone: '',
+                serviceId: Number((/[?&]sid=(\d+)/.exec(mediaUri || '') || [])[1]) || 0, itemId: '', fromZone: '', account: '',
                 duration: Number(duration) || 0, position: 0,
                 queue: list, queueIndex: within ? queueIndex : -1, inList: within, session: null }
     emit()
@@ -1114,7 +1116,7 @@ export const localOut = {
     replay = null
     forgetOrder()
     current = { ...current, url: '', mediaUri: '', title: '', sub: '', artist: '', album: '', art: '', station: '',
-                service: '', serviceId: 0, itemId: '', fromZone: '',
+                service: '', serviceId: 0, itemId: '', fromZone: '', account: '',
                 streamText: '', hasNext: false, restored: false, queue: null, queueIndex: -1, inList: false, session: null }
     emit()
     return true
@@ -1169,4 +1171,4 @@ setBrowserQueue((start = 0, count = 200) => {
   return { items: list.slice(start, start + count), total: list.length }
 })
 
-setBrowserItem(() => ({ sid: current.url ? current.serviceId : 0, item: current.itemId, zone: current.fromZone }))
+setBrowserItem(() => ({ sid: current.url ? current.serviceId : 0, item: current.itemId, zone: current.fromZone, account: current.account }))

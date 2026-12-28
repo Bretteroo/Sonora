@@ -5366,6 +5366,25 @@ class SonosController:
                 "from_system": True, "standalone": False,
                 "seen_accounts": [], "system_udn": ""}
 
+    async def item_login(self, household: Household, service, account: str = "") -> dict:
+        """The login to ask ``service`` about an item that is ``account``'s.
+
+        An item's address names its account (``sn=``), and with two of the
+        service on the system that account's login is the one to use. Asked
+        for no account in particular, two logins gave neither, and the browser
+        room said to link a service that was signed in twice over. An account
+        with no login of its own, or one the service has stopped taking, falls
+        back to the service's only login. {} where there is none at all.
+        """
+        only = self.credentials_for(household.id, service.id, "", single_account=True) or {}
+        serials = {a.serial for a in self.household_accounts(household.id) if a.service_id == service.id}
+        if not account or len(serials) < 2:
+            return only
+        named = self.credentials_for(household.id, service.id, account)
+        if named and named.get("from_system") and not await self.system_login_works(household, service, named):
+            named = None
+        return named or only
+
     def note_system_login(self, household_id: str, sid: int, token: str, works: bool) -> None:
         """Record whether a login borrowed from the speakers opened ``sid``."""
         if token:

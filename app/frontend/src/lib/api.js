@@ -297,9 +297,9 @@ export const api = {
   // a 404 from the backend for every pane that asks (99 an hour).
   itemMetadata: (uuid) => {
     if (uuid !== 'SONORA_BROWSER') return request(`/api/zones/${uuid}/item-metadata`)
-    const { sid, item, zone } = browserItem()
+    const { sid, item, zone, account } = browserItem()
     if (!sid || !item) return Promise.resolve(null)
-    return request(`/api/stream/item-metadata?sid=${sid}&item=${encodeURIComponent(item)}${zone ? `&zone=${encodeURIComponent(zone)}` : ''}`)
+    return request(`/api/stream/item-metadata?sid=${sid}&item=${encodeURIComponent(item)}${zone ? `&zone=${encodeURIComponent(zone)}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`)
   },
   rateBrowserItem: (body) => request('/api/stream/rate', { method: 'POST', body }),
   radioLocation: (zone) => request(`/api/radio-location${zone ? `?zone=${zone}` : ''}`),

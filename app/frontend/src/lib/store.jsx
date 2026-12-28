@@ -559,7 +559,8 @@ export function SystemProvider({ children }) {
       // The browser room rates with the service directly, and a rating the
       // service skips on moves the page's own output on, as a speaker moves.
       ? run(async () => {
-        const answer = await api.rateBrowserItem({ sid, item_id: itemId, rating, zone: localOut.state.fromZone || '' })
+        const answer = await api.rateBrowserItem({ sid, item_id: itemId, rating, zone: localOut.state.fromZone || '',
+                                                   account: localOut.state.account || '' })
         if (answer?.skip) localOut.next()
         return answer && { ...answer, skipped: Boolean(answer.skip) }
       }, { describe: 'notice.error.title' })
@@ -704,11 +705,13 @@ export function SystemProvider({ children }) {
         // What was asked for, not what it resolved to: the panes read this to
         // tell a station from a track.
         mediaUri: body.uri || '',
-        // The service and the track's id there, and the room the source was
-        // browsed from: what the room's rating buttons are asked for by.
+        // The service and the track's id there, the room the source was
+        // browsed from, and its account where the service has several: what
+        // the room's rating buttons are asked for by.
         serviceId: Number((/[?&]sid=(\d+)/.exec(body.uri || '') || [])[1]) || Number(body.sid) || 0,
         itemId: track?.id || '',
         fromZone: body.from_zone || '',
+        account: answer.account || '',
         next: answer.session
           ? async () => {
             const more = await api.streamNext(answer.session).catch(() => null)
@@ -828,7 +831,7 @@ export function SystemProvider({ children }) {
         if (held.session || !Array.isArray(held.queue) || !held.queue.length) return false
         const zone = held.fromZone || listBody.current?.from_zone || ''
         const answer = await api.streamRebuild({ rows: held.queue.map((r) => ({
-          uri: r.uri || '', sid: Number(r.sid) || 0, title: r.title || '', artist: r.artist || '', album: r.album || '',
+          uri: r.uri || '', sid: Number(r.sid) || 0, sn: r.sn || '', title: r.title || '', artist: r.artist || '', album: r.album || '',
           art: r.art || '', duration: r.duration || '' })), zone, source: listBody.current?.uri || '',
           index: held.queueIndex ?? -1 }).catch(() => null)
         if (!answer || answer.reason || !answer.session || localOut.state.session) return false

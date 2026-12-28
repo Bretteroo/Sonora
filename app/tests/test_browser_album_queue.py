@@ -200,10 +200,14 @@ def _playlist_household(monkeypatch, rows, token="t"):
         served.append(item_id)
         return {"url": f"https://media.example/{item_id}.mp3", "headers": {}}
 
+    async def login(household, service, account=""):
+        return {"token": token} if token else {}
+
     fake = SimpleNamespace(content=SimpleNamespace(browse_all=browse_all),
                            smapi=SimpleNamespace(get_media_uri=media_uri),
-                           household_of=lambda zone: SimpleNamespace(id="HH"),
-                           credentials_for=lambda *a, **k: {"token": token} if token else {},
+                           cloud=SimpleNamespace(last_registrations=lambda *_: []),
+                           household_of=lambda zone: SimpleNamespace(id="HH", cloud_id="HH"),
+                           household_accounts=lambda *_: [], item_login=login,
                            remember_picture=lambda *_: None)
     monkeypatch.setattr(main, "controller", lambda: fake)
     monkeypatch.setattr(main, "_host_for", lambda zone: "10.0.0.5")
@@ -211,7 +215,7 @@ def _playlist_household(monkeypatch, rows, token="t"):
     async def cached(ctl, household, sid):
         return SimpleNamespace(name="Plex", id=sid, auth="DeviceLink", endpoint="e")
 
-    async def context(household, service, ctl):
+    async def context(household, service, ctl, creds):
         return {"endpoint": "ctx"}
 
     monkeypatch.setattr(main, "_cached_service", cached)

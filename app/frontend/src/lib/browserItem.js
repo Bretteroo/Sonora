@@ -1,9 +1,10 @@
 // What the browser room is playing, as a service knows it: the service, the
-// item's id there, and the room it was browsed from (for its household). The
-// panes ask for the item's rating buttons through api.itemMetadata, which
-// reads it here. A module of its own for the reason browserQueue.js gives.
+// item's id there, the room it was browsed from (for its household), and its
+// account where the service has several. The panes ask for the item's rating
+// buttons through api.itemMetadata, which reads it here. A module of its own
+// for the reason browserQueue.js gives.
 
-let read = () => ({ sid: 0, item: '', zone: '' })
+let read = () => ({ sid: 0, item: '', zone: '', account: '' })
 
 /** localOut names what it plays. */
 export function setBrowserItem(next) { read = next }

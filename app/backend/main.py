@@ -1940,12 +1940,28 @@ _RADIO_SESSIONS: dict[str, dict] = {}
 _RADIO_SESSION_LIFE = 4 * 3600
 
 
-async def _service_context(household, service, ctl) -> dict:
-    """The SMAPI arguments for one service of one household."""
-    creds = ctl.credentials_for(household.id, service.id, "", single_account=True) or {}
+async def _service_context(household, service, ctl, creds: dict) -> dict:
+    """The SMAPI arguments for one login to one service of one household."""
     return {"endpoint": service.endpoint, "service_name": service.name,
             "household_id": household.id, "token": creds.get("token", ""),
             "key": creds.get("key", ""), "device_id": await ctl.device_serial(household)}
+
+
+async def _stream_login(ctl, household, service, serial: str) -> tuple[dict | None, str]:
+    """What the browser room asks a service for an item with, and the item's account.
+
+    ``serial`` is the account the item's address names (``sn=``), whose login a
+    speaker would fetch it by, and so does Sonora. None in place of the SMAPI
+    arguments when there is no login to ask with. The account comes back as ""
+    for a service with only one on the system, where there is nothing to tell
+    apart.
+    """
+    several = len(_service_accounts(ctl, household, service.id)) > 1
+    account = _item_account(ctl, household, service.id, serial) if several else ""
+    creds = await ctl.item_login(household, service, account)
+    if service.auth != "Anonymous" and not creds.get("token"):
+        return None, account
+    return await _service_context(household, service, ctl, creds), account
 
 
 def _page_playable(url: str) -> str:
@@ -2016,8 +2032,9 @@ async def _radio_track(session: dict) -> dict | None:
         headers = answer.get("headers") or {}
         if headers:
             key = _issue_stream_ticket(url, headers)
-            return {"url": f"/api/stream/audio/{key}", "upstream": url, "track": _track_facts(item)}
-        return {"url": url, "track": _track_facts(item)}
+            return {"url": f"/api/stream/audio/{key}", "upstream": url, "track": _track_facts(item),
+                    "account": session.get("account", "")}
+        return {"url": url, "track": _track_facts(item), "account": session.get("account", "")}
     return None
 
 
@@ -2025,7 +2042,7 @@ async def _radio_track(session: dict) -> dict | None:
 _ALBUM_LIMIT = 2000
 
 
-def _queue_entry(item, position: int, sid: int = 0) -> dict:
+def _queue_entry(item, position: int, sid: int = 0, account: str = "") -> dict:
     """A track of the browser room's list, shaped like a speaker's queue item."""
     seconds = int(item.duration or 0)
     # The art goes through Sonora's cache, as a speaker queue's does, so the
@@ -2037,6 +2054,7 @@ def _queue_entry(item, position: int, sid: int = 0) -> dict:
     return {"id": f"BQ:{position}", "title": item.title, "artist": item.artist,
             "album": item.album, "art": art, "kind": "track", "is_container": False,
             "uri": item.id, "track_number": position, **({"sid": sid} if sid else {}),
+            **({"sn": account} if account else {}),
             "duration": f"{seconds // 3600}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}" if seconds else ""}
 
 
@@ -2074,7 +2092,7 @@ async def _album_track(session: dict) -> dict | None:
         session["at"] = time.time()
         session["playing"] = True
         headers = answer.get("headers") or {}
-        found = {"track": _track_facts(item), "index": session["pos"]}
+        found = {"track": _track_facts(item), "index": session["pos"], "account": _track_account(session, item)}
         if headers:
             key = _issue_stream_ticket(url, headers)
             return {"url": f"/api/stream/audio/{key}", "upstream": url, **found}
@@ -2099,7 +2117,7 @@ async def _album_tracks(session: dict) -> list:
 
 
 async def _radio_session(uri: str, household, service, context: dict, station: str,
-                         container: bool = False, start: str = "") -> dict | None:
+                         container: bool = False, start: str = "", account: str = "") -> dict | None:
     """Open a listening session on a station and resolve its first track.
 
     An album or a playlist (``container``) is read whole first, and the answer
@@ -2109,7 +2127,7 @@ async def _radio_session(uri: str, household, service, context: dict, station: s
     """
     _sweep_radio_sessions()
     session = {"station": station, "smapi": context, "queue": [], "index": 0, "sid": getattr(service, "id", 0) or 0,
-               "service": service.name, "household": household.id,
+               "account": account, "service": service.name, "household": household.id,
                "uri": uri, "at": time.time()}
     if container:
         try:
@@ -2128,7 +2146,7 @@ async def _radio_session(uri: str, household, service, context: dict, station: s
         return None
     key = secrets.token_urlsafe(18)
     _RADIO_SESSIONS[key] = session
-    listing = ({"queue": [_queue_entry(t, n + 1, session.get("sid", 0)) for n, t in enumerate(session["tracks"])]}
+    listing = ({"queue": [_queue_entry(t, n + 1, session.get("sid", 0), account) for n, t in enumerate(session["tracks"])]}
                if session.get("tracks") is not None else {})
     return {**first, **listing, "reason": "", "service": service.name, "session": key}
 
@@ -2167,16 +2185,16 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
     read = await _saved_queue_tracks(uri, zone)
     if read is None:
         return None
-    tracks, contexts, sids, services = read["tracks"], read["contexts"], read["sids"], read["services"]
+    tracks, contexts, sids = read["tracks"], read["contexts"], read["sids"]
     if not tracks:
         if read["unlinked"]:
             return {"url": "", "reason": "needs-link", "service": read["unlinked"]}
         return {"url": "", "reason": "needs-speaker"} if read["rows"] else None
     _sweep_radio_sessions()
-    name = services[sids[tracks[0].id]][0].name
+    name = read["services"][sids[tracks[0].id]].name
     session = {"station": read["object_id"], "smapi": {}, "queue": [], "index": 0,
                "service": name, "household": read["household"].id, "uri": uri, "at": time.time(),
-               "tracks": tracks, "pos": -1, "contexts": contexts, "sids": sids}
+               "tracks": tracks, "pos": -1, "contexts": contexts, "sids": sids, "accounts": read["accounts"]}
     if start:
         # A song picked on the playlist's page is named by its row on the speakers; the page
         # coming back after a reload names it by the service's id.
@@ -2195,8 +2213,8 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
 async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
     """The tracks of a Sonos playlist the browser room can fetch, read off the speakers.
 
-    Each comes with the SMAPI context and sid it is fetched by, and ``row_ids`` holds the
-    speakers' own id for each track's row, in the same order. ``rows`` is how many the
+    Each comes with the SMAPI context, sid, and account it is fetched by, and ``row_ids`` holds
+    the speakers' own id for each track's row, in the same order. ``rows`` is how many the
     playlist holds in all and ``unlinked`` names a service Sonora has no login for, which
     together say why a playlist gave no tracks. None when the speakers could not be asked.
     """
@@ -2214,25 +2232,24 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
     except Exception as exc:                          # noqa: BLE001 - a quiet speaker
         log.info("could not read %s from %s: %s", object_id, host, exc)
         return None
-    tracks, row_ids, contexts, sids = [], [], {}, {}
-    services: dict[int, tuple] = {}
+    tracks, row_ids, contexts, sids, accounts = [], [], {}, {}, {}
+    services: dict[int, object] = {}
+    logins: dict[tuple[int, str], tuple] = {}
     unlinked = ""
     for row in rows:
         sid, item_id = smapi_media_ref(row.uri)
         if not sid or not item_id:
             continue
         if sid not in services:
-            service = await _cached_service(ctl, household, sid)
-            context = None
-            if service is not None:
-                creds = ctl.credentials_for(household.id, sid, "", single_account=True) or {}
-                if service.auth == "Anonymous" or creds.get("token"):
-                    context = await _service_context(household, service, ctl)
-                else:
-                    unlinked = unlinked or service.name
-            services[sid] = (service, context)
-        service, context = services[sid]
+            services[sid] = await _cached_service(ctl, household, sid)
+        service, serial = services[sid], smapi_account_serial(row.uri)
+        if service is None:
+            continue
+        if (sid, serial) not in logins:
+            logins[sid, serial] = await _stream_login(ctl, household, service, serial)
+        context, account = logins[sid, serial]
         if context is None:
+            unlinked = unlinked or service.name
             continue
         art = row.art_uri
         if art and not art.startswith(("http://", "https://")):
@@ -2242,9 +2259,10 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
                          duration=_didl_seconds(row.duration))
         tracks.append(item)
         row_ids.append(row.id)
-        contexts[item_id], sids[item_id] = context, sid
-    return {"tracks": tracks, "row_ids": row_ids, "contexts": contexts, "sids": sids, "services": services,
-            "unlinked": unlinked, "rows": len(rows), "household": household, "object_id": object_id}
+        contexts[item_id], sids[item_id], accounts[item_id] = context, sid, account
+    return {"tracks": tracks, "row_ids": row_ids, "contexts": contexts, "sids": sids, "accounts": accounts,
+            "services": services, "unlinked": unlinked, "rows": len(rows), "household": household,
+            "object_id": object_id}
 
 
 async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict | None:
@@ -2282,14 +2300,13 @@ async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict |
     service = await _cached_service(ctl, household, sid)
     if service is None:
         return None
-    creds = ctl.credentials_for(household.id, sid, "", single_account=True) or {}
-    if service.auth != "Anonymous" and not creds.get("token"):
-        # Sonora browses this service through the speakers' own login; without
-        # a token of its own it cannot ask the service directly.
+    context, account = await _stream_login(ctl, household, service, smapi_account_serial(uri))
+    if context is None:
+        # With no login, Sonora's own or the speakers', there is no asking it.
         return {"url": "", "reason": "needs-link", "service": service.name}
-    context = await _service_context(household, service, ctl)
     if container:
-        walked = await _radio_session(uri, household, service, context, item, container=True, start=start)
+        walked = await _radio_session(uri, household, service, context, item, container=True, start=start,
+                                      account=account)
         return walked if walked is not None else {
             "url": "", "reason": "service-refused", "service": service.name}
     try:
@@ -2302,7 +2319,7 @@ async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict |
         answer = {"url": "", "headers": {}}
     url = _page_playable(answer.get("url"))
     if not url:
-        walked = await _radio_session(uri, household, service, context, item)
+        walked = await _radio_session(uri, household, service, context, item, account=account)
         if walked is not None:
             return walked
         # The service was asked and would not answer. Sonos Radio's own
@@ -2321,8 +2338,8 @@ async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict |
         # Sonora fetches it and passes the bytes through.
         key = _issue_stream_ticket(url, headers)
         return {"url": f"/api/stream/audio/{key}", "reason": "", "upstream": url,
-                "service": service.name, **facts}
-    return {"url": url, "reason": "", "service": service.name, **facts}
+                "service": service.name, "account": account, **facts}
+    return {"url": url, "reason": "", "service": service.name, "account": account, **facts}
 
 
 async def _stream_facts(item: str, service, context: dict) -> dict:
@@ -2493,6 +2510,10 @@ async def stream_for_browser(uri: str, zone: str | None = None, start: str = "")
     an album or playlist to begin at (by its service id, which survives the
     list being edited): the page's way back to where it was after a reload.
     A Sonos playlist's track may also be named by its row's id on the speakers.
+
+    A service with several accounts on the system is asked as the one the URI
+    names, and the answer's ``account`` says which, for the page to give back
+    when it asks for the track's rating buttons.
     """
     answer = localplay.browser_url(uri)
     if answer["url"] and not await _station_known(uri):
@@ -2603,10 +2624,9 @@ async def _browser_track(uri: str, zone: str) -> dict:
     service = await _cached_service(ctl, household, sid)
     if service is None:
         return {"reason": "needs-speaker"}
-    creds = ctl.credentials_for(household.id, sid, "", single_account=True) or {}
-    if service.auth != "Anonymous" and not creds.get("token"):
+    context, account = await _stream_login(ctl, household, service, smapi_account_serial(uri))
+    if context is None:
         return {"reason": "needs-link", "service": service.name}
-    context = await _service_context(household, service, ctl)
     try:
         found = await ctl.smapi.get_media_metadata(item_id=item_id, **context)
     except Exception as exc:
@@ -2614,7 +2634,8 @@ async def _browser_track(uri: str, zone: str) -> dict:
         found = None
     if found is None or found.is_container:
         return {"reason": "service-refused", "service": service.name}
-    return {"item": found, "context": context, "sid": sid, "service": service, "household": household}
+    return {"item": found, "context": context, "sid": sid, "account": account, "service": service,
+            "household": household}
 
 
 async def _browser_tracks(uri: str, zone: str) -> dict:
@@ -2631,7 +2652,8 @@ async def _browser_tracks(uri: str, zone: str) -> dict:
                 return {"reason": "needs-link", "service": read["unlinked"]}
             return {"reason": "needs-speaker"}
         return {"items": [{"item": t, "context": read["contexts"][t.id], "sid": read["sids"][t.id],
-                           "service": read["services"][read["sids"][t.id]][0], "household": read["household"]}
+                           "account": read["accounts"][t.id], "service": read["services"][read["sids"][t.id]],
+                           "household": read["household"]}
                           for t in read["tracks"]]}
     sid, item_id = smapi_container_ref(uri)
     if not sid or not item_id:
@@ -2644,10 +2666,9 @@ async def _browser_tracks(uri: str, zone: str) -> dict:
     service = await _cached_service(ctl, household, sid) if household is not None else None
     if service is None:
         return {"reason": "needs-speaker"}
-    creds = ctl.credentials_for(household.id, sid, "", single_account=True) or {}
-    if service.auth != "Anonymous" and not creds.get("token"):
+    context, account = await _stream_login(ctl, household, service, smapi_account_serial(uri))
+    if context is None:
         return {"reason": "needs-link", "service": service.name}
-    context = await _service_context(household, service, ctl)
     try:
         tracks = await _album_tracks({"station": item_id, "smapi": context})
     except Exception as exc:
@@ -2655,8 +2676,8 @@ async def _browser_tracks(uri: str, zone: str) -> dict:
         tracks = []
     if not tracks:
         return {"reason": "service-refused", "service": service.name}
-    return {"items": [{"item": t, "context": context, "sid": sid, "service": service, "household": household}
-                      for t in tracks]}
+    return {"items": [{"item": t, "context": context, "sid": sid, "account": account, "service": service,
+                       "household": household} for t in tracks]}
 
 
 def _hold_track(session: dict, got: dict, at: int) -> None:
@@ -2667,11 +2688,17 @@ def _hold_track(session: dict, got: dict, at: int) -> None:
     session["tracks"].insert(at, item)
     session.setdefault("contexts", {})[item.id] = got["context"]
     session.setdefault("sids", {})[item.id] = got["sid"]
+    session.setdefault("accounts", {})[item.id] = got.get("account", "")
 
 
 def _track_context(session: dict, item) -> dict:
     """The SMAPI arguments a track of the list is fetched with."""
     return session.get("contexts", {}).get(item.id) or session["smapi"]
+
+
+def _track_account(session: dict, item) -> str:
+    """The service account a track of the list is, "" where the service has only one."""
+    return session.get("accounts", {}).get(item.id, session.get("account", ""))
 
 
 class BrowserQueueStart(BaseModel):
@@ -2723,16 +2750,17 @@ def _album_listing(session: dict) -> dict:
     list: it plays on, nothing is marked, and Next goes to what followed it.
     """
     sids = session.get("sids", {})
-    return {"queue": [_queue_entry(t, n + 1, sids.get(t.id) or session.get("sid", 0))
+    return {"queue": [_queue_entry(t, n + 1, sids.get(t.id) or session.get("sid", 0), _track_account(session, t))
                       for n, t in enumerate(session["tracks"])],
             "index": session["pos"], "playing": session.get("playing", True)}
 
 
 class BrowserQueueRow(BaseModel):
     #: A row of the list as the page shows it: the service's own track id with the service's
-    #: sid, or a track's Sonos URI (a row added to the page's copy), and what it shows.
+    #: sid and account, or a track's Sonos URI (a row added to the page's copy), and what it shows.
     uri: str
     sid: int = 0
+    sn: str = ""
     title: str = ""
     artist: str = ""
     album: str = ""
@@ -2766,16 +2794,17 @@ async def stream_queue_rebuild(body: BrowserQueueRebuild) -> dict:
         household = next(iter(ctl.ordered_households()), None)
     if household is None or not body.rows:
         return {"reason": "needs-speaker"}
-    # The source names the service of rows from a list saved before rows carried one.
+    # The source names the service and account of rows from a list saved before rows carried them.
     known: dict[str, int] = {}
+    accounts: dict[str, str] = {}
     fallback = 0
     if body.source:
         if _SAVED_QUEUE.match(body.source):
             read = await _saved_queue_tracks(body.source, body.zone)
-            known = dict(read["sids"]) if read else {}
+            known, accounts = (dict(read["sids"]), dict(read["accounts"])) if read else ({}, {})
         else:
             fallback = smapi_container_ref(body.source)[0] or smapi_media_ref(body.source)[0]
-    contexts: dict[int, dict] = {}
+    logins: dict[tuple[int, str], tuple] = {}
     services: dict[int, object] = {}
     session = {"station": "", "smapi": {}, "queue": [], "index": 0, "household": household.id,
                "uri": body.source, "at": time.time(), "tracks": [], "pos": -1, "playing": False,
@@ -2789,31 +2818,35 @@ async def stream_queue_rebuild(body: BrowserQueueRebuild) -> dict:
                 return {"reason": read["reason"], **({"service": read["service"]} if read.get("service") else {})}
             for each in read["items"]:
                 services.setdefault(each["sid"], each["service"])
-                contexts.setdefault(each["sid"], each["context"])
                 _hold_track(session, each, len(session["tracks"]))
             continue
         sid, item_id = smapi_media_ref(row.uri)
+        serial = smapi_account_serial(row.uri)
         if not sid:
             item_id, sid = row.uri, row.sid or known.get(row.uri) or fallback
+            serial = (row.sn or accounts.get(row.uri)
+                      or (smapi_account_serial(body.source) if sid == fallback else ""))
         if not sid or not item_id:
             return {"reason": "needs-speaker"}
-        if sid not in contexts:
-            service = await _cached_service(ctl, household, sid)
+        if (sid, serial) not in logins:
+            service = services.get(sid) or await _cached_service(ctl, household, sid)
             if service is None:
                 return {"reason": "needs-speaker"}
-            creds = ctl.credentials_for(household.id, sid, "", single_account=True) or {}
-            if service.auth != "Anonymous" and not creds.get("token"):
+            context, account = await _stream_login(ctl, household, service, serial)
+            if context is None:
                 return {"reason": "needs-link", "service": service.name}
-            contexts[sid], services[sid] = await _service_context(household, service, ctl), service
+            logins[sid, serial], services[sid] = (context, account), service
+        context, account = logins[sid, serial]
         art = row.art
         if art.startswith("/api/art?u="):
             art = unquote(art[len("/api/art?u="):])
         item = SmapiItem(id=item_id, title=row.title, item_type="track", art=art, can_play=True,
                          artist=row.artist, album=row.album, duration=_didl_seconds(row.duration))
-        _hold_track(session, {"item": item, "context": contexts[sid], "sid": sid}, len(session["tracks"]))
+        _hold_track(session, {"item": item, "context": context, "sid": sid, "account": account},
+                    len(session["tracks"]))
     first = services[session["sids"][session["tracks"][0].id]]
     session["service"] = first.name
-    session["smapi"] = contexts[session["sids"][session["tracks"][0].id]]
+    session["smapi"] = _track_context(session, session["tracks"][0])
     session["pos"] = body.index if 0 <= body.index < len(session["tracks"]) else -1
     _sweep_radio_sessions()
     key = secrets.token_urlsafe(18)
@@ -2902,14 +2935,14 @@ async def stream_queue_save(session: str, body: BrowserQueueSave) -> dict:
         zone = next((u for u in household.zones if ctl.zones.get(u) and ctl.zones[u].online), "")
     if not zone:
         raise HTTPException(409, "no speaker of that system is reachable to save on")
-    # Each track by the service it came from: a list started by Add to
-    # Queue names no container, and may hold more than one service.
+    # Each track by the service and account it came from: a list started by
+    # Add to Queue names no container, and may hold more than one of either.
     own = smapi_container_ref(held["uri"])[0] or smapi_media_ref(held["uri"])[0]
     serials = await _household_serials(zone)
     entries = []
     for t in held["tracks"]:
         sid = held.get("sids", {}).get(t.id) or own
-        sn = serials.get(sid) or "0"
+        sn = _track_account(held, t) or serials.get(sid) or "0"
         built = playable(t, sid, sn, udn=ctl.account_udn(household.id, sid, sn))
         if built:
             entries.append(built)
@@ -5414,12 +5447,13 @@ def _browser_household(ctl, zone: str):
 
 
 @app.get("/api/stream/item-metadata")
-async def browser_item_metadata(sid: int, item: str, zone: str = "") -> dict:
+async def browser_item_metadata(sid: int, item: str, zone: str = "", account: str = "") -> dict:
     """What the service says about the track the browser room plays, with its
     rating buttons, as /api/zones/{uuid}/item-metadata answers for a speaker.
 
     No speaker plays it, so the room is named by what it plays: the service,
-    its item id, and the room it was browsed from (``zone``).
+    its item id, the room it was browsed from (``zone``), and the ``account``
+    /api/stream answered with, where the service has more than one.
     """
     ctl = controller()
     household = _browser_household(ctl, zone)
@@ -5427,7 +5461,7 @@ async def browser_item_metadata(sid: int, item: str, zone: str = "") -> dict:
     if service is None:
         return {"item_type": "", "semantic_type": "", "title": "", "artist": "",
                 "album": "", "podcast": "", "release_date": "", "summary": ""}
-    return await _provider_item(ctl, household, service, sid, item, "", 0, zone or None)
+    return await _provider_item(ctl, household, service, sid, item, account, 0, zone or None)
 
 
 class BrowserRateBody(BaseModel):
@@ -5437,6 +5471,8 @@ class BrowserRateBody(BaseModel):
     current: int = 0
     #: The room the stream was browsed from, for its household.
     zone: str = ""
+    #: The account /api/stream said the track is, where the service has more than one.
+    account: str = ""
 
 
 @app.post("/api/stream/rate")
@@ -5454,7 +5490,10 @@ async def rate_browser_item(body: BrowserRateBody) -> dict:
     service = await _cached_service(ctl, household, body.sid)
     if service is None:
         raise HTTPException(404, f"service {body.sid} not in this household")
-    creds = ctl.credentials_for(household.id, body.sid, "", single_account=True) or {}
+    # A rating is written into one account, so a track known to be one's goes
+    # out with that one's login or not at all.
+    creds = (ctl.credentials_for(household.id, body.sid, body.account) if body.account
+             else ctl.credentials_for(household.id, body.sid, "", single_account=True)) or {}
     if service.auth != "Anonymous" and not creds.get("token"):
         raise HTTPException(409, f"{service.name} is not linked in Sonora.")
     button = await _rating_button(ctl, service, body.rating)

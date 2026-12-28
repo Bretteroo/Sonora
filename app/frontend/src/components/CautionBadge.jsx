@@ -8,7 +8,8 @@ import './caution.css'
 //
 // An account-less service on the system needs no Sonora link, so it gets none.
 export function serviceCaution(service) {
-  if (!service) return null
+  // One that has closed down has nothing left to link to.
+  if (!service || service.ended) return null
   const browsable = service.sonora_token ?? service.sonora_linked
   // A service whose home needs no credentials is browsable whatever Sonora
   // holds for it: Sonos Radio answers its browse endpoint anonymously, and

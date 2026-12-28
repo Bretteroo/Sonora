@@ -31,7 +31,7 @@ import HomeProgram, { useArtColor, leaveForStage } from './Home.jsx'
 import { GroupWindow } from './Rooms.jsx'
 import ClockProgram from './Clock.jsx'
 import ClockFace from './ClockFace.jsx'
-import SetupProgram, { LinkServiceWindow, forgetSettingsRow } from './Setup.jsx'
+import SetupProgram, { LinkServiceWindow, RemoveService, forgetSettingsRow } from './Setup.jsx'
 import InfoWindow, { ProseWindow } from './Info.jsx'
 import ScenesProgram, { SceneQuietAsk } from './Scenes.jsx'
 import { keySound, seatSound, dropSound, wakeSound, bootSound } from './sound.js'
@@ -657,6 +657,7 @@ export function Shell() {
   const [info, setInfo] = useState(null)
   const [prose, setProse] = useState(null)
   const [linking, setLinking] = useState(null)
+  const [removingService, setRemovingService] = useState(null)
   const [addTo, setAddTo] = useState(null)
   const [about, setAbout] = useState(false)
   // On a phone, the page can be shown full screen, without the browser's address bar and the
@@ -829,7 +830,7 @@ export function Shell() {
   ) : program === 'library' ? (
     <Library {...common} roomChosen={Boolean(activeId)}
              servicesByHh={services.byHousehold} servicesRaw={services.raw} libraryByHh={libraryByHh} accountChoice={accountChoice} pickAccount={pickAccount}
-             request={libraryRequest} onInfo={openInfoForItem} onLinkService={setLinking}
+             request={libraryRequest} onInfo={openInfoForItem} onLinkService={setLinking} onRemoveService={setRemovingService}
              favoritesEpoch={favoritesEpoch + savedEpoch} onFavoritesChanged={() => setFavoritesEpoch((v) => v + 1)} servicesVersion={servicesVersion + servicesEpoch}
              queueEdited={queueEdited} onQueueReplaced={() => setQueueEdited(false)}
              onDepth={setLibraryDepth} onPlayedOnly={playedOnly} extras={[]}
@@ -1030,7 +1031,7 @@ export function Shell() {
   }
   // Everything over the screen is put away: one Escape closes each of them.
   const clearScreen = () => {
-    setInfo(null); setProse(null); setGroupWindow(null); setAddTo(null); setLinking(null); setQuickMix(false)
+    setInfo(null); setProse(null); setGroupWindow(null); setAddTo(null); setLinking(null); setRemovingService(null); setQuickMix(false)
     if (document.getElementById('c3-oled-layer')?.childElementCount) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   }
   const homeHold = useRef(null)
@@ -1050,7 +1051,7 @@ export function Shell() {
     // At Home with nothing over it, Home is the Now Playing of the room the wheel is on (else the
     // room in hand), if that room is playing; if it is not, the key does nothing.
     const layer = document.getElementById('c3-oled-layer')
-    const over = Boolean(info || prose || groupWindow || addTo || linking || quickMix)
+    const over = Boolean(info || prose || groupWindow || addTo || linking || removingService || quickMix)
       || Boolean(layer && [...layer.children].some((el) => el.getClientRects().length))
     if (program === 'home' && !over) {
       const group = visibleGroups.find((g) => g.coordinator === peek) || activeGroup
@@ -1390,6 +1391,10 @@ export function Shell() {
       {prose && <ProseWindow node={prose} onClose={() => { setProse(null); setInfo(null) }} onBack={() => setProse(null)} />}
       {addTo && <AddToPlaylistWindow picks={addTo.picks} source={addTo.source} hzone={addTo.hzone} onClose={() => setAddTo(null)} onMessage={say} />}
       {linking && <LinkServiceWindow households={households} preset={linking} onClose={() => setLinking(null)} onLinked={() => setServicesVersion((v) => v + 1)} />}
+      {removingService && (
+        <RemoveService service={removingService.service} zone={removingService.zone} gen={households.find((h) => h.id === removingService.hh)?.generation} onClose={() => setRemovingService(null)}
+                       onDone={() => { setServicesVersion((v) => v + 1); say(t('c3.serviceRemoved', { service: removingService.service.name })) }} />
+      )}
       <SceneQuietAsk onMessage={say} />
       {doomName !== null && doomOn && !doomAsk && (
         <KeyboardPage fields={[{ prompt: t('c3.doom.saveName'), initial: doomName }]} doneText={t('common.ok')} backLabel={t('common.back')} spaceLabel={t('c3.space')}

@@ -556,7 +556,7 @@ export function useBrowsePage(node, account, version = 0) {
       setState({ items: result.items || [], displayTypes: result.display_types || {}, loading: false,
                  total: result.total || 0, done: pager.done, offset: result.offset || 0,
                  needsLink: Boolean(err?.needs_auth && node.service),
-                 error: err && !(err.needs_auth && node.service) ? (err.message || '') : '' })
+                 error: err && !(err.needs_auth && node.service) ? (err.ended || err.message || '') : '' })
     }, (exc, first) => {
       // A later page that fails leaves the rows already shown.
       if (!canceled && first) setState({ items: [], loading: false, error: exc?.message || 'Error', needsLink: false })

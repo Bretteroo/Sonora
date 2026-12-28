@@ -197,7 +197,7 @@ function ServicesPage({ households, zones, onLinkService, version, onChanged, on
   )
 }
 
-function RemoveServiceDialog({ service, zone, gen, onClose, onDone, onError }) {
+export function RemoveServiceDialog({ service, zone, gen, onClose, onDone, onError }) {
   const { t } = useI18n()
   const c = useRemoveChoice({ sid: service.id, zone, accountId: service.account_id ?? '', sonoraLinked: service.sonora_linked, onSystem: service.on_system, onDone })
   useEffect(() => { if (c.error) onError(t('services.removeFailed', { service: service.name, error: c.error })) }, [c.error]) // eslint-disable-line react-hooks/exhaustive-deps

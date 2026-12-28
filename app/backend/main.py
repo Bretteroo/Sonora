@@ -1765,6 +1765,11 @@ def _system_refused_error(service) -> dict:
             "needs_auth": False, "from_service": True, "system_login_refused": True}
 
 
+def _first_sentence(text: str) -> str:
+    """The first sentence of a message, whatever language it is in."""
+    return re.split(r"(?<=[.!?])\s+|(?<=\u3002)", text.strip(), maxsplit=1)[0]
+
+
 async def _fault_text(service, exc: Exception) -> str:
     """The service's own words for its fault, or "" when it has none.
 
@@ -4575,6 +4580,8 @@ async def services(zone: str | None = None) -> dict:
                 if not await ctl.system_login_works(household, local, held):
                     held = None
             entry["sonora_token"] = entry.get("auth") == "Anonymous" or held is not None
+            # One that has closed down can only be taken off the system.
+            entry["ended"] = local is not None and local.ended
             # A service whose home comes from a browse endpoint may need no
             # credentials at all: Sonos Radio answers anonymously, so marking
             # it "not linked in Sonora" put a caution on a service that opens
@@ -4590,10 +4597,13 @@ async def services(zone: str | None = None) -> dict:
             entry["sonora_linked"] = held is not None and not held.get("from_system")
 
         # Services a provider will not let Sonora link (SoundCloud and its kind)
-        # are flagged so the "add a service" list can dim them.
+        # are flagged so the "add a service" list can dim them. One that has
+        # closed down is left out: there is nothing to add.
         unpairable = await ctl.unpairable_service_ids(household)
         available = []
         for service in directory.services:
+            if service.ended:
+                continue
             entry = service.as_dict()
             entry["icon"] = catalog_icon(service.id)
             entry["site"] = catalog_site(service.id)
@@ -4727,7 +4737,11 @@ async def browse_service(
     # this refusal used to hide a service the product browses freely
     # (measured 2026-09-20). What is behind each shelf is still SMAPI's, and
     # still refused without a token.
-    if page is None and service.auth != "Anonymous" and not creds.get("token"):
+    #
+    # A service that has closed down is asked all the same: what stands in for
+    # it says so to anyone, and a sign-in would lead nowhere.
+    if (page is None and service.auth != "Anonymous" and not creds.get("token")
+            and not service.ended):
         payload["error"] = {
             "message": f"{service.name} is not linked in Sonora.",
             "needs_auth": True,
@@ -4760,6 +4774,10 @@ async def browse_service(
             # which sends it as a refused login, and only the service's strings
             # say which.
             said = await _fault_text(service, exc)
+            # One that has closed down says so in the fault too, for when its
+            # own words for it can't be read.
+            if service.ended:
+                said = said or exc.detail or str(exc)
             if exc.needs_auth and item == "root" and creds.get("from_system"):
                 ctl.note_system_login(household.id, sid, creds.get("token", ""), False)
             if not said and exc.needs_auth and item == "root" and _system_login_refused(service, creds):
@@ -4774,6 +4792,10 @@ async def browse_service(
                             else str(exc)),
                 "needs_auth": exc.needs_auth and item == "root" and not said,
                 "missing": missing,
+                # What to show for one that has closed down beside a way to
+                # remove it: the first of its two sentences. The second sends
+                # the reader to a Sonos app to do that.
+                "ended": _first_sentence(said) if service.ended else "",
                 # A refusal at the door is the provider's decision too, and
                 # trying again changes nothing, so it is not drawn as a failure.
                 "from_service": bool(said) or exc.refuses_caller,

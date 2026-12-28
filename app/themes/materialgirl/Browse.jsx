@@ -48,7 +48,7 @@ function categoryLabel(cat, t) {
 }
 
 export default function Browse({ households, zones, groups, roomGroups, onSelectRoom, systemFilter, onSystem, activeZone, roomChosen, servicesByHh, servicesRaw, libraryByHh,
-                                 accountChoice, pickAccount, request, onMessage, onInfo, onLinkService, onAddRadio, favoritesEpoch,
+                                 accountChoice, pickAccount, request, onMessage, onInfo, onLinkService, onRemoveService, onAddRadio, favoritesEpoch,
                                  onFavoritesChanged, servicesVersion, queueEdited, onQueueReplaced, onScopeChange, compact }) {
   const { actions } = useSystem()
   const { t } = useI18n()
@@ -102,6 +102,7 @@ export default function Browse({ households, zones, groups, roomGroups, onSelect
   const liveRow = sameService.find((s) => (s.account_id ?? '') === (node.account ?? '')) ?? (!node.account && sameService.length === 1 ? sameService[0] : null)
   const liveAccount = liveRow?.account_id ?? node.account ?? ''
   const page = useBrowsePage(node, liveAccount, servicesVersion + refresh + (node.id === 'FV:2' ? favoritesEpoch : 0))
+  const ended = Boolean(page.error && liveRow?.ended && liveRow.on_system)
   useEffect(() => {
     if (node.service == null) return
     const list = servicesByHh[node.hh]
@@ -574,7 +575,15 @@ export default function Browse({ households, zones, groups, roomGroups, onSelect
                         isCollection={isCollection} onPlay={() => playAlbum(false)} onShuffle={() => playAlbum(true)} onAct={(how) => act(albumItem(), how)}
                         shuffled={shuffled} canShuffle={canShuffle} onToggleShuffle={toggleShuffle}
                         onMenu={(event) => openMenu(albumItem(), event)} count={items.length} />
-              {page.error && <p className="mg-error">{page.error}</p>}
+              {/* A service that has closed down: what it says, and the way to take it off the system. */}
+              {ended ? (
+                <div className="mg-banner">
+                  <div>
+                    <p>{page.error}</p>
+                    <Button variant="tonal" size="xs" icon={<I.Trash />} onClick={() => onRemoveService?.({ service: liveRow, zone: node.hzone, hh: node.hh })}>{t('services.removeFromSonos')}</Button>
+                  </div>
+                </div>
+              ) : page.error && <p className="mg-error">{page.error}</p>}
               {page.loading && <Skeleton label={t('desk.browse.loading')} kind="list" rows={6} />}
               {!page.loading && !page.error && !page.needsLink && items.length === 0 && node.service !== 254 && (
                 <Empty icon={<I.Folder />} title={t('desk.browse.empty')} />

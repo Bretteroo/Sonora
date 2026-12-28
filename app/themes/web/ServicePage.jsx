@@ -29,8 +29,9 @@ const PAGE = 100
 // A service the Sonos app has an account for but Sonora does not cannot be
 // browsed: that token lives on the speakers and is never handed back. Rather
 // than a dead end, that screen offers to link it in Sonora, and also to remove
-// it from Sonos with an are-you-sure. At a browsable service's root there are
-// two removal choices: from Sonora, from Sonos, or both.
+// it from Sonos with an are-you-sure. One that has closed down offers that
+// removal alone, under what the service says. At a browsable service's root
+// there are two removal choices: from Sonora, from Sonos, or both.
 
 // The line under a row. An album, or a list of an artist's tracks, carries
 // its artist there as it does under a tile -- "Snoop Dogg" under Missionary
@@ -47,7 +48,7 @@ function rowSub(row, displayTypes) {
 
 export default function ServicePage({ sid, name, summary = '', zone, item, accountId = '',
                                       preset = null, view = null,
-                                      sonoraLinked = true, onSystem = true, gen, logo, accounts,
+                                      sonoraLinked = true, onSystem = true, service = null, gen, logo, accounts,
                                       auth = '', nickname = '', site = '',
                                       nav, onLink, onRemoved, refresh = 0, art = '', itemType = '',}) {
   const { t } = useI18n()
@@ -174,6 +175,22 @@ export default function ServicePage({ sid, name, summary = '', zone, item, accou
       setSonosBusy(false)
     }
   }
+  const ended = Boolean(state.error?.ended && service?.on_system)
+  const removal = armSonos ? (
+    <span className="wb-inline-confirm">
+      <span className="wb-service-tools-note">{t('services.removeSonosBody', { service: title })}</span>
+      <button type="button" className="wb-btn" disabled={sonosBusy} onClick={removeFromSonos}>
+        {sonosBusy ? t('services.removing', { service: title }) : t('services.confirmRemove')}
+      </button>
+      <button type="button" className="wb-btn" data-variant="ghost" onClick={() => setArmSonos(false)}>
+        {t('common.cancel')}
+      </button>
+    </span>
+  ) : (
+    <button type="button" className="wb-btn" data-variant="ghost" onClick={() => setArmSonos(true)}>
+      {t('services.removeFromSonos')}
+    </button>
+  )
 
   // Rows or tiles, as the items themselves say (see presentation.js): a page
   // of albums, artists or stations is a grid, a page of folders and streams
@@ -332,29 +349,21 @@ export default function ServicePage({ sid, name, summary = '', zone, item, accou
                     onClick={() => onLink({ sid, name: title, zone, account_id: accountId || '' })}>
               {t('desk.browse.needsLink.action', { service: title })}
             </button>
-            {armSonos ? (
-              <span className="wb-inline-confirm">
-                <span className="wb-service-tools-note">{t('services.removeSonosBody', { service: title })}</span>
-                <button type="button" className="wb-btn" disabled={sonosBusy} onClick={removeFromSonos}>
-                  {sonosBusy ? t('services.removing', { service: title }) : t('services.confirmRemove')}
-                </button>
-                <button type="button" className="wb-btn" data-variant="ghost" onClick={() => setArmSonos(false)}>
-                  {t('common.cancel')}
-                </button>
-              </span>
-            ) : (
-              <button type="button" className="wb-btn" data-variant="ghost" onClick={() => setArmSonos(true)}>
-                {t('services.removeFromSonos')}
-              </button>
-            )}
+            {removal}
           </div>
+          {sonosErr && <p className="wb-add-error">{sonosErr}</p>}
+        </div>
+      ) : ended ? (
+        <div className="wb-empty-card wb-needs-link">
+          <p>{state.error.ended}</p>
+          <div className="wb-needs-link-actions">{removal}</div>
           {sonosErr && <p className="wb-add-error">{sonosErr}</p>}
         </div>
       ) : (
         <div className="wb-empty-card">
           {state.error.needs_auth
             ? t('services.needsAccount', { service: title })
-            : state.error.message}
+            : state.error.ended || state.error.message}
         </div>
       ))}
 

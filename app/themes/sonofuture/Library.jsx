@@ -41,7 +41,7 @@ function categoryLabel(cat, t) {
 }
 
 export default function Library({ households, zones, groups, roomGroups, onSelectRoom, systemFilter, onSystem, activeZone, roomChosen, servicesByHh, servicesRaw, libraryByHh,
-                                  accountChoice, pickAccount, request, onMessage, onInfo, onLinkService, onAddRadio, favoritesEpoch,
+                                  accountChoice, pickAccount, request, onMessage, onInfo, onLinkService, onRemoveService, onAddRadio, favoritesEpoch,
                                   onFavoritesChanged, servicesVersion, queueEdited, onQueueReplaced, onScopeChange }) {
   const { actions } = useSystem()
   const { t } = useI18n()
@@ -104,6 +104,7 @@ export default function Library({ households, zones, groups, roomGroups, onSelec
   const liveRow = sameService.find((s) => (s.account_id ?? '') === (node.account ?? '')) ?? (!node.account && sameService.length === 1 ? sameService[0] : null)
   const liveAccount = liveRow?.account_id ?? node.account ?? ''
   const page = useBrowsePage(node, liveAccount, servicesVersion + refresh + (node.id === 'FV:2' ? favoritesEpoch : 0))
+  const ended = Boolean(page.error && liveRow?.ended && liveRow.on_system)
   useEffect(() => {
     if (node.service == null) return
     const list = servicesByHh[node.hh]
@@ -676,7 +677,15 @@ export default function Library({ households, zones, groups, roomGroups, onSelec
                         isCollection={isCollection} onPlay={() => playAlbum(false)} onShuffle={() => playAlbum(true)}
                         onMenu={(event) => openMenu(albumItem(), event)} count={items.length}
                         shuffled={/SHUFFLE/.test(activeZone?.transport?.play_mode || '')} />
-              {page.error && <p className="sf-error">{page.error}</p>}
+              {/* A service that has closed down: what it says, and the way to take it off the system. */}
+              {ended ? (
+                <div className="sf-banner">
+                  <div>
+                    <p>{page.error}</p>
+                    <Button small icon={<I.Trash />} onClick={() => onRemoveService?.({ service: liveRow, zone: node.hzone, hh: node.hh })}>{t('services.removeFromSonos')}</Button>
+                  </div>
+                </div>
+              ) : page.error && <p className="sf-error">{page.error}</p>}
               {page.loading && <div className="sf-loading"><Spinner />{t('desk.browse.loading')}</div>}
               {!page.loading && !page.error && !page.needsLink && items.length === 0 && node.service !== 254 && (
                 <Empty icon={<I.Folder />} title={t('desk.browse.empty')} />

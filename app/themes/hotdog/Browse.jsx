@@ -46,7 +46,7 @@ const ROOT = { id: '__root', title: '' }
 
 export default function Browse({
   households, zones, groups, systemFilter, activeZone,
-  query, onDone, onAddServices, onLinkService, servicesVersion = 0, homeSignal = 0, favoritesSignal = 0,
+  query, onDone, onAddServices, onLinkService, onRemoveService, servicesVersion = 0, homeSignal = 0, favoritesSignal = 0,
   selectionCommand = null, addServicesAsPage = false, roomChosen = true,
   onSleepTimer, onAlarms, onSceneEditor, infoSignal = 0, infoItem = null, scope = null, onScope, onScopes, onMessage, onAddRadio,
   queueEdited = false, onQueueReplaced, icons = null, onLibrarySettings = null,
@@ -168,6 +168,7 @@ export default function Browse({
   const liveRow = sameService.find((s) => (s.account_id ?? '') === (node.account ?? ''))
     ?? (!node.account && sameService.length === 1 ? sameService[0] : null)
   const liveAccount = liveRow?.account_id ?? node.account ?? ''
+  const ended = Boolean(error && liveRow?.ended && liveRow.on_system)
   // A service removed while its pane is open (from Service Settings, or in
   // another app) has nothing left to show; the pane returns to the listing.
   // Only a household whose list has loaded can say the service is gone.
@@ -311,7 +312,7 @@ export default function Browse({
         if (result.error.needs_auth && node.service) setNeedsLink(true)
         else setError(result.error.needs_auth
           ? t('services.needsSignIn', { service: node.serviceName || node.title })
-          : result.error.message)
+          : result.error.ended || result.error.message)
         setFailed(!result.error.needs_auth && !result.error.from_service)
       }
       setLoading(false)
@@ -1355,7 +1356,18 @@ export default function Browse({
                 </button>
               </div>
             )}
-            {error && <p className={`dk-browse-note${failed ? ' dk-browse-fault' : ''}`}>{error}</p>}
+            {/* A service that has closed down: what it says, and the way to take
+                it off the system, as the sign-in prompt above is laid out. */}
+            {ended && (
+              <div className="dk-browse-link">
+                <p>{error}</p>
+                <button type="button" className="dk-win-btn"
+                        onClick={() => onRemoveService?.({ service: liveRow, zone: node.hzone, hh: node.hh })}>
+                  {t('services.removeFromSonos')}
+                </button>
+              </div>
+            )}
+            {error && !ended && <p className={`dk-browse-note${failed ? ' dk-browse-fault' : ''}`}>{error}</p>}
             {/* The Mac app's words for a browse the service refused (Brain
                 Food, a Spotify playlist Spotify no longer has, 2026-09-23);
                 the other themes keep the service's own message above. */}

@@ -32,7 +32,7 @@ import InfoPanel, { ProsePanel } from './Info.jsx'
 import RoomsSection, { RoomSettings, GroupSheet } from './Rooms.jsx'
 import AlarmsSection, { SleepSheet } from './Alarms.jsx'
 import ScenesSection, { SceneQuietAsk } from './Scenes.jsx'
-import SettingsSection, { LinkServiceSheet, ShortcutsSheet } from './Settings.jsx'
+import SettingsSection, { LinkServiceSheet, RemoveServiceSheet, ShortcutsSheet } from './Settings.jsx'
 import Palette from './Palette.jsx'
 import Mini, { isMiniWindow, openMiniPip, openMiniWindow } from './Mini.jsx'
 import { useThemeLanding, useThemeHome } from '../../frontend/src/lib/theme.jsx'
@@ -150,6 +150,7 @@ export function Shell() {
   const [sleepOpen, setSleepOpen] = useState(false)
   const [addRadio, setAddRadio] = useState(false)
   const [linking, setLinking] = useState(null)
+  const [removingService, setRemovingService] = useState(null)
   const [addTo, setAddTo] = useState(null)
   const [about, setAbout] = useState(false)
   // About Sonora asked for from outside the theme opens here, as the theme's own.
@@ -284,7 +285,7 @@ export function Shell() {
   }, [miniPanel, pipWindow, activeZone?.local])
 
   // --- keyboard ------------------------------------------------------------------------
-  const anyLayer = stageOpen || groupSheet || roomSettings || info || prose || palette || sleepOpen || addRadio || linking || addTo || about || shortcuts || confirm
+  const anyLayer = stageOpen || groupSheet || roomSettings || info || prose || palette || sleepOpen || addRadio || linking || removingService || addTo || about || shortcuts || confirm
   useEffect(() => {
     const onKey = (event) => {
       const typing = isTyping(event)
@@ -365,7 +366,7 @@ export function Shell() {
     <Library households={households} zones={zones} groups={groups} roomGroups={visibleGroups} onSelectRoom={select}
              systemFilter={systemFilter} onSystem={chooseSystem} activeZone={activeZone} roomChosen={Boolean(activeId)}
              servicesByHh={services.byHousehold} servicesRaw={services.raw} libraryByHh={libraryByHh} accountChoice={accountChoice} pickAccount={pickAccount}
-             request={libraryRequest} onMessage={toast} onInfo={openInfoForItem} onLinkService={setLinking} onAddRadio={() => setAddRadio(true)}
+             request={libraryRequest} onMessage={toast} onInfo={openInfoForItem} onLinkService={setLinking} onRemoveService={setRemovingService} onAddRadio={() => setAddRadio(true)}
              favoritesEpoch={favoritesEpoch} onFavoritesChanged={() => setFavoritesEpoch((v) => v + 1)} servicesVersion={servicesVersion + servicesEpoch}
              queueEdited={queueEdited} onQueueReplaced={() => setQueueEdited(false)} onScopeChange={(scope, scopes) => setScopeState({ scope, scopes })} />
   ) : section === 'rooms' ? (
@@ -457,6 +458,11 @@ export function Shell() {
       {sleepOpen && <SleepSheet zone={activeZone} groupLabel={groupLabel} onClose={() => setSleepOpen(false)} />}
       {addRadio && <AddRadioSheet zone={activeZone} onClose={() => setAddRadio(false)} onAdded={(r) => toast(t(r.exists ? 'desk.radio.exists' : 'desk.radio.added', { title: r.title }))} />}
       {linking && <LinkServiceSheet households={households} preset={linking} onClose={() => setLinking(null)} onLinked={() => setServicesVersion((v) => v + 1)} />}
+      {removingService && (
+        <RemoveServiceSheet service={removingService.service} zone={removingService.zone} gen={households.find((h) => h.id === removingService.hh)?.generation} onClose={() => setRemovingService(null)}
+                            onDone={() => { setRemovingService(null); setServicesVersion((v) => v + 1); toast(t('sf.serviceRemoved', { service: removingService.service.name })) }}
+                            onError={(msg) => { setRemovingService(null); toast(msg) }} />
+      )}
       {palette && (
         <Palette onClose={() => setPalette(false)} groups={visibleGroups} zones={zones} activeZone={activeZone} favorites={favorites} playlists={playlists}
                  scopes={scopeState.scopes} onSelectRoom={select} onAction={paletteAction} onPlayItem={playItem}

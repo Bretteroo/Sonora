@@ -24,7 +24,7 @@ import Browse, { AddToPlaylistSheet, AddRadioSheet } from './Browse.jsx'
 import RoomsPage, { RoomSettings, GroupDialog } from './Rooms.jsx'
 import ClockPage, { SleepSheet } from './Clock.jsx'
 import ScenesPage, { SceneQuietAsk } from './Scenes.jsx'
-import SettingsPage, { LinkServiceSheet, ShortcutsSheet } from './Settings.jsx'
+import SettingsPage, { LinkServiceSheet, RemoveServiceDialog, ShortcutsSheet } from './Settings.jsx'
 import { NowToolbar, PlayerView } from './Player.jsx'
 import { QueueSheet, QueuePane } from './Queue.jsx'
 import InfoSheet, { ProseSheet } from './Info.jsx'
@@ -114,6 +114,7 @@ export function Shell() {
   const [sleepOpen, setSleepOpen] = useState(false)
   const [addRadio, setAddRadio] = useState(false)
   const [linking, setLinking] = useState(null)
+  const [removingService, setRemovingService] = useState(null)
   const [addTo, setAddTo] = useState(null)
   const [about, setAbout] = useState(false)
   // About Sonora asked for from outside the theme opens here, as the theme's own.
@@ -232,7 +233,7 @@ export function Shell() {
   const anyPlaying = groups.some((g) => zones[g.coordinator]?.transport?.state === 'PLAYING')
 
   // --- keyboard ---------------------------------------------------------------------
-  const anyLayer = playerOpen || groupDialog || roomSettings || info || prose || search || sleepOpen || addRadio || linking || addTo || about || shortcuts || confirm
+  const anyLayer = playerOpen || groupDialog || roomSettings || info || prose || search || sleepOpen || addRadio || linking || removingService || addTo || about || shortcuts || confirm
   useEffect(() => {
     const onKey = (event) => {
       const typing = isTyping(event)
@@ -313,7 +314,7 @@ export function Shell() {
   ) : section === 'browse' ? (
     <Browse {...common} groups={groups} roomGroups={visibleGroups} onSelectRoom={select} roomChosen={Boolean(activeId)}
             servicesByHh={services.byHousehold} servicesRaw={services.raw} libraryByHh={libraryByHh} accountChoice={accountChoice} pickAccount={pickAccount}
-            request={libraryRequest} onInfo={openInfoForItem} onLinkService={setLinking} onAddRadio={() => setAddRadio(true)}
+            request={libraryRequest} onInfo={openInfoForItem} onLinkService={setLinking} onRemoveService={setRemovingService} onAddRadio={() => setAddRadio(true)}
             favoritesEpoch={favoritesEpoch} onFavoritesChanged={() => setFavoritesEpoch((v) => v + 1)} servicesVersion={servicesVersion + servicesEpoch}
             queueEdited={queueEdited} onQueueReplaced={() => setQueueEdited(false)} onScopeChange={(scope, scopes) => setScopeState({ scope, scopes })} />
   ) : section === 'rooms' ? (
@@ -478,6 +479,11 @@ export function Shell() {
       {sleepOpen && <SleepSheet zone={activeZone} groupLabel={groupLabel} onClose={() => setSleepOpen(false)} />}
       {addRadio && <AddRadioSheet zone={activeZone} onClose={() => setAddRadio(false)} onAdded={(r) => toast(t(r.exists ? 'desk.radio.exists' : 'desk.radio.added', { title: r.title }))} />}
       {linking && <LinkServiceSheet households={households} preset={linking} onClose={() => setLinking(null)} onLinked={() => setServicesVersion((v) => v + 1)} />}
+      {removingService && (
+        <RemoveServiceDialog service={removingService.service} zone={removingService.zone} gen={households.find((h) => h.id === removingService.hh)?.generation} onClose={() => setRemovingService(null)}
+                             onDone={() => { setRemovingService(null); setServicesVersion((v) => v + 1); toast(t('mg.serviceRemoved', { service: removingService.service.name })) }}
+                             onError={(msg) => { setRemovingService(null); toast(msg) }} />
+      )}
       {search && (
         <SearchView onClose={() => setSearch(false)} groups={visibleGroups} zones={zones} activeZone={activeZone} favorites={favorites} playlists={playlists}
                     scopes={scopeState.scopes} onSelectRoom={select} onAction={runAction} onPlayItem={playItem} compact={compact}

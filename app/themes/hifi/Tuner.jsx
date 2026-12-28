@@ -45,7 +45,7 @@ function categoryLabel(cat, t) {
 }
 
 export default function TunerUnit({ households, zones, groups, roomGroups, onSelectRoom, systemFilter, activeZone, roomChosen, servicesByHh, servicesRaw, libraryByHh,
-                                    accountChoice, pickAccount, request, onMessage, onInfo, onLinkService, onAddRadio, favoritesEpoch,
+                                    accountChoice, pickAccount, request, onMessage, onInfo, onLinkService, onRemoveService, onAddRadio, favoritesEpoch,
                                     onFavoritesChanged, servicesVersion, queueEdited, onQueueReplaced, onScopeChange,
                                     favorites = null, recent = null, onPlayItem = null, onItemMenu = null }) {
   const { actions } = useSystem()
@@ -116,6 +116,7 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
   const presets = useRef([])
   const everLocal = useRef(false)
   const page = useBrowsePage(node, liveAccount, servicesVersion + refresh + (node.id === 'FV:2' ? favoritesEpoch : 0))
+  const ended = Boolean(page.error && liveRow?.ended && liveRow.on_system)
   useEffect(() => {
     if (node.service == null) return
     const list = servicesByHh[node.hh]
@@ -676,7 +677,15 @@ export default function TunerUnit({ households, zones, groups, roomGroups, onSel
                         isCollection={isCollection} onPlay={() => playAlbum(false)} onShuffle={() => playAlbum(true)}
                         onMenu={(event) => openMenu(albumItem(), event)} count={items.length}
                         shuffled={/SHUFFLE/.test(activeZone?.transport?.play_mode || '')} />
-              {page.error && <p className="hf-error">{page.error}</p>}
+              {/* A service that has closed down: what it says, and the way to take it off the system. */}
+              {ended ? (
+                <div className="hf-banner">
+                  <div>
+                    <p>{page.error}</p>
+                    <Button small icon={<G.Trash />} onClick={() => onRemoveService?.({ service: liveRow, zone: node.hzone, hh: node.hh })}>{t('services.removeFromSonos')}</Button>
+                  </div>
+                </div>
+              ) : page.error && <p className="hf-error">{page.error}</p>}
               {page.loading && <Loading>{t('desk.browse.loading')}</Loading>}
               {!page.loading && !page.error && !page.needsLink && items.length === 0 && node.service !== 254 && (
                 <Empty icon={<G.Folder />} title={t('desk.browse.empty')} />

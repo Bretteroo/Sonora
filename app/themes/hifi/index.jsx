@@ -20,7 +20,7 @@ import TunerUnit, { AddToPlaylistSheet, AddRadioSheet } from './Tuner.jsx'
 import TapeUnit from './Tape.jsx'
 import TimerUnit, { SleepPanel } from './Timer.jsx'
 import ScenesUnit, { SceneQuietAsk } from './Scenes.jsx'
-import SetupUnit, { LinkServiceSheet, ShortcutsSheet } from './Setup.jsx'
+import SetupUnit, { LinkServiceSheet, RemoveServiceSheet, ShortcutsSheet } from './Setup.jsx'
 import InfoPanel, { ProsePanel } from './Info.jsx'
 import { tokens, lightTokens } from './tokens.js'
 import './hifi.css'
@@ -95,6 +95,7 @@ export function Shell() {
   const [sleepOpen, setSleepOpen] = useState(false)
   const [addRadio, setAddRadio] = useState(false)
   const [linking, setLinking] = useState(null)
+  const [removingService, setRemovingService] = useState(null)
   const [addTo, setAddTo] = useState(null)
   const [about, setAbout] = useState(false)
   // About Sonora asked for from outside the theme opens here, as the theme's own.
@@ -185,7 +186,7 @@ export function Shell() {
   }
 
   // --- keyboard ---------------------------------------------------------------------------
-  const anyLayer = linkSheet || tone || info || prose || sleepOpen || addRadio || linking || addTo || about || shortcuts || confirm
+  const anyLayer = linkSheet || tone || info || prose || sleepOpen || addRadio || linking || removingService || addTo || about || shortcuts || confirm
   useEffect(() => {
     const onKey = (event) => {
       const typing = isTyping(event)
@@ -246,7 +247,7 @@ export function Shell() {
     <TunerUnit households={households} zones={zones} groups={groups} roomGroups={visibleGroups} onSelectRoom={select}
                systemFilter={systemFilter} activeZone={activeZone} roomChosen={Boolean(activeId)}
                servicesByHh={services.byHousehold} servicesRaw={services.raw} libraryByHh={libraryByHh} accountChoice={accountChoice} pickAccount={pickAccount}
-               request={tunerRequest} onMessage={toast} onInfo={openInfoForItem} onLinkService={setLinking} onAddRadio={() => setAddRadio(true)}
+               request={tunerRequest} onMessage={toast} onInfo={openInfoForItem} onLinkService={setLinking} onRemoveService={setRemovingService} onAddRadio={() => setAddRadio(true)}
                favoritesEpoch={favoritesEpoch} onFavoritesChanged={() => setFavoritesEpoch((v) => v + 1)} servicesVersion={servicesVersion + servicesEpoch}
                queueEdited={queueEdited} onQueueReplaced={() => setQueueEdited(false)}
                favorites={favorites} recent={recent} onPlayItem={playItem}
@@ -319,6 +320,11 @@ export function Shell() {
       {sleepOpen && <SleepPanel zone={activeZone} groupLabel={groupLabel} onClose={() => setSleepOpen(false)} />}
       {addRadio && <AddRadioSheet zone={activeZone} onClose={() => setAddRadio(false)} onAdded={(r) => toast(t(r.exists ? 'desk.radio.exists' : 'desk.radio.added', { title: r.title }))} />}
       {linking && <LinkServiceSheet households={households} preset={linking} onClose={() => setLinking(null)} onLinked={() => setServicesVersion((v) => v + 1)} />}
+      {removingService && (
+        <RemoveServiceSheet service={removingService.service} zone={removingService.zone} gen={households.find((h) => h.id === removingService.hh)?.generation} onClose={() => setRemovingService(null)}
+                            onDone={() => { setRemovingService(null); setServicesVersion((v) => v + 1); toast(t('hifi.serviceRemoved', { service: removingService.service.name })) }}
+                            onError={(msg) => { setRemovingService(null); toast(msg) }} />
+      )}
       {about && <AboutSonora onClose={() => setAbout(false)} />}
       <UpdateNotice />
       <SceneQuietAsk onMessage={toast} />

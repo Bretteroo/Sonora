@@ -48,6 +48,11 @@ _SID = re.compile(r"[?&]sid=(\d+)")
 #: can complete the flow itself.
 AUTH_LOCAL = {"Anonymous", "DeviceLink"}
 
+#: Where the speakers are sent for a service that has closed down. Sonos points
+#: the service's address here and leaves its account on the speakers; whatever
+#: is asked, the answer is that the service is no longer available.
+ENDED_HOST = "reaper.ws.sonos.com"
+
 
 @dataclass(slots=True)
 class MusicService:
@@ -78,6 +83,11 @@ class MusicService:
         return match.group(1) if match else ""
 
     @property
+    def ended(self) -> bool:
+        """Whether the service has closed down, with only its account left."""
+        return self.provider_host == ENDED_HOST
+
+    @property
     def linkable_locally(self) -> bool:
         """Whether a new account could be linked without Sonos' cloud.
 
@@ -103,6 +113,7 @@ class MusicService:
             "auth": self.auth,
             "in_use": self.in_use,
             "linkable_locally": self.linkable_locally,
+            "ended": self.ended,
             "provider": self.provider_host,
             "initials": self.initials,
             "container_type": self.container_type,

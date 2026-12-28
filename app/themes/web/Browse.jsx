@@ -493,6 +493,7 @@ export default function Browse({ activeUuid, query, nav, systemFilter,
           accountId={live?.account_id ?? vacc}
           sonoraLinked={row.sonora_linked !== false}
           onSystem={row.on_system !== false}
+          service={live}
           gen={nav.view.gen}
           art={nav.view.art || ''}
           itemType={nav.view.item_type || ''}

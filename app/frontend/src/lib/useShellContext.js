@@ -21,7 +21,7 @@ import { useNarrow, DESKTOP_NARROW } from './useNarrow.js'
 /**
  * @param onOpen  (kind, payload) => void, the shell's own overlay opener.
  *                Kinds the parts ask for: 'group', 'eq', 'info', 'sleep',
- *                'confirm', 'message'.
+ *                'confirm', 'message', 'removeService'.
  */
 export function useShellContext({ onOpen = () => {}, onSelect = null } = {}) {
   // Read as the window changes, not once at load: a layout's narrow branch
@@ -51,7 +51,8 @@ export function useShellContext({ onOpen = () => {}, onSelect = null } = {}) {
     households,
     connected,
     actions,
-    servicesEpoch,
+    // The browse part's name for it: its lists are read again when it changes.
+    servicesVersion: servicesEpoch,
     // what is in view
     zone: activeZone,
     // The browse part's name for the same room. Without it, music picked there
@@ -74,6 +75,7 @@ export function useShellContext({ onOpen = () => {}, onSelect = null } = {}) {
     onEq: (uuid) => open('eq', uuid),
     onInfo: (item) => open('info', item),
     onMessage: (text) => open('message', text),
+    onRemoveService: (info) => open('removeService', info),
     onPauseAll: pauseAll,
     narrow,
     pane,

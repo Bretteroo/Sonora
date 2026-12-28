@@ -16,7 +16,7 @@ import Rooms from './Rooms.jsx'
 import { NowPlaying, Queue } from './Center.jsx'
 import Browse from './Browse.jsx'
 import PaneSwitch, { isNarrowShell, usePaneDirection } from './PaneSwitch.jsx'
-import { AddServices, Confirm, GroupRooms, TrackInfo, SleepTimer, AddRadioStation } from './Dialogs.jsx'
+import { AddServices, Confirm, GroupRooms, TrackInfo, SleepTimer, AddRadioStation, RemoveServiceDialog } from './Dialogs.jsx'
 import S2Upgrade from '../../frontend/src/components/S2Upgrade.jsx'
 import AboutSonora, { useAboutRequest } from '../../frontend/src/components/AboutSonora.jsx'
 import UpdateNotice from '../../frontend/src/components/UpdateNotice.jsx'
@@ -449,6 +449,7 @@ export function Shell({ rootClass = '', frame = null, extraHelpItems = null, ext
                 infoSignal={infoSignal} infoItem={infoItem}
                 onAddServices={() => setDialog({ kind: 'addService' })} addServicesAsPage icons={winBrowseIcons}
                 onLinkService={(info) => setDialog({ kind: 'addService', preset: info })}
+                onRemoveService={(info) => setDialog({ kind: 'removeService', ...info })}
                 onSleepTimer={(anchor) => setDialog({ kind: 'sleep', anchor })} onAlarms={() => setDialog({ kind: 'alarms' })} onMessage={setTransient}
                 onSceneEditor={(scene, households) => setDialog({ kind: 'scene', scene, households })}
                 onAddRadio={() => setDialog({ kind: 'radio' })}
@@ -467,6 +468,13 @@ export function Shell({ rootClass = '', frame = null, extraHelpItems = null, ext
       {dialog?.kind === 'addService' && (
         <AddServices households={households} zones={zones} onClose={() => setDialog(null)} authorizeStep
                      wizard={!dialog.preset} preset={dialog.preset} onLinked={() => setServicesVersion((v) => v + 1)} />
+      )}
+      {dialog?.kind === 'removeService' && (
+        <RemoveServiceDialog chrome="windows" service={dialog.service} zone={dialog.zone}
+                             gen={households.find((h) => h.id === dialog.hh)?.generation}
+                             onClose={() => setDialog(null)}
+                             onDone={() => { setDialog(null); setServicesVersion((v) => v + 1) }}
+                             onError={(msg) => { setDialog(null); setTransient(msg) }} />
       )}
       {dialog?.kind === 'radio' && (
         <AddRadioStation zone={activeZone} onClose={() => setDialog(null)}

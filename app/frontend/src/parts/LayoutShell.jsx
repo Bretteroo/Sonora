@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react'
 import Arrangement from './Arrangement.jsx'
 import { useShellContext, shellFacts } from '../lib/useShellContext.js'
 import { useCloudAccount } from '../lib/useCloudAccount.js'
-import { Confirm, GroupRooms, TrackInfo } from './Dialogs.jsx'
+import { Confirm, GroupRooms, RemoveServiceDialog, TrackInfo } from './Dialogs.jsx'
 import TransientMessage from '../components/TransientMessage.jsx'
 import './desktop.css'
 import './window-chrome.css'
@@ -40,6 +40,12 @@ export default function LayoutShell({ layout, theme }) {
       )}
       {dialog?.kind === 'info' && (
         <TrackInfo zone={context.zone} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'removeService' && (
+        <RemoveServiceDialog service={dialog.payload.service} zone={dialog.payload.zone}
+                             gen={context.households.find((h) => h.id === dialog.payload.hh)?.generation}
+                             onClose={() => setDialog(null)} onDone={() => setDialog(null)}
+                             onError={(msg) => { setDialog(null); setTransient(msg) }} />
       )}
       {dialog?.kind === 'pauseAll' && (
         <Confirm title="Pause all" body="Pause every room that is playing?" action="Pause"

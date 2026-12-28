@@ -329,7 +329,7 @@ function MyServices({ household, hzone, t, version, onChanged, onLinkService, on
 
 // Delete Account: asked first, then done, then said. Where the service is both linked here
 // and on the Sonos system, the page asks which of the two it should go from.
-function RemoveService({ service, zone, gen, onClose, onDone }) {
+export function RemoveService({ service, zone, gen, onClose, onDone }) {
   const { t } = useI18n()
   const [state, setState] = useState('ask')
   const c = useRemoveChoice({ sid: service.id, zone, accountId: service.account_id ?? '', sonoraLinked: service.sonora_linked, onSystem: service.on_system, onDone: () => { setState('done'); onDone() } })

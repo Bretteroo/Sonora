@@ -47,7 +47,7 @@ def house(monkeypatch):
     ctl.cloud = SimpleNamespace(signed_in=False, last_registrations=lambda hid: [],
                                 forget_registrations=lambda hid: None)
     household = SimpleNamespace(id=HH, cloud_id="c", generation="S1")
-    service = SimpleNamespace(id=SID, name="ServiceX", auth="DeviceLink", endpoint="e", initials="S", in_use=False)
+    service = SimpleNamespace(id=SID, name="ServiceX", auth="DeviceLink", endpoint="e", initials="S", in_use=False, ended=False)
     ctl.login = {"token": "new", "key": "k", "nickname": ""}
 
     async def device_serial(_):
@@ -170,7 +170,7 @@ def test_a_login_that_is_no_listed_accounts_is_not_used_for_one(house):
 def listing(house, monkeypatch):
     """The services list of a household whose speakers have one ServiceX account."""
     row = {"id": SID, "name": "ServiceX", "auth": "DeviceLink", "initials": "S"}
-    listed = SimpleNamespace(id=SID, name="ServiceX", auth="DeviceLink", manifest_uri="", in_use=True,
+    listed = SimpleNamespace(id=SID, name="ServiceX", auth="DeviceLink", manifest_uri="", in_use=True, ended=False,
                              as_dict=lambda: dict(row))
     directory = SimpleNamespace(services=[listed], in_use=[listed], by_id=lambda sid: listed if sid == SID else None)
     household = SimpleNamespace(id=HH, cloud_id="c", generation="S1")

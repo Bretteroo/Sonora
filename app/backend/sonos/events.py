@@ -15,7 +15,7 @@ flat dictionaries.
 from __future__ import annotations
 
 import asyncio
-from time import monotonic
+from time import monotonic, time
 import ipaddress
 import logging
 import re
@@ -163,6 +163,9 @@ class EventListener:
         #: This machine's address toward the speakers at the last check, or
         #: None while there was no route to them at all.
         self._route: str | None | object = _UNCHECKED
+        #: How far the time of day was ahead of the clock that waits go by,
+        #: at the last check; see _slept.
+        self._ahead = time() - monotonic()
         #: Players that have stopped taking subscriptions, and when that was
         #: last a warning, so a slow player is reported once rather than once
         #: per service per try (see _failed).
@@ -390,7 +393,11 @@ class EventListener:
                         pass
                 except Exception:
                     pass  # the speaker lets it lapse anyway
-                await self.subscribe(sub.host, sub.service)
+                key = (sub.host, sub.service.name)
+                if not await self.subscribe(sub.host, sub.service) and self._subs.get(key) is sub:
+                    # Nothing renews it any more: left for the sweep to take
+                    # out again.
+                    del self._subs[key]
 
         await asyncio.gather(*(move(sub) for sub in subs), return_exceptions=True)
 
@@ -415,34 +422,74 @@ class EventListener:
             except Exception as exc:
                 log.info("restoring subscriptions failed: %s", _why(exc))
 
-    #: How often the route toward the speakers is looked at. It is a local
-    #: lookup with nothing sent, so it can be frequent: the S1 Windows app
-    #: took out its subscriptions again about 2 s after its network came
-    #: back (measured 2026-11-07, two outages of 20 s and 2 min).
+    #: How often the route toward the speakers is looked at, and how often
+    #: while there is none. It is a local lookup with nothing sent, so it can
+    #: be frequent: the S1 Windows app took out its subscriptions again about
+    #: 2 s after its network came back (measured 2026-11-07, two outages of
+    #: 20 s and 2 min).
     NETWORK_CHECK_S = 5.0
+    NETWORK_BACK_S = 1.0
+    #: How far the time of day must have gone ahead between two checks for
+    #: this machine to be taken to have been asleep. What keeps a clock right
+    #: moves it by far less.
+    ASLEEP_S = 5.0
 
     async def _watch_network(self) -> None:
-        """Take out every subscription again when the network changes."""
+        """Take out every subscription again when the network changes, or
+        when this machine has been asleep."""
+        why = ""
         while True:
             try:
-                await asyncio.sleep(self.NETWORK_CHECK_S)
+                await asyncio.sleep(self.NETWORK_BACK_S if self._route is None else self.NETWORK_CHECK_S)
+                slept = self._slept()
+                if slept > self.ASLEEP_S:
+                    why = f"the clock went {slept:.0f} s ahead, as after a sleep"
                 host = next((sub.host for sub in self._subs.values()),
                             next((h for h, _ in self._wanted), None))
-                if host is None or not self._network_changed(host):
+                if host is None:
                     continue
-                # The network went away and came back, or this machine moved
-                # to another one: whatever the speakers held for us may be
-                # gone, so every subscription is taken out again, as the S1
-                # apps do ("network changed, re-subscribing to UPnP services").
+                if self._network_changed(host):
+                    why = "network changed"
+                # Kept for later where there is no route: a machine that has
+                # just woken is often not back on its network yet.
+                if not why or self._route is None:
+                    continue
+                # The network went away and came back, this machine moved to
+                # another one, or it slept: whatever the speakers held for us
+                # may be gone, so every subscription is taken out again, as
+                # the S1 apps do ("network changed, re-subscribing to UPnP
+                # services"). The first event of each carries the state as it
+                # stands.
                 if not await self._check_callback(host):
-                    log.info("network changed; taking out every subscription again")
+                    log.info("%s; taking out every subscription again", why)
                     async with self._callback_lock:
                         await self._move_all()
+                why = ""
                 await self._restore_missing()
             except asyncio.CancelledError:
                 return
             except Exception as exc:
                 log.info("re-subscribing after a network change failed: %s", _why(exc))
+
+    def _slept(self) -> float:
+        """How many seconds this machine has been asleep since the last
+        check, near 0 where it has not.
+
+        The clock that waits go by stands still meanwhile, on Linux and on a
+        Mac: a renewal half an hour away comes after half an hour awake,
+        while the speakers let the subscription go after an hour on the wall
+        clock. They keep trying for some minutes to send what this machine
+        missed, but say nothing of what changes once the subscription has run
+        out, so a laptop opened for a few minutes at a time could go on
+        showing what was playing when it was closed. The time of day does go
+        on, so it is what gives a sleep away. In a virtual machine held while
+        its computer sleeps (Docker Desktop's) it does so once the clock
+        there is put right, about half a minute later. A clock set ahead for
+        another reason looks the same, and costs one round of subscriptions.
+        """
+        ahead = time() - monotonic()
+        before, self._ahead = self._ahead, ahead
+        return ahead - before
 
     def _network_changed(self, host: str) -> bool:
         """Whether the route toward the speakers changed since the last

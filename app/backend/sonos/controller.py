@@ -797,7 +797,7 @@ class SonosController:
         self._topology_said: dict[str, dict[str, object]] = {}
         #: Whether each room was last said to be at rest (_check_idle).
         self._idle: dict[str, bool] = {}
-        #: When the network was last looked at as a whole.
+        #: When the network was last looked at as a whole, by the time of day.
         self._looked_at = 0.0
         self._looks: asyncio.Task | None = None
         #: (household id, ZoneGroupState, when) of the last regroup applied
@@ -870,11 +870,15 @@ class SonosController:
     async def _look_now_and_then(self, every: float = 60.0) -> None:
         """Look at the whole network once an hour, for what no speaker
         announces: another system set up beside this one, or explicit content
-        turned on or off in a Sonos app."""
+        turned on or off in a Sonos app.
+
+        The hour is one by the time of day. The clock that waits go by stands
+        still while the machine sleeps, and an hour of it can take days on a
+        laptop. A clock set back counts as an hour gone by."""
         while True:
             await asyncio.sleep(every)
             due = self.LOOK_SOONER_S if getattr(self.registry, "_down", None) else self.LOOK_EVERY_S
-            if not self.households or monotonic() - self._looked_at < due:
+            if not self.households or 0 <= time() - self._looked_at < due:
                 continue
             try:
                 await self.refresh()
@@ -1128,7 +1132,7 @@ class SonosController:
             await self._seed_state()
             await self._subscribe_all(households)
         await self._read_content_filtering()
-        self._looked_at = monotonic()
+        self._looked_at = time()
         self._last_sent.clear()
         self.ready.set()
         await self._broadcast({"type": "snapshot", "data": self.snapshot()})

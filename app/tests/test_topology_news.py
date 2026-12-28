@@ -189,8 +189,10 @@ async def test_a_room_already_shown_as_it_is_said_to_be_is_not_asked():
 
 
 async def test_the_whole_network_is_looked_at_now_and_then(monkeypatch):
+    # By the time of day: the other clock stands still while a machine sleeps.
     now, looks = [10000.0], []
-    monkeypatch.setattr(module, "monotonic", lambda: now[0])
+    monkeypatch.setattr(module, "time", lambda: now[0])
+    monkeypatch.setattr(module, "monotonic", lambda: 1.0)
     ctl = SonosController.__new__(SonosController)
     ctl.registry, ctl._looked_at = SimpleNamespace(households={"HH": object()}, _down=set()), 10000.0
 
@@ -210,4 +212,9 @@ async def test_the_whole_network_is_looked_at_now_and_then(monkeypatch):
     for _ in range(4):
         await asyncio.sleep(0)
     assert looks[2:] == [17200.0 + ctl.LOOK_SOONER_S]
+    # A clock set back does not put the next one off.
+    now[0] = 5000.0
+    for _ in range(4):
+        await asyncio.sleep(0)
+    assert looks[3:] == [5000.0]
     task.cancel()

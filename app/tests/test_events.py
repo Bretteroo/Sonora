@@ -509,6 +509,131 @@ async def test_a_network_change_takes_out_every_subscription_again(monkeypatch):
                              ("127.0.0.4", "AVTransport", "127.0.0.1")]
 
 
+async def test_a_subscription_that_cannot_be_moved_is_left_for_the_sweep(monkeypatch):
+    # The network is back and one speaker is not, or none is yet: with its
+    # renewal stopped and nothing to say so, that one was never heard again.
+    listener, session, asked = await listener_with_subscriptions(monkeypatch, "127.0.0.1", "127.0.0.2")
+    for (host, name), sub in listener._subs.items():
+        listener._wanted[(host, name)] = sub.service
+    take_out, away = listener.subscribe, {"127.0.0.4"}
+
+    async def subscribe(host, service, *, why=None):
+        return False if host in away else await take_out(host, service)
+
+    async def subscribe_many(host, services):
+        return {s.name: await subscribe(host, s) for s in services}
+
+    monkeypatch.setattr(listener, "subscribe", subscribe)
+    monkeypatch.setattr(listener, "subscribe_many", subscribe_many)
+    try:
+        await listener._move_all()
+        assert sorted(listener._subs) == [("127.0.0.3", "AVTransport"), ("127.0.0.3", "RenderingControl")]
+        away.clear()
+        asked.clear()
+        await listener._restore_missing()
+    finally:
+        await listener.stop()
+        await session.close()
+    assert asked == [("127.0.0.4", "AVTransport", "127.0.0.1")]
+
+
+# -- a machine that sleeps ----------------------------------------------------
+
+class Clocks:
+    """The time of day, and the clock that waits go by, which stands still
+    while the machine sleeps."""
+
+    def __init__(self, monkeypatch):
+        from backend.sonos import events
+        self.day, self.waits = 1_800_000_000.0, 500.0
+        monkeypatch.setattr(events, "time", lambda: self.day)
+        monkeypatch.setattr(events, "monotonic", lambda: self.waits)
+
+    def awake(self, seconds):
+        self.day += seconds
+        self.waits += seconds
+
+    def asleep(self, seconds):
+        self.day += seconds
+
+
+def test_a_sleep_is_told_from_time_awake_and_from_a_clock_put_right(monkeypatch):
+    from backend.sonos import events
+    clocks = Clocks(monkeypatch)
+    listener = events.EventListener(session=None)
+    clocks.awake(5)
+    assert listener._slept() == 0
+    clocks.asleep(7200)
+    clocks.awake(3)
+    assert listener._slept() == 7200
+    clocks.awake(5)
+    assert listener._slept() == 0           # told once
+    clocks.day += 0.4
+    assert listener._slept() < listener.ASLEEP_S
+    clocks.day -= 3600                      # set back: no sleep, nor is what follows
+    assert listener._slept() < 0
+    clocks.awake(5)
+    assert listener._slept() == 0
+
+
+async def watched_through(monkeypatch, steps):
+    """What a listener takes out again over some checks of the network, each
+    step the address toward the speakers (None: no route) and how long the
+    machine slept before it, and how long it waited before each check."""
+    import asyncio
+    from backend.sonos import events
+    listener, session, asked = await listener_with_subscriptions(monkeypatch, "127.0.0.1", "127.0.0.2")
+    for watch in (listener._watch, listener._network_watch):
+        watch.cancel()                      # this one alone goes by the steps
+    clocks, waits, rounds = Clocks(monkeypatch), [], []
+    listener._ahead = clocks.day - clocks.waits
+    left = iter(steps)
+    address = None
+
+    async def sleep(seconds):
+        nonlocal address
+        rounds.append(len(asked))
+        asked.clear()
+        waits.append(seconds)
+        try:
+            address, slept = next(left)
+        except StopIteration:
+            raise asyncio.CancelledError from None
+        clocks.awake(seconds)
+        clocks.asleep(slept)
+
+    def route(host):
+        if address is None:
+            raise OSError(101, "Network is unreachable")
+        return address
+
+    monkeypatch.setattr(events, "local_ip_for", route)
+    monkeypatch.setattr(events.asyncio, "sleep", sleep)
+    try:
+        await listener._watch_network()
+    finally:
+        monkeypatch.undo()
+        await listener.stop()
+        await session.close()
+    return rounds[1:], waits
+
+
+async def test_a_sleep_takes_out_every_subscription_again(monkeypatch):
+    # The network never went away as far as this machine saw: one on a cable,
+    # or one that was back on it before the first check after waking.
+    here = "127.0.0.1"
+    rounds, _ = await watched_through(monkeypatch, [(here, 0), (here, 0), (here, 7200), (here, 0), (here, 40)])
+    assert rounds == [0, 0, 3, 0, 3]
+
+
+async def test_after_a_sleep_the_network_is_waited_for(monkeypatch):
+    here = "127.0.0.1"
+    rounds, waits = await watched_through(monkeypatch, [(here, 0), (None, 7200), (None, 0), (here, 0), (here, 0)])
+    assert rounds == [0, 0, 0, 3, 0]        # once, when it is back
+    # Looked for every second while there is none.
+    assert waits == [5.0, 5.0, 1.0, 1.0, 5.0, 5.0]
+
+
 def test_a_subscription_is_asked_for_an_hour_and_renewed_at_the_half():
     # As the S1 Windows app keeps its own.
     from backend.sonos import events

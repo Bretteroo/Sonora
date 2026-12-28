@@ -15,6 +15,7 @@ import pytest
 
 from backend import main
 from backend.sonos.controller import SonosController
+from backend.sonos.events import EventListener
 from backend.sonos.models import Household
 from backend.sonos.soap import SoapFault, SoapResult
 from backend.sonos.topology import parse_zone_group_state, rebuild_zones, remap_groups
@@ -49,7 +50,7 @@ class House:
             "GetCurrentTransportActions": {"Actions": "Set, Stop, Pause, Play, Next, Previous"},
         } for host, uuid in HOSTS.items()}
         ctl.soap = SimpleNamespace(call=self.call, is_silent=lambda host: False)
-        ctl.registry = SimpleNamespace(households={}, _down=set())
+        ctl.registry, ctl.events = SimpleNamespace(households={}, _down=set()), EventListener(session=None)
         ctl.zones, ctl._host_to_zone, ctl._muse_status, ctl._service_names = {}, {}, {}, {}
         ctl._asking, ctl._told, ctl._presses, ctl._last_sent = {}, Counter(), {}, {}
         ctl._retopology, ctl._retopology_again, ctl._last_evented_topology = None, False, None
@@ -197,3 +198,23 @@ async def test_the_last_source_takes_its_words_with_it():
     await house.ctl.read_room(DEN)
     assert transport.title == "One"
     assert (transport.container_title, transport.stream_content, transport.next_title) == ("", "", "")
+
+
+async def test_the_answer_comes_before_a_round_of_subscriptions(monkeypatch):
+    house, order = House(), []
+    monkeypatch.setitem(main.state, "controller", house.ctl)
+    house.ctl.events._wanted = {("192.168.0.10", "AVTransport"): None}
+    monkeypatch.setattr(house.ctl.events, "subscribe_many", lambda host, services: asyncio.sleep(0, order.append("round")))
+
+    async def late():
+        await asyncio.sleep(0.05)
+        order.append("room")
+        return {"CurrentVolume": "20"}
+    house.says["192.168.0.10"]["GetVolume"] = late
+    await asyncio.gather(main.refresh_zone(DEN), house.ctl.events._restore_missing())
+    assert order == ["room", "round"]
+    # A room that cannot be read holds nothing up afterwards.
+    house.says["192.168.0.10"]["GetVolume"] = ConnectionError("192.168.0.10 did not answer")
+    with pytest.raises(ConnectionError):
+        await main.refresh_zone(DEN)
+    await asyncio.wait_for(house.ctl.events._restore_missing(), 1)

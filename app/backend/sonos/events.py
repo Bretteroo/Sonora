@@ -23,10 +23,11 @@ import secrets
 import socket
 import struct
 from collections import defaultdict, deque
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from html import unescape
 from pathlib import Path
-from typing import Awaitable, Callable
+from typing import Awaitable, Callable, Iterator
 
 import aiohttp
 from aiohttp import web
@@ -182,6 +183,11 @@ class EventListener:
         self._callback_lock = asyncio.Lock()
         self._watch: asyncio.Task | None = None
         self._network_watch: asyncio.Task | None = None
+        #: How much is under way that a round of subscriptions waits for, and
+        #: what says that nothing is; see going_first.
+        self._first = 0
+        self._none_first = asyncio.Event()
+        self._none_first.set()
         #: Answered at /whoami by this listener alone; see _find_own_address.
         self._token = secrets.token_hex(16)
 
@@ -381,9 +387,11 @@ class EventListener:
             if sub.task is not None:
                 sub.task.cancel()
         limit = asyncio.Semaphore(16)
+        until = monotonic() + self.GIVE_WAY_S
 
         async def move(sub: _Subscription) -> None:
             async with limit:
+                await self._give_way(until)
                 url = f"http://{sub.host}:{SONOS_PORT}{sub.service.event}"
                 try:
                     async with self._session.request(
@@ -400,6 +408,37 @@ class EventListener:
                     del self._subs[key]
 
         await asyncio.gather(*(move(sub) for sub in subs), return_exceptions=True)
+
+    #: How long a round of subscriptions waits, all in all, for what goes
+    #: first.
+    GIVE_WAY_S = 5.0
+
+    @contextmanager
+    def going_first(self) -> Iterator[None]:
+        """Around what a client is waiting for: no more of a round of
+        subscriptions is begun meanwhile.
+
+        A round has a few hundred requests and events in it. On a slow
+        processor that is 5 to 6 s with no time for anything else, and it
+        comes just as the network is back, when a client asks how its room
+        stands: that took 0.2 s before the round, and 2.5 to 4 s or more
+        within it.
+        """
+        self._first += 1
+        self._none_first.clear()
+        try:
+            yield
+        finally:
+            self._first -= 1
+            if not self._first:
+                self._none_first.set()
+
+    async def _give_way(self, until: float) -> None:
+        """Wait for what goes first, though not past ``until``."""
+        if self._first:
+            with suppress(TimeoutError):
+                async with asyncio.timeout(until - monotonic()):
+                    await self._none_first.wait()
 
     async def _watch_callback(self) -> None:
         """Check the address now and then, so a change is caught before the
@@ -423,10 +462,10 @@ class EventListener:
                 log.info("restoring subscriptions failed: %s", _why(exc))
 
     #: How often the route toward the speakers is looked at, and how often
-    #: while there is none. It is a local lookup with nothing sent, so it can
-    #: be frequent: the S1 Windows app took out its subscriptions again about
-    #: 2 s after its network came back (measured 2026-11-07, two outages of
-    #: 20 s and 2 min).
+    #: while there is none or a round of subscriptions is due. It is a local
+    #: lookup with nothing sent, so it can be frequent: the S1 Windows app took
+    #: out its subscriptions again about 2 s after its network came back
+    #: (measured 2026-11-07, two outages of 20 s and 2 min).
     NETWORK_CHECK_S = 5.0
     NETWORK_BACK_S = 1.0
     #: How far the time of day must have gone ahead between two checks for
@@ -440,19 +479,22 @@ class EventListener:
         why = ""
         while True:
             try:
-                await asyncio.sleep(self.NETWORK_BACK_S if self._route is None else self.NETWORK_CHECK_S)
-                slept = self._slept()
+                await asyncio.sleep(self.NETWORK_BACK_S if why or self._route is None else self.NETWORK_CHECK_S)
+                slept, news = self._slept(), ""
                 if slept > self.ASLEEP_S:
-                    why = f"the clock went {slept:.0f} s ahead, as after a sleep"
+                    news = f"the clock went {slept:.0f} s ahead, as after a sleep"
                 host = next((sub.host for sub in self._subs.values()),
                             next((h for h, _ in self._wanted), None))
                 if host is None:
                     continue
                 if self._network_changed(host):
-                    why = "network changed"
-                # Kept for later where there is no route: a machine that has
-                # just woken is often not back on its network yet.
-                if not why or self._route is None:
+                    news = "network changed"
+                why = news or why
+                # Seen to at the next check, so that what a client asks as
+                # soon as the network is back comes before it, and kept for
+                # later where there is no route: a machine that has just woken
+                # is often not back on its network yet.
+                if news or not why or self._route is None:
                     continue
                 # The network went away and came back, this machine moved to
                 # another one, or it slept: whatever the speakers held for us
@@ -506,6 +548,7 @@ class EventListener:
 
     async def _restore_missing(self) -> None:
         """Take out again every wanted subscription that is not live."""
+        await self._give_way(monotonic() + self.GIVE_WAY_S)
         missing: dict[str, list[Service]] = defaultdict(list)
         for (host, name), service in list(self._wanted.items()):
             if (host, name) not in self._subs:

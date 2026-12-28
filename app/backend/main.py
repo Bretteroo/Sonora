@@ -420,7 +420,8 @@ async def refresh_zone(uuid: str) -> dict:
     """Read one room again from its speakers: how it is grouped, what plays,
     and its volume. Answers with the room as it then stands, as a ``zone``
     message has it, or 504 where a speaker did not answer in time."""
-    return await controller().read_room(uuid)
+    with controller().events.going_first():
+        return await controller().read_room(uuid)
 
 
 async def _until_closed(websocket: WebSocket) -> None:

@@ -490,7 +490,7 @@ async def test_a_gone_renewal_is_left_for_the_sweep(monkeypatch):
 async def test_a_network_change_takes_out_every_subscription_again(monkeypatch):
     import asyncio
     listener, session, asked = await listener_with_subscriptions(monkeypatch, "127.0.0.1", "127.0.0.2")
-    listener.NETWORK_CHECK_S = 0.01
+    listener.NETWORK_CHECK_S = listener.NETWORK_BACK_S = 0.01
     changes = iter([True])
     monkeypatch.setattr(listener, "_network_changed", lambda host: next(changes, False))
 
@@ -621,17 +621,85 @@ async def watched_through(monkeypatch, steps):
 async def test_a_sleep_takes_out_every_subscription_again(monkeypatch):
     # The network never went away as far as this machine saw: one on a cable,
     # or one that was back on it before the first check after waking.
+    # Each time at the check after the one that shows it.
     here = "127.0.0.1"
-    rounds, _ = await watched_through(monkeypatch, [(here, 0), (here, 0), (here, 7200), (here, 0), (here, 40)])
-    assert rounds == [0, 0, 3, 0, 3]
+    rounds, _ = await watched_through(monkeypatch, [(here, 0), (here, 0), (here, 7200), (here, 0), (here, 0), (here, 40), (here, 0)])
+    assert rounds == [0, 0, 0, 3, 0, 0, 3]
 
 
 async def test_after_a_sleep_the_network_is_waited_for(monkeypatch):
     here = "127.0.0.1"
-    rounds, waits = await watched_through(monkeypatch, [(here, 0), (None, 7200), (None, 0), (here, 0), (here, 0)])
-    assert rounds == [0, 0, 0, 3, 0]        # once, when it is back
+    rounds, waits = await watched_through(monkeypatch, [(here, 0), (None, 7200), (None, 0), (here, 0), (here, 0), (here, 0)])
+    assert rounds == [0, 0, 0, 0, 3, 0]     # once, a second after it is back
     # Looked for every second while there is none.
-    assert waits == [5.0, 5.0, 1.0, 1.0, 5.0, 5.0]
+    assert waits == [5.0, 5.0, 1.0, 1.0, 1.0, 5.0, 5.0]
+
+
+async def test_a_network_that_goes_again_at_once_is_waited_for_again(monkeypatch):
+    here = "127.0.0.1"
+    rounds, _ = await watched_through(monkeypatch, [(here, 0), (None, 0), (here, 0), (None, 0), (here, 0), (here, 0)])
+    assert rounds == [0, 0, 0, 0, 0, 3]
+
+
+# -- what goes before a round of subscriptions --------------------------------
+
+async def test_a_round_waits_for_what_goes_first(monkeypatch):
+    import asyncio
+    listener, session, asked = await listener_with_subscriptions(monkeypatch, "127.0.0.1", "127.0.0.2")
+    try:
+        with listener.going_first():
+            with listener.going_first():
+                every = asyncio.create_task(listener._move_all())
+                await asyncio.sleep(0.05)
+            await asyncio.sleep(0.05)       # one of the two is still under way
+            assert asked == []
+        await every
+        assert len(asked) == 3
+        # And so do those that lapsed.
+        listener._wanted = {key: sub.service for key, sub in listener._subs.items()}
+        listener._subs.clear()
+        monkeypatch.setattr(listener, "subscribe_many", lambda host, services: asyncio.sleep(0, asked.append(host)))
+        asked.clear()
+        with listener.going_first():
+            lapsed = asyncio.create_task(listener._restore_missing())
+            await asyncio.sleep(0.05)
+            assert asked == []
+        await lapsed
+        assert sorted(asked) == ["127.0.0.3", "127.0.0.4"]
+    finally:
+        await listener.stop()
+        await session.close()
+
+
+async def test_a_round_under_way_stops_for_what_goes_first_but_not_for_good(monkeypatch):
+    import asyncio
+    from backend.sonos import events
+    from backend.sonos.const import AV_TRANSPORT
+    listener, session, _ = await listener_with_subscriptions(monkeypatch, "127.0.0.1", "127.0.0.2")
+    listener._subs = {(f"127.0.0.{n}", "AVTransport"): events._Subscription(
+        host=f"127.0.0.{n}", service=AV_TRANSPORT, sid="uuid:old", timeout=600) for n in range(10, 60)}
+    asked, begun = [], asyncio.Event()
+
+    async def subscribe(host, service, *, why=None):
+        asked.append(host)
+        begun.set()
+        await asyncio.sleep(0.001)
+        return True
+
+    monkeypatch.setattr(listener, "subscribe", subscribe)
+    listener.GIVE_WAY_S = 0.4
+    try:
+        every = asyncio.create_task(listener._move_all())
+        await begun.wait()
+        with listener.going_first():
+            await asyncio.sleep(0.1)
+            # Those already begun are finished, and no others.
+            assert len(asked) <= 32
+            await every                     # one that never ends holds nothing up for long
+        assert len(asked) == 50
+    finally:
+        await listener.stop()
+        await session.close()
 
 
 def test_a_subscription_is_asked_for_an_hour_and_renewed_at_the_half():

@@ -9,7 +9,7 @@ class Soap:
     def __init__(self):
         self.calls = []
 
-    async def call(self, host, service, action, args=None):
+    async def call(self, host, service, action, args=None, **kw):
         self.calls.append((host, action, (args or {}).get("CurrentURI", "")))
         return {}
 
@@ -21,16 +21,18 @@ def commands(media_uri, capabilities):
     async def device_capabilities(uuid):
         return set(capabilities)
 
+    async def nothing_to_show(state, shown):
+        return None
+
     controller = SimpleNamespace(
+        show_press=nothing_to_show, press_taken=lambda state, press: None, press_over=lambda state: None,
         coordinator_of=lambda uuid: lead,
         zone=lambda uuid: lead,
         zones={"RINCON_A": lead},
         device_capabilities=device_capabilities,
         soap=Soap(),
     )
-    cmd = Commands.__new__(Commands)
-    cmd._c = controller
-    return cmd
+    return Commands(controller)
 
 
 def actions(cmd):

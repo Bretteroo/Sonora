@@ -12,7 +12,7 @@ import time
 import logging
 import ssl
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 from xml.sax.saxutils import escape
 
 import aiohttp
@@ -202,6 +202,7 @@ class SoapClient:
         quiet_codes: frozenset[str] | set[str] = frozenset(),
         timeout: float | None = None,
         retries: int | None = None,
+        again: Callable[[], bool] | None = None,
     ) -> SoapResult:
         """Invoke ``action`` on ``service`` at ``host``.
 
@@ -212,6 +213,10 @@ class SoapClient:
         ``timeout`` and ``retries`` override the client's own for this call,
         for a caller with somewhere else to go: a household-wide read can ask
         another player rather than wait out three full timeouts on one.
+
+        ``again`` is asked before a request that had no answer is repeated,
+        and ends the call there with False: something newer has taken its
+        place, or what it was for has come about.
         """
         tier = classify(service.name, action)
 
@@ -225,6 +230,7 @@ class SoapClient:
         }
 
         last_exc: Exception | None = None
+        called_off = False
         tries = self._retries if retries is None else retries
         if timeout is None and action in SLOW_ACTIONS:
             timeout = SLOW_ACTIONS[action]
@@ -276,8 +282,12 @@ class SoapClient:
                     break
                 if attempt < tries:
                     await asyncio.sleep(0.25 * (attempt + 1))
+                    if again is not None and not again():
+                        called_off = True
+                        break
                     continue
-        self._silent[host] = time.monotonic()
+        if not called_off:
+            self._silent[host] = time.monotonic()
         raise ConnectionError(
             f"{host} did not answer {service.name}#{action}: {last_exc}"
         ) from last_exc

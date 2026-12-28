@@ -9,6 +9,7 @@ on past the end and the lyrics stayed on the last line.
 """
 
 import asyncio
+from collections import Counter
 from types import SimpleNamespace
 
 from backend.sonos import controller as ctl_mod
@@ -37,15 +38,24 @@ def _event(monkeypatch, *, counted_from, read_at, now, speaker_says, props=None,
     async def nothing(*a, **kw):
         return None
 
+    async def settle(state, uri):
+        settled.append(state.uuid)
+
     ctl.soap = Soap()
+    ctl._asking, ctl._told, ctl._presses = {}, Counter(), {}
     ctl._zone_for_host = lambda host: room
-    ctl._settle_soon = lambda state: settled.append(state.uuid)
+    ctl._settle_position = settle
     for name in ("_note_playback_error", "_broadcast", "_publish_zone", "_note_recently_played", "_follow_sleep_timer"):
         setattr(ctl, name, nothing)
     properties = {"TransportState": state, "CurrentTrackURI": URI, "CurrentTrack": "1",
                   "CurrentTrackDuration": "0:03:00", "CurrentTransportActions": "Play, Pause, Seek, Next"}
     properties.update(props or {})
-    asyncio.run(ctl._on_transport(SimpleNamespace(host=room.host, seq=5, properties=properties)))
+    async def go():
+        await ctl._on_transport(SimpleNamespace(host=room.host, seq=5, properties=properties))
+        while asking := [task for task in ctl._asking.values() if not task.done()]:
+            await asyncio.wait(asking)
+
+    asyncio.run(go())
     return room, calls, settled
 
 

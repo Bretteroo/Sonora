@@ -138,6 +138,8 @@ def _generation_event(ctl, state, monkeypatch):
 
     ctl._follow_sleep_timer = follow
     ctl._zone_for_host = lambda host: state
+    ctl._ask_position = ctl._ask_tv_format = nothing
+    ctl._asking = {}
     for name in ("_note_playback_error", "_broadcast", "_publish_zone", "_note_recently_played"):
         setattr(ctl, name, nothing)
     event = SimpleNamespace(host=state.host, seq=5, properties={"SleepTimerGeneration": "7"})

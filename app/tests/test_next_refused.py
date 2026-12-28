@@ -11,6 +11,7 @@ same, and keeps the 800 out of the error log.
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
@@ -97,15 +98,17 @@ def _two_events(first, second):
     async def nothing(*a, **kw):
         return None
     for name in ("_note_playback_error", "_broadcast", "_publish_zone", "_note_recently_played",
-                 "_follow_sleep_timer", "_read_media"):
+                 "_follow_sleep_timer"):
         setattr(ctl, name, nothing)
-    ctl._track_changed = ctl._settle_soon = lambda state: None
-    ctl._audio_tasks = {}
+    ctl._settle_position = nothing
+    ctl._track_changed = lambda state: None
+    ctl._audio_tasks, ctl._asking, ctl._told, ctl._presses = {}, {}, Counter(), {}
     seen = []
 
     async def go():
         for n, props in enumerate((first, second)):
             await ctl._on_transport(SimpleNamespace(host=room.host, seq=n + 5, properties=props))
+            await asyncio.gather(*ctl._asking.values())
             t = room.transport
             seen.append((t.can_seek, t.can_next, t.can_previous))
     asyncio.run(go())

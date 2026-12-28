@@ -36,6 +36,7 @@ def _commands(first):
     room = ZoneState(uuid="RINCON_A01400", name="Den", host="192.168.0.10")
     room.group_members = [room.uuid]
     ctl.zones = {room.uuid: room}
+    ctl._presses, ctl._asking = {}, {}
     ctl.soap = _Soap(first)
     ctl.coordinator_of = lambda uuid: room
     cmd = Commands(ctl)

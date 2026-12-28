@@ -201,15 +201,36 @@ def test_a_pause_is_not_counted_into_the_positions_age():
     the song that far ahead for a moment: timed lyrics leapt to another line
     and back.
     """
-    from backend.sonos.controller import left_a_halt
+    from backend.sonos.controller import carry_position
+    from backend.sonos.models import TransportState
 
-    assert left_a_halt("PAUSED_PLAYBACK", "TRANSITIONING")
-    assert left_a_halt("PAUSED_PLAYBACK", "PLAYING")
-    assert left_a_halt("STOPPED", "TRANSITIONING")
-    assert not left_a_halt("PLAYING", "TRANSITIONING")
-    assert not left_a_halt("TRANSITIONING", "PLAYING")
-    assert not left_a_halt("PLAYING", "PAUSED_PLAYBACK")
-    assert not left_a_halt("PAUSED_PLAYBACK", "STOPPED")
+    room = TransportState(state="PAUSED_PLAYBACK", rel_time="0:01:00", position_read_at=100.0)
+    for said, now in (("TRANSITIONING", 160.0), ("PLAYING", 163.0)):
+        carry_position(room, said, now)
+        room.state = said
+        assert (room.rel_time, room.position_read_at) == ("0:01:00", now)
+
+
+def test_a_song_that_stalls_or_stops_stands_where_the_clients_had_counted_to():
+    """A client counts only while a room is PLAYING, and otherwise shows the
+    reading as it is: one taken as the song began put it back there."""
+    from backend.sonos.controller import carry_position
+    from backend.sonos.models import TransportState
+
+    def left(said, **reading):
+        room = TransportState(state="PLAYING", rel_time="0:59:55", position_read_at=100.0, **reading)
+        carry_position(room, said, 110.7)
+        return room.rel_time, room.position_read_at
+
+    # In whole seconds the reading is half a second behind, on average.
+    assert left("TRANSITIONING") == ("1:00:06", 110.7)
+    assert left("PAUSED_PLAYBACK", position_exact=True) == ("1:00:05", 110.7)
+    # One still held at its start has not moved.
+    assert left("PAUSED_PLAYBACK", position_waiting=True) == ("0:59:55", 110.7)
+    # Never read, it has nothing to be carried from.
+    never = TransportState(state="PLAYING")
+    carry_position(never, "STOPPED", 110.7)
+    assert (never.rel_time, never.position_read_at) == ("0:00:00", 0.0)
 
 
 # -- the callback address -----------------------------------------------------

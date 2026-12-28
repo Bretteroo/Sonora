@@ -747,10 +747,10 @@ async def apply(controller, commands, scene: dict,
             try:
                 if play["kind"] == "tv":
                     await commands.play_tv(leader)
-                    await commands.play(leader)
+                    await commands.start(leader)
                 elif play["kind"] == "line_in":
                     await commands.play_line_in(leader, play.get("source") or None)
-                    await commands.play(leader)
+                    await commands.start(leader)
                 elif play["kind"] == "silence":
                     # Paused where the source allows it, so a queue keeps its
                     # place; a stream refuses Pause and is stopped instead.
@@ -949,7 +949,7 @@ async def revert(controller, commands, before: dict) -> dict:
                 fail(uuid, "play_mode", exc)
         if resume and (source_changed or not playing_now):
             try:
-                await commands.play(uuid)
+                await (commands.start(uuid) if source_changed else commands.play(uuid))
             except Exception as exc:                  # noqa: BLE001
                 fail(uuid, "play", exc)
         try:

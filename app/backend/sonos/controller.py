@@ -20,6 +20,8 @@ import base64
 import re
 import json
 import logging
+from collections import Counter
+from collections.abc import Coroutine
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from time import monotonic, time
@@ -259,9 +261,47 @@ def release_of(manifest: dict, build: str, release: str) -> str:
     return release if images and not any(image["milestone"] for image in images) else ""
 
 
-def left_a_halt(before: str, after: str) -> bool:
-    """Whether a paused or stopped room has started to move again."""
-    return before in ("PAUSED_PLAYBACK", "STOPPED") and after in ("PLAYING", "TRANSITIONING")
+#: A room's play states as the speakers name them: with music running or
+#: about to, and at rest.
+MOVING = ("PLAYING", "TRANSITIONING")
+AT_REST = ("PAUSED_PLAYBACK", "STOPPED")
+
+#: How long after a speaker has taken a press an event at odds with it may be
+#: one it had sent before, held up on the way.
+PRESS_STANDS = 10.0
+#: When a speaker that has said nothing of a press by itself is asked what
+#: came of it: so long after it was taken, and then so long after each asking
+#: for as long as it is still starting. Its event comes in 0.1 to 0.6 s where
+#: nothing is wrong, and not at all where its subscription has lapsed.
+PRESS_ASKED = (0.6, 1.5, 3.0, 6.0, 12.0)
+#: The number of an "event" that is an answer to such a question.
+ASKED = -1
+
+
+def carry_position(transport: TransportState | Press, said: str, now: float) -> None:
+    """Bring a room's position up to ``now``, as its play state becomes ``said``.
+
+    A client counts on from the last reading for as long as the room is
+    PLAYING. What it has counted to is where the room stands when that ends,
+    and where the count goes on from when it plays again: neither a pause nor
+    the wait while a speaker fills its buffer is part of the song. With the
+    old reading left as it was, a song that stalled went back on the screen to
+    wherever it was last read, and one that resumed was put further on by the
+    whole pause.
+    """
+    if not transport.position_read_at:
+        return
+    if transport.state == "PLAYING" and not transport.position_waiting:
+        base = _clock_seconds(transport.rel_time)
+        if base is not None:
+            # Half a second for the part a reading in whole seconds leaves
+            # out, as the clients count it (positionNow in lib/format.js).
+            counted = int(base + now - transport.position_read_at + (0 if transport.position_exact else 0.5))
+            transport.rel_time = f"{counted // 3600}:{counted // 60 % 60:02d}:{counted % 60:02d}"
+    transport.position_read_at = now
+    transport.position_exact = False
+    if said in AT_REST:
+        transport.position_waiting = False
 
 
 #: Recordings a station sent in place of its broadcast, which a speaker has
@@ -295,6 +335,43 @@ def _session_service(transport, service_names: dict) -> tuple[int, str] | None:
         if name.casefold() == app:
             return sid, name
     return None
+
+
+@dataclass(slots=True)
+class Press:
+    """A Play, Pause, or Stop that is shown and that the speaker has yet to
+    confirm: the state it is shown as, and what the speaker last said, to go
+    back to if the answer is no."""
+
+    shown: str
+    track_uri: str
+    state: str
+    rel_time: str
+    position_read_at: float
+    position_exact: bool
+    position_waiting: bool
+    #: Whether one before it was unconfirmed when it was made, so that an
+    #: event which seems to bear this one out may be that one's.
+    follows: bool = False
+    #: When the speaker took it, as a monotonic clock reading.
+    taken: float | None = None
+    #: What an earlier press has brought about, taken while this one waited
+    #: its turn; empty where there was none.
+    after: str = ""
+    #: What the speaker said it was doing when it was asked, once it had taken
+    #: this one; empty until then.
+    answer: str = ""
+    #: Whether an event of the speaker's has borne it out.
+    confirmed: bool = False
+
+    @property
+    def starts(self) -> bool:
+        return self.shown in MOVING
+
+    @property
+    def is_so(self) -> bool:
+        """Whether the press before it has left the room as this one asks."""
+        return self.after == self.shown or (self.after in AT_REST and self.shown == "PAUSED_PLAYBACK")
 
 
 @dataclass(slots=True)
@@ -526,8 +603,15 @@ class SonosController:
         #: Services that would not hand Sonora a track's address, and until
         #: when each is left unasked.
         self._audio_refused: dict[int, float] = {}
-        #: Per room: the reading that settles a track's position once it plays.
-        self._settling: dict[str, asyncio.Task] = {}
+        #: What a room's speaker is being asked beside its events, by room and
+        #: question (see _ask_soon).
+        self._asking: dict[tuple[str, str], asyncio.Task] = {}
+        #: Per room: how often its speaker has said what it is doing or been
+        #: told what to do, so that an answer asked for before the last time is
+        #: known for an old one.
+        self._told: Counter[str] = Counter()
+        #: Per room: the press shown there and not confirmed yet.
+        self._presses: dict[str, Press] = {}
         #: Stations (or single tracks) whose service faulted on the art
         #: lookup, until when not to ask again (see _resolve_provider_art).
         self._art_faults: dict[tuple[int, str], float] = {}
@@ -970,6 +1054,8 @@ class SonosController:
             self._retopology.cancel()
         if self._services_refresh is not None:
             self._services_refresh.cancel()
+        for task in self._asking.values():
+            task.cancel()
         await self.events.stop()
         await self.cloud.close()
 
@@ -1257,13 +1343,17 @@ class SonosController:
             task.result()
 
     async def _refresh_transport(self, state: ZoneState) -> None:
+        transport = state.transport
+        before = (self._told[state.uuid], transport.media_uri, transport.track_uri)
         try:
             info = await self.soap.call(
                 state.host, const.AV_TRANSPORT, "GetTransportInfo",
                 {"InstanceID": 0})
+            asked = monotonic()
             position = await self.soap.call(
                 state.host, const.AV_TRANSPORT, "GetPositionInfo",
                 {"InstanceID": 0})
+            read_at = (asked + monotonic()) / 2
             settings = await self.soap.call(
                 state.host, const.AV_TRANSPORT, "GetTransportSettings",
                 {"InstanceID": 0})
@@ -1273,8 +1363,14 @@ class SonosController:
         except Exception as exc:
             log.info("transport seed failed for %s: %s", state.name, exc)
             return
+        if (before != (self._told[state.uuid], transport.media_uri, transport.track_uri)
+                or self._press_on(state) is not None):
+            # The speaker has said what it is doing since the first of these
+            # was asked, or been told what to do, and that is the later word.
+            # A slow one takes seconds over the four, and a room paused
+            # meanwhile went back to playing.
+            return
 
-        transport = state.transport
         transport.media_uri = media.get("CurrentURI", "")
         self._apply_media_metadata(transport, media.get("CurrentURIMetaData", ""))
         transport.state = info.get("CurrentTransportState", transport.state)
@@ -1288,7 +1384,7 @@ class SonosController:
             transport.audio_mime = ""
         self._name_service(transport)
         transport.rel_time = position.get("RelTime", "")
-        transport.position_read_at = monotonic()
+        transport.position_read_at = read_at
         transport.position_exact = False
         transport.position_waiting = False
         (transport.can_pause, transport.can_seek,
@@ -2067,31 +2163,6 @@ class SonosController:
         directory = await self.service_directory(household)
         return directory.by_id(sid)
 
-    async def _read_media(self, state: ZoneState, *, track: bool = True) -> None:
-        """Re-read what a coordinator is playing: source name and track text.
-
-        ``track=False`` keeps the track text the caller already has: read while
-        a stream opens, the player's current track is its playlist file
-        ("playlist", "regc-80s80sreggae...") with no show, and applying it
-        blanked a TuneIn station's On Now line for seconds."""
-        transport = state.transport
-        try:
-            media = await self.soap.call(
-                state.host, const.AV_TRANSPORT, "GetMediaInfo", {"InstanceID": 0})
-            position = await self.soap.call(
-                state.host, const.AV_TRANSPORT, "GetPositionInfo", {"InstanceID": 0})
-        except Exception as exc:
-            log.info("media re-read failed for %s: %s", state.name, exc)
-            return
-        if media.get("CurrentURI", "") == transport.media_uri:
-            self._apply_media_metadata(transport, media.get("CurrentURIMetaData", ""))
-            if track and position.get("TrackMetaData"):
-                self._apply_track_metadata(transport, position["TrackMetaData"])
-            transport.rel_time = position.get("RelTime", transport.rel_time)
-            transport.position_read_at = monotonic()
-            transport.position_exact = False
-            transport.position_waiting = False
-
     @staticmethod
     def _apply_media_metadata(transport: TransportState, metadata: str) -> None:
         """The source's own DIDL (a station, playlist or album): its title is
@@ -2699,6 +2770,16 @@ class SonosController:
             await self._broadcast({"type": "recent", "household": household.id})
 
     async def _on_transport(self, event: Event) -> None:
+        """Take in what a speaker says of its transport, and show it.
+
+        What the event leaves open is asked of the speaker after that, beside
+        its line of events, and shown as each answer comes: the position,
+        which no event carries, a new source's name, and what it will take.
+        Asked first, as they once were, they held back the news that raised
+        them and everything the speaker said next. A change of track asks
+        three things, each with three tries, and on a weak link a room that
+        had been paused went on playing on the screen for half a minute.
+        """
         state = self._zone_for_host(event.host)
         if state is None:
             return
@@ -2708,29 +2789,33 @@ class SonosController:
 
         await self._note_playback_error(event, state)
 
+        if "TransportState" in props:
+            self._told[state.uuid] += 1
         began = False
         halted = False
+        # What the room was doing when the speaker last said. A press may be
+        # shown over that, and the event it leads to is still a change from
+        # there: a Pause pressed here ends the playing before it.
         state_before = transport.state
-        if "TransportState" in props:
-            began = (props["TransportState"] == "PLAYING"
-                     and transport.state != "PLAYING")
+        said = props.get("TransportState", "")
+        press = self._press_on(state) if said else None
+        if press is not None:
+            state_before = press.state if not press.after else ""
+            if not self._stands_over(state, press, said, asked=event.seq == ASKED):
+                said = ""
+        if said:
+            began = said == "PLAYING" and (state_before != "PLAYING" or transport.state != "PLAYING")
             # Paused or stopped: where it stopped is the position from now on,
             # and nothing else reads it. Without this a paused room showed the
             # reading taken when the track began, and every pause and resume
             # left the count a little further out (Pandora beside the Windows
             # app).
-            halted = (props["TransportState"] in ("PAUSED_PLAYBACK", "STOPPED")
-                      and transport.state in ("PLAYING", "TRANSITIONING"))
-            # A halted room has not moved since its position was read, so the
-            # reading is as fresh as the moment the room moves off again. Left
-            # with its old stamp it went out aged by the whole pause, and until
-            # the next reading every client counted the song that far ahead: a
-            # resume passes through TRANSITIONING, where nothing reads it.
-            if left_a_halt(transport.state, props["TransportState"]) and transport.position_read_at:
-                transport.position_read_at = monotonic()
-                transport.position_exact = False
-                transport.position_waiting = False
-            transport.state = props["TransportState"]
+            halted = said in AT_REST and (state_before not in AT_REST or transport.state not in AT_REST)
+            if said != transport.state:
+                carry_position(transport, said, monotonic())
+            transport.state = said
+        else:
+            state_before = transport.state
         if "CurrentPlayMode" in props:
             transport.play_mode = props["CurrentPlayMode"]
         if "CurrentCrossfadeMode" in props:
@@ -2814,12 +2899,11 @@ class SonosController:
             self.prefetch_art(self._speaker_url(state, head.art_uri if head else ""))
         if transport.track_uri != prev_track:
             if prev_track:
-                # Counted from its start until its position is read below: a
-                # volume change shown meanwhile would show it as far along as
-                # the last track had got.
+                # Counted from its start until its position is read.
                 transport.rel_time = "0:00:00"
                 transport.position_read_at = monotonic()
                 transport.position_exact = False
+                transport.position_waiting = False
             self._track_changed(state)
             self._audio_changed(state)
         if "TransportState" in props and state_before != transport.state:
@@ -2829,19 +2913,10 @@ class SonosController:
                                     name=f"dropout:{state.uuid}")
             else:
                 self.dropouts.forget(state.uuid)
-        if transport.is_home_theater:
-            # The signal indicator is not evented; refresh it when the
-            # home-theater transport reports anything.
-            try:
-                info = await self.soap.call(
-                    state.host, const.DEVICE_PROPERTIES, "GetZoneInfo")
-                state.ht_audio_in = _as_int(info.get("HTAudioIn", ""), -1)
-                if state.ht_audio_in < 0:
-                    state.ht_audio_in = None
-            except Exception:
-                pass
-            if media_changed or track_changed:
-                await self._read_tv_input(state)
+        if transport.is_home_theater and (media_changed or track_changed):
+            # Last read when the television was last on, which says nothing of
+            # now: the signal and its format are unknown until they are read.
+            state.ht_audio_in = state.ht_signal = None
         # Radio streams carry the now-playing text separately from the track.
         #
         # The container's name only arrives with EnqueuedTransportURIMetaData,
@@ -2864,42 +2939,18 @@ class SonosController:
             state.media_metadata = props["AVTransportURIMetaData"]
             state.media_metadata_uri = transport.media_uri
             self._use_station_art(state)
-        if media_changed:
-            # What the event itself says goes out first. The reads below can
-            # take seconds while the speaker opens a stream (the actions query
-            # answered in 2.1 and 5.8 s, 2026-09-29), and
-            # while they waited, other events for the room published it half
-            # changed: the new stream under the old station's title, which is
-            # the TuneIn hop that lagged beside the app.
-            await self._publish_zone(state)
-            # The new source's own name and current-track text are read back
-            # now rather than waited for: the events that carry them can
-            # trail the switch by seconds, and Now Playing kept the previous
-            # station's Station / On Now / Information lines up meanwhile
-            # (seen on TuneIn station changes).
-            await self._read_media(state, track=not props.get("CurrentTrackMetaData"))
-            await self._publish_zone(state)
-        if (media_changed or began or track_changed) and not evented_actions:
-            # An event that changed what plays without saying what it will
-            # take: ask. The apps label the room menu from this (a queue or an
-            # on-demand station offers "Pause Group", a broadcast stream "Stop
-            # Group"), and a station's Next comes and goes with its skip limit.
-            actions = await self._transport_actions(state.host)
-            if actions != (transport.can_pause, transport.can_seek, transport.can_next, transport.can_previous, transport.can_stop):
-                (transport.can_pause, transport.can_seek,
-                 transport.can_next, transport.can_previous, transport.can_stop) = actions
-                await self._publish_zone(state)
-        if transport.state == "PLAYING" and (began or track_changed or media_changed):
-            await self._note_recently_played(state)
-        elif event.seq == 0 and transport.state in ("STOPPED", "PAUSED_PLAYBACK"):
-            # A subscription's first event, on start or after a reconnect:
-            # a room sitting on a source Sonora never saw start played it
-            # while nothing was listening, and the cloud's history has it.
-            await self._note_recently_played(state, catch_up=True)
+            if not transport.container_title:
+                self._apply_media_metadata(transport, props["AVTransportURIMetaData"])
         # A sleep timer set or cleared anywhere shows up here first; clients
         # read the timers again when told.
-        if "SleepTimerGeneration" in props and props["SleepTimerGeneration"] != state.sleep_generation:
+        timer_changed = ("SleepTimerGeneration" in props
+                         and props["SleepTimerGeneration"] != state.sleep_generation)
+        if timer_changed:
             state.sleep_generation = props["SleepTimerGeneration"]
+
+        await self._publish_zone(state)
+
+        if timer_changed:
             await self._broadcast({"type": "sleep", "zone": state.uuid})
             # A speaker joining a group takes the group's generation, and only
             # the coordinator answers for the timer (a member refuses the read
@@ -2908,6 +2959,42 @@ class SonosController:
                 task = asyncio.create_task(self._follow_sleep_timer(state),
                                            name=f"sleep timer {state.uuid}")
                 task.add_done_callback(_note_unwaited_failure)
+        if transport.is_home_theater:
+            # The signal is not evented; it is read again when the
+            # home-theater transport reports anything.
+            self._ask_soon(state, "TV format", self._ask_tv_format(state))
+            if media_changed or track_changed:
+                self._ask_soon(state, "TV input", self._read_tv_input(state))
+        if media_changed:
+            # The new source's own name and current-track text are read back
+            # now rather than waited for: the events that carry them can
+            # trail the switch by seconds, and Now Playing kept the previous
+            # station's Station / On Now / Information lines up meanwhile
+            # (seen on TuneIn station changes).
+            self._ask_soon(state, "source", self._ask_source(state))
+        if props.get("CurrentTrackMetaData"):
+            # Read while a stream opens, the player's current track is its
+            # playlist file ("playlist", "regc-80s80sreggae...") with no show,
+            # and applying it blanked a TuneIn station's On Now line for
+            # seconds: the event's own text stands.
+            self._drop_question(state, "text")
+        elif media_changed:
+            self._ask_soon(state, "text", self._ask_text(state))
+        if evented_actions:
+            self._drop_question(state, "actions")
+        elif media_changed or began or track_changed:
+            # An event that changed what plays without saying what it will
+            # take: ask. The apps label the room menu from this (a queue or an
+            # on-demand station offers "Pause Group", a broadcast stream "Stop
+            # Group"), and a station's Next comes and goes with its skip limit.
+            self._ask_soon(state, "actions", self._ask_actions(state))
+        if transport.state == "PLAYING" and (began or track_changed or media_changed):
+            self._note_played_soon(state)
+        elif event.seq == 0 and transport.state in AT_REST:
+            # A subscription's first event, on start or after a reconnect:
+            # a room sitting on a source Sonora never saw start played it
+            # while nothing was listening, and the cloud's history has it.
+            self._note_played_soon(state, catch_up=True)
 
         # Playback that has just started, and every track after it, settles the
         # position: no event carries RelTime, so without this the clients go on
@@ -2916,56 +3003,285 @@ class SonosController:
         # music did, which is what Amazon Music's stream looked like beside the
         # desktop app. One small call per track, which is
         # what the app does too.
-        # The same track starting over says nothing new: a track on repeat, or
-        # a song queued twice in a row, comes back with the same URI and the
-        # room PLAYING throughout. The event that marks it is read against
-        # where the clients have counted to, and a reading well behind that is
-        # the track begun again; left alone, the clients counted on past its
-        # end and the lyrics stayed on the last line.
-        counted = None
-        if (not (began or halted or track_changed) and "CurrentTrackURI" in props
-                and state_before == "PLAYING" and transport.state == "PLAYING"
-                and transport.position_read_at and not transport.position_waiting):
-            base = _clock_seconds(transport.rel_time)
-            if base is not None:
-                counted = base + monotonic() - transport.position_read_at
-        replayed = False
-        if began or halted or counted is not None or (track_changed and transport.state in ("PLAYING", "TRANSITIONING")):
-            try:
-                position = await self.soap.call(
-                    state.host, const.AV_TRANSPORT, "GetPositionInfo",
-                    {"InstanceID": 0})
-            except Exception:
-                position = None
-            if position is not None and counted is not None:
-                now = _clock_seconds(position.get("RelTime", ""))
-                replayed = now is not None and now + REPLAY_GAP < counted
-                if not replayed:
-                    position = None
-            if position is not None:
-                transport.rel_time = position.get("RelTime", "")
-                transport.position_read_at = monotonic()
-                transport.position_exact = False
-                # A track read at 0:00 as it begins may still be buffering:
-                # the clients wait at 0:00 until the count is seen to move.
-                transport.position_waiting = (
-                    not halted and _clock_seconds(transport.rel_time) == 0)
-                transport.track_duration = position.get(
-                    "TrackDuration", transport.track_duration)
+        starts = began or (track_changed and transport.state in MOVING)
+        if starts or halted or media_changed or (transport.track_uri and not transport.position_read_at):
+            self._ask_soon(state, "position", self._ask_position(state, transport.track_uri, settle=starts))
+        elif track_changed or transport.state != state_before:
+            self._drop_question(state, "position")
+        elif ("CurrentTrackURI" in props and transport.state == "PLAYING"
+              and transport.position_read_at and not transport.position_waiting):
+            self._ask_soon(state, "replay", self._ask_replay(state, transport.track_uri))
 
+    # -- presses ----------------------------------------------------------------
+
+    async def show_press(self, state: ZoneState, shown: str) -> Press | None:
+        """Show Play, Pause, or Stop as it is pressed.
+
+        The speaker's word for it can be a while coming: its event is sent to
+        every controller in the house in turn, and on a weak link each may be
+        held up for seconds, while the speaker itself has long since done what
+        it was asked. What is shown is ``shown`` until it says otherwise, and
+        what it last said comes back if it refuses (press_refused).
+
+        None where there is nothing to show: the room is doing that already,
+        or its speaker has said it will not.
+        """
+        transport = state.transport
+        if shown in MOVING:
+            empty = transport.source == "idle" or (transport.plays_own_queue and not transport.queue_length)
+            unchanged = transport.state in MOVING or empty
+        elif shown == "STOPPED":
+            unchanged = transport.state == "STOPPED" or not transport.can_stop
+        else:
+            unchanged = transport.state not in MOVING or not transport.can_pause
+        if unchanged or not state.online:
+            return None
+        # Pressed again before the speaker answered the last: what it last
+        # said is still what it said before that one.
+        last = self._press_on(state)
+        was = last if last is not None and last.taken is None else transport
+        press = Press(shown, was.track_uri, was.state, was.rel_time, was.position_read_at,
+                      was.position_exact, was.position_waiting, follows=last is not None)
+        carry_position(transport, shown, monotonic())
+        transport.state = shown
+        self._presses[state.uuid] = press
+        self._told[state.uuid] += 1
+        for what in ("press", "position", "replay"):
+            self._drop_question(state, what)
+        await self._publish_zone(state)
+        return press
+
+    def press_taken(self, state: ZoneState, press: Press | None) -> None:
+        """The speaker has taken a press. Its event says the rest; where that
+        is late or lost, the speaker is asked."""
+        shown = self._presses.get(state.uuid)
+        if press is None or shown is None:
+            return
+        if shown is press:
+            press.taken = monotonic()
+            self._ask_soon(state, "press", self._ask_press(state, PRESS_ASKED))
+        elif shown.taken is None:
+            # Another waits behind it: that one starts from here.
+            carry_position(shown, press.shown, monotonic())
+            shown.state = shown.after = press.shown
+
+    def press_over(self, state: ZoneState) -> Press | None:
+        """The room has been given something else to play since: what its
+        speaker says from here on is about that. Returns the press this ends."""
+        self._drop_question(state, "press")
+        return self._presses.pop(state.uuid, None)
+
+    async def press_refused(self, state: ZoneState, press: Press | None) -> None:
+        """The speaker would not, or did not answer: show what it last said,
+        and ask, since a refusal can mean that was no longer so."""
+        shown = self._presses.get(state.uuid)
+        transport = state.transport
+        # Not over a later press, nor over what the speaker has said since.
+        if press is None or press.confirmed or shown not in (press, None) \
+                or (shown is None and transport.state != press.shown):
+            return
+        self._presses.pop(state.uuid, None)
+        if press.taken is None:         # one that was is so; what failed came after it
+            transport.state = press.state
+            if transport.track_uri == press.track_uri:
+                transport.rel_time, transport.position_read_at = press.rel_time, press.position_read_at
+                transport.position_exact, transport.position_waiting = press.position_exact, press.position_waiting
+            await self._publish_zone(state)
+            if transport.state == "PLAYING":
+                self._ask_soon(state, "position", self._settle_position(state, transport.track_uri))
+        self._ask_soon(state, "press", self._ask_press(state, (0,)))
+
+    async def is_as_pressed(self, state: ZoneState, press: Press) -> bool:
+        """Whether the speaker says it is doing what a press asked for."""
+        try:
+            info = await self.soap.call(state.host, const.AV_TRANSPORT, "GetTransportInfo", {"InstanceID": 0})
+        except Exception:
+            return False
+        return (info.get("CurrentTransportState", "") in MOVING) == press.starts
+
+    def _press_on(self, state: ZoneState) -> Press | None:
+        """The press shown on a room, while its speaker may still say something
+        from before it."""
+        press = self._presses.get(state.uuid)
+        if press is not None and press.taken is not None and monotonic() - press.taken > PRESS_STANDS:
+            del self._presses[state.uuid]
+            return None
+        return press
+
+    def _stands_over(self, state: ZoneState, press: Press, said: str, *, asked: bool) -> bool:
+        """Whether what a speaker says is to be shown over a press.
+
+        What it answers when asked is, whatever it says: that was after it
+        took the press. An event may have been on its way since before then,
+        and shown, it put a paused room back to playing until the next one
+        came. A speaker's events come in the order it sent them, so one that
+        bears the press out is the last of those. Any other is not shown, and
+        the speaker is asked how things are.
+        """
+        borne_out = (said in MOVING) == press.starts
+        if said != press.state:
+            carry_position(press, said, monotonic())
+            press.state = said
+        if asked:
+            press.answer, press.after = said, ""
+            if not borne_out:
+                del self._presses[state.uuid]
+            return True
+        # Not an earlier press's event, nor one from before the last answer.
+        if borne_out and (press.answer or not press.follows) and (press.answer, said) != ("PLAYING", "TRANSITIONING"):
+            press.confirmed = True
+            del self._presses[state.uuid]
+            self._drop_question(state, "press")
+            return True
+        if press.taken is not None:
+            self._ask_soon(state, "press", self._ask_press(state, (0, *PRESS_ASKED)))
+        return False
+
+    async def _ask_press(self, state: ZoneState, waits: tuple[float, ...]) -> None:
+        """Ask what came of a press, for as long as the speaker does not say.
+
+        An answer at odds with the press is shown at once where an event was
+        too, and otherwise only once it has been given twice: a speaker slow
+        to start may not have moved yet when it is first asked.
+        """
+        told = self._told[state.uuid]
+        sure = not waits[0]
+        for wait in waits:
+            await asyncio.sleep(wait)
+            if self._told[state.uuid] != told:
+                return
+            try:
+                info = await self.soap.call(
+                    state.host, const.AV_TRANSPORT, "GetTransportInfo", {"InstanceID": 0}, timeout=4.0, retries=0)
+            except Exception:
+                continue
+            if self._told[state.uuid] != told:
+                return
+            said = info.get("CurrentTransportState", "")
+            press = self._press_on(state)
+            if not sure and press is not None and (said in MOVING) != press.starts:
+                sure = True
+                continue
+            if said:
+                await self._on_transport(Event(state.host, "AVTransport", {"TransportState": said}, seq=ASKED))
+                told = self._told[state.uuid]
+            if said != "TRANSITIONING":
+                return
+
+    # -- what an event leaves open --------------------------------------------
+
+    def _ask_soon(self, state: ZoneState, what: str, asking: Coroutine) -> None:
+        """Ask a room's speaker something beside its line of events, in place
+        of the same question if that is still out: what raised it again is
+        newer than what it was asked about."""
+        self._drop_question(state, what)
+        task = asyncio.create_task(asking, name=f"{what} {state.uuid}")
+        task.add_done_callback(_note_unwaited_failure)
+        self._asking[state.uuid, what] = task
+
+    def _drop_question(self, state: ZoneState, what: str) -> None:
+        held = self._asking.pop((state.uuid, what), None)
+        if held is not None and not held.done():
+            held.cancel()
+
+    async def _ask_tv_format(self, state: ZoneState) -> None:
+        info = await self.soap.call(state.host, const.DEVICE_PROPERTIES, "GetZoneInfo")
+        code = _as_int(info.get("HTAudioIn", ""), -1)
+        state = self.zones.get(state.uuid, state)
+        state.ht_audio_in = None if code < 0 else code
         await self._publish_zone(state)
 
-        if began or replayed or (track_changed and transport.state in ("PLAYING", "TRANSITIONING")):
-            self._settle_soon(state)
+    async def _ask_source(self, state: ZoneState) -> None:
+        """Read the name of what a room has been given to play."""
+        media = await self.soap.call(state.host, const.AV_TRANSPORT, "GetMediaInfo", {"InstanceID": 0})
+        if media.get("CurrentURI", "") == state.transport.media_uri:
+            self._apply_media_metadata(state.transport, media.get("CurrentURIMetaData", ""))
+            await self._publish_zone(state)
 
-    def _settle_soon(self, state: ZoneState) -> None:
-        held = self._settling.pop(state.uuid, None)
-        if held and not held.done():
-            held.cancel()
-        task = asyncio.create_task(self._settle_position(state, state.transport.track_uri),
-                                   name=f"settle position {state.uuid}")
-        task.add_done_callback(_note_unwaited_failure)
-        self._settling[state.uuid] = task
+    async def _ask_text(self, state: ZoneState) -> None:
+        """Read the current track's text."""
+        position = await self.soap.call(state.host, const.AV_TRANSPORT, "GetPositionInfo", {"InstanceID": 0})
+        if position.get("TrackMetaData"):
+            self._apply_track_metadata(state.transport, position["TrackMetaData"])
+            await self._publish_zone(state)
+
+    async def _ask_actions(self, state: ZoneState) -> None:
+        transport = state.transport
+        actions = await self._transport_actions(state.host)
+        if actions != (transport.can_pause, transport.can_seek, transport.can_next, transport.can_previous, transport.can_stop):
+            (transport.can_pause, transport.can_seek,
+             transport.can_next, transport.can_previous, transport.can_stop) = actions
+            await self._publish_zone(state)
+
+    def _note_played_soon(self, state: ZoneState, catch_up: bool = False) -> None:
+        """Put what a room plays on its household's list, once the name of its
+        source is in hand: a station goes on it by name."""
+        media = state.transport.media_uri
+
+        async def note() -> None:
+            asked = self._asking.get((state.uuid, "source"))
+            if asked is not None and not state.transport.container_title:
+                await asyncio.wait({asked})
+            if state.transport.media_uri == media:
+                await self._note_recently_played(self.zones.get(state.uuid, state), catch_up=catch_up)
+        self._ask_soon(state, "played", note())
+
+    async def _ask_position(self, state: ZoneState, uri: str, *, settle: bool) -> None:
+        """Read where a track has begun or come to rest, and with ``settle``,
+        pin it to the speaker's own count once it plays."""
+        transport = state.transport
+        held = transport.position_read_at
+        asked = monotonic()
+        try:
+            position = await self.soap.call(
+                state.host, const.AV_TRANSPORT, "GetPositionInfo", {"InstanceID": 0})
+        except Exception:
+            position = None
+        # Not where it has been read or set since: a seek reads its own.
+        if position is not None and transport.position_read_at == held:
+            self._take_position(transport, position, (asked + monotonic()) / 2)
+            await self._publish_zone(state)
+        if settle:
+            await self._settle_position(state, uri)
+
+    @staticmethod
+    def _take_position(transport: TransportState, position, read_at: float) -> None:
+        transport.rel_time = position.get("RelTime", "")
+        transport.position_read_at = read_at
+        transport.position_exact = False
+        # A track read at 0:00 as it begins may still be buffering:
+        # the clients wait at 0:00 until the count is seen to move.
+        transport.position_waiting = (
+            transport.state in MOVING and _clock_seconds(transport.rel_time) == 0)
+        transport.track_duration = position.get("TrackDuration", transport.track_duration)
+
+    async def _ask_replay(self, state: ZoneState, uri: str) -> None:
+        """Whether a playing track has begun again.
+
+        The same track starting over says nothing new: a track on repeat, or
+        a song queued twice in a row, comes back with the same URI and the
+        room PLAYING throughout. The event that marks it is read against
+        where the clients have counted to, and a reading well behind that is
+        the track begun again; left alone, the clients counted on past its
+        end and the lyrics stayed on the last line.
+        """
+        transport = state.transport
+        held = transport.position_read_at
+        asked = monotonic()
+        try:
+            position = await self.soap.call(
+                state.host, const.AV_TRANSPORT, "GetPositionInfo", {"InstanceID": 0})
+        except Exception:
+            return
+        read_at = (asked + monotonic()) / 2
+        if transport.track_uri != uri or transport.state != "PLAYING" or transport.position_read_at != held:
+            return
+        base, now = _clock_seconds(transport.rel_time), _clock_seconds(position.get("RelTime", ""))
+        if base is None or now is None or now + REPLAY_GAP >= base + read_at - held:
+            return
+        self._take_position(transport, position, read_at)
+        await self._publish_zone(state)
+        self._ask_soon(state, "position", self._settle_position(state, uri))
 
     async def _settle_position(self, state: ZoneState, uri: str) -> None:
         """Pin a playing track's position to the speaker's own count.
@@ -3002,41 +3318,41 @@ class SonosController:
         transport = state.transport
         last_mid = monotonic()
         deadline = last_mid + START_WAIT
-        try:
-            while monotonic() < deadline:
-                await asyncio.sleep(0.25)
-                if transport.track_uri != uri or not transport.position_waiting:
-                    return
-                sent = monotonic()
-                try:
-                    position = await self.soap.call(
-                        state.host, const.AV_TRANSPORT, "GetPositionInfo", {"InstanceID": 0})
-                except Exception:
-                    continue
-                got = monotonic()
-                if transport.track_uri != uri or not transport.position_waiting:
-                    return
-                rel = position.get("RelTime", "")
-                seconds = _clock_seconds(rel)
-                mid = (sent + got) / 2
-                if seconds is None:
-                    break
-                if seconds >= 1:
-                    transport.rel_time = rel
-                    # From 0 to 1 between two close readings places the tick
-                    # between them; a larger step only says it has started.
-                    transport.position_exact = seconds == 1
-                    transport.position_read_at = (last_mid + mid) / 2 if seconds == 1 else mid
-                    break
-                last_mid = mid
-            else:
-                # Still at 0:00: count on from now rather than hold forever.
-                transport.position_read_at = monotonic()
-                transport.position_exact = False
-        finally:
-            if transport.track_uri == uri and transport.position_waiting:
-                transport.position_waiting = False
-                await self._publish_zone(state)
+        while monotonic() < deadline:
+            await asyncio.sleep(0.25)
+            if transport.track_uri != uri or not transport.position_waiting:
+                return
+            sent = monotonic()
+            try:
+                position = await self.soap.call(
+                    state.host, const.AV_TRANSPORT, "GetPositionInfo", {"InstanceID": 0})
+            except Exception:
+                continue
+            got = monotonic()
+            if transport.track_uri != uri or not transport.position_waiting:
+                return
+            rel = position.get("RelTime", "")
+            seconds = _clock_seconds(rel)
+            mid = (sent + got) / 2
+            if seconds is None:
+                break
+            if seconds >= 1:
+                transport.rel_time = rel
+                # From 0 to 1 between two close readings places the tick
+                # between them; a larger step only says it has started.
+                transport.position_exact = seconds == 1
+                transport.position_read_at = (last_mid + mid) / 2 if seconds == 1 else mid
+                break
+            last_mid = mid
+        else:
+            # Still at 0:00: count on from now rather than hold forever.
+            transport.position_read_at = monotonic()
+            transport.position_exact = False
+        # Not where this was called off: another watch has the track then,
+        # and the clients go on waiting for that one.
+        if transport.track_uri == uri and transport.position_waiting:
+            transport.position_waiting = False
+            await self._publish_zone(state)
 
     async def _read_tick(self, state: ZoneState, uri: str) -> bool:
         """Read the position until its whole second changes; True once placed."""
@@ -3915,6 +4231,11 @@ class SonosController:
 
     async def _publish_zone(self, state: ZoneState) -> None:
         """Send a zone update only when it differs from what clients hold."""
+        # As the room is now, if there still is one: a question asked of its
+        # speaker can outlast a regrouping, which builds the rooms anew.
+        state = self.zones.get(state.uuid)
+        if state is None:
+            return
         payload = self._zone_payload(state)
         if self._last_sent.get(state.uuid) == payload:
             return
@@ -5324,6 +5645,10 @@ class Commands:
         #: Per room: how many levels have been asked for, which tells a level
         #: the speaker gave up on from one that has been replaced since.
         self._volume_asked: dict[str, int] = {}
+        #: Per group coordinator: how often Play, Pause, or Stop was pressed,
+        #: and what keeps one from overtaking another (_press).
+        self._pressed: dict[str, int] = {}
+        self._press_locks: dict[str, asyncio.Lock] = {}
 
     @property
     def soap(self) -> SoapClient:
@@ -5332,19 +5657,69 @@ class Commands:
     # -- transport -----------------------------------------------------------
 
     async def play(self, zone_uuid: str) -> None:
-        target = self._c.coordinator_of(zone_uuid)
-        await self.soap.call(target.host, const.AV_TRANSPORT, "Play",
-                             {"InstanceID": 0, "Speed": "1"})
+        await self._press(zone_uuid, "Play", "TRANSITIONING", Speed="1")
 
     async def pause(self, zone_uuid: str) -> None:
-        target = self._c.coordinator_of(zone_uuid)
-        await self.soap.call(target.host, const.AV_TRANSPORT, "Pause",
-                             {"InstanceID": 0})
+        await self._press(zone_uuid, "Pause", "PAUSED_PLAYBACK")
 
     async def stop(self, zone_uuid: str) -> None:
+        await self._press(zone_uuid, "Stop", "STOPPED")
+
+    async def start(self, zone_uuid: str) -> None:
+        """Play what a room has just been given. Not shown ahead of the
+        speaker as Play is: until it says so the room is still seen with what
+        it had before, and that is not what is about to play."""
+        await self._press(zone_uuid, "Play", "", Speed="1")
+
+    async def _press(self, zone_uuid: str, action: str, shown: str, **args) -> None:
+        """Send a room what was pressed, showing it meanwhile as ``shown``
+        (show_press), where that is not empty.
+
+        A room's presses are sent one at a time, in the order they were made.
+        Each has a connection of its own, so on a link that loses packets a
+        Pause could reach the speaker after the Play that was to follow it. One
+        that something else was pressed after is not sent if it is still
+        waiting, nor sent again if it has had no answer, and what becomes of it
+        is no longer news to anyone.
+        """
         target = self._c.coordinator_of(zone_uuid)
-        await self.soap.call(target.host, const.AV_TRANSPORT, "Stop",
-                             {"InstanceID": 0})
+        number = self._pressed[target.uuid] = self._pressed.get(target.uuid, 0) + 1
+        press = await self._c.show_press(target, shown) if shown else None
+        ended = None if shown else self._c.press_over(target)
+        repeated = False
+
+        def is_last() -> bool:
+            return self._pressed[target.uuid] == number
+
+        def again() -> bool:
+            nonlocal repeated
+            repeated = is_last() and not (press is not None and press.confirmed)
+            return repeated
+
+        async def came_about(exc: BaseException) -> bool:
+            """Whether only the answer was lost: the press's event has come,
+            or, sent again, it is refused for being so already."""
+            if press is None:
+                return False
+            if isinstance(exc, ConnectionError):
+                return press.confirmed
+            return (repeated and isinstance(exc, SoapFault) and exc.code == "701"
+                    and await self._c.is_as_pressed(target, press))
+
+        async with self._press_locks.setdefault(target.uuid, asyncio.Lock()):
+            if not is_last():
+                return
+            try:
+                if press is None or not press.is_so:
+                    await self.soap.call(
+                        target.host, const.AV_TRANSPORT, action, {"InstanceID": 0, **args}, again=again)
+            except BaseException as exc:
+                if not await came_about(exc):
+                    await self._c.press_refused(target, press or ended)
+                    if is_last() or not isinstance(exc, Exception):
+                        raise
+                    return
+            self._c.press_taken(target, press)
 
     async def stop_to_tv(self, zone_uuid: str) -> None:
         """Stop, and where the group is led by a soundbar playing something
@@ -5360,7 +5735,7 @@ class Commands:
         if (not media.startswith("x-sonos-htastream:")
                 and "HT_PLAYBACK" in await self._c.device_capabilities(target.uuid)):
             await self.play_tv(target.uuid)
-            await self.play(target.uuid)
+            await self.start(target.uuid)
             return
         await self.stop(zone_uuid)
 
@@ -6896,7 +7271,7 @@ class Commands:
                                      {"InstanceID": 0, "Unit": "TRACK_NR", "Target": str(first)})
         else:
             await self.set_source(zone_uuid, uri, metadata)
-        await self.play(zone_uuid)
+        await self.start(zone_uuid)
 
     async def replace_queue(self, zone_uuid: str, uri: str, metadata: str = "", *,
                             play: bool = True, start_track: int = 1) -> None:
@@ -6923,7 +7298,7 @@ class Commands:
         await self.soap.call(target.host, const.AV_TRANSPORT, "Seek",
                              {"InstanceID": 0, "Unit": "TRACK_NR", "Target": str(start_track)})
         if play:
-            await self.play(zone_uuid)
+            await self.start(zone_uuid)
 
     async def remove_share(self, zone_uuid: str, object_id: str) -> None:
         host = self._household_host(zone_uuid)

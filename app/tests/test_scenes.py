@@ -309,7 +309,7 @@ def test_apply_several_groups_each_with_their_own_music():
     assert ("unjoin", "C") in cmd.calls
     assert ("play_now", "A", "x-sonosapi-stream:jazz", "<j/>") in cmd.calls
     assert ("play_now", "C", "x-sonosapi-stream:pop", "<p/>") in cmd.calls
-    assert ("play_line_in", "D", "D") in cmd.calls and ("play", "D") in cmd.calls
+    assert ("play_line_in", "D", "D") in cmd.calls and ("start", "D") in cmd.calls
     assert ("join", "B", "A") not in cmd.calls          # already there
 
 
@@ -344,7 +344,7 @@ def test_apply_tv_line_in_and_pausing_the_rest():
     report = _apply(ctl, cmd, scene)
     assert report["failed"] == []
     # The den steps out of the living room's group before it leads.
-    assert ("unjoin", "A") in cmd.calls and ("play_tv", "A") in cmd.calls and ("play", "A") in cmd.calls
+    assert ("unjoin", "A") in cmd.calls and ("play_tv", "A") in cmd.calls and ("start", "A") in cmd.calls
     assert ("set_eq", "A", "NightMode", 1) in cmd.calls and ("set_eq", "A", "DialogLevel", 0) in cmd.calls
     # The office's stream refused Pause and was stopped; the TV room was left alone.
     assert ("pause", "C") in cmd.calls and ("stop", "C") in cmd.calls
@@ -416,11 +416,11 @@ def test_revert_puts_the_rooms_back():
     seeks = [c for c in cmd.soap.calls if c[0] == "Seek"]
     assert [s[2] for s in seeks] == [{"InstanceID": 0, "Unit": "TRACK_NR", "Target": 3}] and ("seek_time", "A", "0:01:30") in cmd.calls
     assert "seek_track" not in names
-    assert ("play", "A") in cmd.calls and ("set_sleep_timer", "A", None) in cmd.calls
+    assert ("start", "A") in cmd.calls and ("set_sleep_timer", "A", None) in cmd.calls
     assert names.index("clear_queue") > names.index("unjoin")
     # The patio, quiet on its own since it stepped out, gets its stream back
     # without being started, shuffled, at its old levels and modes.
-    assert ("set_source", "C", "x-sonosapi-stream:x", "<x/>") in cmd.calls and ("play", "C") not in cmd.calls
+    assert ("set_source", "C", "x-sonosapi-stream:x", "<x/>") in cmd.calls and not {("play", "C"), ("start", "C")} & set(cmd.calls)
     assert ("set_play_mode", "C", "SHUFFLE") in cmd.calls
     assert ("set_volume", "C", 15) in cmd.calls and ("set_mute", "C", True) in cmd.calls
     assert ("set_bass", "C", 2) in cmd.calls and ("set_loudness", "C", False) in cmd.calls
@@ -507,13 +507,13 @@ def test_ending_a_scene_resumes_only_the_rooms_it_paused():
     report = _apply(ctl, cmd, {"name": "Dinner", "pause_others": True,
                                "groups": [{"rooms": [{"uuid": "A", "name": "Kitchen", "volume": 20}]}]})
     assert ("pause", "C") in cmd.calls
-    assert not any(c[0] in ("pause", "stop", "play") and c[1] in ("D", "E") for c in cmd.calls)
+    assert not any(c[0] in ("pause", "stop", "play", "start") and c[1] in ("D", "E") for c in cmd.calls)
     # Later, the office stands paused where the scene left it.
     ctl.zones["C"].transport.state = "PAUSED_PLAYBACK"
     cmd = _Commands()
     asyncio.run(scenes.revert(ctl, cmd, report["before"]))
     assert ("play", "C") in cmd.calls
-    assert not any(c[0] == "play" and c[1] in ("D", "E") for c in cmd.calls)
+    assert not any(c[0] in ("play", "start") and c[1] in ("D", "E") for c in cmd.calls)
 
 
 def test_revert_leaves_a_room_that_was_quiet_quiet():

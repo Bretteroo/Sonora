@@ -3025,10 +3025,12 @@ class SonosController:
             self._ask_soon(state, "actions", self._ask_actions(state))
         if transport.state == "PLAYING" and (began or track_changed or media_changed):
             self._note_played_soon(state)
-        elif event.seq == 0 and transport.state in AT_REST:
+        elif event.seq == 0 and transport.state != "TRANSITIONING":
             # A subscription's first event, on start or after a reconnect:
             # a room sitting on a source Sonora never saw start played it
             # while nothing was listening, and the cloud's history has it.
+            # The same goes for a room already playing that was read before
+            # this event, which then shows no change.
             self._note_played_soon(state, catch_up=True)
 
         # Playback that has just started, and every track after it, settles the
@@ -5661,13 +5663,16 @@ def _named_by_uri(title: str, uri: str) -> bool:
     Only whole segments count, so a station really called "Radio Goolarri"
     (with a space, and not in its own URL) is never mistaken for one. A
     segment counts with or without its file extension: planet radio's
-    .../plrplus/hqdance.aac arrives titled "hqdance".
+    .../plrplus/hqdance.aac arrives titled "hqdance". So does the last with
+    all that follows it, its escapes undone, which is how 80s80s arrives: its
+    addresses end in a long query.
     """
     if not title or not uri:
         return False
-    parts = {part for part in re.split(r"[/:?&=#]+", uri.casefold()) if part}
+    title, uri = title.strip().casefold(), uri.casefold()
+    parts = {part for part in re.split(r"[/:?&=#]+", uri) if part}
     parts |= {part.rsplit(".", 1)[0] for part in parts if "." in part}
-    return title.strip().casefold() in parts
+    return title in parts or unquote(uri).endswith("/" + unquote(title))
 
 
 def _account_type(sid: int) -> int:

@@ -671,6 +671,23 @@ def test_a_station_keeps_its_name_and_picture_through_a_bare_track_report():
     assert transport.album_art_uri == art
 
 
+def test_a_station_titled_with_the_end_of_its_address_keeps_its_name():
+    """80s80s, whose addresses end in a long query, all of it in the title."""
+    from backend.sonos.controller import SonosController
+    from backend.sonos.models import TransportState
+
+    end = "reggae-mp3-192-1?sABC=1a2b%230%2375&amsparams=playerid:station;skey:1"
+    transport = TransportState(
+        media_uri="x-sonosapi-stream:a3?sid=321&flags=40&sn=1",
+        track_uri=f"x-rincon-mp3radio://https://stream.example.net/{end}", container_title="80s80s Reggae")
+    track = PLANET_TRACK.replace("<dc:title>hqdance<", f"<dc:title>{end.replace('%23', '#').replace('&', '&amp;')}<")
+    SonosController._apply_track_metadata(transport, track)
+    assert transport.title == "80s80s Reggae"
+    # A name that only ends the way its address does is a name.
+    SonosController._apply_track_metadata(transport, PLANET_TRACK.replace(">hqdance<", ">skey:1 FM<"))
+    assert transport.title == "skey:1 FM"
+
+
 NTS_STATION = (
     '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
     'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '

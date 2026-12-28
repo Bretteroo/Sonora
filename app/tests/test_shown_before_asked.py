@@ -293,6 +293,24 @@ def test_a_station_goes_on_the_recent_list_once_its_name_is_in_hand(monkeypatch)
     asyncio.run(go())
 
 
+def test_a_room_first_heard_from_while_it_plays_goes_on_the_recent_list(monkeypatch):
+    """Read before its first event, it shows no change in it."""
+    async def go():
+        ctl, room, clock = house(monkeypatch, Speaker(), state="PLAYING", track_uri=ONE)
+        noted = []
+
+        async def note(state, catch_up=False):
+            noted.append(catch_up)
+        ctl._note_recently_played = note
+        for seq, after in ((5, []), (0, [True])):
+            await ctl._on_transport(event(seq=seq, TransportState="PLAYING", CurrentTrackURI=ONE))
+            await asyncio.sleep(0.01)
+            assert noted == after
+        for task in ctl._asking.values():
+            task.cancel()
+    asyncio.run(go())
+
+
 def test_a_track_held_at_its_start_is_not_let_go_by_the_next_watch_on_it(monkeypatch):
     """A stream buffers through TRANSITIONING and on into PLAYING, its count
     at 0:00. The second event takes up the watch from the first, and the first

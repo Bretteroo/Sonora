@@ -114,6 +114,7 @@ def _player_from_member(member) -> Player | None:
         channel_map_kind=("pair" if member.get("ChannelMapSet")
                           else "ht" if member.get("HTSatChanMapSet") else ""),
         boot_seq=int(member.get("BootSeq") or 0),
+        idle={"0": False, "1": True}.get(member.get("IdleState") or ""),
         # A member the household cannot reach is reported with IsZoneBridge
         # absent and a zero boot sequence; treat presence in topology as online
         # until an HTTP probe says otherwise.

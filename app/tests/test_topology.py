@@ -224,6 +224,7 @@ def test_topology_events_during_a_refresh_bring_another():
     ctl = SonosController.__new__(SonosController)
     ctl._retopology = None
     ctl._retopology_again = False
+    ctl._topology_said = {}
     ctl._service_blob = {}
     ctl._service_list_said = {}
     calls: list[int] = []
@@ -232,13 +233,13 @@ def test_topology_events_during_a_refresh_bring_another():
         calls.append(1)
         if len(calls) == 1:
             # The rest of the burst arrives while this one is still reading.
-            await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", seq=0))
-            await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", seq=7))
+            await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", properties={"ZoneGroupID": "2"}, seq=0))
+            await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", properties={"ZoneGroupID": "3"}, seq=7))
 
     ctl.refresh = refresh
 
     async def run():
-        await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", properties={}))
+        await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", properties={"ZoneGroupID": "1"}))
         await ctl._retopology
 
     asyncio.run(run())
@@ -325,18 +326,19 @@ def test_a_fresh_subscription_during_a_refresh_brings_none():
     ctl = SonosController.__new__(SonosController)
     ctl._retopology = None
     ctl._retopology_again = False
+    ctl._topology_said = {}
     ctl._service_blob = {}
     ctl._service_list_said = {}
     calls: list[int] = []
 
     async def refresh():
         calls.append(1)
-        await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", seq=0))
+        await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", properties={"ZoneGroupID": "2"}, seq=0))
 
     ctl.refresh = refresh
 
     async def run():
-        await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", seq=3))
+        await ctl._on_topology_event(Event(host="h", service="ZoneGroupTopology", properties={"ZoneGroupID": "1"}, seq=3))
         await ctl._retopology
 
     asyncio.run(run())

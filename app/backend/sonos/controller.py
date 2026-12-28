@@ -792,6 +792,14 @@ class SonosController:
         #: Set when topology events arrive during a refresh; see
         #: _on_topology_event.
         self._retopology_again = False
+        #: What each player's last topology event said, by property, as far as
+        #: Sonora takes anything from it (_is_topology_news).
+        self._topology_said: dict[str, dict[str, object]] = {}
+        #: Whether each room was last said to be at rest (_check_idle).
+        self._idle: dict[str, bool] = {}
+        #: When the network was last looked at as a whole.
+        self._looked_at = 0.0
+        self._looks: asyncio.Task | None = None
         #: (household id, ZoneGroupState, when) of the last regroup applied
         #: straight from an event; see _apply_topology.
         self._last_evented_topology: tuple[str, str, float] | None = None
@@ -844,6 +852,7 @@ class SonosController:
         self._batteries = asyncio.create_task(self._watch_batteries(), name="batteries")
         self._max_volumes = asyncio.create_task(self._watch_max_volumes(), name="max-volumes")
         self._track_ends = asyncio.create_task(self._watch_track_ends(), name="track-ends")
+        self._looks = asyncio.create_task(self._look_now_and_then(), name="looks")
 
     async def _refresh_patiently(self) -> None:
         """Look again, giving the players the first look hurried past the
@@ -852,6 +861,25 @@ class SonosController:
             await self.refresh()
         except Exception as exc:
             log.info("the second look at start-up failed: %s", exc)
+
+    #: How long after one look at the whole network the next is due where
+    #: nothing has called for it, and where a speaker could not be described.
+    LOOK_EVERY_S = 3600.0
+    LOOK_SOONER_S = 1800.0
+
+    async def _look_now_and_then(self, every: float = 60.0) -> None:
+        """Look at the whole network once an hour, for what no speaker
+        announces: another system set up beside this one, or explicit content
+        turned on or off in a Sonos app."""
+        while True:
+            await asyncio.sleep(every)
+            due = self.LOOK_SOONER_S if getattr(self.registry, "_down", None) else self.LOOK_EVERY_S
+            if not self.households or monotonic() - self._looked_at < due:
+                continue
+            try:
+                await self.refresh()
+            except Exception:
+                log.exception("the hourly look at the network failed")
 
     def _read_directories(self) -> None:
         # Each household's service directory is read now, behind start-up,
@@ -1050,6 +1078,8 @@ class SonosController:
             self._max_volumes.cancel()
         if self._track_ends is not None:
             self._track_ends.cancel()
+        if self._looks is not None:
+            self._looks.cancel()
         if self._retopology is not None:
             self._retopology.cancel()
         if self._services_refresh is not None:
@@ -1098,6 +1128,7 @@ class SonosController:
             await self._seed_state()
             await self._subscribe_all(households)
         await self._read_content_filtering()
+        self._looked_at = monotonic()
         self._last_sent.clear()
         self.ready.set()
         await self._broadcast({"type": "snapshot", "data": self.snapshot()})
@@ -3059,7 +3090,7 @@ class SonosController:
             return
         if shown is press:
             press.taken = monotonic()
-            self._ask_soon(state, "press", self._ask_press(state, PRESS_ASKED))
+            self._ask_soon(state, "press", self._ask_doing(state, PRESS_ASKED))
         elif shown.taken is None:
             # Another waits behind it: that one starts from here.
             carry_position(shown, press.shown, monotonic())
@@ -3089,7 +3120,7 @@ class SonosController:
             await self._publish_zone(state)
             if transport.state == "PLAYING":
                 self._ask_soon(state, "position", self._settle_position(state, transport.track_uri))
-        self._ask_soon(state, "press", self._ask_press(state, (0,)))
+        self._ask_soon(state, "press", self._ask_doing(state, (0,)))
 
     async def is_as_pressed(self, state: ZoneState, press: Press) -> bool:
         """Whether the speaker says it is doing what a press asked for."""
@@ -3134,13 +3165,14 @@ class SonosController:
             self._drop_question(state, "press")
             return True
         if press.taken is not None:
-            self._ask_soon(state, "press", self._ask_press(state, (0, *PRESS_ASKED)))
+            self._ask_soon(state, "press", self._ask_doing(state, (0, *PRESS_ASKED)))
         return False
 
-    async def _ask_press(self, state: ZoneState, waits: tuple[float, ...]) -> None:
-        """Ask what came of a press, for as long as the speaker does not say.
+    async def _ask_doing(self, state: ZoneState, waits: tuple[float, ...]) -> None:
+        """Ask what a room is doing, after a press or a start that no event
+        has told of, for as long as its speaker does not say.
 
-        An answer at odds with the press is shown at once where an event was
+        An answer at odds with a press is shown at once where an event was
         too, and otherwise only once it has been given twice: a speaker slow
         to start may not have moved yet when it is first asked.
         """
@@ -3523,6 +3555,7 @@ class SonosController:
         """
         await self._note_service_change(event)
         await self._note_software_update(event)
+        news = self._is_topology_news(event)
         # The event carries the topology itself. Applied at once, a grouping
         # change shows as soon as the speakers announce it, as the Windows app
         # has it; the full rediscovery behind it takes ten seconds or more
@@ -3537,10 +3570,14 @@ class SonosController:
             except Exception:
                 log.exception("applying evented topology failed")
                 applied = False
-            # A subscription's opening message is the state as it stands:
-            # applied, it needs no rediscovery behind it.
-            if applied and event.seq == 0:
+            self._check_idle(event.host)
+            # Applied, one that brings no news needs no rediscovery behind it,
+            # and nor does a subscription's opening message, which is the
+            # state as it stands.
+            if applied and (event.seq == 0 or not news):
                 return
+        elif not news:
+            return
         if self._retopology is not None and not self._retopology.done():
             # A refresh is already reading the topology, and may have read it
             # before this change settled: one more follows it. Dropping these
@@ -3554,6 +3591,66 @@ class SonosController:
                 self._retopology_again = True
             return
         self._retopology = asyncio.create_task(self._debounced_retopology())
+
+    #: What a topology event can carry that says nothing of which speakers
+    #: there are or how they are grouped. Each is seen to on its own.
+    _ASIDE = frozenset({"ThirdPartyMediaServersX", "AvailableSoftwareUpdate", "AlarmRunSequence"})
+
+    def _is_topology_news(self, event: Event) -> bool:
+        """Whether a topology event changes anything Sonora takes from one.
+
+        Every speaker sends one when a room anywhere in its household starts
+        to play or goes idle, when a portable's battery is a little lower, and
+        when a TV is turned on. Nothing here is read from what those change,
+        and yet each had every speaker of every household found, described,
+        read, and subscribed to again: a hundred times a day and more, and just
+        as a room was starting, which a speaker on a weak link could least
+        afford. So each is compared, as far as it is read, with that player's
+        last.
+        """
+        said: dict[str, object] = {k: v for k, v in event.properties.items() if k not in self._ASIDE}
+        if said.get("ZoneGroupState"):
+            try:
+                said["ZoneGroupState"] = parse_zone_group_state(event.properties["ZoneGroupState"])
+            except Exception:
+                pass            # left as text: any difference counts
+        before = self._topology_said.setdefault(event.host, {})
+        news = any(key not in before or before[key] != value for key, value in said.items())
+        before.update(said)
+        return news
+
+    def _check_idle(self, host: str) -> None:
+        """Hold what a household says of its rooms against what is shown.
+
+        A speaker on a weak link can lose an event of its own on the way here,
+        and the room then stays as it was until the next. The rest of the
+        household hears it all the same, and each of them says in its own
+        events which rooms are at rest. A room that has just started or gone
+        idle by their account, and is not shown so, is asked.
+        """
+        told = self._topology_said.get(host, {}).get("ZoneGroupState")
+        for uuid, player in (told[0] if isinstance(told, tuple) else {}).items():
+            state = self.zones.get(uuid)
+            if state is None or player.idle is None:
+                continue
+            before, self._idle[uuid] = self._idle.get(uuid), player.idle
+            if (before is not None and before != player.idle and state.is_coordinator
+                    and player.idle == (state.transport.state in MOVING)):
+                self._ask_soon(state, "idle", self._ask_unheard(state))
+
+    async def _ask_unheard(self, state: ZoneState) -> None:
+        """Read a room again if it is doing something no event has told of."""
+        info = await self.soap.call(state.host, const.AV_TRANSPORT, "GetTransportInfo", {"InstanceID": 0})
+        said = info.get("CurrentTransportState", "")
+        if not said or said == state.transport.state or self._press_on(state) is not None:
+            return
+        log.info("%s is %s, which no event of its own has said; reading it again", state.name, said)
+        await self._refresh_transport(state)
+        await self._publish_zone(state)
+        if state.transport.state == "PLAYING":
+            self._ask_soon(state, "position", self._settle_position(state, state.transport.track_uri))
+        elif state.transport.state == "TRANSITIONING":
+            self._ask_soon(state, "press", self._ask_doing(state, PRESS_ASKED))
 
     async def _note_software_update(self, event: Event) -> None:
         """Pass on a change in a household's speaker update as the speakers

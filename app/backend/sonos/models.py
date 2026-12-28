@@ -66,6 +66,10 @@ class Player:
     #: Listed in the household's topology. Players remembered from earlier
     #: but missing from it are the offline ones.
     online: bool = True
+    #: Whether its room is at rest, as the household tells it; None where that
+    #: is not said. It comes and goes with the music, so two descriptions of a
+    #: player that differ in nothing else are the same.
+    idle: bool | None = field(default=None, compare=False)
 
     @property
     def generation(self) -> str:

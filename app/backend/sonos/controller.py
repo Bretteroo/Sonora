@@ -54,7 +54,7 @@ from .muse import HomeTheaterStatus, home_theater_status
 from .services import ServiceReader
 from .contentsvc import ContentService
 from .presentation import Presentation
-from .smapi import SmapiClient, SmapiError, smapi_item_id
+from .smapi import SmapiClient, SmapiError, smapi_account_serial, smapi_item_id
 from .dropouts import DropoutLog, DropoutWatch
 from .artcache import ArtCache
 from .soundcloud_art import SoundCloudArt
@@ -1628,6 +1628,12 @@ class SonosController:
         transport.audio_variable = facts.variable
         return True
 
+    @staticmethod
+    def _playing_account(transport: TransportState, track_uri: str) -> str:
+        """Which of its service's accounts the playing track is, by its address
+        or, for a station's track that names none, by the station's."""
+        return smapi_account_serial(track_uri) or smapi_account_serial(transport.media_uri or "")
+
     async def _audio_address(self, state: ZoneState, household, track_uri: str) -> tuple[str, dict]:
         """Where the playing audio is fetched from, and the headers its
         service wants sent: a plain station's own address, or the one a
@@ -1651,7 +1657,7 @@ class SonosController:
         service = await self._service_by_id(household, sid)
         if service is None:
             return "", {}
-        creds = self.credentials_for(household.id, sid, "", single_account=True) or {}
+        creds = await self.item_login(household, service, self._playing_account(transport, track_uri))
         if service.auth != "Anonymous" and not creds.get("token"):
             return "", {}
         try:
@@ -1814,7 +1820,7 @@ class SonosController:
         service = await self._service_by_id(household, sid)
         if service is None:
             return False
-        creds = self.credentials_for(household.id, sid, "", single_account=True) or {}
+        creds = await self.item_login(household, service, self._playing_account(transport, track_uri))
         if service.auth != "Anonymous" and not creds.get("token"):
             return False
         try:
@@ -1893,7 +1899,7 @@ class SonosController:
             service = await self._service_by_id(household, sid)
             if service is None:
                 return
-            creds = self.credentials_for(household.id, sid, "", single_account=True) or {}
+            creds = await self.item_login(household, service, self._playing_account(transport, track_uri))
             if service.auth != "Anonymous" and not creds.get("token"):
                 return
             item = await self.smapi.get_media_metadata(
@@ -5373,13 +5379,18 @@ class SonosController:
         service on the system that account's login is the one to use. Asked
         for no account in particular, two logins gave neither, and the browser
         room said to link a service that was signed in twice over. An account
-        with no login of its own, or one the service has stopped taking, falls
-        back to the service's only login. {} where there is none at all.
+        since removed stands for the first one linked in Sonora, or the first
+        there is. One with no login of its own, or a login the service has
+        stopped taking, falls back to the service's only login. {} where there
+        is none at all.
         """
         only = self.credentials_for(household.id, service.id, "", single_account=True) or {}
-        serials = {a.serial for a in self.household_accounts(household.id) if a.service_id == service.id}
+        serials = [a.serial for a in self.household_accounts(household.id) if a.service_id == service.id and a.serial]
         if not account or len(serials) < 2:
             return only
+        if account not in serials:
+            linked = self.tokens_for_service(household.id, service.id)
+            account = next((serial for serial in serials if serial in linked), serials[0])
         named = self.credentials_for(household.id, service.id, account)
         if named and named.get("from_system") and not await self.system_login_works(household, service, named):
             named = None

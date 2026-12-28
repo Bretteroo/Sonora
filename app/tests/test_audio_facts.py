@@ -81,10 +81,11 @@ def _station_controller(answer):
     ctl = module.SonosController.__new__(module.SonosController)
     ctl._art_faults = {}
     ctl.credentials_for = lambda *a, **k: {}
+    ctl.household_accounts = lambda _h: []
     ctl.smapi = SimpleNamespace(get_media_metadata=answer)
 
-    async def by_id(_h, _sid):
-        return SimpleNamespace(auth="Anonymous", endpoint="https://x", name="Radio")
+    async def by_id(_h, sid):
+        return SimpleNamespace(id=sid, auth="Anonymous", endpoint="https://x", name="Radio")
 
     async def serial(_h):
         return "S"

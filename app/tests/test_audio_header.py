@@ -135,10 +135,11 @@ def _controller(answer):
     ctl._audio_read = {}
     ctl._audio_refused = {}
     ctl.credentials_for = lambda *a, **k: {}
+    ctl.household_accounts = lambda _h: []
     ctl.smapi = SimpleNamespace(get_media_uri=answer)
 
-    async def by_id(_h, _sid):
-        return SimpleNamespace(auth="Anonymous", endpoint="https://x", name="Service")
+    async def by_id(_h, sid):
+        return SimpleNamespace(id=sid, auth="Anonymous", endpoint="https://x", name="Service")
 
     async def serial(_h):
         return "S"

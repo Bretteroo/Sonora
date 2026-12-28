@@ -76,12 +76,13 @@ def test_a_station_that_faulted_is_not_asked_again(monkeypatch):
         calls.append(1)
         raise SmapiError("Sonos Radio", "InternalServerError", "partnerId is null")
 
-    service = SimpleNamespace(auth="Anonymous", endpoint="https://x", name="Sonos Radio")
+    service = SimpleNamespace(id=303, auth="Anonymous", endpoint="https://x", name="Sonos Radio")
     station = "x-sonosapi-radio:sonos%3A3009?sid=303&flags=8300&sn=16"
     ctl = module.SonosController.__new__(module.SonosController)
     ctl._art_faults = {}
     ctl.household_of = lambda _uuid: SimpleNamespace(id="H")
     ctl.credentials_for = lambda *a, **k: {}
+    ctl.household_accounts = lambda _h: []
     ctl.smapi = SimpleNamespace(get_media_metadata=fault)
 
     async def by_id(_h, _sid):
@@ -117,12 +118,13 @@ def test_a_station_that_faulted_still_has_its_tracks_asked_about():
             raise SmapiError("AccuRadio", "Server.TypeError", "'NoneType' object has no attribute '__getitem__'")
         return SimpleNamespace(art="http://cdn.example/cover.jpg", explicit=None)
 
-    service = SimpleNamespace(auth="Anonymous", endpoint="https://x", name="AccuRadio")
+    service = SimpleNamespace(id=188, auth="Anonymous", endpoint="https://x", name="AccuRadio")
     station = "x-sonosapi-radio:user_channel%3A5eb0?sid=188&flags=8300&sn=48"
     ctl = module.SonosController.__new__(module.SonosController)
     ctl._art_faults = {}
     ctl.household_of = lambda _uuid: SimpleNamespace(id="H")
     ctl.credentials_for = lambda *a, **k: {}
+    ctl.household_accounts = lambda _h: []
     ctl.smapi = SimpleNamespace(get_media_metadata=answer)
 
     async def by_id(_h, _sid):

@@ -64,3 +64,23 @@ def test_levels_are_clamped():
     soap = _SlowSoap(delay=0)
     asyncio.run(_commands(soap).set_group_volume("RINCON_C", 140))
     assert ("SetGroupVolume", 100) in soap.calls
+
+
+def test_a_step_another_one_sent_is_told_what_became_of_it():
+    """The page goes by the answer to the last step it asked for."""
+    class Unanswered(_SlowSoap):
+        async def call(self, host, service, action, args, **kwargs):
+            await super().call(host, service, action, args, **kwargs)
+            if args.get("DesiredVolume") == 30:
+                raise ConnectionError("no answer")
+            return SimpleNamespace(args={})
+
+    soap = Unanswered()
+    commands = _commands(soap)
+
+    async def drag():
+        return await asyncio.gather(*(commands.set_group_volume("RINCON_M", level) for level in (10, 20, 30)), return_exceptions=True)
+
+    first, second, last = asyncio.run(drag())
+    assert [level for action, level in soap.calls if action == "SetGroupVolume"] == [10, 30]
+    assert first is None and isinstance(second, ConnectionError) and isinstance(last, ConnectionError)

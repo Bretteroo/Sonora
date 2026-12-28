@@ -113,3 +113,36 @@ def test_any_other_refusal_is_reported_at_once():
     with pytest.raises(SoapFault):
         asyncio.run(_commands(soap).set_volume("RINCON_R", 20))
     assert len(soap.calls) == 1
+
+
+def test_a_level_without_an_answer_is_not_sent_again_over_a_later_one():
+    """It may have arrived; sent again, it put the volume back to where the
+    slider had passed."""
+    sent = []
+
+    class Unanswered:
+        async def call(self, host, service, action, args, *, again, **_kwargs):
+            # As the SOAP client has it: again for as long as it is wanted.
+            for _ in range(3):
+                sent.append(args["DesiredVolume"])
+                if args["DesiredVolume"] != 12:
+                    return SimpleNamespace(args={})
+                await asyncio.sleep(0.02)
+                if not again():
+                    break
+            raise ConnectionError("no answer")
+
+    commands = _commands(Unanswered())
+
+    async def two_notches():
+        first = asyncio.create_task(commands.set_volume("RINCON_R", 12))
+        await asyncio.sleep(0.01)
+        await commands.set_volume("RINCON_R", 14)
+        await first                     # and nobody is told of it
+
+    asyncio.run(two_notches())
+    assert sent == [12, 14]
+
+    with pytest.raises(ConnectionError):
+        asyncio.run(commands.set_volume("RINCON_R", 12))
+    assert sent == [12, 14, 12, 12, 12]

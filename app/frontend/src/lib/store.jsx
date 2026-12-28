@@ -8,6 +8,7 @@ import { PAGE_ID, socketUrl } from './base.js'
 import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds } from './browserRoom.js'
 import { browserSleep } from './browserSleep.js'
 import { forgetLast, readLast, readResume, saveLast, saveResume } from './browserRecall.js'
+import { HOLD_MS, levelsReducer, withLevels } from './levels.js'
 
 // Read as the page loads, before the room's first report of itself (stopped) is kept over it.
 let resumeAtLoad = typeof window !== 'undefined' ? readResume() : null
@@ -27,25 +28,6 @@ import { useTheme } from './theme.jsx'
 // the interface can present instead of being thrown away.
 
 const SystemContext = createContext(null)
-
-// How long a group volume this controller set is shown over the speakers'
-// differing reports before theirs is believed.
-const GROUP_VOLUME_HOLD_MS = 3000
-
-// The speakers scale a group's rooms from the levels they held when the
-// adjustment began, and begin a new adjustment after this long without one.
-const GROUP_VOLUME_GESTURE_MS = 1500
-
-// Where a room lands when its group's level moves from `g0` to `level`, having
-// been at `v0` when the adjustment began. Going up, a room covers the same
-// share of its own headroom as the group does of the group's; going down, it
-// keeps its share of the group's level. Measured on S2 speakers 2026-11-16.
-function groupScaled(v0, g0, level) {
-  const scaled = level >= g0
-    ? (g0 >= 100 ? v0 : v0 + (100 - v0) * (level - g0) / (100 - g0))
-    : v0 * level / g0
-  return Math.max(0, Math.min(100, Math.floor(scaled + 0.5)))
-}
 
 const initialState = {
   connected: false,
@@ -76,7 +58,7 @@ const initialState = {
   zones: {},
   groups: [],
   zoneOrder: [],
-  // uuid -> { level, at } while a local change is outstanding
+  // uuid -> a level asked for here and not yet reported (levels.js)
   pendingVolume: {},
   pendingGroupVolume: {},
   groupGesture: {},
@@ -134,34 +116,7 @@ function reducer(state, action) {
 
     case 'zone': {
       const incoming = stamped(action.data)
-      const pending = state.pendingVolume[incoming.uuid]
-      const pendingVolume = { ...state.pendingVolume }
-      // Ignore a stale volume from the speaker while our own change is in
-      // flight, otherwise a dragged slider jumps backwards. A level worked
-      // out from the group's (a guess) can be a step off where the speaker
-      // lands, so it also gives way with age, and what the speaker last said
-      // is kept for the moment it does.
-      let zone = incoming
-      if (pending) {
-        const over = pending.level === incoming.volume
-          || (pending.guess && Date.now() - pending.at > GROUP_VOLUME_HOLD_MS)
-        if (over) delete pendingVolume[incoming.uuid]
-        else {
-          zone = { ...incoming, volume: pending.level }
-          if (pending.guess) pendingVolume[incoming.uuid] = { ...pending, seen: incoming.volume }
-        }
-      }
-      // The same for a group's volume, which the speakers report on the
-      // coordinator. A group can settle a step or two from the level asked
-      // for, so the guess also gives way once it is a few seconds old.
-      const groupPending = state.pendingGroupVolume[incoming.uuid]
-      const pendingGroupVolume = { ...state.pendingGroupVolume }
-      if (groupPending) {
-        const settled = groupPending.level === incoming.group_volume
-          || Date.now() - groupPending.at > GROUP_VOLUME_HOLD_MS
-        if (settled) delete pendingGroupVolume[incoming.uuid]
-        else zone = { ...zone, group_volume: groupPending.level }
-      }
+      const { zone, pendingVolume, pendingGroupVolume } = withLevels(state, incoming, Date.now())
       const known = incoming.uuid in state.zones
       return {
         ...state,
@@ -213,78 +168,10 @@ function reducer(state, action) {
       return { ...state, updatesEpoch: state.updatesEpoch + 1 }
 
     case 'localVolume':
-      return {
-        ...state,
-        zones: state.zones[action.uuid]
-          ? {
-              ...state.zones,
-              [action.uuid]: { ...state.zones[action.uuid], volume: action.level },
-            }
-          : state.zones,
-        pendingVolume: {
-          ...state.pendingVolume,
-          [action.uuid]: { level: action.level, at: Date.now() },
-        },
-      }
-
-    case 'localGroupVolume': {
-      const lead = state.zones[action.uuid]
-      if (!lead) return state
-      const now = Date.now()
-      const zones = { ...state.zones, [action.uuid]: { ...lead, group_volume: action.level } }
-      const pendingVolume = { ...state.pendingVolume }
-      const groupGesture = { ...state.groupGesture }
-      // The rooms' own levels are moved along with the group's, to where the
-      // speakers will put them, so their sliders follow the drag instead of
-      // trailing it one report at a time.
-      const rooms = (state.groups.find((g) => g.coordinator === action.uuid)?.members || [])
-        .filter((uuid) => state.zones[uuid] && !state.zones[uuid].fixed_output && state.zones[uuid].volume != null)
-      if (rooms.length > 1) {
-        let gesture = groupGesture[action.uuid]
-        const same = gesture && rooms.length === Object.keys(gesture.base).length && rooms.every((uuid) => uuid in gesture.base)
-        if (!same || now - gesture.at > GROUP_VOLUME_GESTURE_MS) {
-          const base = Object.fromEntries(rooms.map((uuid) => [uuid, state.zones[uuid].volume]))
-          const mean = rooms.reduce((sum, uuid) => sum + base[uuid], 0) / rooms.length
-          gesture = { base, g0: lead.group_volume ?? Math.floor(mean + 0.5) }
-        }
-        groupGesture[action.uuid] = { ...gesture, at: now }
-        for (const uuid of rooms) {
-          const level = groupScaled(gesture.base[uuid], gesture.g0, action.level)
-          const before = pendingVolume[uuid]
-          zones[uuid] = { ...zones[uuid], volume: level }
-          pendingVolume[uuid] = { level, at: now, guess: true, seen: before?.guess ? before.seen : state.zones[uuid].volume }
-        }
-      }
-      return {
-        ...state,
-        zones,
-        pendingVolume,
-        groupGesture,
-        pendingGroupVolume: {
-          ...state.pendingGroupVolume,
-          [action.uuid]: { level: action.level, at: now },
-        },
-      }
-    }
-
-    // A group adjustment has been over for a while: any room still shown at
-    // a worked-out level goes to what its speaker last reported.
-    case 'settleGroupVolume': {
-      const gesture = state.groupGesture[action.uuid]
-      if (!gesture) return state
-      const now = Date.now()
-      const zones = { ...state.zones }
-      const pendingVolume = { ...state.pendingVolume }
-      let changed = false
-      for (const uuid of Object.keys(gesture.base)) {
-        const pending = pendingVolume[uuid]
-        if (!pending?.guess || now - pending.at < GROUP_VOLUME_HOLD_MS) continue
-        delete pendingVolume[uuid]
-        if (zones[uuid] && pending.seen != null) zones[uuid] = { ...zones[uuid], volume: pending.seen }
-        changed = true
-      }
-      return changed ? { ...state, zones, pendingVolume } : state
-    }
+    case 'localGroupVolume':
+    case 'volumeAnswered':
+    case 'settleVolumes':
+      return levelsReducer(state, action, Date.now())
 
     case 'notice':
       // One at a time: the newest replaces the one before, the same words again included.
@@ -368,7 +255,7 @@ export function SystemProvider({ children }) {
   useEffect(() => browserSleep.subscribe(() => dispatch({ type: 'sleep' })), [])
   const noticeId = useRef(0)
   const socketRef = useRef(null)
-  const settleTimers = useRef({})
+  const settleTimer = useRef(null)
 
   // The latest state for run(), which is memoised once.
   const stateRef = useRef(state)
@@ -562,6 +449,15 @@ export function SystemProvider({ children }) {
     }
   }, [])
 
+  // What came of a level asked for: null where it failed. One that was taken
+  // is looked at again when it has been held for long enough.
+  const volumeAnswered = useCallback((uuid, level, group, result) => {
+    dispatch({ type: 'volumeAnswered', uuid, level, group, taken: result !== null })
+    clearTimeout(settleTimer.current)
+    settleTimer.current = setTimeout(() => dispatch({ type: 'settleVolumes' }), HOLD_MS + 50)
+    return result
+  }, [])
+
   const actions = useMemo(() => ({
     // A scene was saved, removed, set or ended from this page: every list
     // of scenes reads again now, without waiting on the server's push (which
@@ -577,15 +473,13 @@ export function SystemProvider({ children }) {
       return result
     },
 
-    setVolume: (uuid, level) => {
+    setVolume: async (uuid, level) => {
       dispatch({ type: 'localVolume', uuid, level })
-      return run(() => api.volume(uuid, level), { describe: 'notice.conflict.title', uuid })
+      return volumeAnswered(uuid, level, false, await run(() => api.volume(uuid, level), { describe: 'notice.conflict.title', uuid }))
     },
-    setGroupVolume: (uuid, level) => {
+    setGroupVolume: async (uuid, level) => {
       dispatch({ type: 'localGroupVolume', uuid, level })
-      clearTimeout(settleTimers.current[uuid])
-      settleTimers.current[uuid] = setTimeout(() => dispatch({ type: 'settleGroupVolume', uuid }), GROUP_VOLUME_HOLD_MS + 50)
-      return run(() => api.volume(uuid, level, true), { describe: 'notice.conflict.title', uuid })
+      return volumeAnswered(uuid, level, true, await run(() => api.volume(uuid, level, true), { describe: 'notice.conflict.title', uuid }))
     },
     nudgeVolume: (uuid, delta) => run(() => api.nudgeVolume(uuid, delta), { uuid }),
     setMute: (uuid, muted, group = false) =>

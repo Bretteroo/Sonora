@@ -5638,10 +5638,12 @@ class Commands:
         #: kept it anyway; see time_server_fixed.
         self._fixed_time_server: set[str] = set()
         #: Per group coordinator: the level a slider last asked for and not yet
-        #: sent, one set at a time, and when a level was last sent.
+        #: sent, one set at a time, when a level was last sent, and which it was
+        #: and what went wrong with it, if anything did.
         self._group_volume_wanted: dict[str, int] = {}
         self._group_volume_locks: dict[str, asyncio.Lock] = {}
         self._group_volume_sent: dict[str, float] = {}
+        self._group_volume_last: dict[str, tuple[int, Exception | None]] = {}
         #: Per room: how many levels have been asked for, which tells a level
         #: the speaker gave up on from one that has been replaced since.
         self._volume_asked: dict[str, int] = {}
@@ -5918,8 +5920,8 @@ class Commands:
         after it have been taken, so the notice for it came up over a volume
         that was where it had been put. A level given up on that a later one
         has replaced is let go: sending it again would put the volume back.
-        The latest level is sent again after a pause, twice at most, and only
-        the last of those failing is reported.
+        So is one that had no answer. The latest level is sent again after a
+        pause, twice at most, and only the last of those failing is reported.
         """
         state = self._c.zone(zone_uuid)
         low, high = const.VOLUME_RANGE
@@ -5930,8 +5932,12 @@ class Commands:
         for pause in (*self.VOLUME_SENT_AGAIN_AFTER, None):
             try:
                 await self.soap.call(state.host, const.RENDERING_CONTROL, "SetVolume", args,
-                                     quiet_codes=self.VOLUME_NOT_PASSED_ON)
+                                     quiet_codes=self.VOLUME_NOT_PASSED_ON, again=lambda: not replaced())
                 return
+            except ConnectionError:
+                if replaced():
+                    return
+                raise
             except SoapFault as exc:
                 if exc.code not in self.VOLUME_NOT_PASSED_ON:
                     raise
@@ -5992,10 +5998,19 @@ class Commands:
         async with lock:
             wanted = self._group_volume_wanted.pop(key, None)
             if wanted is None:
-                return  # a later step was sent in this one's place
+                # An earlier step's turn sent the newest there was. Where that
+                # was this one, what became of it is this one's answer too.
+                sent, failure = self._group_volume_last.get(key, (None, None))
+                if failure is not None and sent == max(0, min(100, int(level))):
+                    raise failure
+                return
             fresh = monotonic() - self._group_volume_sent.get(key, 0.0) > self.GROUP_VOLUME_GESTURE_S
+            self._group_volume_last[key] = (wanted, None)
             try:
                 await self._send_group_volume(target, wanted, snapshot=fresh)
+            except Exception as exc:
+                self._group_volume_last[key] = (wanted, exc)
+                raise
             finally:
                 self._group_volume_sent[key] = monotonic()
 

@@ -59,6 +59,7 @@ from . import stations
 from . import video_deal
 from . import locale as locales
 from .errorlog import ErrorLog
+from .pages import Page
 from .sonos import fetchguard, localplay
 from .sonos.network import room_health
 from .sonos import icy
@@ -309,18 +310,9 @@ def commands() -> Commands:
 
 
 async def _fan_out(message: dict) -> None:
-    """Push a state message to every connected browser."""
-    clients = state.get("clients") or set()
-    if not clients:
-        return
-    dead = []
-    for websocket in list(clients):  # type: ignore[arg-type]
-        try:
-            await websocket.send_json(message)
-        except Exception:
-            dead.append(websocket)
-    for websocket in dead:
-        clients.discard(websocket)  # type: ignore[union-attr]
+    """Push a state message to every connected browser, waiting on none."""
+    for page in state.get("clients") or ():  # type: ignore[union-attr]
+        page.tell(message)
 
 
 # -- error translation --------------------------------------------------------
@@ -423,6 +415,13 @@ async def refresh() -> dict:
             "households": len(controller().households)}
 
 
+async def _until_closed(websocket: WebSocket) -> None:
+    """Listen for as long as a page is open. The protocol is server to client
+    only; reading keeps the socket alive and detects a disconnect promptly."""
+    while True:
+        await websocket.receive_text()
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
     # A socket is not subject to the same-origin policy, so this is the only
@@ -436,24 +435,31 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     await websocket.accept()
     await _first_picture()
     clients = state.setdefault("clients", set())
-    clients.add(websocket)  # type: ignore[union-attr]
+    line = Page(websocket)
     # The page's own id, which a test it sets from the scene editor is held to.
     page = websocket.query_params.get("page", "")[:64]
     if page:
         _PAGES[page] = _PAGES.get(page, 0) + 1
+    tasks: list[asyncio.Task] = []
     try:
-        await websocket.send_json({"type": "snapshot",
-                                   "data": controller().snapshot()})
-        while True:
-            # The protocol is server to client only; reading keeps the socket
-            # alive and detects a disconnect promptly.
-            await websocket.receive_text()
+        line.tell({"type": "snapshot", "data": controller().snapshot()})
+        clients.add(line)  # type: ignore[union-attr]
+        tasks = [asyncio.create_task(line.send(), name="page sending"),
+                 asyncio.create_task(_until_closed(websocket), name="page open")]
+        ended, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in ended:
+            task.result()
+    except TimeoutError:
+        log.info("a page has stopped taking what it is sent; let go until it connects again")
     except WebSocketDisconnect:
         pass
     except Exception:
         log.debug("websocket closed", exc_info=True)
     finally:
-        clients.discard(websocket)  # type: ignore[union-attr]
+        clients.discard(line)  # type: ignore[union-attr]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         if page:
             _PAGES[page] -= 1
             if not _PAGES[page]:

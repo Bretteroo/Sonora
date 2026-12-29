@@ -562,6 +562,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
                 be opened is one row that leads into it, and one that cannot lists what it holds. */}
             {shelves.map((shelf, si) => (shelf.id ? (
               <button key={`${shelf.id}-${si}`} type="button" className="c3-row" onClick={() => browseInto(shelf, { preset: shelf.children })}>
+                <span className="c3-row-art"><RowPicture item={shelf} node={node} /></span>
                 <span className="c3-row-text"><span className="c3-row-title">{shelf.title}</span></span>
                 <span className="c3-dirtag">›</span>
               </button>
@@ -910,6 +911,12 @@ function DefaultArt({ kind }) {
   )
 }
 
+// A row's picture over the controller's own, or that alone where the row brings none.
+function RowPicture({ item, node }) {
+  const own = <DefaultArt kind={defaultArtOf(item, node)} />
+  return item.art ? <span className="c3-art c3-art-over">{own}<Art src={item.art} size={36} fallback={genericArt(item)} /></span> : own
+}
+
 function ItemRow({ item, node, t, displayTypes = {}, place = false, number = 0, selected, onOpen, kindLabel = '' }) {
   const favorite = item.kind === 'favorite'
   const unavailable = favorite && item.available === false
@@ -930,8 +937,7 @@ function ItemRow({ item, node, t, displayTypes = {}, place = false, number = 0, 
         {number ? <span className="c3-row-num">{String(number).padStart(2, '0')}</span>
           : restricted ? <G.Prohibit size={24} role="img" aria-label={t('common.restricted')} />
           : unavailable ? <G.Warning size={24} />
-          : item.art ? <span className="c3-art c3-art-over"><DefaultArt kind={defaultArtOf(item, node)} /><Art src={item.art} size={36} fallback={genericArt(item)} /></span>
-          : <DefaultArt kind={defaultArtOf(item, node)} />}
+          : <RowPicture item={item} node={node} />}
       </span>
       <span className="c3-row-text">
         <span className="c3-row-title"><span>{titleText}</span></span>

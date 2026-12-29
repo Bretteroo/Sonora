@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { isSounding, MUSIC_MOVED_EVENT } from '../../frontend/src/lib/grouping.js'
+import { isSounding } from '../../frontend/src/lib/grouping.js'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
 import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx'
@@ -167,7 +167,8 @@ const SELECT_REST_MS = 160
 
 export default function HomeProgram({ groups: every, zones, households = [], activeId, onSelect, onOpen, onPeek, extras = [] }) {
   const { t } = useI18n()
-  const { el } = useFocus()
+  const { el, placed } = useFocus()
+  const home = useRef(null)
   const prefs = usePrefs()
   // The rings. One, of every room; or, where the house has both S1 and S2 rooms and the reader
   // has asked for it (Controller Settings), two: the S1 rooms on the ring, and the S2 rooms on
@@ -188,34 +189,23 @@ export default function HomeProgram({ groups: every, zones, households = [], act
   const ringId = onExtra ? extraKey(onExtra.id) : shownId
   const marks = extras.filter(Boolean)
   useEffect(() => { onPeek?.(onRow && shown ? shownId : '') }, [onRow, shownId]) // eslint-disable-line react-hooks/exhaustive-deps
-  // A room taken out of its group while the wheel was on it: the room in hand has gone with the
-  // music to the room it goes on from (grouping.js), and the wheel follows it there once the
-  // speakers have said so and that room has a row of its own. Until then the room left behind is
-  // not taken back into hand by the wheel resting on it.
-  const follow = useRef(null)
+  // The room the wheel is on is the room in hand: the volume keys, the status line and the Now
+  // Playing key go to it. A turn of the wheel hands over the room it comes to rest on, and none
+  // that it passes on the way. Nothing else does. Where the rooms are grouped or taken apart (from
+  // here, or from another app), or another room is put in hand (a scene started, an alarm
+  // sounding), the wheel goes to wherever the room in hand is now. Under a page that stands over
+  // the list it is not on a room at all, and goes there when it comes back.
+  const answered = useRef(placed)
   useEffect(() => {
-    const on = (event) => { follow.current = { ...event.detail, until: Date.now() + 15000 } }
-    window.addEventListener(MUSIC_MOVED_EVENT, on)
-    return () => window.removeEventListener(MUSIC_MOVED_EVENT, on)
-  }, [])
-  const following = () => (follow.current && Date.now() < follow.current.until ? follow.current : null)
-  useEffect(() => {
-    const f = following()
-    if (!f) { follow.current = null; return }
-    if (!f.left.includes(onRow)) { if (f.done) follow.current = null; return }
-    const row = groups.some((g) => g.coordinator === f.to) && document.querySelector(`.c3-oled [data-group="${CSS.escape(f.to)}"]`)
-    // Not while a page stands over the list (the Group Rooms page itself): the wheel is not on
-    // the list then, and is tried again when it comes back to it.
-    if (row) { focusOn(row); f.done = true }
-  }, [groups, onRow, el]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The room the wheel rests on is the room in hand: the volume keys, the status line and the
-  // Now Playing key go to it. A turn through the list does not hand each one over on the way.
-  useEffect(() => {
-    if (!onRow || onRow === activeId || !zones[onRow]) return undefined
-    if (following()?.left.includes(onRow)) return undefined
-    const timer = setTimeout(() => onSelect(onRow), SELECT_REST_MS)
-    return () => clearTimeout(timer)
-  }, [onRow, activeId]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!onRow || onRow === activeId) { answered.current = placed; return undefined }
+    if (placed !== answered.current) {
+      if (!zones[onRow]) return undefined
+      const timer = setTimeout(() => onSelect(onRow), SELECT_REST_MS)
+      return () => clearTimeout(timer)
+    }
+    focusOn(home.current?.querySelector(`[data-group="${CSS.escape(activeId || '')}"]`))
+    return undefined
+  }, [el, onRow, activeId, placed]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onPeek?.(''), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const rings = split ? [{ id: 'S1', radius: RING_IN, groups: groups.filter((g) => genOf(g) !== 'S2'), extras: marks }, { id: 'S2', radius: RING_OUT, groups: s2, extras: [] }]
@@ -233,7 +223,7 @@ export default function HomeProgram({ groups: every, zones, households = [], act
   const [from, sweep] = [130, 280]
 
   return (
-    <div className="c3-home">
+    <div className="c3-home" ref={home}>
       <div className="c3-orbit" aria-hidden="true" data-muted={muted || undefined} data-split={split || undefined}>
         <svg viewBox={`0 0 ${SIZE.w} ${SIZE.h}`} width={SIZE.w} height={SIZE.h}>
           <path className="c3-orbit-gauge" d={arc(gauge, from, from + sweep)} />
@@ -259,11 +249,10 @@ export default function HomeProgram({ groups: every, zones, households = [], act
         const head = split && !group.local && (index === 0 || groups[index - 1].local || genOf(groups[index - 1]) !== genOf(group)) ? (genOf(group) === 'S2' ? 'S2' : 'S1') : ''
         const summary = nowSummary(ztr, t)
         const count = group.members?.length || 1
-        // A room clicked is the room chosen: the wheel goes to its row too, or, resting on the row
-        // it was on, it would hand that room back in a moment.
-        const open = (event) => { focusOn(event?.currentTarget); onSelect(group.coordinator); onOpen(group) }
+        // A room clicked is the room chosen, and the wheel goes to its row too.
+        const open = (event) => { onSelect(group.coordinator); focusOn(event?.currentTarget); onOpen(group) }
         return (
-          <React.Fragment key={group.id}>
+          <React.Fragment key={group.coordinator}>
           {head && <p className="c3-lens-head">{head}</p>}
           <button type="button" className="c3-lens-row c3-home-row" data-group={group.coordinator} data-selected={group.coordinator === activeId || undefined} data-autofocus={group.coordinator === activeId ? '' : undefined}
                   data-playing={isPlaying(zone) || undefined} data-offline={zone?.online === false || undefined} onClick={open}>

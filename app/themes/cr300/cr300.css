@@ -280,7 +280,9 @@
   /* A list runs the screen's full height, up under the status line as it runs down to the foot;
      its focus line stays where it was, level with the mark on the rail (focus.js reads the
      longer padding above as that offset). */
-  & .c3-lens { margin: 0 0 0 330px; width: 470px; height: 450px; padding: 215px 0 179px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; position: static; }
+  /* A list that changes keeps its place by focus.js, which knows the row the wheel is on; the
+     browser's own way of it moved the list as if by hand. */
+  & .c3-lens { margin: 0 0 0 330px; width: 470px; height: 450px; padding: 215px 0 179px; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; scrollbar-width: none; position: static; }
   & .c3-lens::-webkit-scrollbar { display: none; }
   & .c3-lens .c3-lens { margin: 0; padding: 0; width: auto; height: auto; overflow: visible; }
   & .c3-program { display: block; }

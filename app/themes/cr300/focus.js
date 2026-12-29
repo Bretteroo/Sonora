@@ -51,6 +51,9 @@ let lastScope = null
 const kept = new WeakMap()
 const listeners = new Set()
 let version = 0
+// How many times a hand has put the wheel on something, for a page that has to tell a turn of
+// the wheel from a list that changed under it (Home).
+let placed = 0
 const tell = () => { version += 1; listeners.forEach((fn) => fn()) }
 
 const seen = (el) => el.getClientRects().length > 0
@@ -128,7 +131,8 @@ const nearest = (table, y) => {
 function layout(lens) {
   const table = tableOf(lens)
   const focus = focusOf(lens)
-  const line = lens.scrollTop + focus
+  table.top = lens.scrollTop
+  const line = table.top + focus
   const at = nearest(table, line)
   const from = Math.max(0, at - 9)
   const to = Math.min(table.els.length - 1, at + 9)
@@ -153,6 +157,23 @@ function layout(lens) {
   table.from = from
   table.to = to
   return at
+}
+
+// Read again after its rows have changed. Where some came or went above the one the wheel is on
+// (rooms grouped from another app), the list is moved by as much as that row was, so the row
+// stays where it was on the screen: left where it was scrolled to, the list had another row on
+// the line.
+function reread(lens) {
+  const was = tables.get(lens)
+  tables.delete(lens)
+  const place = (table) => table.mids[table.els.findIndex((row) => row.contains(current))]
+  const by = was && current && lens.contains(current) ? place(tableOf(lens)) - place(was) : 0
+  if (by) {
+    const g = glides.get(lens)
+    if (g) { g.at += by; g.want += by }
+    put(lens, was.top + by)
+  }
+  layout(lens)
 }
 
 // A lens brought to rest with a row on the line, or moved there by the wheel: eased, a fixed
@@ -205,6 +226,7 @@ let handTime = 0
 function set(el, { scroll = true, now = false, byHand = false } = {}) {
   if (byHand) { auto = false; handTime = performance.now() }
   if (el === current) { if (el && scroll) center(el, now); return }
+  if (byHand) placed += 1
   const left = current
   current?.removeAttribute('data-c3-focus')
   current = el
@@ -258,6 +280,12 @@ let steadyUntil = 0
 const STEADY_MS = 700
 const steady = () => { steadyUntil = performance.now() + STEADY_MS }
 
+// The rooms at Home. The wheel is on the room in hand there, which the page marks: where a room's
+// row is gone, or is no longer where it was left, the wheel goes to that one and not to
+// whichever row now stands in its place.
+const ROOM = '.c3-home-row'
+const inHand = (rows) => rows.find((el) => el.matches(`${ROOM}[data-autofocus]`)) || null
+
 function first(stops) {
   // The first row, unless the page marks another as where to begin (the answer in force, in a
   // list of answers; the room in hand; the song that plays).
@@ -302,7 +330,8 @@ function check() {
     const here = trail[trail.length - 1]
     const mark = back ? here.went || { i: here.at, name: here.name ?? '' } : null
     delete here.went
-    const to = rowAgain(rows, mark)
+    let to = rowAgain(rows, mark)
+    if (mark && (!to || to.matches(ROOM))) to = inHand(rows) || to
     awaited = back && !to ? { where, page, mark, since: performance.now() } : null
     if (awaited) setTimeout(recheck, AWAIT_MS + 60)
     if (to) steady()
@@ -328,11 +357,7 @@ function check() {
     set(auto ? first(stops) || stops[0] || null : back, { now: true })
     return
   }
-  for (const lens of root.querySelectorAll(LENS)) {
-    if (!seen(lens)) continue
-    tables.delete(lens)
-    layout(lens)
-  }
+  for (const lens of root.querySelectorAll(LENS)) if (seen(lens)) reread(lens)
   if (awaited) {
     if (awaited.where !== where || awaited.page !== page || !auto) awaited = null
     else {
@@ -348,8 +373,10 @@ function check() {
   // taken out of the list): the wheel stays as far down the list as it was, and does not go
   // back to the top.
   const rows = stops.filter(isRow)
-  const stay = !auto && current && !current.isConnected && isRow(current) && trail && rows.length ? rows[Math.min(rows.length - 1, trail[trail.length - 1].at)] : null
-  set(stay || first(stops) || stops[0] || null, { now: true })
+  const gone = !auto && current && !current.isConnected && isRow(current)
+  const room = gone && current.matches(ROOM) ? inHand(rows) : null
+  const stay = room || (gone && trail && rows.length ? rows[Math.min(rows.length - 1, trail[trail.length - 1].at)] : null)
+  set(stay || first(stops) || stops[0] || null, { now: !room })
   auto = !stay
 }
 /** Draws the list `el` is in round its drum again, after rows in it changed size (opening or
@@ -758,8 +785,9 @@ export const handAt = () => handTime
 /** Asks for the screen to be looked over again (a list that changed without the page changing). */
 export const refocus = recheck
 
-/** What the wheel is on, for whatever shows it: the element, and whether a slider is held. */
+/** What the wheel is on, for whatever shows it: the element, whether a slider is held, and how
+ *  many times a hand has put the wheel somewhere (the same number: it was not a hand). */
 export function useFocus() {
   useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn) }, () => version, () => 0)
-  return { el: current, held: Boolean(grabbed) }
+  return { el: current, held: Boolean(grabbed), placed }
 }

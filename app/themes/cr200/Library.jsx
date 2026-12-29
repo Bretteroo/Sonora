@@ -473,8 +473,8 @@ export default function Library({ households, zones, systemFilter, activeZone, r
           </div>
         ) : (
           <>
-            {/* Search is a row at the head of a source's own list, and searches that source. */}
-            {stack.length === 2 && scope && (node.id === 'A:' || (node.service != null && node.item === 'root')) && !page.loading && !page.needsLink && !editing && (
+            {/* Search is a row at the head of a source's own list, and searches that source. One that can't be searched has none. */}
+            {stack.length === 2 && scope && (node.id === 'A:' || (node.service != null && node.item === 'root' && scopes.some((s) => s.id === node.service))) && !page.loading && !page.needsLink && !editing && (
               <button type="button" className="cr-row" onClick={beginSearch}>
                 <span className="cr-row-text"><span className="cr-row-title">{t('common.search')}</span></span>
                 <span className="cr-dirtag">›</span>

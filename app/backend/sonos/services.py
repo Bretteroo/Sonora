@@ -122,6 +122,10 @@ class MusicService:
         }
 
 
+#: The capability a service claims when it can be searched.
+CAN_SEARCH = 1
+
+
 @dataclass(slots=True)
 class ServiceDirectory:
     services: list[MusicService] = field(default_factory=list)

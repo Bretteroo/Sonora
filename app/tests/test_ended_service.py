@@ -22,7 +22,7 @@ SAID = "This service is no longer available. Please remove it from your Sonos ap
 
 
 def service(sid, name, uri, auth):
-    return MusicService(id=sid, name=name, uri=uri, secure_uri=uri, auth=auth,
+    return MusicService(id=sid, name=name, uri=uri, secure_uri=uri, auth=auth, capabilities=513,
                         manifest_uri="m", in_use=True)
 
 
@@ -57,6 +57,7 @@ class House:
                                   service_catalog=lambda cid: get({})),
             credentials_for=lambda *a, **k: None, household_accounts=lambda hid: [],
             account_nickname=lambda *a: None, recently_removed=lambda hid: set(),
+            turned_away=lambda *a: False, note_turned_away=lambda *a: False,
             linked_services={}, service_tokens={}, unpairable_service_ids=lambda hh: get(set()),
             presentation=SimpleNamespace(browse_endpoint=lambda uri: get(""), public_home=lambda uri: get(False),
                                          error_message=lambda *a, **k: get(said)),
@@ -120,6 +121,11 @@ def test_the_list_marks_it_and_does_not_offer_it_to_add(monkeypatch):
     listed = House(monkeypatch).listed()
     assert {e["id"]: e["ended"] for e in listed["in_use"]} == {256: True, 151: True, 12: False}
     assert [e["id"] for e in listed["available"]] == [12]
+
+
+def test_it_is_not_offered_for_search(monkeypatch):
+    listed = House(monkeypatch).listed()
+    assert {e["id"]: e["capabilities"] for e in listed["in_use"]} == {256: 512, 151: 512, 12: 513}
 
 
 def test_an_account_named_by_the_sign_in_is_marked_too(monkeypatch):

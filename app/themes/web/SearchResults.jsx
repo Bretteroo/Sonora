@@ -145,10 +145,10 @@ export default function SearchResults({ term, groups, nav, onPlay, onClose, onBu
             // and SomaFM Radio among them, and draws a section only for the
             // ones with something to show (measured 2026-09-20). A service
             // Sonora cannot search at all -- no token for it, as with
-            // SoundCloud here -- is left off the page entirely rather than
-            // marked; one whose search failed keeps its
-            // orange (!), as the product draws it.
-            if (data.error?.needs_auth) {
+            // SoundCloud here, or one that answers only the Sonos apps -- is
+            // left off the page entirely rather than marked; one whose search
+            // failed keeps its orange (!), as the product draws it.
+            if (data.error?.needs_auth || data.error?.refuses_caller || data.error?.system_login_refused) {
               // Counted as answered, so the page does not wait on it.
               setAnswers((prev) => [...prev, { ...target, items: [], hidden: true }])
               return

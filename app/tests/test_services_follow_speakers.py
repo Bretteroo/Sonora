@@ -37,7 +37,7 @@ def house(monkeypatch):
     """A household of made-up accounts, with the controller's own record keeping."""
     ctl = SonosController.__new__(SonosController)
     ctl.service_tokens, ctl.linked_services, ctl.removed_services = {}, {}, {}
-    ctl._unpairable = {}
+    ctl._unpairable, ctl._turned_away = {}, set()
     ctl._persist_tokens = ctl._persist_linked = lambda: None
     ctl.accounts = []
     ctl.household_accounts = lambda hid: list(ctl.accounts)

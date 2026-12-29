@@ -42,6 +42,7 @@ from .sonos.products import (ColorChoices, ProductPictures, color_name, colors_f
                              picture_for, sole_color)
 from .sonos.network import RadioFacts
 from .sonos.accounts import account_udn
+from .sonos.services import CAN_SEARCH
 from .sonos.soundcloud_art import soundcloud_ref
 from .sonos.artcache import longer_side, looks_alike, upsized
 from .sonos import audiofacts
@@ -1768,6 +1769,16 @@ _SYSTEM_LOGIN_REFUSED = ("{service} won't accept the sign-in this Sonos system "
 def _system_login_refused(service, creds: dict) -> bool:
     """Whether a refused login was the speakers' and nothing else can be tried."""
     return bool(creds.get("from_system")) and not service.linkable_locally
+
+
+async def _note_turned_away(ctl, household, sid: int, creds: dict, refused: bool) -> None:
+    """Keep whether a service turns Sonora away, as its root just answered.
+
+    The list of services stops saying it can be searched, so when that is news
+    the pages read the list again.
+    """
+    if ctl.note_turned_away(household.id, sid, creds.get("token", ""), refused):
+        await _fan_out({"type": "services"})
 
 
 def _system_refused_error(service) -> dict:
@@ -4623,6 +4634,7 @@ async def services(zone: str | None = None) -> dict:
             account = str(entry.get("account_id", "") or "")
             held = ctl.credentials_for(household.id, sid, account,
                                        single_account=account_counts.get(sid, 0) == 1)
+            token = (held or {}).get("token", "")
             entry["site"] = catalog_site(sid)
             entry.update(catalog_about(sid))
             # A login borrowed from the speakers counts only while the service
@@ -4634,6 +4646,10 @@ async def services(zone: str | None = None) -> dict:
             entry["sonora_token"] = entry.get("auth") == "Anonymous" or held is not None
             # One that has closed down can only be taken off the system.
             entry["ended"] = local is not None and local.ended
+            # Neither it nor one that turns Sonora away can be searched, whatever
+            # they claim, and every page goes by the claim to offer a search.
+            if entry["ended"] or ctl.turned_away(household.id, sid, token):
+                entry["capabilities"] = (entry.get("capabilities") or 0) & ~CAN_SEARCH
             # A service whose home comes from a browse endpoint may need no
             # credentials at all: Sonos Radio answers anonymously, so marking
             # it "not linked in Sonora" put a caution on a service that opens
@@ -4848,7 +4864,10 @@ async def browse_service(
                 ctl.note_system_login(household.id, sid, creds.get("token", ""), False)
             if not said and exc.needs_auth and item == "root" and _system_login_refused(service, creds):
                 payload["error"] = _system_refused_error(service)
+                await _note_turned_away(ctl, household, sid, creds, True)
                 return payload
+            if exc.refuses_caller and item == "root":
+                await _note_turned_away(ctl, household, sid, creds, True)
             missing = exc.missing and not said
             payload["error"] = {
                 "message": (said if said
@@ -4869,6 +4888,8 @@ async def browse_service(
                 "refuses_caller": exc.refuses_caller,
             }
             return payload
+        if item == "root":
+            await _note_turned_away(ctl, household, sid, creds, False)
 
     if retry_endpoint and stale_token:
         fresh = (ctl.credentials_for(household.id, sid, account,

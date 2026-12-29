@@ -722,6 +722,10 @@ class SonosController:
         #: by (household, sid, token). Learned once per token, from a browse
         #: or from ``system_login_works``.
         self._system_login_ok: dict[tuple[str, int, str], bool] = {}
+        #: The logins a service turns Sonora away with, keyed the same way: its
+        #: door lets in only the Sonos apps, or it refuses the speakers' login
+        #: and can't be linked here. It can be neither browsed nor searched.
+        self._turned_away: set[tuple[str, int, str]] = set()
         #: What each household has played, for the web theme's home.
         self.recent = RecentlyPlayed(settings.data_dir / "recent.json")
         self._load_linked_services()
@@ -5404,6 +5408,21 @@ class SonosController:
         if token:
             self._system_login_ok[(household_id, sid, token)] = works
 
+    def turned_away(self, household_id: str, sid: int, token: str) -> bool:
+        """Whether ``sid`` lets Sonora neither browse nor search it with this login."""
+        return (household_id, sid, token) in self._turned_away
+
+    def note_turned_away(self, household_id: str, sid: int, token: str, refused: bool) -> bool:
+        """Record whether ``sid`` turns Sonora away. True when that is news."""
+        key = (household_id, sid, token)
+        if refused == (key in self._turned_away):
+            return False
+        if refused:
+            self._turned_away.add(key)
+        else:
+            self._turned_away.discard(key)
+        return True
+
     async def system_login_works(self, household: Household, service, creds: dict) -> bool:
         """Whether the speakers' login for ``service`` opens it here.
 
@@ -5426,6 +5445,8 @@ class SonosController:
             works = True
         except SmapiError as exc:
             works = not exc.needs_auth
+            if exc.refuses_caller:
+                self.note_turned_away(household.id, service.id, token, True)
         except Exception:  # unreachable or slow: say nothing either way
             return True
         self.note_system_login(household.id, service.id, token, works)

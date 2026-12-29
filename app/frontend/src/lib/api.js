@@ -274,8 +274,8 @@ export const api = {
   addFavorite: (uuid) => request(`/api/zones/${uuid}/favorite`, { method: 'POST' }),
   serviceFavorite: (sid, body) =>
     request(`/api/services/${sid}/favorite`, { method: 'POST', body }),
-  serviceText: (sid, item, type, zone) =>
-    request(`/api/services/${sid}/text?item=${encodeURIComponent(item)}&type=${encodeURIComponent(type)}${zone ? `&zone=${zone}` : ''}`),
+  serviceText: (sid, item, type, zone, account = '') =>
+    request(`/api/services/${sid}/text?item=${encodeURIComponent(item)}&type=${encodeURIComponent(type)}${zone ? `&zone=${zone}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`),
   serviceExtended: (sid, item, zone, account = '') =>
     request(`/api/services/${sid}/extended?item=${encodeURIComponent(item)}${zone ? `&zone=${zone}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`),
   serviceAction: (sid, body) => request(`/api/services/${sid}/action`, { method: 'POST', body }),

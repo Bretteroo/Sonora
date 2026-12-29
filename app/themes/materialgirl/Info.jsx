@@ -44,8 +44,9 @@ export default function InfoSheet({ zone, item = null, hzone = null, serviceName
   const extSid = sidOf(transport, item)
   const providerId = item ? (providerIdOf(item.uri) || item.id) : providerIdOf(transport.track_uri || '')
   // Which of the service's accounts the item belongs to: its URI's sn=, so a
-  // household with two Spotify accounts is answered for the right one.
-  const extAccount = itemAccount(((item ? item.uri : (transport.track_uri || transport.media_uri)) || '').match(/[?&]sn=(\d+)/)?.[1] || '', services, extSid)
+  // household with two Spotify accounts is answered for the right one. One opened
+  // by a link (Album Info) has no URI, and brings the account of what it was on.
+  const extAccount = itemAccount(item?.account || ((item ? item.uri : (transport.track_uri || transport.media_uri)) || '').match(/[?&]sn=(\d+)/)?.[1] || '', services, extSid)
   useEffect(() => {
     setExtended({}); setMeta({})
     setSettled(!extSid || !(providerId || (!item && zone?.uuid)))
@@ -133,16 +134,16 @@ export default function InfoSheet({ zone, item = null, hzone = null, serviceName
     ? { label: t('desk.info.removeFavorite'), act: removeFavorite, icon: <I.Star /> }
     : { label: t(station ? 'desk.info.addStationFavorite' : kind === 'album' ? 'desk.info.addAlbumFavorite' : kind === 'audiobook' ? 'desk.info.addBookFavorite'
                  : episode ? 'desk.info.addEpisodeFavorite' : 'desk.info.addSongFavorite'), act: addFavorite, icon: <I.Star /> }
-  // An info link (Album Info, Artist Info, Podcast Info) carries the service and what the item is,
-  // so the sheet can open on it; without the service the browser took its id for a folder of the
+  // An info link (Album Info, Artist Info, Podcast Info) carries the service, the account, and what
+  // the item is, so the sheet can open on it; without the service the browser took its id for a folder of the
   // speaker's own library, which answered 701 (2026-10-06).
   const openItem = (id, title, info, kind = '', art = '') => (onOpen && id
-    ? () => onOpen(info ? { id: `__info-${id}`, info: true, title, item: { id, title, item_type: kind, service_id: extSid, art: art && !art.startsWith('/api/art?') ? cachedArt(art) : art }, service: extSid, serviceName } : { id, title, item: id, service: extSid, serviceName })
+    ? () => onOpen(info ? { id: `__info-${id}`, info: true, title, item: { id, title, item_type: kind, service_id: extSid, account: extAccount, art: art && !art.startsWith('/api/art?') ? cachedArt(art) : art }, service: extSid, serviceName } : { id, title, item: id, service: extSid, account: extAccount, serviceName })
     : null)
   // The album's songs open as the album's page, with its Play, Shuffle and
   // menu: the page knows it for an album, and how to play it, only from these.
   const viewAlbum = onOpen && item?.id
-    ? () => onOpen({ id: item.id, title: meta.title || item.title, item: item.id, service: extSid, serviceName, kind: 'album',
+    ? () => onOpen({ id: item.id, title: meta.title || item.title, item: item.id, service: extSid, account: extAccount, serviceName, kind: 'album',
                      uri: meta.uri || item.uri || '', metadata: meta.metadata || item.metadata || '', art: headerArt, artist: meta.artist || item.artist || '' })
     : null
   const albumRows = kind === 'album'
@@ -229,9 +230,9 @@ export default function InfoSheet({ zone, item = null, hzone = null, serviceName
     ...menuRows.map((m) => (m.item === 'RelatedPlay'
       ? { label: m.label, act: startRadio, icon: <I.Radio /> }
       : { label: m.label, act: favoriteAction(m), icon: <I.Heart /> })),
-    ...(extended.related || []).filter((r) => r.label && r.id).map((r) => ({ label: r.label, more: true, act: onOpen ? () => onOpen({ id: r.id, title: r.label, item: r.id, service: extSid, serviceName }) : null })),
+    ...(extended.related || []).filter((r) => r.label && r.id).map((r) => ({ label: r.label, more: true, act: onOpen ? () => onOpen({ id: r.id, title: r.label, item: r.id, service: extSid, account: extAccount, serviceName }) : null })),
     ...(extended.text && extended.text_label
-      ? [{ label: extended.text_label, more: true, act: onOpen ? () => onOpen({ id: `__text-${extended.text}`, prose: true, title: extended.text_label, header: { art: headerArt, lines }, textOf: { sid: extSid, item: extended.text, type: extended.text_type || 'DESCRIPTION' } }) : null }]
+      ? [{ label: extended.text_label, more: true, act: onOpen ? () => onOpen({ id: `__text-${extended.text}`, prose: true, title: extended.text_label, header: { art: headerArt, lines }, textOf: { sid: extSid, item: extended.text, type: extended.text_type || 'DESCRIPTION', account: extAccount } }) : null }]
       : []),
   ]
   const rows = station ? [
@@ -338,10 +339,10 @@ export function ProseSheet({ node, onClose, onBack }) {
   const [text, setText] = useState(null)
   useEffect(() => {
     let canceled = false
-    api.serviceText(node.textOf.sid, node.textOf.item, node.textOf.type, node.hzone)
+    api.serviceText(node.textOf.sid, node.textOf.item, node.textOf.type, node.hzone, node.textOf.account)
       .then((r) => { if (!canceled) setText(r?.text || '') }).catch(() => { if (!canceled) setText('') })
     return () => { canceled = true }
-  }, [node.textOf.sid, node.textOf.item, node.textOf.type, node.hzone])
+  }, [node.textOf.sid, node.textOf.item, node.textOf.type, node.hzone, node.textOf.account])
   return (
     <Sheet kind="side" title={node.title} onClose={onClose} className="mg-info">
       <SheetBar title={node.title} onClose={onClose} back={onBack} />

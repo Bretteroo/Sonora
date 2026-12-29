@@ -18,7 +18,7 @@ import { readLibraryPrefs, libraryRows } from '../../frontend/src/lib/libraryPre
 import { libraryScope, searchLibrary } from '../../frontend/src/lib/librarySearch.js'
 import { sameSearch, localCategories, serviceAnswer, libraryAnswer } from '../../frontend/src/lib/searchChips.js'
 import { canEnqueue, isPlayableLeaf, providerIdOf } from '../../frontend/src/lib/items.js'
-import Art, { nowPlayingArt } from '../../frontend/src/components/Art.jsx'
+import Art, { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
 import { Confirm } from './Dialogs.jsx'
 import { ScenesPage } from './Scenes.jsx'
 import { useScenes } from '../../frontend/src/lib/scenes.js'
@@ -2340,7 +2340,7 @@ function genericArt(item) {
 function sidOf(transport, item) {
   const uri = (item ? item.uri : transport.media_uri) || ''
   const found = /[?&]sid=(\d+)/.exec(uri)
-  return found ? Number(found[1]) : (transport.service_id || 0)
+  return found ? Number(found[1]) : (item?.service_id || transport.service_id || 0)
 }
 
 // The app's short date: the platform's numeric form, "9/11/2026" on a US
@@ -2364,11 +2364,11 @@ function ProsePage({ node }) {
   const [text, setText] = useState(null)
   useEffect(() => {
     let canceled = false
-    api.serviceText(node.textOf.sid, node.textOf.item, node.textOf.type, node.hzone)
+    api.serviceText(node.textOf.sid, node.textOf.item, node.textOf.type, node.hzone, node.textOf.account)
       .then((r) => { if (!canceled) setText(r?.text || '') })
       .catch(() => { if (!canceled) setText('') })
     return () => { canceled = true }
-  }, [node.textOf.sid, node.textOf.item, node.textOf.type, node.hzone])
+  }, [node.textOf.sid, node.textOf.item, node.textOf.type, node.hzone, node.textOf.account])
   // The app's Description page keeps the item's header -- art and the same
   // labeled lines Info & Options shows -- above the text (measured on a
   // Mixcloud show 2026-09-07); the text itself is the service's, paragraph
@@ -2447,8 +2447,10 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
     : (providerIdOf(transport.track_uri || '') || providerIdOf(transport.media_uri || ''))
   // Which of the service's accounts the item belongs to: its URI's sn=. With
   // two Spotify accounts on the system the service answered for whichever
-  // came first, and a favorite made here went under the wrong one.
-  const extAccount = itemAccount(((item ? item.uri : (transport.track_uri || transport.media_uri)) || '').match(/[?&]sn=(\d+)/)?.[1] || '', services, extSid)
+  // came first, and a favorite made here went under the wrong one. One
+  // opened by a link (Album Info) has no URI, and brings the account of what
+  // it was on.
+  const extAccount = itemAccount(item?.account || ((item ? item.uri : (transport.track_uri || transport.media_uri)) || '').match(/[?&]sn=(\d+)/)?.[1] || '', services, extSid)
   // The service's rows and the Sonos rows are drawn together, once the
   // service has answered: they were arriving a few seconds apart (Mixcloud).
   // Nothing to ask means nothing to wait for.
@@ -2533,7 +2535,7 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
   // by what it is and drops the lines it has nothing for (measured on a Plex
   // album 2026-09-07: "Album Portrait In Jazz" over "Artist Bill Evans
   // Trio", no Song line).
-  const headerArt = item ? (item.art || '') : (zone ? nowPlayingArt(zone.host, transport) : '')
+  const headerArt = item ? (item.art || (meta.art ? cachedArt(meta.art) : '')) : (zone ? nowPlayingArt(zone.host, transport) : '')
   const kind = meta.item_type || item?.item_type || ''
   // A podcast episode (semanticType episode.*) is labeled Episode over
   // Podcast over Provider, the provider being the producer the service names
@@ -2651,16 +2653,18 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
           : episode ? 'desk.info.addEpisodeFavorite' : 'desk.info.addSongFavorite'),
        false, addStation]
   // Where the service says this item's album and artist live, so the rows
-  // that open them can actually go there.
-  const openItem = (id, title, info) => (onOpen && id
+  // that open them can actually go there: the service, the account, and what
+  // the thing is, which is all the page they open has to go by.
+  const openItem = (id, title, info, kind = '', art = '') => (onOpen && id
     ? () => onOpen(info
-        ? { id: `__info-${id}`, info: true, title, item: { id, title }, serviceName }
-        : { id, title, item: id, service: extSid, serviceName })
+        ? { id: `__info-${id}`, info: true, title, serviceName,
+            item: { id, title, item_type: kind, service_id: extSid, account: extAccount, art: cachedArt(art) } }
+        : { id, title, item: id, service: extSid, account: extAccount, serviceName })
     : null)
   const albumRows = kind === 'album'
     ? [
         [t('desk.info.viewAllSongs'), true, openItem(item?.id, meta.title || item?.title, false)],
-        ...(meta.artist_id ? [[t('desk.info.artistInfo'), true, openItem(meta.artist_id, meta.artist, true)]] : []),
+        ...(meta.artist_id ? [[t('desk.info.artistInfo'), true, openItem(meta.artist_id, meta.artist, true, 'artist')]] : []),
       ]
     : []
   // The app offers a playing station to My Radio Stations before offering it
@@ -2816,12 +2820,12 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
     ...menuRows.map((m) => [m.label, false, m.item === 'RelatedPlay' ? startRadio : favoriteAction(m)]),
     ...(extended.related || []).filter((r) => r.label && r.id).map((r) => [r.label, true,
       onOpen ? () => onOpen({ id: r.id, title: r.label, item: r.id, service: extSid,
-                              serviceName }) : null]),
+                              account: extAccount, serviceName }) : null]),
     ...(extended.text && extended.text_label
       ? [[extended.text_label, true, onOpen
           ? () => onOpen({ id: `__text-${extended.text}`, prose: true, title: extended.text_label,
                            header: { art: headerArt, lines },
-                           textOf: { sid: extSid, item: extended.text, type: extended.text_type || 'DESCRIPTION' } })
+                           textOf: { sid: extSid, item: extended.text, type: extended.text_type || 'DESCRIPTION', account: extAccount } })
           : null]]
       : []),
   ]
@@ -2850,12 +2854,12 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
     // An episode opens its show: "Podcast Info" on the podcastId the
     // service returns (Amazon Music, 2026-09-07).
     ...(episode && meta.podcast_id
-      ? [[t('desk.info.podcastInfo'), true, openItem(meta.podcast_id, meta.podcast, true)]]
+      ? [[t('desk.info.podcastInfo'), true, openItem(meta.podcast_id, meta.podcast, true, 'container')]]
       : []),
     ...(albumRows.length || episode ? [] : meta.album_id || meta.artist_id
       ? [
-          ...(meta.album_id ? [[t('desk.info.albumInfo'), true, openItem(meta.album_id, meta.album, true)]] : []),
-          ...(meta.artist_id ? [[t('desk.info.artistInfo'), true, openItem(meta.artist_id, meta.artist, true)]] : []),
+          ...(meta.album_id ? [[t('desk.info.albumInfo'), true, openItem(meta.album_id, meta.album, true, 'album', meta.art || item?.art || '')]] : []),
+          ...(meta.artist_id ? [[t('desk.info.artistInfo'), true, openItem(meta.artist_id, meta.artist, true, 'artist')]] : []),
         ]
       : (transport.album && transport.artist
           ? [[t('desk.info.albumInfo'), true], [t('desk.info.artistInfo'), true]]

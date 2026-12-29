@@ -150,7 +150,7 @@ This page is written from the source by `app/tests/theme_engine_build.py`. Do no
 - `serviceFavorite(sid, body)  ->  POST /api/services/`
 - `serviceItem(sid, item, zone, account = '')  ->  GET /api/services/`
 - `serviceLetters(sid, { zone, item, account = '' } = {})  ->  GET /api/services/`<br>Where each letter starts in a long list, for an alphabet bar: the service's own count, or the speakers' for their library. Empty when the list has no index.
-- `serviceText(sid, item, type, zone)  ->  GET /api/services/`
+- `serviceText(sid, item, type, zone, account = '')  ->  GET /api/services/`
 - `services(zone)  ->  GET /api/services`
 - `setAdvancedSetting(household, key, value)  ->  POST /api/households/`
 - `setAlarm(id, body)  ->  POST /api/alarms/`

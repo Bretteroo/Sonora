@@ -4759,6 +4759,15 @@ async def browse_service(
     same = [r for r in regs if r.service_id == sid]
     creds = ctl.credentials_for(household.id, sid, account,
                                 single_account=len(same) == 1) or {}
+    # What is on an album does not depend on whose account asks, any more than
+    # its details do (_reading_creds), and Info & Options opens one as the
+    # account of the song it was on, which Sonora may hold no login for while
+    # it holds another of the service's. Below the root that one is lent. The
+    # root is the account's own: there, no login says so.
+    borrowed = False
+    if account and item != "root" and service.auth != "Anonymous" and not creds.get("token"):
+        creds, borrowed = _reading_creds(ctl, household, sid, account)
+    unlinked = {"message": f"{service.name} is not linked in Sonora.", "needs_auth": True}
 
     device_id = await ctl.device_serial(household)
     page = None
@@ -4824,10 +4833,7 @@ async def browse_service(
     # it says so to anyone, and a sign-in would lead nowhere.
     if (page is None and service.auth != "Anonymous" and not creds.get("token")
             and not service.ended):
-        payload["error"] = {
-            "message": f"{service.name} is not linked in Sonora.",
-            "needs_auth": True,
-        }
+        payload["error"] = unlinked
         return payload
 
     if page is None:
@@ -4841,6 +4847,11 @@ async def browse_service(
             log.info("browse of %s (account %r, item %r) failed: %s "
                      "[needs_auth=%s]", service.name, account, item, exc,
                      exc.needs_auth)
+            # Refused to a login it was lent, it may be the account's own (a
+            # private playlist), and that account's login is what is missing.
+            if borrowed:
+                payload["error"] = unlinked
+                return payload
             # Only a failure at the service's root means "sign in": a provider
             # that refuses to open one item (a Pandora station answers
             # getMetadata with LoginUnsupported, because a station is played,

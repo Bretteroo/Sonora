@@ -469,6 +469,9 @@
   & .cr-art-over { position: relative; }
   & .cr-art-over > :not(.cr-defart) { position: absolute; inset: 0; width: 100%; height: 100%; }
   & .cr-art-over > [data-fallback] { display: none; }
+  /* Once a cover is in, the tile keeps only its plain ground: its mark would show through a
+     picture with clear parts, as a service's line drawings are (SoundCloud's heart for Likes). */
+  & .cr-art-over:has(> img:not([data-loading])) > .cr-defart > :not(rect:first-child) { visibility: hidden; }
   & .cr-row-art-round .cr-art { border-radius: 50%; }
   & .cr-row-art > .cr-glyph, & .cr-li-lead > .cr-glyph { width: 36px; height: 36px; }
   & .cr-row-num { font: 400 26px/1 var(--cr-font); color: var(--cr-sky); }

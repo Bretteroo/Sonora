@@ -1165,6 +1165,9 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 12px rgba(0, 0, 0, 0.45);
 }
 :root[data-theme='hifi'] .hf-sleeve-art > img, :root[data-theme='hifi'] .hf-tile-art > img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; border-radius: 2px; }
+/* A picture is printed on card: the record behind it does not show through one with clear parts,
+   as a service's line drawings have (SoundCloud's heart for Likes). */
+:root[data-theme='hifi'] :is(.hf-sleeve-art, .hf-tile-art):not(.hf-tile-logo) > img:not([data-loading]) { background: var(--hf-card-bg); }
 :root[data-theme='hifi'] .hf-sleeve-art > svg, :root[data-theme='hifi'] .hf-tile-art > svg { position: relative; z-index: 1; width: 40%; height: 40%; opacity: 0.6; }
 /* The picture a row stands for when it has none of its own: Sonora's
    placeholder glyph, drawn at a size its box sets rather than its own. */

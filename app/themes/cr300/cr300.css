@@ -1241,7 +1241,10 @@
   & .c3-style-chip::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--chip-mark); }
   & .c3-style-detail { top: 104px; }
   & .c3-style-detail .c3-style-name { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 400; color: var(--c3-ink); }
-  & .c3-style-swatches { display: flex; gap: 9px; margin-top: 16px; }
+  /* Two lines high, whichever style it is on: the colors under it stay where they are as the wheel turns. Two lines share
+     their words evenly, and stop short of the list's edge. */
+  & .c3-style-detail .c3-style-about { margin: 8px 0 0; max-width: 244px; min-height: 2.7em; font-size: 14px; line-height: 1.35; text-wrap: balance; }
+  & .c3-style-swatches { display: flex; gap: 9px; margin-top: 10px; }
   & .c3-style-swatches i { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(var(--c3-ink-rgb), 0.3); }
   & .c3-style-detail .c3-style-note { margin: 16px 0 0; font-size: 12.5px; line-height: 1.32; color: var(--c3-dim); }
 }

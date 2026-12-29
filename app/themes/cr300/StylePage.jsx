@@ -13,8 +13,8 @@ import { Page } from './pages.jsx'
 // On a kind's page the screen puts on the style the wheel is on, a moment after the wheel comes
 // to rest there, so each can be looked at on the very page it is chosen from. A press keeps it;
 // Back goes up to the four kinds and leaves the screen as it was. At the left, the name of the
-// style the wheel is on, its ground, and its highlight, and a line for a style whose highlight
-// changes with the music.
+// style the wheel is on, a line on what it shows, its ground, and its highlight, and a line for a
+// style whose highlight changes with the music.
 
 // How long the wheel rests on a style before the screen wears it: a turn through the list
 // does not flash each one by.
@@ -82,6 +82,7 @@ function StylePage({ group, onBack, onDone }) {
   const keep = (id) => { if (id !== kept) writePref('style', id); onDone() }
   const row = (style) => (
     <button key={style.id} type="button" role="menuitemradio" aria-checked={style.id === kept} data-value={style.id}
+            aria-description={t(`c3.style.about.${style.id}`)}
             data-autofocus={style.id === start ? '' : undefined} onClick={() => keep(style.id)}>
       <i className="c3-style-chip" aria-hidden="true" style={{ '--chip-ground': style.ground, '--chip-mark': swatchOf(style.id) }} />
       <span>{style.name}</span>
@@ -93,6 +94,7 @@ function StylePage({ group, onBack, onDone }) {
       <WindowBar title={t(group.head)} onClose={onBack} />
       <div className="c3-choice-detail c3-style-detail" aria-hidden="true">
         <p className="c3-style-name">{on.name}</p>
+        <p className="c3-style-about">{t(`c3.style.about.${on.id}`)}</p>
         <span className="c3-style-swatches">
           <i style={{ background: on.ground }} /><i style={{ background: on.ink }} /><i style={{ background: swatchOf(on.id) }} />
         </span>

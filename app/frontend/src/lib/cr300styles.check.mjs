@@ -6,6 +6,7 @@
 // cannot be drawn.
 import { STYLES, DEFAULT_STYLE, styleOf, styleTokens, styleFor, relit, contrast, boundOf, paintOf } from '../../../themes/cr300/styles.js'
 import { PICTURE_NAMES, pictureOf, fetchPicture, HEAD, KIT, FOOT } from '../../../themes/cr300/pictures.js'
+import words from '../../../themes/cr300/strings.js'
 
 let failed = 0
 const ok = (pass, what, detail = '') => {
@@ -39,6 +40,9 @@ ok(new Set(STYLES.map((s) => s.id)).size === STYLES.length, 'no two share an id'
 ok(new Set(STYLES.map((s) => s.name)).size === STYLES.length, 'no two share a name')
 ok(styleOf(DEFAULT_STYLE).name === 'Basic Black' && styleOf(DEFAULT_STYLE).tone === 'dark', 'the one to start with is Basic Black, and dark')
 ok(styleOf('no-such-style').id === DEFAULT_STYLE, 'a name that is no style is Basic Black')
+// What each shows, in the words of the page they are chosen from (the other languages: test_i18n_parity.py).
+const told = Object.keys(words['en-US']).filter((key) => key.startsWith('c3.style.about.')).map((key) => key.slice('c3.style.about.'.length))
+ok(told.length === STYLES.length && STYLES.every((s) => told.includes(s.id)), 'every style has its line', STYLES.filter((s) => !told.includes(s.id)).map((s) => s.name).join(', '))
 
 // Basic Black is the screen as the stylesheet draws it: not one variable.
 ok(Object.keys(styleTokens(DEFAULT_STYLE)).length === 0, 'Basic Black sets no variable')

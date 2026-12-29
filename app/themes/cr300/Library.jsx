@@ -904,7 +904,7 @@ function DefaultArt({ kind }) {
     <svg className="c3-defart" data-kind={kind} viewBox="0 0 66 66" width="66" height="66" aria-hidden="true">
       {kind === 'album' ? <rect x="1.5" y="1.5" width="63" height="63" fill="#84c0e9" stroke="#fff" strokeWidth="3" />
         : <rect width="66" height="66" fill={kind === 'folder' ? '#091b2e' : '#07253c'} />}
-      {kind === 'folder' && <g fill="#22609e"><rect x="14" y="24" width="2" height="25" /><path fillRule="evenodd" d="M18 18h34v31H18zM35 26a9 9 0 1 0 .01 0zM35 32.5a2.5 2.5 0 1 1-.01 0z" /></g>}
+      {kind === 'folder' && <path fill="#22609e" fillRule="evenodd" d="M17 17h32v32H17zM33 24a9 9 0 1 0 .01 0zM33 30.5a2.5 2.5 0 1 1-.01 0z" />}
       {kind === 'station' && <g fill="none" stroke="#2970a6" strokeWidth="3.4" strokeLinecap="round"><path d="M22 23a16 16 0 0 0 0 20M44 23a16 16 0 0 1 0 20M27 27a9 9 0 0 0 0 12M39 27a9 9 0 0 1 0 12" /><circle cx="33" cy="33" r="3.2" fill="#2970a6" stroke="none" /></g>}
       {kind === 'multitrack' && <path fill="#2970a6" d="M27 19l20-4v27a6.5 5.5 0 1 1-4-5V24l-12 2.4V45a6.5 5.5 0 1 1-4-5z" />}
     </svg>

@@ -386,13 +386,17 @@
   opacity: 0.92;
 }
 
+/* `clip visible`, here and wherever a line is cut short with an ellipsis: it hides what runs over the line's side and
+   nothing else. The lines are no taller than their letters, and hidden all round they lost the tails of "g" and "y". */
 .wb-tile-label {
   margin: 8px 0 0;
   font-size: 14px;
   font-weight: 400;
   line-height: 20px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   letter-spacing: 0.19px;
 }
@@ -426,7 +430,9 @@
   line-height: 16px;
   color: var(--t-fg-muted);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -609,7 +615,9 @@ button.wb-tile span.wb-tile-sub {
      than the size taking it out of the letters (2026-09-22). */
   letter-spacing: -0.8px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -666,7 +674,9 @@ button.wb-tile span.wb-tile-sub {
   /* The product's near-white, not pure white (2026-09-21). */
   color: var(--t-art-fg);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   letter-spacing: 0.19px;
 }
@@ -682,7 +692,9 @@ button.wb-tile span.wb-tile-sub {
      lifted; on a plain card it is the palette's gray (2026-09-21). */
   color: var(--t-tint-fg2, var(--t-fg-muted));
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -990,7 +1002,9 @@ button.wb-tile span.wb-tile-sub {
      bar wrapped a two-word room name onto two lines and pushed the title out of the
      48px button. */
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   animation: wb-room-switch 420ms ease-out;
 }
@@ -1005,7 +1019,9 @@ button.wb-tile span.wb-tile-sub {
   font-weight: 500;
   line-height: 20px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   letter-spacing: 0.19px;
 }
@@ -1019,7 +1035,9 @@ button.wb-tile span.wb-tile-sub {
   line-height: 16px;
   color: var(--t-fg-muted);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -1592,7 +1610,9 @@ button.wb-tile span.wb-tile-sub {
   font-size: 40px;
   font-weight: 500;
   line-height: 48px;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1729,7 +1749,9 @@ button.wb-tile span.wb-tile-sub {
    John Coltra..." rather than wrapping it over the artist under it
    (measured 2026-09-22). The badge beside it keeps its size. */
 .wb-row-label > span:first-child {
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2639,7 +2661,9 @@ button.wb-settings-row:disabled {
   line-height: 16px;
   color: var(--t-fg-muted);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -2982,7 +3006,9 @@ button.wb-settings-row:disabled {
      y=183 against the product's 185, the stream's station likewise. */
   position: relative;
   top: 2px;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3459,7 +3485,9 @@ button.wb-settings-row:disabled {
   font-size: 14px;
   line-height: 20px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -3543,7 +3571,9 @@ button.wb-settings-row:disabled {
 
 .wb-sysdetails-text { display: grid; min-width: 0; flex: 1; }
 .wb-sysdetails-product {
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   font-size: 12px;
   line-height: 16px;
   color: var(--t-fg-muted);
@@ -4304,7 +4334,7 @@ button.wb-settings-row:disabled {
 }
 .wb-tracks .wb-tracks-artist {
   padding-right: 24px; color: var(--t-art-fg);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis;
 }
 
 /* Fixed columns, because the product's are: the artist's word starts at
@@ -4411,7 +4441,9 @@ button.wb-settings-row:disabled {
   font-size: 15px;
   font-weight: 600;
   color: var(--t-fg);
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4421,7 +4453,9 @@ button.wb-settings-row:disabled {
   gap: 5px;
   font-size: 13px;
   color: var(--t-tint-fg2, var(--t-fg-muted));
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4496,7 +4530,9 @@ button.wb-settings-row:disabled {
 .wb-group-name {
   font-size: 14px;
   color: var(--t-fg);
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4606,7 +4642,7 @@ button.wb-settings-row:disabled {
 
 .wb-sr-tile-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--t-art-bg); }
 .wb-sr-tile-art img, .wb-sr-tile-art svg { width: 100%; height: 100%; object-fit: cover; }
-.wb-sr-tile-name { font-size: 14px; color: var(--t-art-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-sr-tile-name { font-size: 14px; color: var(--t-art-fg); min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 .wb-sr-tile-kind { font-size: 13px; color: var(--t-fg-muted); }
 
 /* An artist is a circle, and its name sits under the middle of it. */
@@ -5060,13 +5096,15 @@ button.wb-settings-row:disabled {
   font-size: 14px;
   line-height: 20px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
 /* The title is its own box inside the flex, so it can end in an ellipsis:
    a bare text node there is an anonymous item and overflows instead. */
-.wb-queue-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-queue-name > span { min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 
 .wb-queue-bars { flex: none; color: var(--t-fg); }
 
@@ -5269,7 +5307,7 @@ button.wb-settings-row:disabled {
 .wb-sr-table-cell { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .wb-sr-table-cell .wb-row-art { width: 56px; height: 56px; border-radius: 4px; }
 .wb-sr-table-title, .wb-sr-table-dim {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px;
+  min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; font-size: 14px;
 }
 .wb-sr-table-title { color: #ffffff; padding-right: 8px; position: relative; top: -1px; }
 .wb-sr-table-dim { color: #999999; padding-right: 16px; }
@@ -5279,7 +5317,7 @@ button.wb-settings-row:disabled {
 }
 .wb-sr-all[data-shape='circles'] .wb-sr-tile { align-items: center; text-align: center; }
 .wb-sr-all[data-shape='circles'] .wb-sr-tile-art { border-radius: 50%; }
-.wb-sr-all .wb-sr-tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-sr-all .wb-sr-tile-name { max-width: 100%; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 720px) {
   .wb-sr-all-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; }
@@ -5443,7 +5481,7 @@ button.wb-settings-row:disabled {
 .wb-cs-icon-lg { width: 56px; height: 56px; }
 .wb-cs-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .wb-cs-name { font-size: 16px; font-weight: 500; line-height: 24px; color: var(--t-fg); }
-.wb-cs-sub { font-size: 14px; line-height: 20px; color: var(--t-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-cs-sub { font-size: 14px; line-height: 20px; color: var(--t-fg-muted); min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 .wb-cs-chev { flex: none; color: var(--t-fg); }
 .wb-cs-addrow { min-height: 56px; gap: 8px; }
 .wb-cs-addrow svg { flex: none; }

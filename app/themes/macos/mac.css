@@ -26,7 +26,7 @@
    short on one line as macOS cuts it, and the other titles keep their words. */
 .mac-root .dk-menubar-title { white-space: nowrap; }
 .mac-root .dk-menubar > li:has(> .dk-menubar-title[data-app]) { min-width: 0; }
-.mac-root .dk-menubar-title[data-app] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mac-root .dk-menubar-title[data-app] { min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
 .mac-root .dk-menubar-title[aria-expanded='true'] { background: rgba(0, 0, 0, 0.1); color: #000000; }
 .mac-root .dk-menu {
   top: 31px; min-width: 240px; padding: 5px;
@@ -368,7 +368,7 @@
 .mac-root .dk-table-head > span:first-child { border-left: 0; }
 .mac-root .dk-table-body { flex: 1; min-height: 0; padding: 2px 0; overflow-y: auto; }
 .mac-root .dk-table [role='option'] { height: 19px; font-size: 13px; cursor: default; }
-.mac-root .dk-table [role='option'] > span { padding-left: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mac-root .dk-table [role='option'] > span { padding-left: 6px; min-width: 0; overflow: hidden; overflow: clip visible; white-space: nowrap; text-overflow: ellipsis; }
 .mac-root .dk-table [role='option'] > img,
 .mac-root .dk-table [role='option'] > svg { width: 16px; height: 16px; margin-left: 12px; border-radius: 50%; }
 .mac-root .dk-table [role='option'][aria-selected='true'] { background: linear-gradient(#80b6f2, #0083d3); color: #ffffff; }
@@ -570,7 +570,7 @@
 .mac-root .dk-savequeue-name input { width: 100%; height: 20px; box-sizing: border-box; padding: 0 5px; border: 1px solid #b5b5b5; border-radius: 3px; background: #fff; font: inherit; }
 .mac-root .dk-savequeue-or { position: absolute; top: 129px; left: 18px; }
 .mac-root .dk-savequeue-list { position: absolute; top: 152px; left: 18px; right: 18px; height: 168px; overflow-y: auto; background: #fff; border: 1px solid #c8c8c8; padding: 2px 0; }
-.mac-root .dk-savequeue-list [role='option'] { padding: 0 6px; font-size: 12px; line-height: 17px; cursor: default; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mac-root .dk-savequeue-list [role='option'] { padding: 0 6px; font-size: 12px; line-height: 17px; cursor: default; white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
 .mac-root .dk-savequeue-list [role='option'][aria-selected='true'] { background: linear-gradient(#80b6f2, #0083d3); color: #fff; }
 .mac-root .dk-savequeue-foot { position: absolute; right: 20px; bottom: 18px; margin: 0; }
 
@@ -726,7 +726,7 @@
 .mac-root .alarm-music {
   box-sizing: border-box; width: 150px; min-width: 0; height: 21px; padding: 0 4px; line-height: 19px;
   border: 1px solid #d4d4d4; border-radius: 0; background: #ffffff; color: #000000;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  overflow: hidden; overflow: clip visible; white-space: nowrap; text-overflow: ellipsis;
 }
 .mac-root .alarm-inline:has(.alarm-music) { gap: 10px; }
 .mac-root .alarm-value { display: none; }
@@ -785,7 +785,7 @@
 .mac-root .dk-now-info-header { display: grid; place-items: center; margin-left: auto; margin-right: -8px; width: 35px; height: 32px; }
 .mac-root .dk-now-source {
   display: block; position: absolute; left: 20px; right: 12px; top: 196px; margin: 0;
-  font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 11px; line-height: 15px; white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis;
 }
 .mac-root .dk-now-source strong { display: block; font-weight: 400; color: #8a8a8a; }
 .mac-root .dk-now-source span, .mac-root .dk-now-source .dk-marquee { color: #ffffff; }
@@ -869,7 +869,7 @@
 .mac-root .dk-labs-well { height: 300px; margin: 10px -3px 0; box-sizing: border-box; overflow-y: auto; border: 1px solid #e5e5e5; background: #ffffff; }
 .mac-root .dk-labs-well [role='option'] { display: flex; gap: 8px; align-items: baseline; padding: 2px 8px; line-height: 16px; }
 .mac-root .dk-labs-well [role='option'][aria-selected='true'] { background: #0064e1; color: #ffffff; }
-.mac-root .dk-labs-well [role='option'] > small { color: #6d6d6d; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mac-root .dk-labs-well [role='option'] > small { color: #6d6d6d; min-width: 0; overflow: hidden; overflow: clip visible; white-space: nowrap; text-overflow: ellipsis; }
 .mac-root .dk-labs-well [role='option'][aria-selected='true'] > small { color: inherit; }
 .mac-root .dk-editsvc-body .dk-labs-note { margin: 8px; color: #6d6d6d; }
 .mac-root .dk-prefs:has(.dk-labs) { visibility: hidden; }
@@ -887,7 +887,7 @@
 .mac-mini-gradient { position: absolute; left: 0; right: 0; bottom: 0; height: calc(103px * var(--s));
   background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.87)); pointer-events: none; }
 .mac-mini-meta { position: absolute; left: calc(17px * var(--s)); right: calc(18px * var(--s)); bottom: calc(60px * var(--s)); }
-.mac-mini-meta p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.mac-mini-meta p { margin: 0; min-width: 0; overflow: hidden; overflow: clip visible; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 .mac-mini-track { height: calc(18px * var(--s)); font-weight: 700; line-height: calc(18px * var(--s)); }
 .mac-mini-artist { height: calc(16px * var(--s)); margin-top: calc(1px * var(--s)); font-size: calc(12px * var(--s)); line-height: calc(16px * var(--s)); color: rgba(255, 255, 255, 0.8); }
 .mac-mini-hud { position: absolute; left: 0; right: 0; bottom: 0; height: calc(62px * var(--s)); }

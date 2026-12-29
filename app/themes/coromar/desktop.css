@@ -201,6 +201,8 @@
   height: 80px;
 }
 
+/* `clip visible`, here and wherever a line is cut short with an ellipsis: it hides what runs over the line's side and
+   nothing else. The lines are no taller than their letters, and hidden all round they lost the tails of "g" and "y". */
 :where(:root[data-theme='coromar']) .dk-strip-volume-label {
   position: absolute;
   left: 9px;
@@ -210,7 +212,9 @@
   margin: 0;
   font-size: 13px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -433,6 +437,7 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   margin: 0;
   font: inherit;
@@ -596,7 +601,9 @@
   gap: 8px;
   font-size: 14px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -673,6 +680,7 @@
   color: var(--t-fg-muted);
   white-space: nowrap;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -726,7 +734,9 @@
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -775,7 +785,9 @@
   font-size: 12px;
   color: var(--t-fg-muted);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -829,7 +841,9 @@
   margin: 0;
   font-size: 13px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -838,7 +852,9 @@
   font-size: 11px;
   color: var(--t-fg-muted);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -931,7 +947,9 @@
   margin: 0;
   font-size: 13px;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -951,7 +969,9 @@
   font-size: 11px;
   color: var(--t-fg-muted);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -1020,7 +1040,9 @@
   font-size: 12px;
   color: var(--t-fg-muted);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   max-width: 320px;
 }
@@ -1351,7 +1373,7 @@
 :where(:root[data-theme='coromar']) .dk-info-art { flex: none; width: 64px; height: 64px; overflow: hidden; }
 :where(:root[data-theme='coromar']) .dk-info-block dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 0; font-size: 12px; min-width: 0; }
 :where(:root[data-theme='coromar']) .dk-info-block dt { color: var(--t-fg-muted); text-align: right; }
-:where(:root[data-theme='coromar']) .dk-info-block dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root[data-theme='coromar']) .dk-info-block dd { margin: 0; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 :where(:root[data-theme='coromar']) .dk-info-row[aria-disabled='true'] { color: var(--t-fg-dim); }
 
 /* Group volume popover under the strip's volume control. */
@@ -1434,7 +1456,7 @@
    a two-column grid -- title with Margin="0,0,5,0", then an 11x11 image --
    so the mark sits 5px past the text and centered on it. */
 :where(:root[data-theme='coromar']) .dk-browse-title { display: flex; align-items: center; }
-:where(:root[data-theme='coromar']) .dk-browse-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root[data-theme='coromar']) .dk-browse-title-text { min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 :where(:root[data-theme='coromar']) .dk-browse-explicit { flex: none; margin-left: 5px; }
 :where(:root[data-theme='coromar']) .dk-rename-input { width: 100%; box-sizing: border-box; height: 25px; margin-top: 8px; padding: 0 6px; font: inherit; }
 
@@ -1621,7 +1643,7 @@
 :where(:root[data-theme='coromar']) .win-root .dk-browse-row.dk-scene-row[aria-current='true'] { background: var(--t-row-playing); }
 :where(:root[data-theme='coromar']) .dk-browse-sub:has(> .dk-scene-state) { display: flex; align-items: center; min-width: 0; }
 :where(:root[data-theme='coromar']) .dk-browse-sub > .dk-scene-state { flex: none; width: 8px; height: 9px; margin-right: 6px; opacity: 0.8; }
-:where(:root[data-theme='coromar']) .dk-browse-sub > .dk-browse-sub-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root[data-theme='coromar']) .dk-browse-sub > .dk-browse-sub-text { min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 :where(:root[data-theme='coromar']) .dk-scene-row .dk-browse-sub > .dk-marquee { min-width: 0; }
 :where(:root[data-theme='coromar']) .dk-scenes-intro { flex: none; padding: 10px 16px 6px; font-size: 12px; line-height: 1.4; color: var(--t-fg-muted); }
 /* The scene editor grows as groups and rooms are added. Its top is pinned so it grows downward only, and its body keeps room for a typical scene so the usual additions do not resize it at all. */

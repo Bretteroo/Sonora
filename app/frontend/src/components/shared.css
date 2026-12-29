@@ -373,19 +373,24 @@
 /* The Windows app's Now Playing marquee (lib/marquee.jsx). At rest the line
    is cut with an ellipsis 5px short of its edge (PART_TruncatedMetadataProperty
    Margin="0,0,5,0"); while its turn runs, the whole text rides over it with
-   25px after its end (PART_MetadataProperty Margin="0,0,25,0"). */
+   25px after its end (PART_MetadataProperty Margin="0,0,25,0"). Only what runs
+   over its side is hidden (`clip visible`): a line is often no taller than its
+   letters, and hidden all round it lost the tails of "g" and "y". */
 .dk-marquee {
   display: inline-block;
   position: relative;
+  min-width: 0;
   max-width: 100%;
   vertical-align: top;
   overflow: hidden;
+  overflow: clip visible;
   white-space: nowrap;
 }
 .dk-marquee-rest {
   display: block;
   margin-right: 5px;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 .dk-marquee-full {

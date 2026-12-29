@@ -467,7 +467,7 @@
 :root[data-theme='windows91'] .win-root .dk-tile-devices { padding: 8px 48px 9px 7px; min-height: 45px; }
 :root[data-theme='windows91'] .win-root .dk-tile-device { display: flex; align-items: center; gap: 5px; height: 28px; line-height: 28px; font-size: 13px; }
 :root[data-theme='windows91'] .win-root .dk-tile-device + .dk-tile-device { height: 28px; line-height: 28px; margin-top: 9px; }
-:root[data-theme='windows91'] .win-root .dk-tile-device > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme='windows91'] .win-root .dk-tile-device > span { min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-theme='windows91'] .win-root .dk-room-icon { flex: none; color: #ffffff; opacity: 0.8; }
 :root[data-theme='windows91'] .win-root .dk-tile:hover .dk-room-icon,
 :root[data-theme='windows91'] .win-root .dk-tile[aria-pressed='true'] .dk-room-icon { opacity: 1; }

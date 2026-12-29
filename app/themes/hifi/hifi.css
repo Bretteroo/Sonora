@@ -653,8 +653,10 @@
 /* The glyph stays an outline either way; only the lamp says a rating is
    given. */
 :root[data-theme='hifi'] .hf-reaction .hf-glyph { fill: none; }
-:root[data-theme='hifi'] .hf-vfd-title { margin: 4px 0 0; font-size: 23px; font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:root[data-theme='hifi'] .hf-vfd-sub { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* `clip visible`: a line cut short with an ellipsis hides what runs over its side and nothing else, or a line as low as a
+   scene's name loses the tails of "g" and "y". */
+:root[data-theme='hifi'] .hf-vfd-title { margin: 4px 0 0; font-size: 23px; font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
+:root[data-theme='hifi'] .hf-vfd-sub { margin: 0; white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
 :root[data-theme='hifi'] .hf-main-display .hf-vfd-sub { font-size: 14px; }
 :root[data-theme='hifi'] .hf-annunciators { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 2px; }
 :root[data-theme='hifi'] .hf-ann {
@@ -2339,7 +2341,7 @@
   position: absolute; top: 7px; right: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
   color: var(--hf-vfd); text-shadow: var(--hf-vfd-glow);
 }
-:root[data-theme='hifi'] .hf-scene .hf-vfd-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme='hifi'] .hf-scene .hf-vfd-sub { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 /* How long it plays, under ON in the corner and lit as it is: the infinity, or the time left. */
 :root[data-theme='hifi'] .hf-scene-time {
   position: absolute; right: 12px; bottom: 7px; font-size: 13px; font-weight: 700; line-height: 1;

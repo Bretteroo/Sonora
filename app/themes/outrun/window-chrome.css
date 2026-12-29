@@ -1013,7 +1013,7 @@
    track) is nowplayingpanel.xaml's metadata4: Grid.ColumnSpan="2" with
    Margin 5,0,12,10, so it runs the whole pane, not the art column -- a long
    Next was being cut to 240px where the app shows it in full (2026-09-07). */
-:where(:root[data-theme='outrun']) .win-root .dk-now-source { display: block; position: absolute; left: 16px; right: 12px; top: 174px; margin: 0; font-size: 12px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(:root[data-theme='outrun']) .win-root .dk-now-source { display: block; position: absolute; left: 16px; right: 12px; top: 174px; margin: 0; font-size: 12px; line-height: 15px; white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
 /* np_TuneIn_radio_55x24 at its native size, bottom left of the art's row:
    Margin="5,0,0,8" with VerticalAlignment="Bottom" in the app's XAML, which
    lands at x 414..466, y 372..394 in a 1536x913 frame (measured 2026-09-12). */
@@ -1111,7 +1111,7 @@
 :where(:root[data-theme='outrun']) .win-root .win-alarms-head, :where(:root[data-theme='outrun']) .win-root .win-alarms-row { display: grid; grid-template-columns: 150px 1fr 56px; }
 :where(:root[data-theme='outrun']) .win-root .win-alarms-head span { padding: 2px 6px; border-bottom: 1px solid #e5e5e5; border-right: 1px solid #e5e5e5; }
 :where(:root[data-theme='outrun']) .win-root .win-alarms-head span:last-child { border-right: 0; }
-:where(:root[data-theme='outrun']) .win-root .win-alarms-row span { padding: 2px 6px; height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(:root[data-theme='outrun']) .win-root .win-alarms-row span { padding: 2px 6px; height: 20px; white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
 :where(:root[data-theme='outrun']) .win-root .win-alarms-row[aria-selected='true'] span { background: #cce4f7; }
 :where(:root[data-theme='outrun']) .win-root .win-alarms-buttons { display: grid; grid-template-rows: 22px 30px 22px 22px; gap: 9px; align-content: start; }
 :where(:root[data-theme='outrun']) .win-root .win-alarms-buttons .dk-win-btn { width: 90px; }
@@ -1224,7 +1224,7 @@
 :where(:root[data-theme='outrun']) .win-root .win-mini-bottom:hover ~ .win-mini-shade,
 :where(:root[data-theme='outrun']) .win-root .win-mini-panel:has(.win-mini-bottom:hover) .win-mini-shade { transform: scaleY(1.9); transition-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
 :where(:root[data-theme='outrun']) .win-root .win-mini-track, :where(:root[data-theme='outrun']) .win-root .win-mini-artist {
-  margin: 0 13px; text-align: center; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin: 0 13px; text-align: center; color: #ffffff; white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis;
   text-shadow: 0 0 10px #333333, 0 0 4px #333333;
 }
 :where(:root[data-theme='outrun']) .win-root .win-mini-track { font-size: 14px; font-weight: 700; line-height: 18px; margin-bottom: 2px; }

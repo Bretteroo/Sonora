@@ -465,7 +465,9 @@
   font-size: 12px;
   color: #484848;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -477,7 +479,9 @@
   font-size: 12px;
   color: #848484;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -580,7 +584,9 @@
 :where(:root[data-theme='windows']) .dk-add-name {
   flex: 1;
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 
@@ -779,7 +785,7 @@
 :where(:root[data-theme='windows']) .dk-musicpicker-row[aria-selected='true'] { background: var(--t-row-hover); }
 :where(:root[data-theme='windows']) .dk-musicpicker-art { flex: none; width: 40px; height: 40px; overflow: hidden; }
 :where(:root[data-theme='windows']) .dk-musicpicker-text { min-width: 0; }
-:where(:root[data-theme='windows']) .dk-musicpicker-title, :where(:root[data-theme='windows']) .dk-musicpicker-sub { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(:root[data-theme='windows']) .dk-musicpicker-title, :where(:root[data-theme='windows']) .dk-musicpicker-sub { margin: 0; white-space: nowrap; min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
 :where(:root[data-theme='windows']) .dk-musicpicker-sub { color: var(--t-fg-muted); font-size: 11px; }
 
 /* Transient message over the window (the app's TransientMessagePopover). */

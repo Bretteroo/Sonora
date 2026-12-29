@@ -1320,7 +1320,10 @@ export function Shell() {
   const anyLayer = groupWindow || info || prose || addTo || about || shortcuts
   useEffect(() => {
     const onKey = (event) => {
-      const typing = isTyping(event)
+      // A slider or a checkbox keeps the focus once it is used. It takes no digit itself, nor the
+      // keys that take a digit back or play its song, so a number can still be keyed in from there.
+      const keying = /^[0-9]$/.test(event.key) || (entry && (event.key === 'Backspace' || event.key === 'Enter'))
+      const typing = isTyping(event) && !(keying && /^(range|checkbox)$/.test(event.target.type))
       const cmd = isCommand(event)
       const key = keyOf(event)
       // With the songbook open the keys are the binder's: digits are a song's number,

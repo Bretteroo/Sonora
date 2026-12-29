@@ -311,6 +311,13 @@ export default function ThemeSwitch() {
       const from = text.length === 1 ? i + 1 : i
       const order = [...ids.slice(from), ...ids.slice(0, from)]
       const hit = order.find((id) => (themes.find((entry) => entry.id === id)?.name || '').toLowerCase().startsWith(text))
+      // With the list shut, a number or a ? that is no part of a name is the theme's, for a shortcut of
+      // its own. Where the theme has one, the keyboard goes back to the page for the keys that follow.
+      if (!open && /^[0-9?]$/.test(letter) && !(hit && text.length > 1)) {
+        typed.current = { text: '', when: 0 }
+        setTimeout(() => { if (event.defaultPrevented) el.blur() })
+        return
+      }
       if (hit) go(ids.indexOf(hit))
     } else return
     event.preventDefault()

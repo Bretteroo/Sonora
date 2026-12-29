@@ -51,6 +51,7 @@ from .recent import RecentlyPlayed, kind_of
 from ..config import settings
 from .cloud import SonosCloud
 from .muse import HomeTheaterStatus, home_theater_status
+from . import pictures
 from .services import ServiceReader
 from .contentsvc import ContentService
 from .presentation import Presentation
@@ -1962,9 +1963,9 @@ class SonosController:
             return ""
         if uri.startswith(("http://", "https://")):
             return uri
-        # A stock picture comes without its leading slash
-        # ("images/playlist_legacy.png").
-        return f"http://{state.host}:1400{'' if uri.startswith('/') else '/'}{uri}"
+        # A speaker's own paths start with a slash. Any other is a service's
+        # own (pictures.py), and no speaker has it.
+        return f"http://{state.host}:1400{uri}" if uri.startswith("/") else ""
 
     def prefetch_art(self, url: str, first: bool = False) -> None:
         """Fetch a picture into the cache in the background, once per URL.
@@ -2374,8 +2375,9 @@ class SonosController:
         # did twice in its first 20 s, and the Windows theme flicked to the
         # empty note and back each time. The station's own stays until one
         # arrives; a new station clears it (_forget_track).
-        if item.art_uri or transport.source not in _RADIO_SOURCES:
-            transport.album_art_uri = item.art_uri
+        art = pictures.of_item(item.art_uri, transport.service_id)
+        if art or transport.source not in _RADIO_SOURCES:
+            transport.album_art_uri = art
         if item.stream_content or item.description:
             transport.stream_content = item.stream_content or item.description
         # A station that announces its song as keyed fields gets that song as
@@ -2881,7 +2883,8 @@ class SonosController:
         # A programmed station's (x-sonosapi-radio, Pandora's say) playing picture is the song's
         # cover, not the station's, so it is not taken; the list looks the station's own up.
         radio = uri.startswith("x-sonosapi-radio:")
-        art = (item.art_uri if item else "") or (transport.album_art_uri if single or not (replace or radio) else "")
+        art = (pictures.of_item(item.art_uri, transport.service_id) if item else "") or (
+            transport.album_art_uri if single or not (replace or radio) else "")
         entry = {
             "uri": uri, "metadata": metadata, "title": title, "replace": replace,
             "kind": kind_of(item.upnp_class if item else "", uri),

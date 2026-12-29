@@ -30,6 +30,7 @@ from xml.sax.saxutils import escape
 import aiohttp
 from defusedxml import ElementTree as DET
 from .. import locale as locales
+from . import pictures
 
 log = logging.getLogger(__name__)
 
@@ -551,7 +552,7 @@ class SmapiClient:
         text = await self._call(endpoint, service_name, "getMetadata", body,
                                 household_id=household_id, token=token, key=key,
                                 device_id=device_id)
-        page = self._filtered(self._parse(text), household_id)
+        page = self._filtered(self._parse(text, endpoint), household_id)
         if self.on_page is not None:
             try:
                 self.on_page(endpoint, page.items)
@@ -605,7 +606,7 @@ class SmapiClient:
                                 f"<id>{escape(item_id)}</id>",
                                 household_id=household_id, token=token,
                                 key=key, device_id=device_id)
-        page = self._parse(text)
+        page = self._parse(text, endpoint)
         return page.items[0] if page.items else None
 
     async def get_media_uri(
@@ -757,7 +758,7 @@ class SmapiClient:
         for node in root.iter():
             name = _local(node.tag)
             if name in ("mediaCollection", "mediaMetadata"):
-                return self._item(node, name)
+                return self._item(node, name, endpoint)
         return None
 
     #: Search categories tried when a provider does not list its own.
@@ -796,7 +797,7 @@ class SmapiClient:
         text = await self._call(endpoint, service_name, "search", body,
                                 household_id=household_id, token=token, key=key,
                                 device_id=device_id)
-        return self._filtered(self._parse(text), household_id)
+        return self._filtered(self._parse(text, endpoint), household_id)
 
     async def get_extended_metadata_text(
         self,
@@ -1247,7 +1248,7 @@ class SmapiClient:
                           refresh=(new_token, new_key) if new_token else None)
 
     @staticmethod
-    def _parse(text: str) -> SmapiPage:
+    def _parse(text: str, endpoint: str = "") -> SmapiPage:
         root = _lenient_fromstring(text)
         page = SmapiPage()
         for node in root.iter():
@@ -1257,16 +1258,16 @@ class SmapiClient:
                 page.count = int(node.findtext("./{*}count", "0") or 0)
                 page.total = int(node.findtext("./{*}total", "0") or 0)
             elif name in ("mediaCollection", "mediaMetadata"):
-                page.items.append(SmapiClient._item(node, name))
+                page.items.append(SmapiClient._item(node, name, endpoint))
             elif name == "getMediaMetadataResult":
                 # getMediaMetadata answers with the item's fields directly in
                 # the result, with no mediaMetadata wrapper (Pocket Casts,
                 # 2026-09-06), so the result element IS the item.
-                page.items.append(SmapiClient._item(node, "mediaMetadata"))
+                page.items.append(SmapiClient._item(node, "mediaMetadata", endpoint))
         return page
 
     @staticmethod
-    def _item(node, kind: str) -> SmapiItem:
+    def _item(node, kind: str, endpoint: str = "") -> SmapiItem:
         def text(tag: str) -> str:
             found = node.find(f"./{{*}}{tag}")
             return (found.text or "").strip() if found is not None else ""
@@ -1335,7 +1336,7 @@ class SmapiClient:
             id=text("id"),
             title=prose(text("title")),
             item_type=item_type,
-            art=art,
+            art=pictures.whole(art, endpoint),
             # A service can refuse a single track while handing it over in a
             # list: Mixcloud marks its subscriber-only shows
             # <trackMetadata><canPlay>false</canPlay>, and the web client

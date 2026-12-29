@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 
 from defusedxml import ElementTree as DET
 
+from . import pictures
 from .const import BROWSE_ROOTS, CONTENT_DIRECTORY, MUSIC_SERVICES
 from .soap import SoapClient, SoapFault
 
@@ -209,6 +210,7 @@ class ServiceReader:
             host, MUSIC_SERVICES, "ListAvailableServices", **opts)
         services = parse_service_list(
             result.get("AvailableServiceDescriptorList", ""))
+        pictures.know(services)
 
         used = await self._service_ids_in_use(host, opts, strict)
         # Content only proves a service was used at some point; for anonymous

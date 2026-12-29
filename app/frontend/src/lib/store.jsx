@@ -660,7 +660,7 @@ export function SystemProvider({ children }) {
       const zones = stateRef.current.zones || {}
       const host = zones[body.from_zone]?.host
         || Object.values(zones).find((zone) => zone?.host && zone.online !== false)?.host
-      return host ? `http://${host}:1400${raw.startsWith('/') ? '' : '/'}${raw}` : ''
+      return host && raw.startsWith('/') ? `http://${host}:1400${raw}` : ''
     }
     // What the output plays, from what the backend resolved. A station hands
     // back a track and a session: the track is what the room shows, and the

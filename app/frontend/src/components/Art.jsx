@@ -277,14 +277,14 @@ function withRetry(url, tries) {
   return tries && url.startsWith('/api/art?') ? `${url}&retry=${tries}` : url
 }
 
-// Art paths reported by a speaker are relative to that speaker. Most begin
-// with a slash (/getaa?...); a Sonos playlist's stock picture does not
-// ("images/playlist_legacy.png"), and was joined as host:1400images/...,
-// which 404s (66 times in an afternoon's log).
+// Art paths reported by a speaker are relative to that speaker, and begin with
+// a slash (/getaa?...). A path that does not is a music service's own
+// ("images/playlist_legacy.png" is SoundCloud's), and no speaker has it. The
+// backend completes those (backend/sonos/pictures.py).
 export function artUrl(host, uri) {
   if (!uri) return ''
   if (uri.startsWith('http://') || uri.startsWith('https://')) return uri
-  return `http://${host}:1400${uri.startsWith('/') ? '' : '/'}${uri}`
+  return uri.startsWith('/') ? `http://${host}:1400${uri}` : ''
 }
 
 // Everything known to picture what a room is playing, best source first:

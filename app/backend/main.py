@@ -45,6 +45,7 @@ from .sonos.accounts import account_udn
 from .sonos.soundcloud_art import soundcloud_ref
 from .sonos.artcache import longer_side, looks_alike, upsized
 from .sonos import audiofacts
+from .sonos import pictures
 from .sonos import content as content_mod
 from .sonos import const
 from .sonos import muse
@@ -71,7 +72,7 @@ from .sonos.smapi import (smapi_account_serial, smapi_container_ref,
                           smapi_media_ref, smapi_sid)
 from .sonos.playback import playable, station_didl
 from .sonos.soap import SoapFault
-from .sonos.didl import parse_didl
+from .sonos.didl import parse_didl, proxied
 
 log = logging.getLogger(__name__)
 
@@ -2251,7 +2252,7 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
         if context is None:
             unlinked = unlinked or service.name
             continue
-        art = row.art_uri
+        art = pictures.of_item(row.art_uri, sid)
         if art and not art.startswith(("http://", "https://")):
             art = f"http://{host}:{const.SONOS_PORT}{art}"
         item = SmapiItem(id=item_id, title=row.title, item_type="track", art=art, can_play=True,
@@ -4664,6 +4665,20 @@ async def services(zone: str | None = None) -> dict:
     return {"households": out}
 
 
+async def _sized_picture(ctl, service, url: str, want: int) -> str:
+    """A row's picture at the size a page draws it, as an address the page can draw.
+
+    A browser draws an SVG only from a server that says it is one. Not every
+    service's does (SoundCloud's calls its icons plain bytes), so an SVG is
+    handed out as Sonora's own copy, whose type is read from the file.
+    """
+    sized = await ctl.presentation.sized(service.manifest_uri, url, want)
+    if not sized.partition("?")[0].lower().endswith(".svg"):
+        return sized
+    ctl.list_picture(sized)
+    return proxied(sized)
+
+
 @app.get("/api/services/{sid}/browse")
 async def browse_service(
     sid: int,
@@ -4875,8 +4890,7 @@ async def browse_service(
     if art:
         for row in payload.get("items", []):
             if row.get("art"):
-                row["art"] = await ctl.presentation.sized(
-                    service.manifest_uri, row["art"], art)
+                row["art"] = await _sized_picture(ctl, service, row["art"], art)
 
     # Give each playable item the URI and metadata a speaker plays it with.
     # That needs the account's serial number on the speaker, which the
@@ -6138,8 +6152,10 @@ async def recently_played(zone: str) -> dict:
     # these came from a service rather than from a speaker, so nothing else
     # vouches for them: a Spotify cover and a Pandora station logo both drew
     # gray until this was said here.
+    # One noted with a service's own path (pictures.py) has it completed here.
+    items = [{**entry, "art": pictures.of_item(entry.get("art") or "", entry.get("service_id"))} for entry in items]
     for entry in items:
-        if entry.get("art"):
+        if entry["art"]:
             ctl.remember_picture(entry["art"])
     return {"items": [{"id": f"recent:{i}", **entry,
                        "opens": _opens_at(entry.get("uri", ""),
@@ -6639,7 +6655,7 @@ async def add_station_favorite(uuid: str) -> dict:
     source = items[0] if items else None
     transport = zone.transport
     title = (source.title if source else "") or transport.container_title or transport.title
-    art = (source.art_uri if source else "") or transport.album_art_uri
+    art = (pictures.of_item(source.art_uri, transport.service_id) if source else "") or transport.album_art_uri
     service = transport.service_name
     description = (f"{service} Station" if service
                    else (source.description if source and source.description else "Radio Station"))

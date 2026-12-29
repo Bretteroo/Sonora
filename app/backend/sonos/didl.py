@@ -18,7 +18,11 @@ from xml.sax.saxutils import escape as _escape
 import xml.etree.ElementTree as ET
 from defusedxml import ElementTree as DET
 
+from . import pictures
 from .const import NS, SONOS_PORT
+
+#: The service an item's address names.
+_SID = re.compile(r"[?&]sid=(\d+)")
 
 
 def escape(text: str) -> str:
@@ -200,6 +204,8 @@ class DidlItem:
         # aimed at the player answering now.
         if art.startswith("/api/art?"):
             art = speaker_path(unproxied(art))
+        sid = _SID.search(self.uri)
+        art = pictures.of_item(art, int(sid.group(1)) if sid else None)
         if not art:
             return ""
         if art.startswith(("http://", "https://")):

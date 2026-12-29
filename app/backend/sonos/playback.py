@@ -243,3 +243,12 @@ def recording_didl(url: str, title: str, art: str) -> str:
         + (f'<upnp:albumArtURI>{escape(art)}</upnp:albumArtURI>' if art else '')
         + f'<res protocolInfo="http-get:*:audio/mpeg:*">{escape(url)}</res>'
         '</item></DIDL-Lite>')
+
+
+def is_recording(uri: str, metadata: str) -> bool:
+    """Whether a source is such a recording, given by this Sonora or by
+    another in the house: a plain file under a station's description. The id
+    alone would not tell (see favorite_resmd), but what comes from Sonos'
+    cloud has a scheme of its own, and never a plain address."""
+    return (uri.lower().startswith(("http://", "https://"))
+            and '<item id="-1" parentID="-1"' in metadata and "audioItem.audioBroadcast" in metadata)

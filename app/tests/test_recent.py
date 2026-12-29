@@ -226,3 +226,24 @@ def test_a_programmed_station_is_not_pictured_with_its_song(tmp_path):
 
     assert play("x-sonosapi-radio:ST%3a91902681555159579?sid=236&flags=0&sn=2", "Cocktail Jazz Radio") == ""
     assert play("x-sonosapi-stream:s33122?sid=254&flags=8224&sn=0", "KIIS FM") == "https://img.example/song.jpg"
+
+
+def test_a_recording_in_place_of_a_station_is_not_history(tmp_path):
+    """A notice that a station is not available, kept under the station's
+    name, would play the notice each time it was chosen. One already kept,
+    by an earlier version, goes when the list is next read."""
+    import json
+
+    from backend.sonos.playback import recording_didl
+    path = tmp_path / "recent.json"
+    notice = {"uri": "https://example.test/notice.mp3", "title": "A Station", "kind": "station",
+              "metadata": recording_didl("https://example.test/notice.mp3", "A Station", "")}
+    # A station started from Sonos' cloud has the same bare id, and a file
+    # another controller played has a plain address: both stay.
+    station = {"uri": "x-sonosapi-stream:s1?sid=254", "title": "A Station", "metadata": notice["metadata"]}
+    file = {"uri": "https://example.test/episode.mp3", "title": "An Episode", "metadata": ""}
+    path.write_text(json.dumps({"H": [notice, station, file]}))
+    store = RecentlyPlayed(path)
+    assert [e["uri"] for e in store.items("H")] == [station["uri"], file["uri"]]
+    assert not store.note("H", notice)
+    assert [e["uri"] for e in store.items("H")] == [station["uri"], file["uri"]]

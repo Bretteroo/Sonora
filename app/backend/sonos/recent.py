@@ -19,6 +19,8 @@ from time import time
 import re
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from .playback import is_recording
+
 log = logging.getLogger(__name__)
 
 LIMIT = 20
@@ -32,7 +34,7 @@ class RecentlyPlayed:
             data = json.loads(path.read_text())
             if isinstance(data, dict):
                 self._items = {k: _once_each([e for e in v if isinstance(e, dict) and e.get("uri")
-                                              and not _misnamed(e)])
+                                              and not _misnamed(e) and not _stand_in(e)])
                                for k, v in data.items() if isinstance(v, list)}
         except (OSError, ValueError):
             pass
@@ -45,7 +47,7 @@ class RecentlyPlayed:
     def note(self, household_id: str, entry: dict) -> bool:
         """Put ``entry`` at the front of the household's list. True if it moved."""
         uri = entry.get("uri", "")
-        if not uri or not entry.get("title") or is_announcement(uri):
+        if not uri or not entry.get("title") or is_announcement(uri) or _stand_in(entry):
             return False
         current = self._items.setdefault(household_id, [])
         if current and _same(current[0], entry):
@@ -135,6 +137,14 @@ def _misnamed(entry: dict) -> bool:
     own before such items were named after the track itself: it carries the
     name of whatever had been queued before it, and no picture."""
     return bool(entry.get("replace")) and not entry.get("metadata") and not entry.get("track")
+
+
+def _stand_in(entry: dict) -> bool:
+    """Whether ``entry`` is a recording a station sent in place of its
+    broadcast, a notice that it is not available in the country, say. Kept
+    under the station's name, it played the notice each time it was chosen,
+    and never the station."""
+    return is_recording(entry.get("uri", ""), entry.get("metadata") or "")
 
 
 def is_announcement(uri: str) -> bool:

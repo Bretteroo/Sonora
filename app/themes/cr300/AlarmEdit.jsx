@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
 import { alarmToForm, formToDefinition, recurrenceOf, recurrenceKey } from '../../frontend/src/lib/useAlarms.js'
@@ -9,7 +9,7 @@ import { Window, Row, SetRow, Confirm, Busy, Tick, SvcImg, Toggle } from './kit.
 import { Page, PickerPage, SliderPop } from './pages.jsx'
 import { useBack } from './back.js'
 import { showsClock } from './prefs.js'
-import { genericArt } from './house.js'
+import { genericArt, useServices } from './house.js'
 
 // An alarm: a list of what it is made of, each row its name and what it is set to, a press
 // opening the choice; and at its end the rows that save the alarm or delete it. The lesser settings are a list of their own behind Advanced.
@@ -127,16 +127,13 @@ function MusicPicker({ room, household, onClose, onPick }) {
   const zone = room?.uuid || ''
   const [stack, setStack] = useState([])
   const [items, setItems] = useState([])
-  const [services, setServices] = useState([])
   const [loading, setLoading] = useState(false)
   const [asking, setAsking] = useState(null)
   const node = stack[stack.length - 1] || null
-  useEffect(() => {
-    api.services().then((r) => {
-      const hh = (r.households || []).find((h) => h.household === household?.id)
-      setServices([...(hh?.in_use || [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })))
-    }).catch(() => setServices([]))
-  }, [household?.id])
+  // The Music Menu's services in its order: Radio first, then by name.
+  const { byHousehold } = useServices()
+  const services = useMemo(() => [...(byHousehold[household?.id] || [])].sort((a, b) => (b.id === 254) - (a.id === 254)
+    || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })), [byHousehold, household?.id])
   // The Music Library is offered only where the system has a share to read from.
   const [hasLibrary, setHasLibrary] = useState(null)
   useEffect(() => {
@@ -157,7 +154,7 @@ function MusicPicker({ room, household, onClose, onPick }) {
   const roots = [
     { id: '__chime', title: t('win.alarm.chime'), leaf: true, uri: 'x-rincon-buzzer:0', metadata: '' },
     ...(hasLibrary !== false ? [{ id: 'A:', title: t('desk.prefs.musicLibraryShort') }] : []),
-    ...services.map((s) => ({ id: `svc:${s.id}:${s.account_id ?? ''}`, title: s.name, sub: s.nickname && s.nickname !== s.name ? s.nickname : '', icon: s.icon, service: s.id, account: s.account_id ?? '' })),
+    ...services.map((s) => ({ id: `svc:${s.id}:${s.account_id ?? ''}`, title: s.id === 254 && household?.generation === 'S1' ? t('c3.radioTuneIn') : s.name, sub: s.nickname && s.nickname !== s.name ? s.nickname : '', icon: s.icon, service: s.id, account: s.account_id ?? '' })),
     { id: 'SQ:', title: t('desk.browse.playlists') },
   ]
   const rows = node ? items : roots

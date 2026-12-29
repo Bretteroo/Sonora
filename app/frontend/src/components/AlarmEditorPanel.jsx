@@ -113,7 +113,12 @@ export function AlarmMusicPicker({ room, households, onCancel, onPick, actions =
   useEffect(() => {
     api.services().then((r) => {
       const hh = (r.households || []).find((h) => h.household === household?.id)
-      setServices([...(hh?.in_use || [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })))
+      const list = [...(hh?.in_use || [])]
+      // Built into an S1 household and needing no account, so it is offered whether or not
+      // anything from it has been saved, as the Music menus have it.
+      const tunein = hh?.generation === 'S1' ? (hh.available || []).find((svc) => svc.id === 254) : null
+      if (tunein && !list.some((svc) => svc.id === 254)) list.push(tunein)
+      setServices(list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })))
     }).catch(() => setServices([]))
   }, [household?.id])
   const node = stack[stack.length - 1] || null

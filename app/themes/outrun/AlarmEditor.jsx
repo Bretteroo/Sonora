@@ -125,10 +125,13 @@ function AlarmMusicPicker({ room, households, onCancel, onPick }) {
       // only thing separating them is the service's Capabilities -- bits 23
       // and 24 are set on every one it listed and clear on AccuRadio.
       const list = [...(hh?.in_use || [])]
-        .filter((svc) => ((svc.capabilities ?? 0) & 0x1800000) === 0x1800000)
+      // Built into an S1 household, as the Music pane has it (Browse.jsx).
+      const tunein = hh?.generation === 'S1' ? (hh.available || []).find((svc) => svc.id === 254) : null
+      if (tunein && !list.some((svc) => svc.id === 254)) list.push(tunein)
+      const offered = list.filter((svc) => ((svc.capabilities ?? 0) & 0x1800000) === 0x1800000)
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-      servicesCache.set(household?.id || '', list)
-      if (!canceled) setServices(list)
+      servicesCache.set(household?.id || '', offered)
+      if (!canceled) setServices(offered)
     }).catch(() => { if (!canceled && !held) setServices([]) })
     return () => { canceled = true }
   }, [household?.id])

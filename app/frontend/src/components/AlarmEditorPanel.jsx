@@ -118,7 +118,7 @@ export function AlarmMusicPicker({ room, households, onCancel, onPick, actions =
       // anything from it has been saved, as the Music menus have it.
       const tunein = hh?.generation === 'S1' ? (hh.available || []).find((svc) => svc.id === 254) : null
       if (tunein && !list.some((svc) => svc.id === 254)) list.push(tunein)
-      setServices(list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })))
+      setServices(list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || (a.nickname || '').localeCompare(b.nickname || '')))
     }).catch(() => setServices([]))
   }, [household?.id])
   const node = stack[stack.length - 1] || null
@@ -145,7 +145,9 @@ export function AlarmMusicPicker({ room, households, onCancel, onPick, actions =
     { id: 'SQ:', title: t('desk.browse.playlists') },
     { id: '__scenes', title: t('win.alarm.sonoraScenes'), scenes: true },
     { id: 'A:PLAYLISTS', title: t('win.alarm.importedPlaylists') },
-    ...services.map((s) => ({ id: `svc:${s.id}`, title: s.name, service: s.id, account: s.account_id ?? '' })),
+    // One row to an account, named where the service has several.
+    ...services.map((s) => ({ id: `svc:${s.id}:${s.account_id ?? ''}`, service: s.id, account: s.account_id ?? '',
+                              title: s.nickname && services.filter((other) => other.id === s.id).length > 1 ? `${s.name} (${s.nickname})` : s.name })),
   ]
   const rows = node ? items : roots
   const isLeaf = (row) => Boolean(row.leaf) || (Boolean(node) && Boolean(row.uri) && (isPlayableLeaf(row) || row.is_container))

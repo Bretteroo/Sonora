@@ -222,10 +222,12 @@ function AlarmMusicNode({ node, ...view }) {
     { title: t('c1.sonosChime'), ok: () => choose({ uri: 'x-rincon-buzzer:0', metadata: '', title: '' }) },
     { title: t('desk.browse.playlists'), more: true, ok: () => ctx.push({ kind: 'content', id: 'SQ:', title: t('desk.browse.playlists'), pick: pick({ leaves: true }) }) },
     { title: t('c1.lib.imported'), more: true, ok: () => ctx.push({ kind: 'content', id: 'A:PLAYLISTS', title: t('c1.lib.imported'), pick: pick({ leaves: true }) }) },
-    // The services the controller took alarm music from, where the household has them.
-    ...services.filter((s) => /^(pandora|siriusxm|sirius|napster|rhapsody)/i.test(s.name || '')).map((s) => ({
-      title: s.name, more: true, ok: () => ctx.push({ kind: 'content', id: `svc:${s.id}:${s.account_id ?? ''}`, title: s.name, service: s.id, item: 'root', account: s.account_id ?? '', pick: pick({ depth: 'any' }) }),
-    })).sort((a, b) => a.title.localeCompare(b.title)),
+    // The services the controller took alarm music from, where the household has them: a row to an
+    // account, named as the Music menu names it.
+    ...services.filter((s) => /^(pandora|siriusxm|sirius|napster|rhapsody)/i.test(s.name || '')).map((s) => {
+      const title = s.nickname && services.filter((other) => other.id === s.id).length > 1 ? `${s.name} (${s.nickname})` : s.name
+      return { title, more: true, ok: () => ctx.push({ kind: 'content', id: `svc:${s.id}:${s.account_id ?? ''}`, title, service: s.id, item: 'root', account: s.account_id ?? '', pick: pick({ depth: 'any' }) }) }
+    }).sort((a, b) => a.title.localeCompare(b.title)),
     ...(services.some((s) => s.id === 254) ? [{ title: t('c1.favoriteStations'), more: true, ok: () => ctx.push({ kind: 'content', id: 'R:0/0', title: t('c1.favoriteStations'), pick: pick() }) }] : []),
   ]
   // Nowhere in the alarm-music branch does the Play key reach the room.

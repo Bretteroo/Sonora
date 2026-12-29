@@ -13,7 +13,10 @@ is(isTyping({ target: { tagName: 'TEXTAREA' } }), true, 'or a text area')
 is(isTyping({ target: { tagName: 'SELECT' } }), true, 'or a dropdown')
 is(isTyping({ target: { tagName: 'DIV', isContentEditable: true } }), true,
    'or anything contenteditable -- the desktop shells used to miss this')
-is(isTyping({ target: { tagName: 'DIV' } }), false, 'but not an ordinary element')
+is(isTyping({ target: { tagName: 'INPUT', type: 'checkbox' } }), true, 'or a checkbox, which Space ticks')
+is(isTyping({ target: { tagName: 'INPUT', type: 'range' } }), false,
+   'but not a slider -- Space did nothing after the volume was moved')
+is(isTyping({ target: { tagName: 'DIV' } }), false, 'nor an ordinary element')
 is(isTyping({}), false, 'and an event with no target is not typing')
 
 is(isCommand({ ctrlKey: true }), true, 'control is the command key')

@@ -596,9 +596,9 @@ export function Shell() {
       if (cmd && key === 'j') { event.preventDefault(); pressProgram('player', event); return }
       if (cmd && (key === '*' || (event.shiftKey && key === '8'))) { event.preventDefault(); browseSource('FV:2'); return }
       if (cmd && event.shiftKey && key === 'x') { event.preventDefault(); if (activeZone) actions.setCrossfade(activeZone.uuid, !activeZone.transport?.crossfade); return }
-      // The program keys answer to the digits alone, as a terminal's function keys would. A slider
-      // or a checkbox keeps the focus once it is used and takes no digit itself.
-      const writing = typing && !/^(range|checkbox)$/.test(event.target.type)
+      // The program keys answer to the digits alone, as a terminal's function keys would. A
+      // checkbox keeps the focus once it is ticked and takes no digit itself.
+      const writing = typing && event.target.type !== 'checkbox'
       if (!cmd && !event.altKey && !writing && !anyLayer && /^[1-7]$/.test(event.key)) { event.preventDefault(); pressProgram(PROGRAMS[Number(event.key) - 1], event); return }
       if (typing || anyLayer) return
       if (event.key === '?') { event.preventDefault(); setShortcuts(true); return }

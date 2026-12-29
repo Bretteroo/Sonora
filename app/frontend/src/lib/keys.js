@@ -10,11 +10,17 @@ import { useEffect, useState } from 'react'
 // test did not know about contenteditable, so a shortcut fired while a person
 // was typing into one.
 
-/** Whether the event came from somewhere text is being entered. */
+/**
+ * Whether the key belongs to what has the focus: a field that takes text, a
+ * dropdown, or a box that Space ticks. A slider does not count. It keeps the
+ * focus once the mouse has moved it and has no use for a shortcut, only for
+ * the arrows, so the shortcuts go on working from there.
+ */
 export function isTyping(event) {
-  const tag = event?.target?.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
-    || Boolean(event?.target?.isContentEditable)
+  const target = event?.target
+  const tag = target?.tagName
+  return (tag === 'INPUT' && target.type !== 'range') || tag === 'TEXTAREA' || tag === 'SELECT'
+    || Boolean(target?.isContentEditable)
 }
 
 /** Whether the platform's command modifier is held. */

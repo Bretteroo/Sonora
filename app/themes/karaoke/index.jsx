@@ -1320,10 +1320,10 @@ export function Shell() {
   const anyLayer = groupWindow || info || prose || addTo || about || shortcuts
   useEffect(() => {
     const onKey = (event) => {
-      // A slider or a checkbox keeps the focus once it is used. It takes no digit itself, nor the
-      // keys that take a digit back or play its song, so a number can still be keyed in from there.
+      // A checkbox keeps the focus once it is ticked. It takes no digit itself, nor the keys that
+      // take a digit back or play its song, so a number can still be keyed in from there.
       const keying = /^[0-9]$/.test(event.key) || (entry && (event.key === 'Backspace' || event.key === 'Enter'))
-      const typing = isTyping(event) && !(keying && /^(range|checkbox)$/.test(event.target.type))
+      const typing = isTyping(event) && !(keying && event.target.type === 'checkbox')
       const cmd = isCommand(event)
       const key = keyOf(event)
       // With the songbook open the keys are the binder's: digits are a song's number,
@@ -1337,7 +1337,8 @@ export function Shell() {
         } else if (!event.altKey && /^[0-9]$/.test(event.key)) { event.preventDefault(); pressKey(event.key); typeDigit(event.key) }
         else if (entry && event.key === 'Backspace') { event.preventDefault(); setEntry((prev) => prev.slice(0, -1)) }
         else if (entry && event.key === 'Enter') { event.preventDefault(); confirmEntry() }
-        else if (bookRef.current?.key(event)) event.preventDefault()
+        // A slider in focus moves by the keys that would turn the pages.
+        else if (!(event.target.type === 'range' && /^(Arrow|Page|Home|End)/.test(event.key)) && bookRef.current?.key(event)) event.preventDefault()
         return
       }
       if (cmd && key === 'g') { event.preventDefault(); setProgram('queue'); return }

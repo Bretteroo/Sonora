@@ -249,8 +249,8 @@ export function Shell() {
       if (cmd && (key === '*' || (event.shiftKey && key === '8'))) { event.preventDefault(); browseSource('FV:2'); return }
       if (cmd && event.shiftKey && key === 'x') { event.preventDefault(); if (activeZone) actions.setCrossfade(activeZone.uuid, !activeZone.transport?.crossfade); return }
       // The sections answer to the digits alone: with Command or Ctrl those are the browser's, to
-      // switch tabs. A slider or a checkbox keeps the focus once it is used and takes no digit itself.
-      const writing = typing && !/^(range|checkbox)$/.test(event.target.type)
+      // switch tabs. A checkbox keeps the focus once it is ticked and takes no digit itself.
+      const writing = typing && event.target.type !== 'checkbox'
       if (!cmd && !event.altKey && !writing && !anyLayer && /^[1-6]$/.test(key)) { event.preventDefault(); setSection(SECTIONS[Number(key) - 1]); return }
       if (typing || anyLayer) return
       if (event.key === '?' ) { event.preventDefault(); setShortcuts(true); return }

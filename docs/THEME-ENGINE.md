@@ -651,7 +651,7 @@ Import each by a path ending in `frontend/src/` and the name here.
 ### lib/keys.js
 
 - `isCommand(event)`<br>Whether the platform's command modifier is held.
-- `isTyping(event)`<br>Whether the event came from somewhere text is being entered.
+- `isTyping(event)`<br>Whether the key belongs to what has the focus: a field that takes text, a dropdown, or a box that Space ticks. A slider does not count. It keeps the focus once the mouse has moved it and has no use for a shortcut, only for the arrows, so the shortcuts go on working from there.
 - `keyOf(event)`<br>The key, lowercased, so a handler never has to remember to.
 - `repeatCycled(mode, transport)`<br>The play mode a repeat press should move to from this one. Where the speaker says it can't repeat one track (transport.can_repeat_one), all goes back to off: asking for one there was refused, and the key stuck at all.
 - `shuffleToggled(mode)`<br>The play mode a shuffle toggle should move to from this one.

@@ -197,8 +197,8 @@ export function Shell() {
       if (cmd && (key === '*' || (event.shiftKey && key === '8'))) { event.preventDefault(); browseSource('FV:2'); return }
       if (cmd && event.shiftKey && key === 'x') { event.preventDefault(); if (activeZone) actions.setCrossfade(activeZone.uuid, !activeZone.transport?.crossfade); return }
       // The functions answer to the digits alone: with Command or Ctrl those are the browser's, to
-      // switch tabs. A slider or a checkbox keeps the focus once it is used and takes no digit itself.
-      const writing = typing && !/^(range|checkbox)$/.test(event.target.type)
+      // switch tabs. A checkbox keeps the focus once it is ticked and takes no digit itself.
+      const writing = typing && event.target.type !== 'checkbox'
       if (!cmd && !event.altKey && !writing && !anyLayer && /^[1-6]$/.test(key)) { event.preventDefault(); setFn(FUNCTIONS[Number(key) - 1]); return }
       if (typing || anyLayer) return
       if (event.key === '?') { event.preventDefault(); setShortcuts(true); return }
@@ -206,8 +206,9 @@ export function Shell() {
       const tr = activeZone.transport || {}
       const mode = tr.play_mode || 'NORMAL'
       if (event.key === ' ' || (cmd && key === 'p')) {
-        // A focused key or knob keeps Space for itself.
-        if (event.target?.closest?.('button, [role="slider"], input, label')) return
+        // A focused key keeps Space for itself. A knob or a fader has no use for it.
+        const turned = event.target?.matches?.('[role="slider"], input[type="range"]')
+        if (!turned && event.target?.closest?.('button, input, label')) return
         event.preventDefault(); togglePlay(actions, activeZone)
       }
       else if (cmd && key === 'e') { event.preventDefault(); actions.setPlayMode(activeZone.uuid, shuffleToggled(mode)) }

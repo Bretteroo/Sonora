@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useI18n } from '../i18n/index.jsx'
 import { useTheme, fadeThemeChange, appearancesOf, thumbnailFor } from '../lib/theme.jsx'
 import { isCommand, keyOf } from '../lib/keys.js'
+import { editableTarget } from '../lib/editMenu.js'
 import { countFrames } from '../lib/fpsMeter.js'
 import AboutSonora, { requestAbout } from './AboutSonora.jsx'
 import icon from '../assets/sonora.png'
@@ -259,8 +260,7 @@ export default function ThemeSwitch() {
     const onKey = (event) => {
       if (!isCommand(event) || event.altKey || keyOf(event) !== KEY) return
       // Ctrl+Y is redo where text is being typed, and stays so.
-      const typing = event.target?.isContentEditable || ['INPUT', 'TEXTAREA'].includes(event.target?.tagName)
-      if (typing) return
+      if (editableTarget()) return
       event.preventDefault()
       event.stopPropagation()
       const up = shownNow.current.stage === 'in' || shownNow.current.stage === 'entering'

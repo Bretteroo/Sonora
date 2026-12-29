@@ -27,6 +27,7 @@ import { MINI_CHANNEL } from '../../frontend/src/lib/miniWindow.js'
 import { isBrowserRoom } from '../../frontend/src/lib/browserRoom.js'
 import { api } from '../../frontend/src/lib/api.js'
 import { editState, editActions } from '../../frontend/src/lib/editMenu.js'
+import { isTyping } from '../../frontend/src/lib/keys.js'
 import './desktop.css'
 import './mac.css'
 import './responsive.css'
@@ -212,8 +213,7 @@ function Shell() {
   // Keyboard shortcuts, as the application lists them.
   useEffect(() => {
     const onKey = (event) => {
-      const tag = event.target?.tagName
-      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+      const typing = isTyping(event)
       // The command key on a Mac; control stands in for it elsewhere.
       const cmd = event.metaKey || event.ctrlKey
       // Window's two items: Option-Command-1 the main window, -2 the mini.

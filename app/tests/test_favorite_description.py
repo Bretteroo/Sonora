@@ -117,3 +117,10 @@ def test_a_service_with_nothing_better_leaves_the_row_as_listed(monkeypatch, fou
 def test_a_row_that_names_itself_is_not_looked_up(monkeypatch, description, uri):
     (title, _, said), asked = _named(monkeypatch, None, description, uri)
     assert (title, said, asked) == ("Music", description, [])
+
+
+def test_an_artist_opened_from_a_song_is_saved_as_an_artist(monkeypatch):
+    """A page opened by a link (Artist Info) has no row to be described by."""
+    found = SmapiItem(id="a", title="Paul Simon", item_type="artist")
+    assert _named(monkeypatch, found, description="")[0] == ("Music", DIDL, "Artist")
+    assert _named(monkeypatch, found)[0] == ("Music", DIDL, "From Plex")

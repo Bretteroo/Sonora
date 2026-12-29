@@ -25,7 +25,6 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
     : (zone?.transport || {})
   const [favorites, setFavorites] = useState([])
   const [favoritesVersion, setFavoritesVersion] = useState(0)
-  const favUri = item ? (item.uri || '') : (transport.media_uri || transport.track_uri || '')
   const favZone = (item ? hzone : zone?.uuid) || ''
   const myRadio = useMyRadioStations(favZone)
   useEffect(() => {
@@ -38,6 +37,14 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
 
   const [extended, setExtended] = useState({})
   const [meta, setMeta] = useState({})
+  // What a favorite or a playlist is given of an item. One opened by a link (Album Info, Artist Info)
+  // comes without an address, and the service's word on it brings one. What can't be played (an
+  // artist) has one for a favorite alone.
+  const held = item?.uri ? item
+    : { ...meta, favorite_uri: meta.favorite_uri || item?.favorite_uri, favorite_metadata: meta.favorite_metadata || item?.favorite_metadata }
+  const favUri = item ? (held.uri || held.favorite_uri || '') : (transport.media_uri || transport.track_uri || '')
+  // An artist, a playlist, or a folder is no song: the rows that keep it use the plain words.
+  const folder = Boolean(item && (meta.is_container ?? item.is_container))
   const [settled, setSettled] = useState(false)
   const extSid = sidOf(transport, item)
   const providerId = item ? (providerIdOf(item.uri) || item.id) : providerIdOf(transport.track_uri || '')
@@ -76,7 +83,7 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
   const already = favUri ? favorites.find((f) => favoriteKey(f.uri) === favoriteKey(favUri)) : null
   const addFavorite = async () => {
     const result = item
-      ? await actions.addFavoriteItem(hzone, { uri: item.uri, metadata: item.metadata || '', title: item.title, art: item.art || '', description: item.favoriteDescription || '' })
+      ? await actions.addFavoriteItem(hzone, { uri: favUri, metadata: held.metadata || held.favorite_metadata || '', title: item.title, art: held.art || '', description: item.favoriteDescription || '' })
       : await actions.addFavorite(zone.uuid)
     if (!result) return
     onMessage?.(t(result.exists ? 'desk.info.alreadyFavorite' : 'desk.info.addedFavorite', { title: result.title || transport.container_title || transport.title }))
@@ -124,14 +131,14 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
                    [t('desk.info.station'), extended.related_play?.title || '']]
   ).filter(([, value]) => value)
 
-  const pick = item ? { uri: item.uri, title: item.title, metadata: item.metadata || '' }
+  const pick = item ? { uri: held.uri, title: item.title, metadata: held.metadata || '' }
     : (zone?.transport?.track_uri ? { uri: zone.transport.track_uri, title: zone.transport.title || '', metadata: '' } : null)
   const addToPlaylist = onAddToPlaylist && pick?.uri ? () => onAddToPlaylist(pick, item ? undefined : 'Q:0') : null
 
   const favoriteRow = already
     ? { label: t('desk.info.removeFavorite'), act: removeFavorite, icon: <I.Star /> }
     : { label: t(station ? 'desk.info.addStationFavorite' : kind === 'album' ? 'desk.info.addAlbumFavorite' : kind === 'audiobook' ? 'desk.info.addBookFavorite'
-                 : episode ? 'desk.info.addEpisodeFavorite' : 'desk.info.addSongFavorite'), act: addFavorite, icon: <I.Star /> }
+                 : episode ? 'desk.info.addEpisodeFavorite' : folder ? 'desk.actions.addFavorite' : 'desk.info.addSongFavorite'), act: addFavorite, icon: <I.Star /> }
   // An info link (Album Info, Artist Info, Podcast Info) carries the service, the account, and what
   // the item is, so the sheet can open on it; without the service the browser took its id for a folder of the
   // speaker's own library, which answered 701 (2026-10-06).
@@ -249,7 +256,7 @@ export default function InfoPanel({ zone, item = null, hzone = null, serviceName
       : (transport.album && transport.artist ? [{ label: t('desk.info.albumInfo'), more: true }, { label: t('desk.info.artistInfo'), more: true }] : [])),
     ...(extended.links || []).filter((l) => l.label).map((l) => ({ label: l.label, act: () => runLink(l), icon: <I.Link /> })),
     favoriteRow,
-    ...(kind === 'audiobook' ? [] : [{ label: t(kind === 'album' ? 'desk.info.addAlbumPlaylist' : episode ? 'desk.info.addEpisodePlaylist' : 'desk.info.addToSonosPlaylist'), more: true, act: addToPlaylist, icon: <I.Playlist /> }]),
+    ...(kind === 'audiobook' || (folder && !held.uri) ? [] : [{ label: t(kind === 'album' ? 'desk.info.addAlbumPlaylist' : episode ? 'desk.info.addEpisodePlaylist' : folder ? 'desk.favorites.addToSonosPlaylist' : 'desk.info.addToSonosPlaylist'), more: true, act: addToPlaylist, icon: <I.Playlist /> }]),
   ].filter((r) => r.label)
 
   return (

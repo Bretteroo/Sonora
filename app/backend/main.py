@@ -3873,6 +3873,8 @@ async def _favorite_named(body: FavoriteAddBody) -> tuple[str, str, str]:
     except Exception as exc:
         log.info("favorite %r saved as listed: %s", title, exc)
         return plain
+    if found is not None and found.item_type == "artist" and not body.description:
+        return title, body.metadata, "Artist"
     if found is None or found.item_type not in ("album", "track") or not (found.title and found.artist):
         return plain
     metadata = re.sub(r"<dc:title>[^<]*</dc:title>",

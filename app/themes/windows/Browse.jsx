@@ -2432,8 +2432,8 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
   const addStation = async () => {
     const song = saveTrack.current
     const result = item
-      ? await actions.addFavoriteItem(hzone, { uri: item.uri, metadata: item.metadata || '', title: item.title,
-                                                art: item.art || '', description: item.favoriteDescription || '' })
+      ? await actions.addFavoriteItem(hzone, { uri: favUri, metadata: held.metadata || held.favorite_metadata || '', title: item.title,
+                                                art: held.art || '', description: item.favoriteDescription || '' })
       : song
         ? await actions.addFavoriteItem(zone.uuid, song)
         : await actions.addFavorite(zone.uuid)
@@ -2638,11 +2638,18 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
             // the Jazz Cafe Radio", Windows 2026-09-05).
             [t('desk.info.station'), extended.related_play?.title || ''],
           ]).filter(([, value]) => value)
+  // What a favorite or a playlist is given of an item. One opened by a link (Album Info, Artist Info)
+  // comes without an address, and the service's word on it brings one. What can't be played (an
+  // artist) has one for a favorite alone.
+  const held = item?.uri ? item
+    : { ...meta, favorite_uri: meta.favorite_uri || item?.favorite_uri, favorite_metadata: meta.favorite_metadata || item?.favorite_metadata }
+  // An artist, a playlist, or a folder is no song: the rows that keep it use the plain words.
+  const folder = Boolean(item && (meta.is_container ?? item.is_container))
   // The queue track being described, so "Add to Sonos Playlist" can act on
   // it: a browsed row brings its own container, the playing track is read
   // back out of the queue (Q:0), which is where its DIDL lives.
   const pick = item
-    ? { uri: item.uri, title: item.title, metadata: item.metadata || '' }
+    ? { uri: held.uri, title: item.title, metadata: held.metadata || '' }
     : (zone?.transport?.track_uri
         ? { uri: zone.transport.track_uri, title: zone.transport.title || '', metadata: '' }
         : null)
@@ -2660,7 +2667,7 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
   // offering to add a second copy (seen 2026-09-06 on a Pandora station that
   // was already a favorite). On a station playing a named track that is the
   // track's own URI, which is what the app saves there.
-  const favUri = item ? (item.uri || '')
+  const favUri = item ? (held.uri || held.favorite_uri || '')
     : (namedTrack && meta.uri ? meta.uri : (transport.media_uri || transport.track_uri || ''))
   const already = favUri ? favorites.find((f) => favoriteKey(f.uri) === favoriteKey(favUri)) : null
   const removeFavorite = already
@@ -2675,7 +2682,7 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
           : station ? 'desk.info.addStationFavorite'
           : kind === 'album' ? 'desk.info.addAlbumFavorite'
           : kind === 'audiobook' ? 'desk.info.addBookFavorite'
-          : episode ? 'desk.info.addEpisodeFavorite' : 'desk.info.addSongFavorite'),
+          : episode ? 'desk.info.addEpisodeFavorite' : folder ? 'desk.actions.addFavorite' : 'desk.info.addSongFavorite'),
        false, addStation]
   // Where the service says this item's album and artist live, so the rows
   // that open them can actually go there: the service, the account, and what
@@ -2901,8 +2908,8 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
     favoriteRow,
     // An audiobook is never queued or put in a playlist: the app's page for
     // one ends at "Add Book to Sonos Favorites" (Libby, 2026-09-08).
-    ...(kind === 'audiobook' || namedTrack ? [] : [[t(kind === 'album' ? 'desk.info.addAlbumPlaylist'
-        : episode ? 'desk.info.addEpisodePlaylist' : 'desk.info.addToSonosPlaylist'), true, addToPlaylist]]),
+    ...(kind === 'audiobook' || namedTrack || (folder && !held.uri) ? [] : [[t(kind === 'album' ? 'desk.info.addAlbumPlaylist'
+        : episode ? 'desk.info.addEpisodePlaylist' : folder ? 'desk.favorites.addToSonosPlaylist' : 'desk.info.addToSonosPlaylist'), true, addToPlaylist]]),
   ].filter(([label]) => label)
   return (
     <>

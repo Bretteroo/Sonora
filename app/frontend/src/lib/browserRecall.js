@@ -23,13 +23,13 @@ export function saveLast(body, shown, listBody = null) {
   body = plain(body)
   listBody = plain(listBody)
   try {
-    const { title = '', sub = '', artist = '', album = '', art = '', service = '', mediaUri = '', station = '',
+    const { title = '', sub = '', artist = '', album = '', art = '', service = '', serviceId = 0, mediaUri = '', station = '',
             queue = null, queueIndex = -1, inList = false, duration = 0 } = shown || {}
     // An album or playlist's list and the place in it come back too, so the
     // queue is there after a reload and Play resumes the track it was on
     // rather than the first.
     window.localStorage.setItem(KEY, JSON.stringify({ body, listBody, shown: {
-      title, sub, artist, album, art, service, mediaUri, station,
+      title, sub, artist, album, art, service, serviceId, mediaUri, station,
       // A track's length, so a station's song or an album track that comes
       // back stopped shows its time rather than "Live".
       duration: Number(duration) || 0,

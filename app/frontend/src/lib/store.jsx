@@ -708,7 +708,9 @@ export function SystemProvider({ children }) {
         // The service and the track's id there, the room the source was
         // browsed from, and its account where the service has several: what
         // the room's rating buttons are asked for by.
-        serviceId: Number((/[?&]sid=(\d+)/.exec(body.uri || '') || [])[1]) || Number(body.sid) || 0,
+        // A track of a list comes with its own service, which the address of the list, or of the
+        // song that began it, may not name.
+        serviceId: Number(answer.sid) || Number((/[?&]sid=(\d+)/.exec(body.uri || '') || [])[1]) || Number(body.sid) || 0,
         itemId: track?.id || '',
         fromZone: body.from_zone || '',
         account: answer.account || '',
@@ -837,16 +839,10 @@ export function SystemProvider({ children }) {
         if (!answer || answer.reason || !answer.session || localOut.state.session) return false
         const session = answer.session
         const asked = { uri: listBody.current?.uri || '', from_zone: zone }
-        // The row a track came from says which service it is, where the list's own address does
-        // not: a list with no source of its own, or one whose address names no service.
-        const of = (more) => {
-          const row = localOut.state.queue?.[more.index] || {}
-          return { ...asked, sid: Number(row.sid) || Number((/[?&]sid=(\d+)/.exec(row.uri || '') || [])[1]) || localOut.state.serviceId || 0 }
-        }
         localOut.adopt({ session, queue: answer.queue, queueIndex: held.queueIndex ?? -1, playing: false,
                          service: answer.service || '',
-                         next: async () => { const more = await api.streamNext(session).catch(() => null); return more && more.url ? fromAnswer(more, of(more)) : null },
-                         jump: async (index) => { const more = await jumped(session, index); return more && more.url ? fromAnswer(more, of(more)) : null } })
+                         next: async () => { const more = await api.streamNext(session).catch(() => null); return more && more.url ? fromAnswer(more, asked) : null },
+                         jump: async (index) => { const more = await jumped(session, index); return more && more.url ? fromAnswer(more, asked) : null } })
         return true
       },
       enqueueTrack: async (body) => {

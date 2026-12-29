@@ -11,6 +11,7 @@ import pytest
 from fastapi import HTTPException
 
 from backend import main
+from backend.sonos.smapi import SmapiError
 
 
 def _item(n, duration=203):
@@ -360,3 +361,78 @@ def test_a_jump_to_a_track_the_service_will_not_serve_leaves_the_place_and_names
         main._RADIO_SESSIONS.pop("list", None)
     assert answer == {"url": "", "reason": "service-refused", "service": "Tonewell", "session": "list"}
     assert session["pos"] == 3
+
+
+# --- Songs of several services in one list -------------------------------------------------------
+
+SERVICES = {212: "Plex", 188: "Tonewell"}
+
+
+def _mixed(monkeypatch, refuses=()):
+    """Two services that serve their own tracks, but for the ids in ``refuses``."""
+    async def media_uri(*, item_id, service_name, **_):
+        if item_id in refuses:
+            raise SmapiError(service_name, "Server.NotAllowed", "")
+        return {"url": f"https://{service_name.lower()}.example/{item_id}.mp3", "headers": {}}
+
+    async def followed(_url):
+        return {}
+    monkeypatch.setattr(main, "controller", lambda: SimpleNamespace(
+        smapi=SimpleNamespace(get_media_uri=media_uri), remember_picture=lambda *_: None))
+    monkeypatch.setattr(main, "_followed", followed)
+
+
+def _of(answer):
+    return answer["service"], answer["sid"]
+
+
+def test_each_song_of_a_mixed_list_says_which_service_it_is_from(monkeypatch):
+    """A song playing and one added from another service make a list of both. The page named every
+    song after the one added, so its logo and its rating buttons were the other service's."""
+    async def browser_track(uri, zone):
+        sid = int(uri.rsplit("sid=", 1)[1])
+        return {"item": _item(uri.split(":")[1].split("?")[0]), "context": {"service_name": SERVICES[sid]}, "sid": sid,
+                "service": SimpleNamespace(name=SERVICES[sid]), "household": SimpleNamespace(id="HH")}
+    _mixed(monkeypatch)
+    monkeypatch.setattr(main, "_browser_track", browser_track)
+    started = asyncio.run(main.stream_queue_start(main.BrowserQueueStart(
+        uri="x-sonos-http:2?sid=188", zone="Z", now_uri="x-sonos-http:1?sid=212", now_zone="Z")))
+    session = started["session"]
+    try:
+        assert _of(asyncio.run(main.stream_jump(session, 0))) == ("Plex", 212)
+        assert _of(asyncio.run(main.stream_next(session))) == ("Tonewell", 188)
+        assert _of(asyncio.run(main.stream_jump(session, 0))) == ("Plex", 212)
+    finally:
+        main._RADIO_SESSIONS.pop(session, None)
+
+
+def _mixed_playlist(monkeypatch, refuses=()):
+    rows = [_row("x-sonos-http:track%3a1.mp3?sid=212", "Song 1"), _row("x-sonos-http:track%3a2.mp3?sid=188", "Song 2")]
+    _playlist_household(monkeypatch, rows)
+    ctl = main.controller()
+    _mixed(monkeypatch, refuses)
+    ctl.smapi = main.controller().smapi
+    monkeypatch.setattr(main, "controller", lambda: ctl)
+
+    async def cached(_ctl, _household, sid):
+        return SimpleNamespace(name=SERVICES[sid], id=sid, auth="DeviceLink", endpoint="e")
+
+    async def context(_household, service, _ctl, _creds):
+        return {"service_name": service.name}
+    monkeypatch.setattr(main, "_cached_service", cached)
+    monkeypatch.setattr(main, "_service_context", context)
+
+
+def test_a_sonos_playlist_begun_at_another_services_song_says_so(monkeypatch):
+    _mixed_playlist(monkeypatch)
+    source = "file:///jffs/settings/savedqueues.rsq#17"
+    for start, service in (("", ("Plex", 212)), ("track:2", ("Tonewell", 188))):
+        answer = asyncio.run(main._speaker_list_stream(source, "RINCON_X", start=start))
+        main._RADIO_SESSIONS.pop(answer["session"])
+        assert _of(answer) == service and [t["sid"] for t in answer["queue"]] == [212, 188]
+
+
+def test_the_service_that_refuses_a_playlists_song_is_the_one_named(monkeypatch):
+    _mixed_playlist(monkeypatch, refuses=("track:2",))
+    answer = asyncio.run(main._speaker_list_stream("file:///jffs/settings/savedqueues.rsq#17", "RINCON_X", start="track:2"))
+    assert answer == {"url": "", "reason": "service-refused", "service": "Tonewell"}

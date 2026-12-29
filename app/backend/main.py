@@ -2093,7 +2093,8 @@ async def _album_track(session: dict) -> dict | None:
         session["at"] = time.time()
         session["playing"] = True
         headers = answer.get("headers") or {}
-        found = {"track": _track_facts(item), "index": session["pos"], "account": _track_account(session, item)}
+        found = {"track": _track_facts(item), "index": session["pos"], "account": _track_account(session, item),
+                 **_track_service(session, item)}
         if headers:
             key = _issue_stream_ticket(url, headers)
             return {"url": f"/api/stream/audio/{key}", "upstream": url, **found}
@@ -2205,10 +2206,11 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
             session["pos"] = at - 1
     first = await _radio_track(session)
     if first is None:
-        return {"url": "", "reason": "service-refused", "service": name}
+        refused = _track_service(session, tracks[max(session["pos"], 0)])["service"]
+        return {"url": "", "reason": "service-refused", "service": refused}
     key = secrets.token_urlsafe(18)
     _RADIO_SESSIONS[key] = session
-    return {**first, **_album_listing(session), "reason": "", "service": name, "session": key}
+    return {**first, **_album_listing(session), "reason": "", "session": key}
 
 
 async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
@@ -2695,6 +2697,13 @@ def _hold_track(session: dict, got: dict, at: int) -> None:
 def _track_context(session: dict, item) -> dict:
     """The SMAPI arguments a track of the list is fetched with."""
     return session.get("contexts", {}).get(item.id) or session["smapi"]
+
+
+def _track_service(session: dict, item) -> dict:
+    """The service a track of the list is from, by name and by sid: a list may hold several
+    services' tracks, and what the room shows of one goes by its own."""
+    return {"service": _track_context(session, item).get("service_name") or session.get("service", ""),
+            "sid": session.get("sids", {}).get(item.id) or session.get("sid", 0)}
 
 
 def _track_account(session: dict, item) -> str:

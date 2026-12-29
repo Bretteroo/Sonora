@@ -610,7 +610,8 @@ async function advance(pressed = false) {
     if (asked === nextTrack && !sounding) { current = { ...current, state: 'STOPPED' }; emit() }
     return
   }
-  await localOut.load({ ...more, service: current.service, next: asked })
+  // A track of a list says which service it is from; a station's need not.
+  await localOut.load({ ...more, service: more.service || current.service, next: asked })
 }
 
 function detachHls() {
@@ -675,8 +676,8 @@ async function go(index) {
   if (asked !== jumpTrack) return
   if (more && more.url) {
     // Back in the list, whatever was playing beside it: the list's own
-    // Next and service, not the station's.
-    await localOut.load({ ...more, service: (beside ? listService : '') || current.service,
+    // Next and the track's own service, not the station's.
+    await localOut.load({ ...more, service: more.service || (beside ? listService : '') || current.service,
                           next: (beside ? listNext : null) || nextTrack || listNext, inList: true })
     return
   }
@@ -878,7 +879,7 @@ export const localOut = {
    * Show what the room last played, stopped, after a reload. `again` starts
    * it for real when Play is pressed.
    */
-  restore({ title = '', sub = '', artist = '', album = '', art = '', service = '', mediaUri = '', station = '',
+  restore({ title = '', sub = '', artist = '', album = '', art = '', service = '', serviceId = 0, mediaUri = '', station = '',
             queue = null, queueIndex = -1, inList, duration = 0 }, again, reopen = null) {
     if (current.url || current.state !== 'STOPPED') return
     replay = again
@@ -891,10 +892,12 @@ export const localOut = {
     listNext = null
     listService = ''
     reopenList = list ? reopen : null
-    // The service it came from is in its address, and names the room's service badge; the item's
-    // id is not kept, so nothing is asked of the service until it plays again.
+    // The service it came from names the room's service badge, and is in its address where it was
+    // not kept (a save from before it was); the item's id is not kept, so nothing is asked of the
+    // service until it plays again.
     current = { ...current, title, sub, artist, album, art, service, mediaUri, station, restored: true,
-                serviceId: Number((/[?&]sid=(\d+)/.exec(mediaUri || '') || [])[1]) || 0, itemId: '', fromZone: '', account: '',
+                serviceId: Number(serviceId) || Number((/[?&]sid=(\d+)/.exec(mediaUri || '') || [])[1]) || 0,
+                itemId: '', fromZone: '', account: '',
                 duration: Number(duration) || 0, position: 0,
                 queue: list, queueIndex: within ? queueIndex : -1, inList: within, session: null }
     emit()

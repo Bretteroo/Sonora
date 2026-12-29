@@ -4941,6 +4941,9 @@ async def browse_service(
     reg = (next((r for r in same if r.account_id == account), None) if account
            else (same[0] if same else None))
     sn = (reg.account_id or "0") if reg is not None else None
+    if sn is None and account and account in (serial for serial, *_ in _service_accounts(ctl, household, sid)):
+        # With no registration list, the speakers' own has the account named.
+        sn = account
     if sn is None and service.in_use:
         sn = (await _household_serials(zone)).get(sid) or "0"
     if sn is None and service.auth == "Anonymous":
@@ -5060,6 +5063,9 @@ async def search_service(
     reg = (next((r for r in same if r.account_id == account), None) if account
            else (same[0] if same else None))
     sn = (reg.account_id or "0") if reg is not None else None
+    if sn is None and account and account in (serial for serial, *_ in _service_accounts(ctl, household, sid)):
+        # With no registration list, the speakers' own has the account named.
+        sn = account
     if sn is None and service.in_use:
         sn = (await _household_serials(zone)).get(sid) or "0"
     if sn is None and service.auth == "Anonymous":

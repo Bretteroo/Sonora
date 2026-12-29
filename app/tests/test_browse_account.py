@@ -96,3 +96,20 @@ def test_what_the_lent_login_may_not_open_asks_for_the_accounts_own(monkeypatch)
 def test_nothing_held_is_not_linked(monkeypatch):
     house = House(monkeypatch)
     assert house.open(account="22")["needs_auth"] and not house.asked
+
+
+@pytest.mark.parametrize("account", ["22", "43"])
+def test_songs_are_addressed_to_the_account_they_were_opened_as(monkeypatch, account):
+    """Without Sonos' list of the accounts they went out as whichever one a favorite had been saved under,
+    which may have left the system since."""
+    async def saved(_zone):
+        return {SID: "9"}
+    house = House(monkeypatch, tokens=("22", "43"))
+    monkeypatch.setattr(main, "_household_serials", saved)
+    found = asyncio.run(main.search_service(SID, "song", zone="Z", account=account, category="", count=10, index=0))
+    for rows in (house.page(account=account)["items"], found["categories"][0]["items"]):
+        assert [row["uri"].rsplit("sn=", 1)[1] for row in rows] == [account]
+    # One the system does not have is no address, and none named is as it was.
+    for other in ("51", ""):
+        house.ctl.service_tokens = {(HH, SID, other): {"token": "own", "key": "", "standalone": False}}
+        assert house.page(account=other)["items"][0]["uri"].endswith("sn=9")

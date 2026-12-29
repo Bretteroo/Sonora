@@ -764,9 +764,9 @@ function DefaultArt({ kind }) {
     <svg className="cr-defart" data-kind={kind} viewBox="0 0 66 66" width="66" height="66" aria-hidden="true">
       {kind === 'album' ? <rect x="1.5" y="1.5" width="63" height="63" fill="#84c0e9" stroke="#fff" strokeWidth="3" />
         : <rect width="66" height="66" fill={kind === 'folder' ? '#091b2e' : '#07253c'} />}
-      {kind === 'folder' && <g fill="#22609e"><rect x="14" y="24" width="2" height="25" /><path fillRule="evenodd" d="M18 18h34v31H18zM35 26a9 9 0 1 0 .01 0zM35 32.5a2.5 2.5 0 1 1-.01 0z" /></g>}
-      {kind === 'station' && <g fill="none" stroke="#2970a6" strokeWidth="3.4" strokeLinecap="round"><path d="M22 23a16 16 0 0 0 0 20M44 23a16 16 0 0 1 0 20M27 27a9 9 0 0 0 0 12M39 27a9 9 0 0 1 0 12" /><circle cx="33" cy="33" r="3.2" fill="#2970a6" stroke="none" /></g>}
-      {kind === 'multitrack' && <path fill="#2970a6" d="M27 19l20-4v27a6.5 5.5 0 1 1-4-5V24l-12 2.4V45a6.5 5.5 0 1 1-4-5z" />}
+      {kind === 'folder' && <path fill="#215b95" fillRule="evenodd" d="M17.2 18.1h34v31.1a2 2 0 0 1-2 2H14.4a2 2 0 0 1-2-2V23h2.4v25h2.4zM33.9 24.8a9.8 9.8 0 1 0 .01 0zM33.9 29.7a4.9 4.9 0 1 1-.01 0z" />}
+      {kind === 'station' && <g fill="none" stroke="#2970a6" strokeWidth="3"><path d="M19.9 20.1a18.5 18.5 0 0 0 0 26.2M46.1 20.1a18.5 18.5 0 0 1 0 26.2M26.1 26.3a9.8 9.8 0 0 0 0 13.8M39.9 26.3a9.8 9.8 0 0 1 0 13.8" /><circle cx="33" cy="33" r="3.7" fill="#2970a6" stroke="none" /></g>}
+      {kind === 'multitrack' && <path fill="#2970a6" d="M25 20.8l21-4.4v26.1a5.9 5.1 0 1 1-3-4.4V27.4l-15 3.2v15a6.2 4.75 0 1 1-3-4zM28 24.2v3.2l15-3.2v-3.3z" fillRule="evenodd" />}
     </svg>
   )
 }

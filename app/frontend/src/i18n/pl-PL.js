@@ -55,15 +55,15 @@ export default {
     + 'Przeglądarka w tym nie uczestniczy, więc odtwarza samodzielnie.',
   'local.cannotPlay.title': 'Ta przeglądarka nie może tego odtworzyć',
   'local.cannotPlay.needsSpeaker':
-    'Pobrać to może tylko głośnik: serwis muzyczny przekazuje swój strumień '
-    + 'systemowi, a udostępniony folder biblioteki muzycznej montują '
-    + 'odtwarzacze. Radio internetowe można odtwarzać tutaj.',
+    'To może odtworzyć tylko głośnik, tak jak wszystko z biblioteki '
+    + 'muzycznej, wejścia liniowego czy telewizora. Radio internetowe i '
+    + 'wiele serwisów muzycznych można odtwarzać tutaj.',
   'local.cannotPlay.unknown':
     'Sonora nie wie, jak odtworzyć to źródło w przeglądarce. Radio '
     + 'internetowe można odtwarzać tutaj.',
   'local.cannotPlay.needsQueue':
-    'Album, playlista czy kolejka to lista utworów, a tę listę przechowuje '
-    + 'głośnik, który ją odtwarza. Tutaj odtwórz pojedynczy utwór lub stację.',
+    'Tę listę może otworzyć tylko głośnik. Albumy i playlisty z wielu '
+    + 'serwisów muzycznych można odtwarzać tutaj.',
   'local.cannotPlay.needsLink':
     'Sonora przegląda serwis {service} za pośrednictwem głośników i nie ma '
     + 'własnego logowania, aby poprosić go o strumień. Połącz serwis z '
@@ -79,8 +79,8 @@ export default {
   'local.cannotDo.title': 'To potrafi tylko głośnik',
   'local.cannotDo.detail':
     'Ta przeglądarka jest wyjściem, a nie odtwarzaczem: nie ma korektora, '
-    + 'diody stanu, kolejki ani pary stereo. Działają głośność, odtwarzanie i '
-    + 'wstrzymywanie.',
+    + 'diody stanu ani pary stereo. Działają głośność, kolejka i sterowanie '
+    + 'odtwarzaniem.',
   'common.rooms.one': '{count} pomieszczenie',
   'common.rooms.other': '{count} pomieszczeń',
   'common.speakers.one': '{count} głośnik',

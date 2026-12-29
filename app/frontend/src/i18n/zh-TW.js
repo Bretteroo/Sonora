@@ -48,9 +48,9 @@ export default {
   'local.cannotGroup.title': '這個瀏覽器無法加入群組',
   'local.cannotGroup.detail': '群組會讓喇叭透過自己的網路共用同一個時鐘。瀏覽器無法參與，所以只能單獨播放。',
   'local.cannotPlay.title': '這個瀏覽器無法播放該內容',
-  'local.cannotPlay.needsSpeaker': '只有喇叭才取得到：音樂服務把串流交給系統，音樂庫共用資料夾則由播放器掛載。網路電台在這裡可以播放。',
+  'local.cannotPlay.needsSpeaker': '只有喇叭才能播放它，音樂庫、線路輸入和電視的聲音也是如此。網路電台和許多音樂服務可以在這裡播放。',
   'local.cannotPlay.unknown': 'Sonora 不知道如何在瀏覽器中播放這個來源。網路電台在這裡可以播放。',
-  'local.cannotPlay.needsQueue': '專輯、播放清單或播放佇列都是曲目清單，而清單由播放它的喇叭保存。請在這裡選擇單曲或電台。',
+  'local.cannotPlay.needsQueue': '只有喇叭才能開啟這份清單。許多音樂服務的專輯和播放清單可以在這裡播放。',
   'local.cannotPlay.needsLink':
     'Sonora 透過喇叭瀏覽 {service}，本身沒有帳號可以向它要求串流。把該服務連結到 Sonora，就能在這裡播放。',
   'local.cannotPlay.serviceRefused':
@@ -58,7 +58,7 @@ export default {
   'local.cannotPlay.protected':
     '{service} 不允許 Sonora 在 Sonos 生態系之外串流這個內容。可以試著直接串流到 Sonos 播放器。',
   'local.cannotDo.title': '只有喇叭做得到',
-  'local.cannotDo.detail': '這個瀏覽器是輸出端，不是播放器：沒有等化器、沒有狀態指示燈、沒有播放佇列，也沒有立體聲配對。音量、播放和暫停可以使用。',
+  'local.cannotDo.detail': '這個瀏覽器是輸出端，不是播放器：沒有等化器、沒有狀態指示燈，也沒有立體聲配對。音量、播放佇列和播放控制項可以使用。',
   'common.rooms.one': '{count} 個房間',
   'common.rooms.other': '{count} 個房間',
   'common.speakers.one': '{count} 個喇叭',

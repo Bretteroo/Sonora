@@ -55,16 +55,15 @@ export default {
     + 'vlastní síť. Prohlížeč se toho neúčastní, takže hraje samostatně.',
   'local.cannotPlay.title': 'Tento prohlížeč toto nemůže přehrát',
   'local.cannotPlay.needsSpeaker':
-    'Získat to může jen reproduktor: hudební služba předává svůj stream '
-    + 'domácnosti a sdílení hudební knihovny připojují přehrávače. '
-    + 'Internetové rádio se zde přehraje.',
+    'Tohle může přehrát jen reproduktor, stejně jako cokoli z hudební '
+    + 'knihovny, linkového vstupu nebo televize. Internetové rádio a mnoho '
+    + 'hudebních služeb se zde přehraje.',
   'local.cannotPlay.unknown':
     'Sonora neví, jak tento zdroj přehrát v prohlížeči. Internetové rádio '
     + 'se zde přehraje.',
   'local.cannotPlay.needsQueue':
-    'Album, playlist nebo fronta je seznam skladeb a tento seznam uchovává '
-    + 'reproduktor, který jej přehrává. Zde přehrajte jednu skladbu nebo '
-    + 'stanici.',
+    'Tento seznam může otevřít jen reproduktor. Alba a playlisty z mnoha '
+    + 'hudebních služeb se zde přehrají.',
   'local.cannotPlay.needsLink':
     'Sonora prochází službu {service} přes reproduktory a nemá vlastní '
     + 'přihlášení, kterým by si o stream řekla. Propojte službu se Sonorou a '
@@ -78,7 +77,7 @@ export default {
   'local.cannotDo.title': 'To umí jen reproduktor',
   'local.cannotDo.detail':
     'Tento prohlížeč je výstup, ne přehrávač: nemá ekvalizér, stavovou '
-    + 'kontrolku, frontu ani stereo pár. Hlasitost, přehrávání a pozastavení '
+    + 'kontrolku ani stereo pár. Hlasitost, fronta a ovládání přehrávání '
     + 'fungují.',
   'common.rooms.one': '{count} místnost',
   'common.rooms.other': '{count} místností',

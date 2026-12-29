@@ -772,8 +772,8 @@ export function SystemProvider({ children }) {
       join: refuseGrouping,
       leave: refuseGrouping,
       delegate: refuseGrouping,
-      // An output, not a player: no tone controls, no light, no queue of its
-      // own, no pairing. Reached only from a pane that offers them anyway.
+      // An output, not a player: no tone controls, no light, no pairing.
+      // Reached only from a pane that offers them anyway.
       setTone: refuseFeature,
       setStatusLight: refuseFeature,
       setCrossfade: (enabled) => localOut.setCrossfade(enabled),

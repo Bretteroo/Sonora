@@ -52,16 +52,15 @@ export default {
     + 'deshalb für sich allein.',
   'local.cannotPlay.title': 'Dieser Browser kann das nicht wiedergeben',
   'local.cannotPlay.needsSpeaker':
-    'Nur ein Lautsprecher kann es abrufen: Ein Musikdienst übergibt seinen '
-    + 'Stream an das System, und eine Musikbibliothek-Freigabe wird von den '
-    + 'Playern eingebunden. Internetradio läuft hier.',
+    'Das kann nur ein Lautsprecher wiedergeben, so wie alles aus deiner '
+    + 'Musikbibliothek, vom Line-In oder vom TV. Internetradio und viele '
+    + 'Musikdienste laufen hier.',
   'local.cannotPlay.unknown':
     'Sonora weiß nicht, wie diese Quelle in einem Browser abzuspielen ist. '
     + 'Internetradio läuft hier.',
   'local.cannotPlay.needsQueue':
-    'Ein Album, eine Playlist oder eine Warteschlange ist eine Titelliste, '
-    + 'und diese Liste gehört dem Lautsprecher, der sie abspielt. Wähle hier '
-    + 'einen einzelnen Titel oder einen Sender.',
+    'Nur ein Lautsprecher kann diese Liste öffnen. Alben und Playlists '
+    + 'vieler Musikdienste laufen hier.',
   'local.cannotPlay.needsLink':
     'Sonora durchsucht {service} über die Lautsprecher und hat keine eigene '
     + 'Anmeldung, um dort einen Stream anzufordern. Verknüpfe den Dienst mit '
@@ -75,8 +74,8 @@ export default {
   'local.cannotDo.title': 'Das kann nur ein Lautsprecher',
   'local.cannotDo.detail':
     'Dieser Browser ist ein Ausgang, kein Player: kein Equalizer, keine '
-    + 'Statusleuchte, keine Warteschlange und kein Stereopaar. Lautstärke, '
-    + 'Wiedergabe und Pause funktionieren.',
+    + 'Statusleuchte und kein Stereopaar. Lautstärke, Warteschlange und '
+    + 'Wiedergabesteuerung funktionieren.',
   'common.rooms.one': '{count} Raum',
   'common.rooms.other': '{count} Räume',
   'common.speakers.one': '{count} Lautsprecher',

@@ -52,16 +52,15 @@ export default {
     + 'proprio.',
   'local.cannotPlay.title': 'Questo browser non può riprodurlo',
   'local.cannotPlay.needsSpeaker':
-    'Solo uno speaker può recuperarlo: un servizio musicale consegna il '
-    + 'flusso al sistema, e una condivisione della libreria musicale viene '
-    + 'montata dai lettori. La radio Internet, invece, si ascolta qui.',
+    'Solo uno speaker può riprodurlo, come tutto ciò che viene dalla tua '
+    + 'libreria musicale, dall’ingresso linea o dalla TV. La radio Internet '
+    + 'e molti servizi musicali si ascoltano qui.',
   'local.cannotPlay.unknown':
     'Sonora non sa come riprodurre questa sorgente in un browser. La radio '
     + 'Internet, invece, si ascolta qui.',
   'local.cannotPlay.needsQueue':
-    'Un album, una playlist o una coda è un elenco di brani, e l’elenco '
-    + 'appartiene allo speaker che lo riproduce. Scegli qui un singolo brano '
-    + 'o una stazione.',
+    'Solo uno speaker può aprire questo elenco. Gli album e le playlist '
+    + 'di molti servizi musicali si ascoltano qui.',
   'local.cannotPlay.needsLink':
     'Sonora esplora {service} attraverso gli speaker e non ha un accesso '
     + 'proprio per chiedergli un flusso. Collega il servizio a Sonora e '
@@ -77,8 +76,8 @@ export default {
   'local.cannotDo.title': 'Solo uno speaker può farlo',
   'local.cannotDo.detail':
     'Questo browser è un’uscita, non un lettore: niente equalizzatore, '
-    + 'niente spia di stato, niente coda e nessuna coppia stereo. Volume, '
-    + 'riproduzione e pausa funzionano.',
+    + 'niente spia di stato e nessuna coppia stereo. Volume, coda e comandi '
+    + 'di riproduzione funzionano.',
   'common.rooms.one': '{count} stanza',
   'common.rooms.other': '{count} stanze',
   'common.speakers.one': '{count} speaker',

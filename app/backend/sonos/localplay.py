@@ -44,8 +44,9 @@ _NEEDS_SPEAKER = (
     "x-sonos-vli:", "x-sonos-htastream:",
 )
 
-#: A whole album, playlist or queue: not one stream but an ordered list, kept
-#: by the speaker that plays it. The page has one output and no queue.
+#: A whole album, playlist or queue: not one stream but an ordered list. A
+#: service's own is read there and played a track at a time (main.py) before
+#: this answer stands; what is left is a list only a speaker can open.
 _NEEDS_QUEUE = ("x-rincon-cpcontainer:", "x-rincon-queue:")
 
 

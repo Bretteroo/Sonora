@@ -52,16 +52,15 @@ export default {
     + 'zichzelf.',
   'local.cannotPlay.title': 'Deze browser kan dat niet afspelen',
   'local.cannotPlay.needsSpeaker':
-    'Alleen een speaker kan het ophalen: een muziekdienst geeft zijn stream '
-    + 'aan het systeem, en een gedeelde muziekbibliotheek wordt door de '
-    + 'spelers aangekoppeld. Internetradio speelt hier wel.',
+    'Alleen een speaker kan dit afspelen, net als alles uit je '
+    + 'muziekbibliotheek, van de lijningang of van de tv. Internetradio en '
+    + 'veel muziekdiensten spelen hier wel.',
   'local.cannotPlay.unknown':
     'Sonora weet niet hoe het die bron in een browser moet afspelen. '
     + 'Internetradio speelt hier wel.',
   'local.cannotPlay.needsQueue':
-    'Een album, afspeellijst of wachtrij is een lijst met nummers, en die '
-    + 'lijst hoort bij de speaker die hem afspeelt. Kies hier een los nummer '
-    + 'of een zender.',
+    'Alleen een speaker kan deze lijst openen. Albums en afspeellijsten '
+    + 'van veel muziekdiensten spelen hier wel.',
   'local.cannotPlay.needsLink':
     'Sonora bladert door {service} via de speakers en heeft geen eigen '
     + 'aanmelding om er een stream aan te vragen. Koppel de dienst aan '
@@ -75,8 +74,8 @@ export default {
   'local.cannotDo.title': 'Alleen een speaker kan dat',
   'local.cannotDo.detail':
     'Deze browser is een uitgang, geen speler: geen equalizer, geen '
-    + 'statuslampje, geen wachtrij en geen stereopaar. Volume, afspelen en '
-    + 'pauzeren werken wel.',
+    + 'statuslampje en geen stereopaar. Volume, de wachtrij en de '
+    + 'afspeelknoppen werken wel.',
   'common.rooms.one': '{count} ruimte',
   'common.rooms.other': '{count} ruimtes',
   'common.speakers.one': '{count} speaker',

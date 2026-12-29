@@ -52,16 +52,15 @@ export default {
     + 'seul.',
   'local.cannotPlay.title': 'Ce navigateur ne peut pas lire cela',
   'local.cannotPlay.needsSpeaker':
-    'Seule une enceinte peut le récupérer : un service de musique remet son '
-    + 'flux au système, et un partage de bibliothèque musicale est monté par '
-    + 'les lecteurs. La radio Internet, elle, s’écoute ici.',
+    'Seule une enceinte peut lire ceci, comme tout ce qui vient de ta '
+    + 'bibliothèque musicale, de l’entrée ligne ou du téléviseur. La radio '
+    + 'Internet et de nombreux services de musique s’écoutent ici.',
   'local.cannotPlay.unknown':
     'Sonora ne sait pas lire cette source dans un navigateur. La radio '
     + 'Internet, elle, s’écoute ici.',
   'local.cannotPlay.needsQueue':
-    'Un album, une liste de lecture ou une file d’attente est une liste de '
-    + 'titres, et cette liste appartient à l’enceinte qui la lit. Choisis ici '
-    + 'un titre seul ou une station.',
+    'Seule une enceinte peut ouvrir cette liste. Les albums et les listes '
+    + 'de lecture de nombreux services de musique s’écoutent ici.',
   'local.cannotPlay.needsLink':
     'Sonora parcourt {service} par l’intermédiaire des enceintes et n’a pas '
     + 'de compte propre pour lui demander un flux. Associe le service à '
@@ -76,9 +75,9 @@ export default {
     + 'Sonos.',
   'local.cannotDo.title': 'Seule une enceinte peut faire cela',
   'local.cannotDo.detail':
-    'Ce navigateur est une sortie audio, pas un lecteur : ni égaliseur, ni '
-    + 'voyant d’état, ni file d’attente, ni paire stéréo. Le volume, la '
-    + 'lecture et la pause fonctionnent.',
+    'Ce navigateur est une sortie audio, pas un lecteur : ni égaliseur, '
+    + 'ni voyant d’état, ni paire stéréo. Le volume, la file d’attente et '
+    + 'les commandes de lecture fonctionnent.',
   'common.rooms.one': '{count} pièce',
   'common.rooms.other': '{count} pièces',
   'common.speakers.one': '{count} enceinte',

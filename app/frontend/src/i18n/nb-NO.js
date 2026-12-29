@@ -56,16 +56,15 @@ export default {
     + 'selv.',
   'local.cannotPlay.title': 'Denne nettleseren kan ikke spille av dette',
   'local.cannotPlay.needsSpeaker':
-    'Bare en høyttaler kan hente det: en musikktjeneste gir strømmen sin '
-    + 'til husstanden, og en delt musikkmappe monteres av spillerne. '
-    + 'Nettradio spilles her.',
+    'Bare en høyttaler kan spille av dette, akkurat som alt fra '
+    + 'musikkbiblioteket, linjeinngangen eller TV-en. Nettradio og mange '
+    + 'musikktjenester kan spilles av her.',
   'local.cannotPlay.unknown':
     'Sonora vet ikke hvordan den kilden spilles av i en nettleser. '
     + 'Nettradio spilles her.',
   'local.cannotPlay.needsQueue':
-    'Et album, en spilleliste eller en kø er en liste med spor, og listen '
-    + 'holdes av høyttaleren som spiller den. Spill av ett enkelt spor eller '
-    + 'en stasjon her.',
+    'Bare en høyttaler kan åpne denne listen. Album og spillelister fra '
+    + 'mange musikktjenester kan spilles av her.',
   'local.cannotPlay.needsLink':
     'Sonora blar gjennom {service} via høyttalerne, og har ingen egen '
     + 'pålogging å be om en strøm med. Koble tjenesten til Sonora, så spilles '
@@ -79,8 +78,8 @@ export default {
   'local.cannotDo.title': 'Bare en høyttaler kan gjøre det',
   'local.cannotDo.detail':
     'Denne nettleseren er en utgang, ikke en spiller: ingen equalizer, '
-    + 'ingen statuslampe, ingen kø og ingen stereopar. Volum, avspilling og '
-    + 'pause fungerer.',
+    + 'ingen statuslampe og ingen stereopar. Volumet, køen og '
+    + 'avspillingskontrollene fungerer.',
   'common.rooms.one': '{count} rom',
   'common.rooms.other': '{count} rom',
   'common.speakers.one': '{count} høyttaler',

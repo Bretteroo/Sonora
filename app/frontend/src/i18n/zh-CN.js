@@ -48,9 +48,9 @@ export default {
   'local.cannotGroup.title': '此浏览器无法编组',
   'local.cannotGroup.detail': '编组会让扬声器通过自己的网络共用一个时钟。浏览器不参与其中，因此只能单独播放。',
   'local.cannotPlay.title': '此浏览器无法播放该内容',
-  'local.cannotPlay.needsSpeaker': '只有扬声器才能取到它：音乐服务把音频流交给系统，音乐库共享由播放器挂载。网络电台在这里可以播放。',
+  'local.cannotPlay.needsSpeaker': '只有扬声器才能播放它，音乐库、线路输入和电视的声音也是如此。网络电台和许多音乐服务可以在这里播放。',
   'local.cannotPlay.unknown': 'Sonora 不知道如何在浏览器中播放该来源。网络电台在这里可以播放。',
-  'local.cannotPlay.needsQueue': '专辑、播放列表或播放队列都是曲目清单，而清单由播放它的扬声器保存。请在这里选择单曲或电台。',
+  'local.cannotPlay.needsQueue': '只有扬声器才能打开这个列表。许多音乐服务的专辑和播放列表可以在这里播放。',
   'local.cannotPlay.needsLink':
     'Sonora 通过扬声器浏览 {service}，自己没有账号去向它请求音频流。把该服务关联到 Sonora，就能在这里播放。',
   'local.cannotPlay.serviceRefused':
@@ -58,7 +58,7 @@ export default {
   'local.cannotPlay.protected':
     '{service} 不允许 Sonora 在 Sonos 生态之外播放该内容。可以试着直接推流到 Sonos 播放器。',
   'local.cannotDo.title': '只有扬声器能做到',
-  'local.cannotDo.detail': '此浏览器是一个输出端，不是播放器：没有均衡器、没有状态指示灯、没有播放队列，也没有立体声对。音量、播放和暂停可以使用。',
+  'local.cannotDo.detail': '此浏览器是一个输出端，不是播放器：没有均衡器、没有状态指示灯，也没有立体声对。音量、播放队列和播放控件可以使用。',
   'common.rooms.one': '{count} 个房间',
   'common.rooms.other': '{count} 个房间',
   'common.speakers.one': '{count} 个扬声器',

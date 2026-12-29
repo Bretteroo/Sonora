@@ -55,16 +55,15 @@ export default {
     + 'ei ole siinä mukana, joten se soittaa omillaan.',
   'local.cannotPlay.title': 'Tämä selain ei voi toistaa sitä',
   'local.cannotPlay.needsSpeaker':
-    'Vain kaiutin voi hakea sen: musiikkipalvelu antaa virtansa '
-    + 'kotitaloudelle, ja musiikkikirjaston jaon liittävät soittimet. '
-    + 'Internet-radio soi täällä.',
+    'Vain kaiutin voi toistaa tämän, kuten kaiken musiikkikirjastosta, '
+    + 'linjatulosta tai televisiosta. Internet-radio ja monet '
+    + 'musiikkipalvelut soivat täällä.',
   'local.cannotPlay.unknown':
     'Sonora ei osaa toistaa tätä lähdettä selaimessa. Internet-radio soi '
     + 'täällä.',
   'local.cannotPlay.needsQueue':
-    'Albumi, toistoluettelo tai jono on kappaleluettelo, ja sitä säilyttää '
-    + 'kaiutin, joka sen toistaa. Toista täällä yksittäinen kappale tai '
-    + 'asema.',
+    'Vain kaiutin voi avata tämän luettelon. Monien musiikkipalvelujen '
+    + 'albumit ja toistoluettelot soivat täällä.',
   'local.cannotPlay.needsLink':
     'Sonora selaa palvelua {service} kaiuttimien kautta, eikä sillä ole '
     + 'omaa kirjautumista, jolla pyytää virtaa. Yhdistä palvelu Sonoraan, '
@@ -77,8 +76,9 @@ export default {
     + 'ulkopuolella. Kokeile toistaa se suoraan Sonos-soittimella.',
   'local.cannotDo.title': 'Vain kaiutin voi tehdä sen',
   'local.cannotDo.detail':
-    'Tämä selain on ulostulo eikä soitin: ei taajuuskorjainta, merkkivaloa, '
-    + 'jonoa eikä stereoparia. Äänenvoimakkuus, toisto ja tauko toimivat.',
+    'Tämä selain on ulostulo eikä soitin: ei taajuuskorjainta, '
+    + 'merkkivaloa eikä stereoparia. Äänenvoimakkuus, jono ja toiston '
+    + 'ohjaimet toimivat.',
   'common.rooms.one': '{count} huone',
   'common.rooms.other': '{count} huonetta',
   'common.speakers.one': '{count} kaiutin',

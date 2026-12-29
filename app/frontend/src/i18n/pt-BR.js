@@ -51,16 +51,15 @@ export default {
     + 'delas. Um navegador não participa disso, então toca sozinho.',
   'local.cannotPlay.title': 'Este navegador não consegue reproduzir isso',
   'local.cannotPlay.needsSpeaker':
-    'Só uma caixa de som consegue buscar: um serviço de música entrega o '
-    + 'fluxo ao sistema, e um compartilhamento da biblioteca musical é '
-    + 'montado pelos players. Rádio pela internet toca aqui.',
+    'Só uma caixa de som consegue tocar isto, assim como tudo da sua '
+    + 'biblioteca musical, da entrada de linha ou da TV. Rádio pela '
+    + 'internet e muitos serviços de música tocam aqui.',
   'local.cannotPlay.unknown':
     'O Sonora não sabe reproduzir essa fonte em um navegador. Rádio pela '
     + 'internet toca aqui.',
   'local.cannotPlay.needsQueue':
-    'Um álbum, uma playlist ou uma fila é uma lista de faixas, e essa lista '
-    + 'pertence à caixa de som que a reproduz. Escolha aqui uma faixa avulsa '
-    + 'ou uma estação.',
+    'Só uma caixa de som consegue abrir esta lista. Álbuns e playlists de '
+    + 'muitos serviços de música tocam aqui.',
   'local.cannotPlay.needsLink':
     'O Sonora navega no {service} através das caixas de som e não tem login '
     + 'próprio para pedir um fluxo. Vincule o serviço ao Sonora e ele tocará '
@@ -73,8 +72,8 @@ export default {
     + 'ecossistema Sonos. Tente transmitir direto para um player Sonos.',
   'local.cannotDo.title': 'Só uma caixa de som faz isso',
   'local.cannotDo.detail':
-    'Este navegador é uma saída, não um player: sem equalizador, sem luz de '
-    + 'status, sem fila e sem par estéreo. Volume, reprodução e pausa '
+    'Este navegador é uma saída, não um player: sem equalizador, sem luz '
+    + 'de status e sem par estéreo. Volume, fila e controles de reprodução '
     + 'funcionam.',
   'common.rooms.one': '{count} cômodo',
   'common.rooms.other': '{count} cômodos',

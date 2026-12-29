@@ -55,16 +55,15 @@ export default {
     + 'deles. Um navegador não faz parte disso, por isso reproduz sozinho.',
   'local.cannotPlay.title': 'Este navegador não consegue reproduzir isto',
   'local.cannotPlay.needsSpeaker':
-    'Só um altifalante o consegue obter: um serviço de música entrega a '
-    + 'transmissão ao sistema e uma partilha da biblioteca de música é '
-    + 'montada pelos leitores. A rádio na Internet é reproduzida aqui.',
+    'Só um altifalante consegue reproduzir isto, tal como tudo o que vem '
+    + 'da sua biblioteca de música, da entrada de linha ou da TV. A rádio '
+    + 'na Internet e muitos serviços de música são reproduzidos aqui.',
   'local.cannotPlay.unknown':
     'O Sonora não sabe reproduzir esta origem num navegador. A rádio na '
     + 'Internet é reproduzida aqui.',
   'local.cannotPlay.needsQueue':
-    'Um álbum, uma lista de reprodução ou uma fila é uma lista de faixas, e '
-    + 'essa lista é mantida pelo altifalante que a reproduz. Reproduza aqui '
-    + 'uma única faixa ou uma estação.',
+    'Só um altifalante consegue abrir esta lista. Os álbuns e as listas '
+    + 'de reprodução de muitos serviços de música são reproduzidos aqui.',
   'local.cannotPlay.needsLink':
     'O Sonora navega no {service} através dos altifalantes e não tem sessão '
     + 'própria para lhe pedir uma transmissão. Associe o serviço no Sonora e '
@@ -79,9 +78,9 @@ export default {
     + 'Sonos.',
   'local.cannotDo.title': 'Só um altifalante pode fazer isso',
   'local.cannotDo.detail':
-    'Este navegador é uma saída, não um leitor: sem equalizador, sem luz de '
-    + 'estado, sem fila e sem par estéreo. O volume, a reprodução e a pausa '
-    + 'funcionam.',
+    'Este navegador é uma saída, não um leitor: sem equalizador, sem luz '
+    + 'de estado e sem par estéreo. O volume, a fila e os controlos de '
+    + 'reprodução funcionam.',
   'common.rooms.one': '{count} divisão',
   'common.rooms.other': '{count} divisões',
   'common.speakers.one': '{count} altifalante',

@@ -55,16 +55,15 @@ export default {
     + 'browser er ikke en del af det, så den afspiller for sig selv.',
   'local.cannotPlay.title': 'Denne browser kan ikke afspille det',
   'local.cannotPlay.needsSpeaker':
-    'Kun en højttaler kan hente det: en musiktjeneste giver sin stream til '
-    + 'husstanden, og en delt musikmappe tilsluttes af afspillerne. '
-    + 'Internetradio kan afspilles her.',
+    'Kun en højttaler kan afspille dette, ligesom alt fra dit '
+    + 'musikbibliotek, line-in eller tv. Internetradio og mange '
+    + 'musiktjenester kan afspilles her.',
   'local.cannotPlay.unknown':
     'Sonora ved ikke, hvordan den kilde afspilles i en browser. '
     + 'Internetradio kan afspilles her.',
   'local.cannotPlay.needsQueue':
-    'Et album, en playliste eller en kø er en liste over numre, og listen '
-    + 'ligger på den højttaler, der afspiller den. Afspil et enkelt nummer '
-    + 'eller en station her.',
+    'Kun en højttaler kan åbne denne liste. Album og playlister fra mange '
+    + 'musiktjenester kan afspilles her.',
   'local.cannotPlay.needsLink':
     'Sonora gennemser {service} via højttalerne og har intet eget login til '
     + 'at bede om en stream. Tilknyt tjenesten i Sonora, så kan det afspilles '
@@ -77,9 +76,9 @@ export default {
     + 'at streame det direkte til en Sonos-afspiller.',
   'local.cannotDo.title': 'Det kan kun en højttaler',
   'local.cannotDo.detail':
-    'Denne browser er en udgang, ikke en afspiller: ingen equalizer, intet '
-    + 'statuslys, ingen kø og intet stereopar. Lydstyrke, afspil og pause '
-    + 'virker.',
+    'Denne browser er en udgang, ikke en afspiller: ingen equalizer, '
+    + 'intet statuslys og intet stereopar. Lydstyrken, køen og '
+    + 'afspilningsknapperne virker.',
   'common.rooms.one': '{count} rum',
   'common.rooms.other': '{count} rum',
   'common.speakers.one': '{count} højttaler',

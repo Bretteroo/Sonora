@@ -55,16 +55,15 @@ export default {
     + 'nätverk. En webbläsare är inte med i det, så den spelar på egen hand.',
   'local.cannotPlay.title': 'Den här webbläsaren kan inte spela upp det',
   'local.cannotPlay.needsSpeaker':
-    'Bara en högtalare kan hämta det: en musiktjänst lämnar sin ström till '
-    + 'hushållet, och en resurs i musikbiblioteket monteras av spelarna. '
-    + 'Internetradio spelas här.',
+    'Bara en högtalare kan spela det här, precis som allt från ditt '
+    + 'musikbibliotek, linjeingången eller tv:n. Internetradio och många '
+    + 'musiktjänster spelas här.',
   'local.cannotPlay.unknown':
     'Sonora vet inte hur den källan spelas upp i en webbläsare. '
     + 'Internetradio spelas här.',
   'local.cannotPlay.needsQueue':
-    'Ett album, en spellista eller en kö är en lista med spår, och listan '
-    + 'hålls av högtalaren som spelar den. Spela ett enskilt spår eller en '
-    + 'station här.',
+    'Bara en högtalare kan öppna den här listan. Album och spellistor '
+    + 'från många musiktjänster spelas här.',
   'local.cannotPlay.needsLink':
     'Sonora bläddrar i {service} via högtalarna och har ingen egen '
     + 'inloggning att be om en ström med. Länka tjänsten i Sonora så spelas '
@@ -78,8 +77,8 @@ export default {
   'local.cannotDo.title': 'Bara en högtalare kan göra det',
   'local.cannotDo.detail':
     'Den här webbläsaren är en utgång, inte en spelare: ingen utjämning, '
-    + 'ingen statuslampa, ingen kö och inget stereopar. Volym, uppspelning '
-    + 'och paus fungerar.',
+    + 'ingen statuslampa och inget stereopar. Volymen, kön och '
+    + 'uppspelningskontrollerna fungerar.',
   'common.rooms.one': '{count} rum',
   'common.rooms.other': '{count} rum',
   'common.speakers.one': '{count} högtalare',

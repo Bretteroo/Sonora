@@ -841,8 +841,11 @@ export function Menu({ x, y, anchor = null, align = 'left', onClose, children, t
   return createPortal(
     <div className="sv-menu sv-screenlike" ref={ref} role="menu" data-ready={pos.ready || undefined} onKeyDown={onKeyDown}
          style={{ left: pos.left, top: pos.top, minWidth: width || undefined }} onContextMenu={(event) => event.preventDefault()}>
-      {title && <p className="sv-menu-title">{title}</p>}
-      {children}
+      {/* What scrolls when the menu is taller than the page. The frame around it stands still, with the tube's lines drawn over it. */}
+      <div className="sv-menu-body">
+        {title && <p className="sv-menu-title">{title}</p>}
+        {children}
+      </div>
     </div>,
     document.body,
   )

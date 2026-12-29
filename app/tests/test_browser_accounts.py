@@ -110,7 +110,11 @@ def house(monkeypatch):
     async def service(_ctl, _household, sid):
         return SimpleNamespace(id=sid, name="Tonewell", auth="AppLink", endpoint="https://e", manifest_uri="")
 
+    async def followed(url, depth=2):
+        return {"url": url, "reason": ""}
+
     before = set(main._RADIO_SESSIONS)
+    monkeypatch.setattr(main, "_followed", followed)
     monkeypatch.setattr(main, "_cached_service", service)
     monkeypatch.setattr(main, "_host_for", lambda _zone: "10.0.0.5")
 
@@ -146,7 +150,8 @@ def test_two_accounts_linked_in_sonora_itself_are_told_apart_too(house):
 @pytest.mark.parametrize("uri", [ALBUM, STATION, TRACK], ids=["album", "station", "track"])
 def test_a_service_only_its_own_player_can_follow_is_the_one_that_refuses(house, uri):
     ctl = house(address="x-own://{}")
-    assert _play(uri.format("43")) == {"url": "", "reason": "service-refused", "service": "Tonewell"}
+    answer = _play(uri.format("43"))
+    assert (answer["url"], answer["reason"], answer["service"]) == ("", "service-refused", "Tonewell")
     assert set(ctl.asked) == {"speakers-43"}
 
 

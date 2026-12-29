@@ -2070,47 +2070,93 @@ def _queue_entry(item, position: int, sid: int = 0, account: str = "") -> dict:
             "duration": f"{seconds // 3600}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}" if seconds else ""}
 
 
-async def _album_track(session: dict) -> dict | None:
-    """The next track of an album or playlist, or the one asked for.
+#: What a track the room cannot play counts against its service in one walk
+#: down a list (``_walk``). At ``_ENOUGH``, the rest of that service's tracks
+#: are passed over without asking: asking about each in turn ran a 25-track
+#: Apple Music playlist through its rate limit (VelocityExceeded) in two
+#: seconds, ahead of a speaker's own request for the same account
+#: (2026-11-02). Two refusals are taken for the service's answer to them all,
+#: and so are two askings with no answer. A track that is gone or
+#: copy-protected says nothing of the next, nor does a refusal from a service
+#: that has served others of the list (SoundCloud answers "500" for a song it
+#: will not give), so more of those are tried.
+_ENOUGH, _OF_THEM_ALL, _OF_THIS_ONE = 10, 5, 2
+
+
+async def _listed_track(session: dict, item, known: bool = False) -> dict:
+    """A track of the list as the page plays it, or ``url`` empty and why.
+
+    ``strikes`` beside a ``reason`` is what it counts against its service,
+    which is ``known`` to serve others of the list.
+    """
+    whose = _track_service(session, item)
+    refused = {"url": "", "reason": "service-refused", **whose, "strikes": _OF_THIS_ONE if known else _OF_THEM_ALL}
+    try:
+        answer = await controller().smapi.get_media_uri(item_id=item.id, **_track_context(session, item))
+    except SmapiError as exc:
+        log.info("no URL for %s: %s", item.id, exc)
+        return {**refused, "reason": "gone", "strikes": _OF_THIS_ONE} if exc.missing else refused
+    except Exception as exc:                          # noqa: BLE001 - a service that cannot be reached
+        log.info("no URL for %s: %s", item.id, exc)
+        return {**refused, "strikes": _OF_THEM_ALL}
+    url = _page_playable(answer.get("url"))
+    if not url:
+        return refused
+    found = {"track": _track_facts(item), "account": _track_account(session, item), **whose}
+    headers = answer.get("headers") or {}
+    if headers:
+        key = _issue_stream_ticket(url, headers)
+        return {"url": f"/api/stream/audio/{key}", "upstream": url, **found}
+    led = await _followed(url)
+    if not led["url"]:
+        return {**refused, "reason": led["reason"], "strikes": _OF_THIS_ONE}
+    return {**found, **led, "followed": True}
+
+
+async def _walk(session: dict, turns: list) -> dict:
+    """The first of ``turns``, tracks of the list, that the room can play, and the list's place put on it.
+
+    One it cannot play is passed over for the next, as a speaker skips it, and
+    named in ``passed`` for the page to say so. With none to play the place
+    stays where it was, and the answer is the first one's ``reason``,
+    ``service``, and ``title``, or ``ended`` where there was none to try.
+    """
+    strikes: dict[tuple, int] = {}
+    passed: list[dict] = []
+    served = session.setdefault("served", set())
+    for item in turns:
+        whose = (session.get("sids", {}).get(item.id) or session.get("sid", 0), _track_account(session, item))
+        if strikes.get(whose, 0) >= _ENOUGH:
+            continue
+        got = await _listed_track(session, item, known=whose in served)
+        # Looked for again: the list may have been edited while the service was asked.
+        place = next((n for n, held in enumerate(session["tracks"]) if held is item), None)
+        if got["url"]:
+            served.add(whose)
+        if got["url"] and place is not None:
+            session.update(pos=place, playing=True, at=time.time())
+            return {**got, "index": place, **({"passed": passed} if passed else {})}
+        if place is not None:
+            strikes[whose] = strikes.get(whose, 0) + got["strikes"]
+            passed.append({"title": item.title, "reason": got["reason"], "service": got["service"]})
+    return {"url": "", **(passed[0] if passed else {"reason": "ended"})}
+
+
+async def _album_track(session: dict) -> dict:
+    """The next track of an album or playlist that the room can play (``_walk``).
 
     A container is a fixed, ordered list, unlike a station: it is read whole
     when the session opens (``tracks``), so the room can show it as its queue,
-    and ``pos`` keeps the place. A track the service will not serve is passed
-    over, as a speaker skips one it cannot play.
+    and ``pos`` keeps the place.
     """
-    ctl = controller()
-    # One track the service will not serve is passed over; a run of them is
-    # the service refusing Sonora, the same answer for every track, and
-    # asking about each in turn ran a 25-track Apple Music playlist through
-    # its rate limit (VelocityExceeded) in two seconds, ahead of a speaker's
-    # own request for the same account (2026-11-02). So a refusal ends the
-    # walk at once, and two misses in a row end it too.
-    misses = 0
-    while session["pos"] + 1 < len(session["tracks"]) and misses < 2:
-        session["pos"] += 1
-        item = session["tracks"][session["pos"]]
-        try:
-            answer = await ctl.smapi.get_media_uri(item_id=item.id, **_track_context(session, item))
-        except Exception as exc:
-            log.info("no URL for %s: %s", item.id, exc)
-            if isinstance(exc, SmapiError) and not exc.missing:
-                return None
-            misses += 1
-            continue
-        url = _page_playable(answer.get("url"))
-        if not url:
-            misses += 1
-            continue
-        session["at"] = time.time()
-        session["playing"] = True
-        headers = answer.get("headers") or {}
-        found = {"track": _track_facts(item), "index": session["pos"], "account": _track_account(session, item),
-                 **_track_service(session, item)}
-        if headers:
-            key = _issue_stream_ticket(url, headers)
-            return {"url": f"/api/stream/audio/{key}", "upstream": url, **found}
-        return {"url": url, **found}
-    return None
+    return await _walk(session, session["tracks"][session["pos"] + 1:])
+
+
+async def _list_begun(session: dict, start: int | None) -> dict:
+    """A list's first track: the one at ``start``, picked for itself, or else the first the room can play."""
+    if start is None:
+        return await _album_track(session)
+    return await _walk(session, session["tracks"][start:start + 1])
 
 
 async def _album_tracks(session: dict) -> list:
@@ -2136,12 +2182,14 @@ async def _radio_session(uri: str, household, service, context: dict, station: s
     An album or a playlist (``container``) is read whole first, and the answer
     carries its list as ``queue``: the browser room shows it as a speaker
     shows its queue, where a station, which never ends, has none (Plex's
-    Guardians of the Zone played a track at a time under an empty queue).
+    Guardians of the Zone played a track at a time under an empty queue). One
+    with nothing to play says why; a station with nothing is None.
     """
     _sweep_radio_sessions()
     session = {"station": station, "smapi": context, "queue": [], "index": 0, "sid": getattr(service, "id", 0) or 0,
                "account": account, "service": service.name, "household": household.id,
                "uri": uri, "at": time.time()}
+    at = None
     if container:
         try:
             session["tracks"], session["pos"] = await _album_tracks(session), -1
@@ -2152,11 +2200,9 @@ async def _radio_session(uri: str, household, service, context: dict, station: s
             session.pop("tracks")
         elif start and session.get("tracks"):
             at = next((n for n, t in enumerate(session["tracks"]) if t.id == start), None)
-            if at is not None:
-                session["pos"] = at - 1
-    first = await _radio_track(session)
-    if first is None:
-        return None
+    first = await (_radio_track(session) if session.get("tracks") is None else _list_begun(session, at))
+    if first is None or not first["url"]:
+        return first
     key = secrets.token_urlsafe(18)
     _RADIO_SESSIONS[key] = session
     listing = ({"queue": [_queue_entry(t, n + 1, session.get("sid", 0), account) for n, t in enumerate(session["tracks"])]}
@@ -2213,17 +2259,13 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
     session = {"station": read["object_id"], "smapi": {}, "queue": [], "index": 0,
                "service": name, "household": read["household"].id, "uri": uri, "at": time.time(),
                "tracks": tracks, "pos": -1, "contexts": contexts, "sids": sids, "accounts": read["accounts"]}
-    if start:
-        # A song picked on the playlist's page is named by its row on the speakers; the page
-        # coming back after a reload names it by the service's id.
-        at = next((n for ids in (read["row_ids"], [t.id for t in tracks])
-                   for n, known in enumerate(ids) if known == start), None)
-        if at is not None:
-            session["pos"] = at - 1
-    first = await _radio_track(session)
-    if first is None:
-        refused = _track_service(session, tracks[max(session["pos"], 0)])["service"]
-        return {"url": "", "reason": "service-refused", "service": refused}
+    # A song picked on the playlist's page is named by its row on the speakers; the page
+    # coming back after a reload names it by the service's id.
+    at = next((n for ids in (read["row_ids"], [t.id for t in tracks])
+               for n, known in enumerate(ids) if known == start), None) if start else None
+    first = await _list_begun(session, at)
+    if not first["url"]:
+        return first
     key = secrets.token_urlsafe(18)
     _RADIO_SESSIONS[key] = session
     return {**first, **_album_listing(session), "reason": "", "session": key}
@@ -2557,13 +2599,21 @@ async def stream_for_browser(uri: str, zone: str | None = None, start: str = "")
         listed = await _speaker_list_stream(uri, zone, start)
         if listed is not None:
             answer = listed
-    # Whatever the source, what goes to the page has to be audio and not a
-    # list of places to find it. A proxied stream is followed at the proxy.
-    if answer["url"] and not answer.get("upstream"):
+    return await _for_page(answer)
+
+
+async def _for_page(answer: dict) -> dict:
+    """An answer with a stream in it as the page is given it.
+
+    Whatever the source, what goes to the page has to be audio and not a list
+    of places to find it. A proxied stream is followed at the proxy, and a
+    track of a list was followed as it was chosen (``_listed_track``).
+    """
+    followed = answer.pop("followed", False)
+    if answer["url"] and not answer.get("upstream") and not followed:
         answer = {**answer, **await _followed(answer["url"])}
     answer = _through_sonora_if_titled(answer)
-    host = localplay.stream_host(answer.get("upstream") or answer["url"])
-    return {**answer, "host": host}
+    return {**answer, "host": localplay.stream_host(answer.get("upstream") or answer["url"])}
 
 
 @app.get("/api/stream/next")
@@ -2572,19 +2622,15 @@ async def stream_next(session: str) -> dict:
 
     A speaker asks the service for the next track as each one ends; the page
     does the same through this, so a station keeps playing rather than
-    stopping after one song.
+    stopping after one song. Down a list, a track the room cannot play is
+    passed over and named in ``passed``; with nothing left to play the
+    ``reason`` says why, or ``ended`` at the list's end.
     """
     held = _RADIO_SESSIONS.get(session)
     if held is None:
         raise HTTPException(404, "that station is no longer playing here")
-    answer = await _radio_track(held)
-    if answer is None:
-        return {"url": "", "reason": "ended", "session": session}
-    if answer["url"] and not answer.get("upstream"):
-        answer = {**answer, **await _followed(answer["url"])}
-    answer = _through_sonora_if_titled(answer)
-    return {**answer, "reason": "", "session": session,
-            "host": localplay.stream_host(answer.get("upstream") or answer["url"])}
+    answer = await _radio_track(held) or {"url": "", "reason": "ended"}
+    return {"reason": "", "service": held.get("service", ""), **await _for_page(answer), "session": session}
 
 
 @app.get("/api/stream/jump")
@@ -2592,28 +2638,39 @@ async def stream_jump(session: str, index: int) -> dict:
     """Play one track of the album or playlist the browser room is playing.
 
     ``index`` counts from 0 in the list the session answered with. What a
-    speaker's queue does on a double-click, and what Previous does here.
+    speaker's queue does on a double-click. One the room cannot play is told
+    of by its ``reason`` and ``service``, and the list's place is where it
+    was: what was playing plays on in the page, and its Next is still the
+    track after it.
     """
+    return await _turned_to(session, [index])
+
+
+class BrowserTurns(BaseModel):
+    #: Places in the list, from 0, in the order they have their turns.
+    turns: list[int] = Field(max_length=2 * _ALBUM_LIMIT)
+
+
+@app.post("/api/stream/{session}/turn")
+async def stream_turn(session: str, body: BrowserTurns) -> dict:
+    """Play the first of these places in the list that the room can.
+
+    Where a shuffled or repeating list goes next is the page's to say, as the
+    modes are kept there. It names that place and those with their turns after
+    it, so a track the room cannot play is passed over as ``next`` passes it
+    over down the list's own order.
+    """
+    return await _turned_to(session, body.turns)
+
+
+async def _turned_to(session: str, places: list[int]) -> dict:
     held = _RADIO_SESSIONS.get(session)
     if held is None or held.get("tracks") is None:
         raise HTTPException(404, "that album is no longer playing here")
-    if not 0 <= index < len(held["tracks"]):
+    tracks = held["tracks"]
+    if not places or not all(0 <= at < len(tracks) for at in places):
         raise HTTPException(400, "no such track")
-    before = held["pos"]
-    held["pos"] = index - 1
-    answer = await _album_track(held)
-    if answer is None:
-        # The track asked for would not be served, so the list's place is
-        # where it was: what was playing plays on in the page, and its Next
-        # is still the track after it. The page is told whose refusal it was.
-        held["pos"] = before
-        name = _track_context(held, held["tracks"][index]).get("service_name", "")
-        return {"url": "", "reason": "service-refused", "service": name, "session": session}
-    if answer["url"] and not answer.get("upstream"):
-        answer = {**answer, **await _followed(answer["url"])}
-    answer = _through_sonora_if_titled(answer)
-    return {**answer, "reason": "", "session": session,
-            "host": localplay.stream_host(answer.get("upstream") or answer["url"])}
+    return {"reason": "", **await _for_page(await _walk(held, [tracks[at] for at in places])), "session": session}
 
 
 class BrowserQueueEdit(BaseModel):

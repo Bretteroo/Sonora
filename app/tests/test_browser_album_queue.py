@@ -14,6 +14,14 @@ from backend import main
 from backend.sonos.smapi import SmapiError
 
 
+@pytest.fixture(autouse=True)
+def _nothing_fetched(monkeypatch):
+    """Every address is the audio itself, as a song's nearly always is; nothing is asked of the network."""
+    async def followed(url, depth=2):
+        return {"url": url, "reason": ""}
+    monkeypatch.setattr(main, "_followed", followed)
+
+
 def _item(n, duration=203):
     return SimpleNamespace(id=f"track:{n}", title=f"Song {n}", artist="TWRP", album="Guardians of the Zone",
                            art="", duration=duration, is_container=False)
@@ -26,7 +34,7 @@ def test_a_queue_entry_looks_like_a_speakers_queue_item():
     assert entry["track_number"] == 3
 
 
-def test_a_jump_moves_to_the_chosen_track_and_skips_what_will_not_play(monkeypatch):
+def test_next_goes_on_past_a_track_with_nothing_to_play(monkeypatch):
     served = []
 
     async def media_uri(*, item_id, **_):
@@ -39,11 +47,11 @@ def test_a_jump_moves_to_the_chosen_track_and_skips_what_will_not_play(monkeypat
 
     first = asyncio.run(main._album_track(session))
     assert first["index"] == 0 and first["track"]["title"] == "Song 1"
-    session["pos"] = 1 - 1            # what /api/stream/jump sets for index 1
     second = asyncio.run(main._album_track(session))
     assert second["index"] == 2       # Song 2 had no URL and was passed over
+    assert [song["title"] for song in second["passed"]] == ["Song 2"]
     session["pos"] = 4
-    assert asyncio.run(main._album_track(session)) is None   # past the end: the album is over
+    assert asyncio.run(main._album_track(session)) == {"url": "", "reason": "ended"}
     assert served == ["track:1", "track:2", "track:3"]
 
 
@@ -361,24 +369,6 @@ def test_a_row_with_no_service_to_fetch_it_leaves_the_page_its_copy(monkeypatch)
     assert answer == {"reason": "needs-link", "service": "Plex"}
 
 
-def test_a_jump_to_a_track_the_service_will_not_serve_leaves_the_place_and_names_the_service(monkeypatch):
-    session = _session(n=5, pos=3)
-    session["smapi"] = {"service_name": "Tonewell"}
-    main._RADIO_SESSIONS["list"] = session
-
-    async def refused(held):
-        held["pos"] += 1
-        return None
-
-    monkeypatch.setattr(main, "_album_track", refused)
-    try:
-        answer = asyncio.run(main.stream_jump("list", 4))
-    finally:
-        main._RADIO_SESSIONS.pop("list", None)
-    assert answer == {"url": "", "reason": "service-refused", "service": "Tonewell", "session": "list"}
-    assert session["pos"] == 3
-
-
 # --- Songs of several services in one list -------------------------------------------------------
 
 SERVICES = {212: "Plex", 188: "Tonewell"}
@@ -390,12 +380,8 @@ def _mixed(monkeypatch, refuses=()):
         if item_id in refuses:
             raise SmapiError(service_name, "Server.NotAllowed", "")
         return {"url": f"https://{service_name.lower()}.example/{item_id}.mp3", "headers": {}}
-
-    async def followed(_url):
-        return {}
     monkeypatch.setattr(main, "controller", lambda: SimpleNamespace(
         smapi=SimpleNamespace(get_media_uri=media_uri), remember_picture=lambda *_: None))
-    monkeypatch.setattr(main, "_followed", followed)
 
 
 def _of(answer):
@@ -450,5 +436,181 @@ def test_a_sonos_playlist_begun_at_another_services_song_says_so(monkeypatch):
 
 def test_the_service_that_refuses_a_playlists_song_is_the_one_named(monkeypatch):
     _mixed_playlist(monkeypatch, refuses=("track:2",))
+    held = len(main._RADIO_SESSIONS)
     answer = asyncio.run(main._speaker_list_stream("file:///jffs/settings/savedqueues.rsq#17", "RINCON_X", start="track:2"))
-    assert answer == {"url": "", "reason": "service-refused", "service": "Tonewell"}
+    assert (answer["url"], answer["reason"], answer["service"]) == ("", "service-refused", "Tonewell")
+    assert len(main._RADIO_SESSIONS) == held      # and no list was begun
+
+
+# --- Songs this room cannot play, in a list with others ---------------------------------------
+
+class Listed:
+    """A list held for the page. ``songs`` is a letter to a song, its service (A, B, or C), and ``ways`` what comes of
+    asking for the song at each place: refused, gone, protected, or no address; anything else plays."""
+
+    def __init__(self, monkeypatch, songs, ways=None, pos=0):
+        self.ways, self.asked, self.followed = ways or {}, [], []
+        tracks = [_item(n) for n in range(len(songs))]
+        self.session = {"tracks": tracks, "pos": pos, "smapi": {}, "at": 0, "playing": True,
+                        "contexts": {t.id: {"service_name": songs[n]} for n, t in enumerate(tracks)},
+                        "sids": {t.id: ord(songs[n]) for n, t in enumerate(tracks)}}
+
+        async def media_uri(*, item_id, service_name):
+            at = int(item_id.rsplit(":", 1)[1])
+            self.asked.append(at)
+            await asyncio.sleep(0)
+            way = self.ways.get(at, "")
+            if way == "refused":
+                raise SmapiError(service_name, "Server.VelocityExceeded", "")
+            if way == "gone":
+                raise SmapiError(service_name, "Client.ItemNotFound", "")
+            if way == "lost":
+                raise TimeoutError
+            return {"url": "x-spotify://no" if way == "nothing" else f"https://a.example/{at}.mp3", "headers": {}}
+
+        async def followed(url, depth=2):
+            at = int(url.rsplit("/", 1)[1].split(".")[0])
+            self.followed.append(at)
+            return {"url": "", "reason": "protected"} if self.ways.get(at) == "protected" else {"url": url, "reason": ""}
+
+        monkeypatch.setattr(main, "controller", lambda: SimpleNamespace(
+            smapi=SimpleNamespace(get_media_uri=media_uri), remember_picture=lambda *_: None))
+        monkeypatch.setattr(main, "_followed", followed)
+        monkeypatch.setitem(main._RADIO_SESSIONS, "mixed", self.session)
+
+    def next(self):
+        return asyncio.run(main.stream_next("mixed"))
+
+    def jump(self, at):
+        return asyncio.run(main.stream_jump("mixed", at))
+
+    def turn(self, *places):
+        return asyncio.run(main.stream_turn("mixed", main.BrowserTurns(turns=list(places))))
+
+
+@pytest.mark.parametrize("way, reason", [("refused", "service-refused"), ("nothing", "service-refused"), ("lost", "service-refused"),
+                                         ("gone", "gone"), ("protected", "protected")])
+def test_next_passes_over_a_song_it_cannot_play_and_names_it(monkeypatch, way, reason):
+    """The room stopped at it without a word, though the song after it would have played."""
+    held = Listed(monkeypatch, "ABA", {1: way})
+    answer = held.next()
+    assert answer["url"] == "https://a.example/2.mp3" and (answer["index"], answer["reason"]) == (2, "")
+    assert answer["passed"] == [{"title": "Song 1", "reason": reason, "service": "B"}]
+    assert held.session["pos"] == 2
+
+
+def test_the_rest_of_a_service_that_refuses_is_passed_over_unasked(monkeypatch):
+    # 25 songs asked for in turn ran a service's rate limit out. It is asked for two, and the others go on.
+    held = Listed(monkeypatch, "A" + "B" * 25 + "C", {n: "refused" for n in range(1, 26)})
+    answer = held.next()
+    assert answer["index"] == 26 and held.asked == [1, 2, 26]
+    assert [song["title"] for song in answer["passed"]] == ["Song 1", "Song 2"]
+
+
+def test_a_song_refused_by_a_service_that_serves_the_others_is_only_that_song(monkeypatch):
+    # A service may answer with a fault of its own for one song it will not give, and serve the rest.
+    held = Listed(monkeypatch, "A" * 40, {n: "refused" for n in range(2, 40)}, pos=0)
+    assert held.next()["index"] == 1
+    held.asked.clear()
+    assert held.next()["reason"] == "service-refused" and len(held.asked) == 5      # and still not every one of them
+    held.ways.pop(5)
+    assert held.next()["index"] == 5
+
+
+@pytest.mark.parametrize("way, asked", [("refused", 2), ("nothing", 2), ("lost", 2), ("gone", 5), ("protected", 5)])
+def test_a_list_of_one_service_is_asked_only_so_often(monkeypatch, way, asked):
+    held = Listed(monkeypatch, "A" * 40, {n: way for n in range(1, 40)})
+    answer = held.next()
+    assert answer["url"] == "" and answer["reason"] in ("service-refused", way)
+    assert (answer["service"], answer["title"], len(held.asked)) == ("A", "Song 1", asked)
+    # Nothing was found, so the list is where it was, and is asked anew the next time.
+    assert held.session["pos"] == 0
+    held.ways.clear()
+    assert held.next()["index"] == 1
+
+
+def test_a_song_gone_or_protected_says_nothing_of_the_ones_after_it(monkeypatch):
+    held = Listed(monkeypatch, "AAAAA", {1: "protected", 2: "gone", 3: "protected"})
+    assert held.next()["index"] == 4 and held.asked == [1, 2, 3, 4]
+
+
+def test_the_end_of_a_list_is_the_end_and_no_refusal(monkeypatch):
+    held = Listed(monkeypatch, "AB", pos=1)
+    answer = held.next()
+    assert (answer["url"], answer["reason"]) == ("", "ended") and "passed" not in answer
+    assert held.asked == [] and held.session["pos"] == 1
+
+
+@pytest.mark.parametrize("way, reason", [("refused", "service-refused"), ("nothing", "service-refused"), ("gone", "gone"), ("protected", "protected")])
+def test_a_song_picked_that_cannot_play_says_why_and_no_other_plays(monkeypatch, way, reason):
+    held = Listed(monkeypatch, "AABA", {2: way}, pos=1)
+    answer = held.jump(2)
+    assert (answer["url"], answer["reason"], answer["service"]) == ("", reason, "B")
+    assert held.asked == [2] and held.session["pos"] == 1      # what was playing keeps its place
+    assert held.jump(3)["index"] == 3
+
+
+def test_a_shuffled_list_goes_by_its_own_turns(monkeypatch):
+    """Next asked for the same song again for as long as the shuffled order had it next."""
+    held = Listed(monkeypatch, "ABABAB", {1: "refused", 3: "refused", 5: "refused"}, pos=2)
+    answer = held.turn(3, 5, 1, 0, 4)
+    assert answer["index"] == 0 and held.asked == [3, 5, 0] and held.session["pos"] == 0
+    # Round to the start again, down to the one song that plays.
+    held.ways.update({0: "protected", 4: "gone"})
+    assert held.turn(3, 1, 0, 4, 2)["index"] == 2
+    assert held.turn(3, 1)["reason"] == "service-refused" and held.session["pos"] == 2
+
+
+def test_turns_are_places_in_the_list(monkeypatch):
+    held = Listed(monkeypatch, "AB")
+    for places in ((), (2,), (0, -1)):
+        with pytest.raises(HTTPException) as caught:
+            held.turn(*places)
+        assert caught.value.status_code == 400
+    main._RADIO_SESSIONS.pop("mixed")
+    with pytest.raises(HTTPException) as caught:
+        held.turn(0)
+    assert caught.value.status_code == 404
+
+
+def test_a_list_edited_while_a_song_is_asked_for_keeps_its_places(monkeypatch):
+    held = Listed(monkeypatch, "ABAAA", {1: "refused"})
+
+    async def edited():
+        asking = asyncio.create_task(main.stream_next("mixed"))
+        while held.asked != [1, 2]:
+            await asyncio.sleep(0)
+        del held.session["tracks"][1]            # the song passed over, taken out while the one after it is asked for
+        return await asking
+
+    answer = asyncio.run(edited())
+    assert answer["track"]["title"] == "Song 2" and answer["index"] == held.session["pos"] == 1
+
+
+def test_a_song_of_a_list_is_looked_at_once(monkeypatch):
+    held = Listed(monkeypatch, "AA")
+    assert held.next()["url"] and held.followed == [1]
+    assert held.jump(0)["url"] and held.followed == [1, 0]
+
+
+def test_a_playlist_whose_first_song_is_refused_begins_at_the_next(monkeypatch):
+    _mixed_playlist(monkeypatch, refuses=("track:1",))
+    answer = asyncio.run(main._speaker_list_stream("file:///jffs/settings/savedqueues.rsq#17", "RINCON_X"))
+    main._RADIO_SESSIONS.pop(answer["session"])
+    assert answer["index"] == 1 and _of(answer) == ("Tonewell", 188) and len(answer["queue"]) == 2
+    assert answer["passed"] == [{"title": "Song 1", "reason": "service-refused", "service": "Plex"}]
+
+
+def test_a_stations_next_song_that_cannot_play_here_says_whose_it_is(monkeypatch):
+    """The reason was blanked on the way out, and the station stopped without a word."""
+    async def track(_session):
+        return {"url": "https://a.example/1.m3u8", "track": {"title": "Song 1"}, "account": ""}
+
+    async def followed(url, depth=2):
+        return {"url": "", "reason": "protected"}
+    monkeypatch.setattr(main, "_radio_track", track)
+    monkeypatch.setattr(main, "_followed", followed)
+    monkeypatch.setitem(main._RADIO_SESSIONS, "station", {"station": "s", "queue": [], "at": 0, "service": "Mixdown"})
+    answer = asyncio.run(main.stream_next("station"))
+    assert (answer["url"], answer["reason"], answer["service"]) == ("", "protected", "Mixdown")
+    assert answer["track"]["title"] == "Song 1"

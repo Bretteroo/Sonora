@@ -154,8 +154,11 @@ export const api = {
   // The next track of a station the browser room is listening to.
   streamNext: (session) => request(`/api/stream/next?session=${encodeURIComponent(session)}`),
   // One track of the album or playlist the browser room is playing, by its
-  // place (from 0) in the list the session answered with.
-  streamJump: (session, index) => request(`/api/stream/jump?session=${encodeURIComponent(session)}&index=${index}`),
+  // place (from 0) in the list the session answered with. With the places that have
+  // their turns after it, one that cannot play here is passed over for them.
+  streamJump: (session, index, after = null) => (after
+    ? request(`/api/stream/${encodeURIComponent(session)}/turn`, { method: 'POST', body: { turns: [index, ...after] } })
+    : request(`/api/stream/jump?session=${encodeURIComponent(session)}&index=${index}`)),
   // Its list edited (remove / move / clear, places from 0), or saved as a
   // Sonos playlist through a speaker of its household.
   streamQueueEdit: (session, body) => request(`/api/stream/${encodeURIComponent(session)}/queue`, { method: 'POST', body }),

@@ -184,7 +184,7 @@ This page is written from the source by `app/tests/theme_engine_build.py`. Do no
 - `startSoftwareUpdate(household, player = '')  ->  POST /api/households/`<br>`player`, a uuid, updates that player alone; without it every player that is behind.
 - `state()  ->  GET /api/state`
 - `streamFormat(url, duration = 0)  ->  GET /api/stream/format`<br>What a radio stream says is on now (its ICY StreamTitle), read by Sonora.
-- `streamJump(session, index)  ->  GET /api/stream/jump`<br>One track of the album or playlist the browser room is playing, by its place (from 0) in the list the session answered with.
+- `streamJump(session, index, after = null)  ->  POST /api/stream/`<br>One track of the album or playlist the browser room is playing, by its place (from 0) in the list the session answered with. With the places that have their turns after it, one that cannot play here is passed over for them.
 - `streamNext(session)  ->  GET /api/stream/next`<br>The next track of a station the browser room is listening to.
 - `streamQueueEdit(session, body)  ->  POST /api/stream/`<br>Its list edited (remove / move / clear, places from 0), or saved as a Sonos playlist through a speaker of its household.
 - `streamQueueStart(body)  ->  POST /api/stream/queue`<br>Add to Queue when the room holds no list: one is started, headed by the track playing if there is one, and the answer names its session.

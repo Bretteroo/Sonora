@@ -3,7 +3,7 @@ import React, {
   useRef, useState,
 } from 'react'
 import { ApiError, api, refusalKey } from './api.js'
-import { localOut } from './localOut.js'
+import { localOut, onUnplayed } from './localOut.js'
 import { PAGE_ID, socketUrl } from './base.js'
 import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds } from './browserRoom.js'
 import { browserSleep } from './browserSleep.js'
@@ -218,6 +218,16 @@ const PLAYBACK_REASONS = {
   ERROR_NO_PERMISSION: 'notice.cannotPlay.permission',
   ERROR_CORRUPT_FILE: 'notice.cannotPlay.corrupt',
   ERROR_NO_PLAYABLE_CONTENT: 'notice.cannotPlay.empty',
+}
+
+// Why the browser room cannot play something, by the backend's word for it.
+const UNPLAYABLE = {
+  'needs-speaker': 'local.cannotPlay.needsSpeaker',
+  'needs-queue': 'local.cannotPlay.needsQueue',
+  'needs-link': 'local.cannotPlay.needsLink',
+  'service-refused': 'local.cannotPlay.serviceRefused',
+  protected: 'local.cannotPlay.protected',
+  gone: 'notice.cannotPlay.missing',
 }
 
 // What to call a room in a message about it: the group's name when it is in
@@ -610,6 +620,24 @@ export function SystemProvider({ children }) {
                                    { describe: 'notice.conflict.title', uuid }),
   }), [run, notify])
 
+  // A song of its list that the browser room goes on past, or stops at, is told of as a
+  // speaker's is, by name: it is not one the reader has just picked. A service that refuses does
+  // so for every song of its own, and is told of once for as long as the list goes on past them.
+  const refusing = useRef(new Set())
+  const sayUnplayed = useCallback((song, going) => {
+    if (going && song.reason === 'service-refused') {
+      if (refusing.current.has(song.service)) return
+      refusing.current.add(song.service)
+    }
+    const why = UNPLAYABLE[song.reason] || 'local.cannotPlay.unknown'
+    const item = song.title || song.track?.title
+    notify(item
+      ? { kind: 'warning', titleKey: 'notice.cannotPlay.title', detailKey: 'notice.cannotPlay.detail',
+          detailParams: { room: t('local.room'), item, reason: t(why, { service: song.service || '' }) } }
+      : { kind: 'warning', titleKey: 'local.cannotPlay.title', detailKey: why, detailParams: { service: song.service || '' } })
+  }, [notify, t])
+  useEffect(() => onUnplayed(sayUnplayed), [sayUnplayed])
+
   // What the browser room does instead. A page is not a speaker: it has no
   // clock to share, no service tokens and no way to mount a share, so the
   // things it cannot do say so rather than failing quietly.
@@ -714,12 +742,9 @@ export function SystemProvider({ children }) {
         itemId: track?.id || '',
         fromZone: body.from_zone || '',
         account: answer.account || '',
-        next: answer.session
-          ? async () => {
-            const more = await api.streamNext(answer.session).catch(() => null)
-            return more && more.url ? fromAnswer(more, body) : null
-          }
-          : null,
+        // The songs passed over on the way to this one, for the reader to be told of.
+        passed: answer.passed || null,
+        next: answer.session ? onward(answer.session, body) : null,
         // An album or playlist answers with its whole list once, as it
         // starts; each later answer only says where in it the room is.
         // `undefined` leaves the list the room already holds.
@@ -727,23 +752,26 @@ export function SystemProvider({ children }) {
         queueIndex: Number.isInteger(answer.index) ? answer.index : -1,
         // The server's session, which the queue's edits and Save name.
         session: Array.isArray(answer.queue) ? answer.session : undefined,
-        jump: Array.isArray(answer.queue) && answer.session
-          ? async (index) => {
-            const more = await jumped(answer.session, index)
-            return more && more.url ? fromAnswer(more, body) : null
-          }
-          : undefined,
+        jump: Array.isArray(answer.queue) && answer.session ? toPlace(answer.session, body) : undefined,
         // The list's source again, begun at one of its tracks: the way back
         // into the list when the server has let its session go.
         reopen: Array.isArray(answer.queue) ? (start) => local.setSource({ ...body, start }) : undefined,
       }
     }
-    // One track of the room's list, asked of the server by its place. A track the service
-    // will not serve comes back with the reason, and the reader is told it: the room goes on
-    // with what it was playing, and saying nothing would leave a click with no answer.
-    const jumped = async (session, index) => {
-      const more = await api.streamJump(session, index).catch(() => null)
-      if (more && !more.url && more.reason && more.reason !== 'ended') local.refuseSource(more)
+    // The two ways on through a session: what comes next in it, and a place in its list. Each
+    // comes to something to load, or to the server's word on why there is nothing, or to null
+    // where the server does not answer for the session.
+    const onward = (session, body) => async () => {
+      const more = await api.streamNext(session).catch(() => null)
+      return more && more.url ? fromAnswer(more, body) : more
+    }
+    // A song picked by hand that the room cannot play is answered here: the room goes on with
+    // what it was playing, and saying nothing would leave a click with no answer. With the
+    // turns that come `after` it, it may be passed over, which localOut tells of (onUnplayed).
+    const toPlace = (session, body) => async (index, after = null) => {
+      const more = await api.streamJump(session, index, after).catch(() => null)
+      if (more && more.url) return fromAnswer(more, body)
+      if (more && more.reason && !after) local.refuseSource(more)
       return more
     }
     // Named, because one of these is built out of another.
@@ -811,13 +839,8 @@ export function SystemProvider({ children }) {
       },
       // Why the room cannot take a source, in the words the backend uses.
       refuseSource: (answer) => {
-        const why = { 'needs-speaker': 'local.cannotPlay.needsSpeaker',
-                      'needs-queue': 'local.cannotPlay.needsQueue',
-                      'needs-link': 'local.cannotPlay.needsLink',
-                      'service-refused': 'local.cannotPlay.serviceRefused',
-                      'protected': 'local.cannotPlay.protected' }[answer.reason]
         notify({ kind: 'warning', titleKey: 'local.cannotPlay.title',
-                 detailKey: why || 'local.cannotPlay.unknown',
+                 detailKey: UNPLAYABLE[answer.reason] || 'local.cannotPlay.unknown',
                  detailParams: { service: answer.service || '' } })
         return null
       },
@@ -840,9 +863,7 @@ export function SystemProvider({ children }) {
         const session = answer.session
         const asked = { uri: listBody.current?.uri || '', from_zone: zone }
         localOut.adopt({ session, queue: answer.queue, queueIndex: held.queueIndex ?? -1, playing: false,
-                         service: answer.service || '',
-                         next: async () => { const more = await api.streamNext(session).catch(() => null); return more && more.url ? fromAnswer(more, asked) : null },
-                         jump: async (index) => { const more = await jumped(session, index); return more && more.url ? fromAnswer(more, asked) : null } })
+                         service: answer.service || '', next: onward(session, asked), jump: toPlace(session, asked) })
         return true
       },
       enqueueTrack: async (body) => {
@@ -876,10 +897,7 @@ export function SystemProvider({ children }) {
         if (answer.reason) return local.refuseSource(answer)
         const asked = { uri: body.uri, from_zone: zone }
         const session = answer.session || held.session
-        const follow = answer.session ? {
-          next: async () => { const more = await api.streamNext(session).catch(() => null); return more && more.url ? fromAnswer(more, asked) : null },
-          jump: async (index) => { const more = await jumped(session, index); return more && more.url ? fromAnswer(more, asked) : null },
-        } : {}
+        const follow = answer.session ? { next: onward(session, asked), jump: toPlace(session, asked) } : {}
         // The server's place is the list's last track played. That is the
         // one playing unless a station is on beside the list.
         const marked = Boolean(answer.playing) && (!listed || held.inList)
@@ -940,6 +958,7 @@ export function SystemProvider({ children }) {
         const answer = await run(() => api.streamUrl(asked.uri, asked.from_zone || '', start), { describe: 'notice.error.title' })
         if (!answer) return null
         if (!answer.url) return local.refuseSource(answer)
+        refusing.current.clear()
         // An album or a playlist brings its list, which becomes the room's.
         // A station, a stream, or a lone track brings none and plays beside
         // the list the room holds, which stays as it was: a speaker's queue
@@ -956,6 +975,8 @@ export function SystemProvider({ children }) {
             if (more && more.url) first = { ...more, queue: answer.queue, session: answer.session }
           }
         }
+        // A list whose first songs the room cannot play has begun at the one after them.
+        if (first.passed?.length) sayUnplayed(first.passed[0], true)
         const loaded = { ...fromAnswer(first, asked), ...(listed ? {} : { inList: false }) }
         recallBody.current = asked
         if (listed) listBody.current = asked
@@ -970,7 +991,7 @@ export function SystemProvider({ children }) {
       },
     }
     return local
-  }, [run, notify])
+  }, [run, notify, sayUnplayed])
 
   // What the room last played comes back after a reload, stopped, and Play
   // starts it again (browserRecall.js).

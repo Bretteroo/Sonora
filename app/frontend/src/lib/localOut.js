@@ -40,6 +40,20 @@ let ticker = null
 // again: Stop drops the element's source to end the connection, and a
 // speaker's Play after Stop goes back to the station.
 let lastLoad = null
+// Told of a song of the list this room cannot play (its title, service, and reason), as the room
+// goes on past it (`going`) or stops for want of another. One picked by hand is answered by
+// whoever gave the list's jump.
+let unplayed = null
+export function onUnplayed(fn) {
+  unplayed = fn
+  return () => { if (unplayed === fn) unplayed = null }
+}
+// What the server answered a turn of the list with, passed on to the reader.
+function tell(more, quiet = false) {
+  if (!more) return
+  if (more.url) { if (more.passed?.length) unplayed?.(more.passed[0], true) }
+  else if (!quiet && more.reason && more.reason !== 'ended') unplayed?.(more, false)
+}
 // Set on a page that may reach no server but Sonora (lib/themeCode.js): gives
 // Sonora's address for a stream that was going to be played from its own.
 let through = null
@@ -323,6 +337,13 @@ function following() {
   orderKeys = rowKeys(rows)
   return again[0]
 }
+// The places with their turns after `index`, for a song this room cannot play to be passed over:
+// on to the end, and round from the start where the list repeats.
+function later(index) {
+  const turns = shuffles() ? playOrder() : current.queue.map((_, i) => i)
+  const at = turns.indexOf(index)
+  return at < 0 ? [] : [...turns.slice(at + 1), ...(repeats() === 'all' ? turns.slice(0, at) : [])]
+}
 // A track picked by hand takes the next turn, and the tracks not yet played keep theirs.
 function pull(index) {
   if (index === current.queueIndex && current.inList) return
@@ -571,13 +592,13 @@ function afterEnd(crossing) {
   }
   const to = following()
   if (to !== null) {
-    if (to >= 0) return go(to)
+    if (to >= 0) return go(to, later(to), crossing)
     if (!crossing) { current = { ...current, state: 'STOPPED' }; emit() }
     return undefined
   }
   // A station serves one track at a time: ask for the next, as a speaker
   // does, rather than falling silent after one song.
-  if (nextTrack) return advance(crossing)
+  if (nextTrack) return advance(crossing, crossing)
   if (!crossing) { current = { ...current, state: 'STOPPED' }; emit() }
   return undefined
 }
@@ -594,8 +615,9 @@ async function takeUp(from) {
 }
 
 // `pressed` is a press of Next, where the track is still playing: with nothing after it the track
-// plays on, as a speaker's does when Next is pressed on the last of its queue.
-async function advance(pressed = false) {
+// plays on, as a speaker's does when Next is pressed on the last of its queue. Asked for the sake
+// of a crossfade, it does too, and why there is nothing is said at its end (`quiet`).
+async function advance(pressed = false, quiet = false) {
   const asked = nextTrack
   let more = null
   try {
@@ -605,11 +627,16 @@ async function advance(pressed = false) {
   }
   // The station may have been swapped for something else while this was in
   // flight; only the answer to the current one is used.
-  if (!more || !more.url || asked !== nextTrack) {
+  if (asked !== nextTrack) return
+  if (!more || !more.url) {
+    // Nothing further down the list can play here: one that repeats goes round to its start.
+    if (more && listed() && !shuffles() && repeats() === 'all') return go(0, later(0), quiet)
+    tell(more, quiet)
     const sounding = pressed && element && !element.paused && !element.ended
-    if (asked === nextTrack && !sounding) { current = { ...current, state: 'STOPPED' }; emit() }
+    if (!sounding) { current = { ...current, state: 'STOPPED' }; emit() }
     return
   }
+  tell(more)
   // A track of a list says which service it is from; a station's need not.
   await localOut.load({ ...more, service: more.service || current.service, next: asked })
 }
@@ -651,8 +678,10 @@ export function editRows(queue, index, edit) {
   return { queue: rows.map((row, i) => ({ ...row, track_number: i + 1 })), index: at }
 }
 
-// Play the list's track at a place (from 0), whoever asked: a double-click, or the modes.
-async function go(index) {
+// Play the list's track at a place (from 0), whoever asked: a double-click, or the modes. The
+// modes give the places with their turns after it (`after`), and it is passed over for the first
+// of those this room can play; one picked by hand plays or is said not to.
+async function go(index, after = null, quiet = false) {
   if (current.restored && replay && current.queue?.[index] && !replaying) {
     const again = replay
     replaying = true
@@ -672,8 +701,9 @@ async function go(index) {
   current = { ...current, state: 'TRANSITIONING' }
   emit()
   let more = null
-  if (asked) { try { more = await asked(index) } catch { more = null } }
+  if (asked) { try { more = await asked(index, after) } catch { more = null } }
   if (asked !== jumpTrack) return
+  if (after) tell(more, quiet)
   if (more && more.url) {
     // Back in the list, whatever was playing beside it: the list's own
     // Next and the track's own service, not the station's.
@@ -683,15 +713,19 @@ async function go(index) {
   }
   // The server no longer holds the list, so its source is opened again at
   // this track. It is the same list come back, so a shuffled order stands.
-  if (back) {
+  // A track it would not give is another matter: its source would say the same.
+  if (back && !more) {
     reopening = true
     try { if (await back(row.uri)) return } finally { reopening = false }
   }
   if (current.state !== 'TRANSITIONING') return
   // Nothing came, and nothing was let go of to ask: what was playing plays on, the list's
   // own track as much as a station beside it, and a room that was not playing is as it was.
+  // One whose track had come to its end has stopped.
   const sounding = Boolean(element && current.url && !element.paused && !element.ended)
-  current = { ...current, state: was === 'TRANSITIONING' ? (sounding ? 'PLAYING' : current.url ? 'PAUSED_PLAYBACK' : 'STOPPED') : was }
+  const ended = Boolean(element && element.ended)
+  current = { ...current, state: sounding ? 'PLAYING' : ended ? 'STOPPED'
+    : was === 'TRANSITIONING' ? (current.url ? 'PAUSED_PLAYBACK' : 'STOPPED') : was }
   emit()
 }
 
@@ -997,7 +1031,7 @@ export const localOut = {
     endFade()
     const to = current.hasNext ? following() : null
     if (to === null) return nextTrack ? advance(true) : undefined
-    return to >= 0 ? go(to) : undefined
+    return to >= 0 ? go(to, later(to)) : undefined
   },
 
   /** Crossfade on or off, kept for the next visit as the play mode is. */
@@ -1097,7 +1131,7 @@ export const localOut = {
     if (!current.url) {
       const shown = Array.isArray(queue) && queueIndex >= 0 && queueIndex < queue.length ? queueIndex : -1
       if (shown >= 0) replay = async () => { await go(shown); return Boolean(current.url) }
-      else if (!replay) replay = async () => { await go(shuffles() ? (playOrder()[0] ?? 0) : 0); return Boolean(current.url) }
+      else if (!replay) replay = async () => { const first = shuffles() ? (playOrder()[0] ?? 0) : 0; await go(first, later(first)); return Boolean(current.url) }
     }
     current = { ...current, queue, queueIndex, inList: playing || current.inList, session, restored: false,
                 hasNext: Boolean(nextTrack) }
@@ -1138,13 +1172,10 @@ export const localOut = {
   previous() {
     endFade()
     if (listed() && current.position < 3) {
-      let to = -1
-      if (shuffles()) {
-        const turns = playOrder()
-        const pos = turns.indexOf(current.queueIndex)
-        if (pos > 0) to = turns[pos - 1]
-      } else if (current.queueIndex > 0) to = current.queueIndex - 1
-      if (to >= 0) return go(to)
+      // The turns before this one, the last of them first: one this room cannot play is passed over.
+      const turns = shuffles() ? playOrder() : current.queue.map((_, i) => i)
+      const [to, ...before] = turns.slice(0, Math.max(0, turns.indexOf(current.queueIndex))).reverse()
+      if (to !== undefined) return go(to, before)
     }
     const el = audio()
     if (el) { el.currentTime = 0; current = { ...current, position: 0 }; emit() }

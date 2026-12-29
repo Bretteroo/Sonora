@@ -2193,11 +2193,16 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
     whose tracks are each fetched from their own service with the household's
     login, so it is opened the same way (``tracks``, ``pos``, a ``queue`` in
     the answer). A track only a speaker can fetch, a music library file say,
-    is left out of the list; a playlist of nothing else says so.
+    is left out of the list; a playlist of nothing else says so, and so does
+    one asked to start at such a track.
     """
     read = await _saved_queue_tracks(uri, zone)
     if read is None:
         return None
+    # Picked on the playlist's page, a track left out of the list is no place
+    # in it to start at: the playlist's first track played in its stead.
+    if start and start in read["left_out"]:
+        return {"url": "", **read["left_out"][start]}
     tracks, contexts, sids = read["tracks"], read["contexts"], read["sids"]
     if not tracks:
         if read["unlinked"]:
@@ -2228,9 +2233,11 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
     """The tracks of a Sonos playlist the browser room can fetch, read off the speakers.
 
     Each comes with the SMAPI context, sid, and account it is fetched by, and ``row_ids`` holds
-    the speakers' own id for each track's row, in the same order. ``rows`` is how many the
-    playlist holds in all and ``unlinked`` names a service Sonora has no login for, which
-    together say why a playlist gave no tracks. None when the speakers could not be asked.
+    the speakers' own id for each track's row, in the same order. ``left_out`` has the rows it
+    cannot fetch, by the same id, and for each the ``reason`` the track would be given alone.
+    ``rows`` is how many the playlist holds in all and ``unlinked`` names a service Sonora has
+    no login for, which together say why a playlist gave no tracks. None when the speakers
+    could not be asked.
     """
     found = _SAVED_QUEUE.match(uri or "")
     if not found or not zone:
@@ -2250,20 +2257,26 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
     services: dict[int, object] = {}
     logins: dict[tuple[int, str], tuple] = {}
     unlinked = ""
+    left_out: dict[str, dict] = {}
     for row in rows:
         sid, item_id = smapi_media_ref(row.uri)
-        if not sid or not item_id:
-            continue
-        if sid not in services:
-            services[sid] = await _cached_service(ctl, household, sid)
-        service, serial = services[sid], smapi_account_serial(row.uri)
+        named = sid or smapi_sid(row.uri)
+        if named and named not in services:
+            services[named] = await _cached_service(ctl, household, named)
+        service, serial = services.get(named), smapi_account_serial(row.uri)
         if service is None:
+            left_out[row.id] = {"reason": "needs-speaker"}
+            continue
+        if not sid or not item_id:
+            # A service's track in a scheme only a player follows (Spotify's own).
+            left_out[row.id] = {"reason": "service-refused", "service": service.name}
             continue
         if (sid, serial) not in logins:
             logins[sid, serial] = await _stream_login(ctl, household, service, serial)
         context, account = logins[sid, serial]
         if context is None:
             unlinked = unlinked or service.name
+            left_out[row.id] = {"reason": "needs-link", "service": service.name}
             continue
         art = pictures.of_item(row.art_uri, sid)
         if art and not art.startswith(("http://", "https://")):
@@ -2275,8 +2288,8 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
         row_ids.append(row.id)
         contexts[item_id], sids[item_id], accounts[item_id] = context, sid, account
     return {"tracks": tracks, "row_ids": row_ids, "contexts": contexts, "sids": sids, "accounts": accounts,
-            "services": services, "unlinked": unlinked, "rows": len(rows), "household": household,
-            "object_id": object_id}
+            "services": services, "unlinked": unlinked, "left_out": left_out, "rows": len(rows),
+            "household": household, "object_id": object_id}
 
 
 async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict | None:

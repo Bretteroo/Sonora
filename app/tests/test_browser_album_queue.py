@@ -257,10 +257,26 @@ def test_a_sonos_playlist_can_start_at_a_row_picked_on_its_page(monkeypatch):
             *(_row(f"x-sonos-http:track%3a{n}.flac?sid=212", f"Song {n}") for n in range(1, 4))]
     _playlist_household(monkeypatch, rows)
     source = "file:///jffs/settings/savedqueues.rsq#17"
-    for picked, index in ((rows[2].id, 1), (rows[3].id, 2), (rows[0].id, 0), ("gone", 0)):
+    for picked, index in ((rows[2].id, 1), (rows[3].id, 2), ("gone", 0)):
         answer = asyncio.run(main._speaker_list_stream(source, "RINCON_X", start=picked))
         main._RADIO_SESSIONS.pop(answer["session"])
         assert answer["index"] == index
+
+
+def test_a_row_picked_that_this_room_cannot_fetch_says_why(monkeypatch):
+    """It is no place in the list to start at, and the playlist's first song played in its stead."""
+    rows = [_row("x-sonos-http:track%3a1.flac?sid=212", "Song 1"),
+            _row("x-file-cifs://nas/music/a.flac", "On the share"),
+            _row("x-sonos-spotify:spotify%3atrack%3aabc?sid=212&sn=1", "In the service's own scheme")]
+    served = _playlist_household(monkeypatch, rows)
+    source, held = "file:///jffs/settings/savedqueues.rsq#17", len(main._RADIO_SESSIONS)
+    picked = lambda row: asyncio.run(main._speaker_list_stream(source, "RINCON_X", start=row.id))  # noqa: E731
+    assert picked(rows[1]) == {"url": "", "reason": "needs-speaker"}
+    assert picked(rows[2]) == {"url": "", "reason": "service-refused", "service": "Plex"}
+    # Nothing was asked for in its place, and no list was begun.
+    assert served == [] and len(main._RADIO_SESSIONS) == held
+    _playlist_household(monkeypatch, rows, token="")
+    assert picked(rows[0]) == {"url": "", "reason": "needs-link", "service": "Plex"}
 
 
 def test_a_sonos_playlist_of_library_files_or_an_unlinked_service_says_why(monkeypatch):

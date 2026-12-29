@@ -354,19 +354,70 @@ def test_a_song_a_station_would_hand_out_is_not_a_recording(monkeypatch):
     assert fetched == []
 
 
-def test_the_recording_keeps_the_stations_name_and_picture():
-    """The speaker titles a plain file after its file name; the room shows the
-    station it stands in for."""
-    from backend.sonos import controller as c
+def _described(title, art=""):
+    from backend.sonos.playback import recording_didl
+    return recording_didl("https://example.test/notice.mp3", title, art)
+
+
+TITLED_AFTER_ITS_FILE = (
+    '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
+    'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="-1" parentID="-1" restricted="true">'
+    '<dc:title>notice.mp3</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class></item></DIDL-Lite>')
+
+
+def test_a_recording_goes_by_the_name_it_was_given_with():
+    """The speaker titles a plain file after its file name. Its description
+    names the station, for every Sonora in the house, whichever of the two is
+    read first."""
+    from backend.sonos.controller import TransportState
     url = "https://example.test/notice.mp3"
-    c._RECORDING_NAMES[url] = ("A Station", "/getaa?s=1&u=x")
-    try:
-        transport = c.TransportState(track_uri=url)
-        meta = ('<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
-                'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="-1" parentID="-1" restricted="true">'
-                '<dc:title>notice</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class></item></DIDL-Lite>')
-        SonosController._apply_track_metadata(transport, meta)
+    for described_first in (True, False):
+        transport = TransportState(track_uri=url, media_uri=url)
+        steps = [lambda: SonosController._apply_media_metadata(transport, _described("A Station")),
+                 lambda: SonosController._apply_track_metadata(transport, TITLED_AFTER_ITS_FILE)]
+        for step in steps if described_first else reversed(steps):
+            step()
         assert transport.title == "A Station"
-        assert transport.album_art_uri == "/getaa?s=1&u=x"
-    finally:
-        c._RECORDING_NAMES.pop(url, None)
+
+
+def test_a_plain_file_given_without_a_name_keeps_its_own():
+    from backend.sonos.controller import TransportState
+    url = "https://example.test/notice.mp3"
+    transport = TransportState(track_uri=url, media_uri=url)
+    SonosController._apply_track_metadata(transport, TITLED_AFTER_ITS_FILE)
+    assert transport.title == "notice"
+
+
+def test_a_recording_wears_the_stations_picture():
+    from backend.sonos.controller import TransportState
+    url = "https://example.test/notice.mp3"
+    state = SimpleNamespace(transport=TransportState(track_uri=url, media_uri=url), media_metadata_uri=url,
+                            media_metadata=_described("A Station", "https://example.test/logo.png?a=1&b=2"))
+    assert SonosController._use_station_art(state)
+    assert state.transport.provider_art_uri == "https://example.test/logo.png?a=1&b=2"
+
+
+def test_every_sonora_in_the_house_shows_the_station_for_its_recording():
+    """One hands the file over; the others only hear of it from the speaker,
+    whose message titles the track after the file and brings the station's
+    name and picture beside it."""
+    from backend.sonos.controller import ZoneState
+    url = "https://example.test/notice.mp3"
+    ctl = SonosController.__new__(SonosController)
+    room = ZoneState(uuid="RINCON_P", name="Terrace", host="10.0.0.9")
+    ctl.zones, ctl._asking = {room.uuid: room}, {}
+
+    async def nothing(*a, **kw):
+        return None
+    ctl._zone_for_host = lambda host: room
+    for name in ("_note_playback_error", "_broadcast", "_publish_zone", "_note_recently_played", "_follow_sleep_timer"):
+        setattr(ctl, name, nothing)
+    for name in ("_track_changed", "_audio_changed", "_name_service", "prefetch_art"):
+        setattr(ctl, name, lambda *a, **kw: None)
+    ctl._ask_soon = lambda state, what, question: question.close()
+    described = _described("A Station", "https://example.test/logo.png")
+    asyncio.run(ctl._on_transport(SimpleNamespace(host=room.host, seq=5, properties={
+        "AVTransportURI": url, "AVTransportURIMetaData": described, "EnqueuedTransportURI": url,
+        "EnqueuedTransportURIMetaData": described, "CurrentTrackURI": url, "CurrentTrackMetaData": TITLED_AFTER_ITS_FILE})))
+    assert room.transport.title == "A Station"
+    assert room.transport.provider_art_uri == "https://example.test/logo.png"

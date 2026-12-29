@@ -39,7 +39,7 @@ from .didl import (DidlItem, _seconds, clean_title, escape, keyed_song, parse_di
                    speaker_path, unproxied)
 from .discovery import HouseholdRegistry
 from .events import Event, EventListener
-from .playback import favorite_resmd
+from .playback import favorite_resmd, recording_didl
 from .topology import parse_zone_group_state, remap_groups
 from . import hhsettings
 from .hhsettings import (EXPLICIT_FILTERING, HouseholdSettings, SettingsError,
@@ -303,14 +303,6 @@ def carry_position(transport: TransportState | Press, said: str, now: float) -> 
     transport.position_exact = False
     if said in AT_REST:
         transport.position_waiting = False
-
-
-#: Recordings a station sent in place of its broadcast, which a speaker has
-#: been given to play (SonosController._play_recording_instead): the file's
-#: address -> the station's name and picture. The speaker titles a plain file
-#: after its own name ("virgin-stations") whatever it is told, so the room is
-#: given the station's back here.
-_RECORDING_NAMES: dict[str, tuple[str, str]] = {}
 
 
 _SESSION_APP = re.compile(r"x-sonos-vli:[^:]*:\d+,([a-z]+)")
@@ -1849,7 +1841,7 @@ class SonosController:
         """Give a station with no picture of its own track the one its own
         DIDL names, if that description is this station's. Whether it did."""
         transport = state.transport
-        if transport.source not in _RADIO_SOURCES or transport.provider_art_uri:
+        if transport.source not in (*_RADIO_SOURCES, "http_stream") or transport.provider_art_uri:
             return bool(transport.provider_art_uri)
         if state.media_metadata_uri != transport.media_uri:
             return False
@@ -2286,6 +2278,21 @@ class SonosController:
         items = parse_didl(metadata)
         if items and items[0].title and not _uri_like(items[0].title):
             transport.container_title = items[0].title
+            SonosController._name_file(transport)
+
+    @staticmethod
+    def _name_file(transport: TransportState) -> None:
+        """Give a plain file the title it came with.
+
+        A speaker titles one after the file, whatever it was told: the notice
+        Virgin Radio UK sends in place of its broadcast showed as
+        "virgin-stations". The title it was given with is in the source's
+        DIDL, for every controller to read. Without one, the file's name is
+        all there is, and stays.
+        """
+        if (transport.source == "http_stream" and transport.container_title
+                and _named_by_uri(transport.title, transport.track_uri)):
+            transport.title = transport.container_title
 
     @staticmethod
     def _forget_source(transport: TransportState) -> None:
@@ -2400,10 +2407,7 @@ class SonosController:
             transport.artist = PODCAST_SHOWS.get(transport.track_uri, "")
         transport.narrator = item.narrator
         transport.book = item.book
-        named = _RECORDING_NAMES.get(transport.track_uri)
-        if named:
-            transport.title = named[0] or transport.title
-            transport.album_art_uri = named[1] or transport.album_art_uri
+        SonosController._name_file(transport)
 
     async def _transport_actions(self, host: str, **ask) -> tuple[bool, bool, bool, bool, bool]:
         """What the player will take for what it plays now: pause, seek, next,
@@ -2839,20 +2843,10 @@ class SonosController:
         if doing != "STOPPED" or given != source:
             return False
         title = message.get("title") or getattr(lead.transport, "title", "") or ""
-        art = getattr(lead.transport, "album_art_uri", "") or ""
-        _RECORDING_NAMES[url] = (title, art)
-        while len(_RECORDING_NAMES) > 32:
-            _RECORDING_NAMES.pop(next(iter(_RECORDING_NAMES)))
-        metadata = (
-            '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
-            'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
-            'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
-            '<item id="-1" parentID="-1" restricted="true">'
-            f'<dc:title>{escape(title)}</dc:title>'
-            '<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>'
-            + (f'<upnp:albumArtURI>{escape(art)}</upnp:albumArtURI>' if art.startswith("http") else '')
-            + f'<res protocolInfo="http-get:*:audio/mpeg:*">{escape(url)}</res>'
-            '</item></DIDL-Lite>')
+        # By an address every controller can ask for.
+        art = (getattr(lead.transport, "provider_art_uri", "")
+               or self._speaker_url(lead, getattr(lead.transport, "album_art_uri", "")))
+        metadata = recording_didl(url, title, art)
         try:
             await self.soap.call(lead.host, const.AV_TRANSPORT, "SetAVTransportURI",
                                  {"InstanceID": 0, "CurrentURI": url, "CurrentURIMetaData": metadata})
@@ -3093,6 +3087,7 @@ class SonosController:
             self._use_station_art(state)
             if not transport.container_title:
                 self._apply_media_metadata(transport, props["AVTransportURIMetaData"])
+        self._name_file(transport)
         # A sleep timer set or cleared anywhere shows up here first; clients
         # read the timers again when told.
         timer_changed = ("SleepTimerGeneration" in props

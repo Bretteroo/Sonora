@@ -226,3 +226,20 @@ def favorite_resmd(uri: str, metadata: str) -> str:
     return (metadata[:match.start()]
             + f'<{match.group(1)} id="{escape(did)}" parentID="0"'
             + metadata[match.end():])
+
+
+def recording_didl(url: str, title: str, art: str) -> str:
+    """What a speaker is told of a recording a station sent in place of its
+    broadcast (SonosController._play_recording_instead): the station's name
+    and picture. A speaker titles the file after its file name; the
+    controllers read the station's here."""
+    return (
+        '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
+        'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
+        '<item id="-1" parentID="-1" restricted="true">'
+        f'<dc:title>{escape(title)}</dc:title>'
+        '<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>'
+        + (f'<upnp:albumArtURI>{escape(art)}</upnp:albumArtURI>' if art else '')
+        + f'<res protocolInfo="http-get:*:audio/mpeg:*">{escape(url)}</res>'
+        '</item></DIDL-Lite>')

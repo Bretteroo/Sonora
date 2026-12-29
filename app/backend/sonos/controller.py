@@ -2719,7 +2719,7 @@ class SonosController:
         # A station that has stopped on a source it could not read is not going
         # to get past it, and a recording it sent instead is played as soon as
         # it has stopped rather than after the whole wait.
-        if reason in self.RECORDING_STATUSES and getattr(self, "recording_for", None) is not None:
+        if self._may_be_a_recording(lead, reason):
             # Looked at every fifth of a second instead: the speaker drops
             # to STOPPED a moment after it reports the fault.
             waited = 0.0
@@ -2787,6 +2787,21 @@ class SonosController:
     #: its broadcast, which a speaker expecting the broadcast cannot read.
     RECORDING_STATUSES = frozenset({"ERROR_CORRUPT_FILE", "ERROR_UNSUPPORTED_FORMAT"})
 
+    #: Sources that never answer with one. A file handed over this way, or any
+    #: plain address: its own failure would send Sonora back for the same file.
+    #: And a station that hands out songs one at a time (``x-sonosapi-radio``,
+    #: whichever service's): it has no broadcast to send a recording in place
+    #: of, and its next song, as short and whole a file, was taken for one. The
+    #: room lost its station and named that song after its file.
+    NO_RECORDING = ("x-rincon-queue:", "x-file-cifs:", "x-rincon-stream:", "x-sonos-htastream:", "http://", "https://",
+                    "x-sonosapi-radio:")
+
+    def _may_be_a_recording(self, lead: ZoneState, reason: str) -> bool:
+        """Whether what failed may be a recording a station sent in place of its broadcast."""
+        source = getattr(lead.transport, "media_uri", "") or ""
+        return (reason in self.RECORDING_STATUSES and getattr(self, "recording_for", None) is not None
+                and bool(source) and not source.startswith(self.NO_RECORDING))
+
     async def _play_recording_instead(self, lead: ZoneState, message: dict, reason: str) -> bool:
         """Play the recording a station sent in place of its broadcast.
 
@@ -2799,21 +2814,29 @@ class SonosController:
         short, whole audio file, has the speaker play that file once under the
         station's name. Whether it applies is read from what the station's
         server sends, never from which service or station it is.
+
+        Only for a room that has stopped, and still stands on that station once
+        the file is found. Finding it takes seconds, in which the room may have
+        been paused or given something else, and events can come later than
+        that: a room paused 41 seconds before was started again. Where another
+        Sonora in the house was quicker, the recording is playing and there is
+        nothing left to do or to tell.
         """
-        find = getattr(self, "recording_for", None)
-        source = getattr(lead.transport, "media_uri", "") or ""
-        if find is None or reason not in self.RECORDING_STATUSES or not source:
+        if lead.transport.state != "STOPPED" or not self._may_be_a_recording(lead, reason):
             return False
-        # Never for a file handed over this way (or any plain address): its own
-        # failure would send Sonora back for the same file.
-        if source.startswith(("x-rincon-queue:", "x-file-cifs:", "x-rincon-stream:", "x-sonos-htastream:", "http://", "https://")):
-            return False
+        source = lead.transport.media_uri
         try:
-            url = await find(source, lead.uuid)
+            url = await self.recording_for(source, lead.uuid)
         except Exception as exc:
             log.info("no recording in place of %s: %s", source, exc)
             return False
         if not url:
+            return False
+        doing, given = await self._says(lead)
+        if given == url:
+            log.info("%s has been given the recording by another Sonora: %s", message["room"], url)
+            return True
+        if doing != "STOPPED" or given != source:
             return False
         title = message.get("title") or getattr(lead.transport, "title", "") or ""
         art = getattr(lead.transport, "album_art_uri", "") or ""
@@ -2840,6 +2863,16 @@ class SonosController:
         log.info("%s could not play %r (%s); playing the recording the station sent instead: %s",
                  message["room"], title, reason, url)
         return True
+
+    async def _says(self, lead: ZoneState) -> tuple[str, str]:
+        """What the speaker itself says it is doing, and the source it was given."""
+        try:
+            info = await self.soap.call(lead.host, const.AV_TRANSPORT, "GetTransportInfo", {"InstanceID": 0})
+            media = await self.soap.call(lead.host, const.AV_TRANSPORT, "GetMediaInfo", {"InstanceID": 0})
+        except Exception as exc:
+            log.info("%s did not say what it is doing: %s", lead.name, exc)
+            return "", ""
+        return info.get("CurrentTransportState", ""), media.get("CurrentURI", "")
 
     async def _note_recently_played(self, state: ZoneState, catch_up: bool = False) -> None:
         """Put what this room has started playing on its household's list.

@@ -210,13 +210,20 @@ def test_the_empty_report_after_a_failure_is_not_told_in_its_place():
     assert sent[0]["title"] == "A Station"
 
 
-def _failing_station(find):
+BROADCAST = "x-sonosapi-hls:station?sid=336&flags=8224&sn=68"
+
+
+def _failing_station(find, uri=BROADCAST, state="STOPPED", says=None, holds=None, goes_on=False):
+    """A station fails and leaves the room in ``state``, or ``goes_on`` a
+    moment after that. Asked itself, the speaker ``says`` what it is doing and
+    ``holds`` what it was last given; without them, it bears out what Sonora
+    knows."""
     lead = SimpleNamespace(uuid="RINCON_P", name="Terrace", host="10.0.0.9", transport=SimpleNamespace(
-        state="STOPPED", media_uri="x-sonosapi-hls:station?sid=336&flags=8224&sn=68", track_uri="",
+        state=state, media_uri=uri, track_uri="",
         title="", album_art_uri="https://example.test/art.png"))
     sent, calls = [], []
     ctl = SonosController.__new__(SonosController)
-    ctl.PLAYBACK_RECOVERY = 0.01
+    ctl.PLAYBACK_RECOVERY = 0.05 if goes_on else 0.01
     ctl.PLAYBACK_SETTLING = 0.02
     ctl._last_play_error = {}
     ctl.zones = {"RINCON_P": lead}
@@ -233,6 +240,10 @@ def _failing_station(find):
     ctl.dropouts = SimpleNamespace(failed=failed)
 
     async def call(host, service, action, args=None):
+        if action == "GetTransportInfo":
+            return {"CurrentTransportState": says or state}
+        if action == "GetMediaInfo":
+            return {"CurrentURI": holds or uri}
         calls.append((action, args))
         return {}
     ctl.soap = SimpleNamespace(call=call)
@@ -243,6 +254,9 @@ def _failing_station(find):
             "TransportErrorURI": lead.transport.media_uri,
             "TransportErrorDescription": "8,0,A Station,A Service,https://example.test/live,",
         }), lead)
+        if goes_on:
+            await asyncio.sleep(0.02)
+            lead.transport.state = "PLAYING"
         await asyncio.sleep(0.1)
     asyncio.run(run())
     return sent, calls
@@ -268,6 +282,76 @@ def test_a_station_that_sent_no_recording_is_told_as_a_failure():
     sent, calls = _failing_station(find)
     assert calls == []
     assert [m["status"] for m in sent] == ["ERROR_CORRUPT_FILE"]
+
+
+def test_a_station_that_hands_out_songs_is_never_given_one_of_them():
+    """Its next song is as short and whole a file as a notice. The room keeps
+    its station, the service is not asked, and the failure is told."""
+    asked = []
+
+    async def find(uri, zone):
+        asked.append(uri)
+        return "https://example.test/artist_album_01_song.m4a"
+    sent, calls = _failing_station(find, uri="x-sonosapi-radio:channel%3a1?sid=188&flags=8300&sn=48")
+    assert (asked, calls) == ([], [])
+    assert [m["status"] for m in sent] == ["ERROR_CORRUPT_FILE"]
+
+
+def test_a_song_station_that_stops_between_two_songs_is_given_its_time():
+    """Only a station that may have sent a recording is looked at the moment
+    it stops. One that hands out songs gets the usual while to go on."""
+    async def find(uri, zone):
+        return None
+    song_station = "x-sonosapi-radio:channel%3a1?sid=188&flags=8300&sn=48"
+    assert _failing_station(find, uri=song_station, goes_on=True) == ([], [])
+
+
+def test_a_room_that_was_paused_is_given_nothing_to_play():
+    asked = []
+
+    async def find(uri, zone):
+        asked.append(uri)
+        return "https://example.test/notice.mp3"
+    # Paused, as far as Sonora knows: nothing is looked for.
+    assert _failing_station(find, state="PAUSED_PLAYBACK")[1] == []
+    assert asked == []
+    # Paused, and only the speaker knows it yet.
+    assert _failing_station(find, says="PAUSED_PLAYBACK")[1] == []
+    assert asked == [BROADCAST]
+
+
+def test_another_sonora_that_was_quicker_is_left_to_it():
+    """Two in one house see the same failure. The later one finds the
+    recording playing: it does not start it over, and tells no failure."""
+    async def find(uri, zone):
+        return "https://example.test/notice.mp3"
+    assert _failing_station(find, says="PLAYING", holds="https://example.test/notice.mp3") == ([], [])
+
+
+def test_a_room_given_something_else_meanwhile_keeps_it():
+    async def find(uri, zone):
+        return "https://example.test/notice.mp3"
+    assert _failing_station(find, holds="x-sonosapi-stream:another?sid=254")[1] == []
+
+
+def test_a_song_a_station_would_hand_out_is_not_a_recording(monkeypatch):
+    """Looked for by its address, a station that is walked instead answers
+    with a session and its next song."""
+    from backend import main
+    fetched = []
+
+    class Outward:
+        def get(self, url, **_):
+            fetched.append(url)
+            raise OSError("not to be fetched")
+
+    async def walked(uri, zone):
+        return {"url": "https://example.test/artist_album_01_song.m4a", "reason": "", "session": "k"}
+    monkeypatch.setattr(main, "_service_stream", walked)
+    monkeypatch.setattr(main.fetchguard, "safe_to_fetch", lambda url: True)
+    monkeypatch.setitem(main.state, "outward", Outward())
+    assert asyncio.run(main._recording_instead(BROADCAST, "RINCON_P")) is None
+    assert fetched == []
 
 
 def test_the_recording_keeps_the_stations_name_and_picture():

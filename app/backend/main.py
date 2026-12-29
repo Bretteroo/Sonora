@@ -2458,7 +2458,9 @@ async def _recording_instead(uri: str, zone: str) -> str | None:
     if not answer["url"] and answer["reason"] in ("needs-speaker", "needs-queue"):
         answer = await _service_stream(uri, zone) or answer
     url = answer.get("url") or ""
-    if not url or not fetchguard.safe_to_fetch(url):
+    # A station that was walked answers with the next of its songs, which is a
+    # short, whole file too and no word from the station.
+    if not url or answer.get("session") or not fetchguard.safe_to_fetch(url):
         return None
     try:
         async with state["outward"].get(url, headers={"Range": "bytes=0-1"},

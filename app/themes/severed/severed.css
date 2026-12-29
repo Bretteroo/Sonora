@@ -62,10 +62,12 @@
   --sv-ph-rgb: 210 240 255;
   --sv-scr-rgb: 11 37 48;
   --sv-scr-edge: #02101a;
-  --sv-good: #8ef0a2;
-  --sv-fair: #f2d27a;
-  --sv-poor: #f2a06e;
-  --sv-critical: #ff7a7a;
+  /* How well something does is told by how brightly it glows, beside the words that say so: a
+     tube has one phosphor, and no green, yellow, or red to tell it with. */
+  --sv-good: rgb(var(--sv-ph-rgb) / 0.66);
+  --sv-fair: rgb(var(--sv-ph-rgb) / 0.85);
+  --sv-poor: rgb(var(--sv-ph-rgb) / 0.92);
+  --sv-critical: rgb(var(--sv-ph-rgb));
 
   --sv-ph: rgb(var(--sv-ph-rgb));
   --sv-ph-dim: rgb(var(--sv-ph-rgb) / 0.66);
@@ -1182,8 +1184,9 @@
     & .sv-over { font-size: 17px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sv-ph-dim); }
     & .sv-dim { color: var(--sv-ph-dim); }
     & .sv-strong { font-size: 24px; }
-    & .sv-error { color: var(--sv-critical); text-shadow: 0 0 6px rgb(255 120 120 / 0.5); }
-    & .sv-error::before { content: '!! '; }
+    & .sv-error { color: var(--sv-critical); }
+    /* Its mark is in reverse video, which is how a terminal calls out. */
+    & .sv-error::before { content: '!!'; margin-right: 0.5em; padding: 0 0.3em; background: var(--sv-ph); color: var(--sv-scr); text-shadow: none; }
     & .sv-grow { flex: 1; }
     & .sv-stack { display: flex; flex-direction: column; gap: 16px; }
     & .sv-inline { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
@@ -1544,8 +1547,7 @@
     & .sv-log td { white-space: normal; vertical-align: top; }
     & .sv-log { table-layout: auto; }
     & .sv-level { text-transform: uppercase; }
-    & .sv-level[data-level='error'] { color: var(--sv-critical); }
-    & .sv-level[data-level='warning'] { color: var(--sv-fair); }
+    & .sv-level[data-level='error'] { padding: 0 0.3em; background: var(--sv-ph); color: var(--sv-scr); text-shadow: none; }
     & .sv-findings { display: grid; gap: 10px; }
     & .sv-finding[data-severity='problem'], & .sv-finding[data-severity='critical'] { border-color: var(--sv-critical); }
     & .sv-prose p { margin: 0 0 10px; max-width: 70ch; }
@@ -1918,6 +1920,17 @@
   & :is(.s2-body, .s2-table-bill tfoot :is(th, td), .s2-disclosure, .nm-system-head strong, .nm-room) { font-size: 18px; }
   & :is(.s2-body h3, .s2-choice legend, .s2-total, .nm-title) { font-size: 21px; }
   & .s2-dialog-head h2 { font-size: 22px; }
+  /* A speaker's picture is drawn in the phosphor, as the covers are. Unlike a cover it is cut out,
+     so it stands on the dark tube, and a black speaker is lifted enough to be told from it. */
+  &:not([data-sv-art='color']) .nm-art:has(img) { position: relative; isolation: isolate; overflow: hidden; background: var(--sv-scr); }
+  &:not([data-sv-art='color']) .nm-art img { filter: grayscale(1) contrast(0.8) brightness(1.3); }
+  &:not([data-sv-art='color']) .nm-art:has(img)::after { content: ''; position: absolute; inset: 0; background: var(--sv-ph); mix-blend-mode: multiply; pointer-events: none; }
+  /* Network check, on a tube of one color: the share worth watching is a broken ring, with a
+     mark to match, and a problem is called out in reverse video. */
+  & .nm-donut [data-level='watch']:is(path, circle) { stroke-dasharray: 5 2.5; }
+  & .nm-donut-legend [data-level='watch'] > i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--sv-fair) 0 2px, transparent 2px 4px) !important; }
+  & .nm-donut-legend [data-level='problem'] > i { border-radius: 0; }
+  & .nm-verdict[data-level='problem'] { width: fit-content; padding: 0 0.3em; background: var(--sv-ph); color: var(--sv-scr); text-shadow: none; }
 
   & .sv-tooltip {
     position: fixed; z-index: 1200; pointer-events: none; padding: 1px 8px; max-width: 320px;

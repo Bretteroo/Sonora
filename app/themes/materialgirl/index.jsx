@@ -233,7 +233,7 @@ export function Shell() {
   const anyPlaying = groups.some((g) => zones[g.coordinator]?.transport?.state === 'PLAYING')
 
   // --- keyboard ---------------------------------------------------------------------
-  const anyLayer = playerOpen || groupDialog || roomSettings || info || prose || search || sleepOpen || addRadio || linking || removingService || addTo || about || shortcuts || confirm
+  const anyDialog = groupDialog || roomSettings || info || prose || search || sleepOpen || addRadio || linking || removingService || addTo || about || shortcuts || confirm
   useEffect(() => {
     const onKey = (event) => {
       const typing = isTyping(event)
@@ -244,9 +244,12 @@ export function Shell() {
       if (cmd && key === 'g') { event.preventDefault(); setQueueOpen((v) => !v); return }
       if (cmd && key === 'j') { event.preventDefault(); if (activeZone) setPlayerOpen((v) => !v); return }
       if (cmd && (key === '*' || (event.shiftKey && key === '8'))) { event.preventDefault(); browseSource('FV:2'); return }
-      if (cmd && /^[1-6]$/.test(key)) { event.preventDefault(); setPlayerOpen(false); setSection(SECTIONS[Number(key) - 1]); return }
       if (cmd && event.shiftKey && key === 'x') { event.preventDefault(); if (activeZone) actions.setCrossfade(activeZone.uuid, !activeZone.transport?.crossfade); return }
-      if (typing || (anyLayer && !playerOpen)) return
+      // The sections answer to the digits alone: with Command or Ctrl those are the browser's, to
+      // switch tabs. A slider or a checkbox keeps the focus once it is used and takes no digit itself.
+      const writing = typing && !/^(range|checkbox)$/.test(event.target.type)
+      if (!cmd && !event.altKey && !writing && !anyDialog && /^[1-6]$/.test(key)) { event.preventDefault(); setPlayerOpen(false); setSection(SECTIONS[Number(key) - 1]); return }
+      if (typing || (anyDialog && !playerOpen)) return
       if (event.key === '?') { event.preventDefault(); setShortcuts(true); return }
       if (!activeZone) return
       const mode = activeZone.transport?.play_mode || 'NORMAL'
@@ -269,7 +272,7 @@ export function Shell() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [activeZone, activeGroup, visibleGroups, groups, actions, select, anyLayer, playerOpen, browseSource, setSection])
+  }, [activeZone, activeGroup, visibleGroups, groups, actions, select, anyDialog, playerOpen, browseSource, setSection])
 
   // --- the search view's actions ------------------------------------------------------
   const runAction = (id) => {

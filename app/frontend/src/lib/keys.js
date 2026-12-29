@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 //
 // The bindings themselves are not shared and should not be: the desktop
 // shells reproduce the S1 application's own list (KeyboardShortcutManager.cs)
-// and Sonofuture has its own, with sections on Ctrl+1 to Ctrl+5 and a command
+// and Sonofuture has its own, with sections on the digits 1 to 6 and a command
 // palette on Ctrl+K. What they had in common was the three lines at the top of
 // every handler, and those had drifted: the desktop shells' "am I typing?"
 // test did not know about contenteditable, so a shortcut fired while a person

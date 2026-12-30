@@ -732,10 +732,13 @@ export function Shell() {
 
   // --- info, and the paths out of it -------------------------------------------
   const openInfoForItem = (item, ctx = {}) => setInfo({ item, hzone: ctx.hzone || activeZone?.uuid, serviceName: ctx.serviceName || serviceNameOf(item.uri, item.service_id), source: ctx.source || '' })
+  // This browser belongs to no household, so what it plays is asked about, and kept, through the
+  // speaker it was browsed by.
+  const infoZone = info?.item?.from_zone || info?.hzone || activeZone?.uuid
   const infoOpen = (node) => {
-    if (node.prose) { setProse({ ...node, hzone: info?.hzone || activeZone?.uuid }); return }
+    if (node.prose) { setProse({ ...node, hzone: infoZone }); return }
     // Album Info and its kind open the item's own Info & Options, as the desktop apps' do.
-    if (node.info) { setProse(null); setInfo({ item: node.item, hzone: info?.hzone || activeZone?.uuid, serviceName: node.serviceName || '' }); return }
+    if (node.info) { setProse(null); setInfo({ item: node.item, hzone: infoZone, serviceName: node.serviceName || '' }); return }
   }
 
   // Party mode: every room of the household in view joins the room in view.
@@ -1806,9 +1809,9 @@ export function Shell() {
       })()}
       {groupWindow && <GroupWindow group={groups.find((g) => g.id === groupWindow.id) || groupWindow} zones={zones} households={households} onClose={() => setGroupWindow(null)} />}
       {info && !prose && (
-        <InfoWindow zone={null} item={info.item} hzone={info.hzone} serviceName={info.serviceName}
+        <InfoWindow zone={null} item={info.item} hzone={infoZone} room={activeZone} serviceName={info.serviceName}
                     onClose={() => setInfo(null)} onMessage={say} onOpen={infoOpen} onFavoritesChanged={() => setFavoritesEpoch((v) => v + 1)}
-                    onAddToPlaylist={(pick, source) => setAddTo({ picks: [pick], source: source || info.source || '', hzone: info.hzone })}
+                    onAddToPlaylist={(pick, source) => setAddTo({ picks: [pick], source: source || info.source || '', hzone: infoZone })}
                     services={Object.values(services.byHousehold || {}).flat()} />
       )}
       {prose && <ProseWindow node={prose} onClose={() => { setProse(null); setInfo(null) }} onBack={() => setProse(null)} />}

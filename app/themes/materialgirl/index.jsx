@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
+import { homeZone } from '../../frontend/src/lib/browserRoom.js'
 import { useOneAlert } from '../../frontend/src/lib/oneAlert.js'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { orderedHouseholds, systemChoiceMatters } from '../../frontend/src/lib/format.js'
@@ -210,13 +211,16 @@ export function Shell() {
   // --- info, and the paths out of it -------------------------------------------
   const openInfoForNow = () => { if (activeZone) setInfo({ now: true }) }
   const openInfoForItem = (item, ctx = {}) => setInfo({ item, hzone: ctx.hzone || activeZone?.uuid, serviceName: ctx.serviceName || serviceNameOf(item.uri, item.service_id), source: ctx.source || '' })
+  // This browser belongs to no household, so what it plays is asked about, and kept, through the
+  // speaker it was browsed by.
+  const infoZone = (info?.now ? activeZone?.transport?.item?.from_zone || homeZone(activeZone) : info?.item?.from_zone || info?.hzone) || activeZone?.uuid
   const infoOpen = (node) => {
-    if (node.prose) { setProse({ ...node, hzone: info?.hzone || activeZone?.uuid }); return }
+    if (node.prose) { setProse({ ...node, hzone: infoZone }); return }
     // Album Info and its kind open the item's own Info & Options, as the desktop apps' do.
-    if (node.info) { setProse(null); setInfo({ item: node.item, hzone: info?.hzone || activeZone?.uuid, serviceName: node.serviceName || '' }); return }
+    if (node.info) { setProse(null); setInfo({ item: node.item, hzone: infoZone, serviceName: node.serviceName || '' }); return }
     const hh = activeHousehold?.id
     setInfo(null); setProse(null); setPlayerOpen(false)
-    setLibraryRequest({ n: Date.now(), kind: 'node', node: { ...node, hzone: info?.hzone || activeZone?.uuid, hh, icon: node.icon || '' } })
+    setLibraryRequest({ n: Date.now(), kind: 'node', node: { ...node, hzone: infoZone, hh, icon: node.icon || '' } })
     setSection('browse')
   }
 
@@ -471,10 +475,10 @@ export function Shell() {
       {groupDialog && <GroupDialog group={groups.find((g) => g.id === groupDialog.id) || groupDialog} zones={zones} households={households} onClose={() => setGroupDialog(null)} />}
       {roomSettings && <RoomSettings uuid={roomSettings} households={households} onClose={() => setRoomSettings(null)} />}
       {info && !prose && (
-        <InfoSheet zone={info.now ? activeZone : null} item={info.now ? null : info.item} hzone={info.now ? activeZone?.uuid : info.hzone}
+        <InfoSheet zone={info.now ? activeZone : null} item={info.now ? null : info.item} hzone={infoZone} room={activeZone}
                    serviceName={info.now ? (activeZone?.transport?.service_name || serviceNameOf(activeZone?.transport?.media_uri, activeZone?.transport?.service_id)) : info.serviceName}
                    onClose={() => setInfo(null)} onMessage={toast} onOpen={infoOpen} onFavoritesChanged={() => setFavoritesEpoch((v) => v + 1)}
-                   onAddToPlaylist={(pick, source) => setAddTo({ picks: [pick], source: source || info.source || '', hzone: info.now ? activeZone?.uuid : info.hzone })}
+                   onAddToPlaylist={(pick, source) => setAddTo({ picks: [pick], source: source || info.source || '', hzone: infoZone })}
                    services={Object.values(services.byHousehold || {}).flat()} />
       )}
       {prose && <ProseSheet node={prose} onClose={() => { setProse(null); setInfo(null) }} onBack={() => setProse(null)} />}

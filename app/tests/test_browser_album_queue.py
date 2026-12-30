@@ -137,7 +137,7 @@ def _resolving(monkeypatch, refuse=()):
         if uri in refuse:
             return {"reason": "needs-link", "service": "Plex"}
         return {"item": _item(n), "context": {"endpoint": f"ctx:{n}"}, "sid": 212,
-                "service": SimpleNamespace(name="Plex"), "household": SimpleNamespace(id="HH")}
+                "service": SimpleNamespace(name="Plex"), "household": SimpleNamespace(id="HH"), "zone": zone}
     monkeypatch.setattr(main, "_browser_track", browser_track)
 
 
@@ -367,6 +367,46 @@ def test_a_row_with_no_service_to_fetch_it_leaves_the_page_its_copy(monkeypatch)
     answer = asyncio.run(main.stream_queue_rebuild(main.BrowserQueueRebuild(
         rows=[main.BrowserQueueRow(uri="track:1", sid=212)], zone="RINCON_X")))
     assert answer == {"reason": "needs-link", "service": "Plex"}
+
+
+# --- The speaker a song was browsed through ------------------------------------------------------
+
+def _homes(answer):
+    return [t.get("from_zone") for t in answer["queue"]]
+
+
+def test_each_song_names_the_speaker_it_was_browsed_through(monkeypatch):
+    """The room is in no household, so what a song's service is asked, and the favorites it goes in, are that one's."""
+    rows = [_row(f"x-sonos-http:track%3a{n}.flac?sid=212", f"Song {n}") for n in (1, 2)]
+    _playlist_household(monkeypatch, rows)
+    playlist = "file:///jffs/settings/savedqueues.rsq#17"
+    opened = asyncio.run(main._speaker_list_stream(playlist, "RINCON_X"))
+    try:
+        assert _homes(opened) == ["RINCON_X", "RINCON_X"]
+        # A song added from another system keeps its own, whatever the list was opened from.
+        _resolving(monkeypatch)
+        added = asyncio.run(main.stream_queue_edit(opened["session"], main.BrowserQueueEdit(
+            action="add", uri="x-sonos-http:track:8", zone="RINCON_Y")))
+        assert _homes(added) == ["RINCON_X", "RINCON_X", "RINCON_Y"]
+    finally:
+        main._RADIO_SESSIONS.pop(opened["session"], None)
+    # Given back after a reload, each row is still where it was from; one that never said is the list's.
+    page = [main.BrowserQueueRow(uri="track:1", sid=212, from_zone="RINCON_Y"), main.BrowserQueueRow(uri="track:2", sid=212)]
+    back = asyncio.run(main.stream_queue_rebuild(main.BrowserQueueRebuild(rows=page, zone="RINCON_X")))
+    main._RADIO_SESSIONS.pop(back["session"], None)
+    assert _homes(back) == ["RINCON_Y", "RINCON_X"]
+
+
+def test_an_albums_songs_name_the_speaker_the_album_was_browsed_through(monkeypatch):
+    _playlist_household(monkeypatch, [])
+
+    async def listing(session):
+        return [_item(n) for n in (5, 6)]
+
+    monkeypatch.setattr(main, "_album_tracks", listing)
+    opened = asyncio.run(main._service_stream("x-rincon-cpcontainer:1004206calbum%3a5?sid=212", "RINCON_X"))
+    main._RADIO_SESSIONS.pop(opened["session"], None)
+    assert _homes(opened) == ["RINCON_X", "RINCON_X"]
 
 
 # --- Songs of several services in one list -------------------------------------------------------

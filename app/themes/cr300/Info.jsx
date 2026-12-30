@@ -3,6 +3,7 @@ import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
 import { useMyRadioStations } from '../../frontend/src/lib/myRadio.js'
+import { playTarget } from '../../frontend/src/lib/browserRoom.js'
 import { providerIdOf } from '../../frontend/src/lib/items.js'
 import { itemAccount } from '../../frontend/src/lib/itemAccount.js'
 import Art, { nowPlayingArt, cachedArt } from '../../frontend/src/components/Art.jsx'
@@ -17,16 +18,20 @@ import { favoriteKey, sidOf } from './house.js'
 // household's favorite, the playlist. The rows are drawn once the service
 // has answered, so they arrive together.
 
-export default function InfoWindow({ zone, item = null, hzone = null, serviceName = '', onClose, onMessage, onOpen, onAddToPlaylist, onFavoritesChanged, services = [] }) {
+export default function InfoWindow({ zone: playing, item: given = null, hzone = null, room = null, serviceName = '', onClose, onMessage, onOpen, onAddToPlaylist, onFavoritesChanged, services = [] }) {
   const { t } = useI18n()
   const { actions } = useSystem()
+  // The song This browser is on comes as an item of its service, there being no speaker to ask
+  // about it (lib/browserRoom.js), and its page is an item's.
+  const item = given || playing?.transport?.item || null
+  const zone = item ? null : playing
   const transport = item
     ? { title: item.title, artist: item.artist, album: item.album, album_art_uri: item.art,
         source: /^x-sonosapi-(radio|stream|hls):/.test(item.uri || '') || item.item_type === 'program' || item.item_type === 'stream' ? 'service_radio' : 'queue' }
     : (zone?.transport || {})
   const [favorites, setFavorites] = useState([])
   const [favoritesVersion, setFavoritesVersion] = useState(0)
-  const favZone = (item ? hzone : zone?.uuid) || ''
+  const favZone = hzone || zone?.uuid || ''
   const myRadio = useMyRadioStations(favZone)
   useEffect(() => {
     let canceled = false
@@ -209,9 +214,10 @@ export default function InfoWindow({ zone, item = null, hzone = null, serviceNam
   const relatedPlay = extended.related_play?.id && !['album', 'artist', 'playlist'].includes(kind) ? extended.related_play : null
   const startRadio = relatedPlay && extSid ? async () => {
     const found = await api.serviceItem(extSid, relatedPlay.id, favZone, extAccount).catch(() => null)
-    const target = zone?.uuid || favZone
+    const target = zone?.uuid || playTarget(room, favZone)
     if (!found?.uri || !target) { onMessage?.(t('notice.error.title')); return }
-    await actions.setSource(target, { uri: found.uri, metadata: found.metadata || '', title: relatedPlay.title || '', service: extSid, kind: relatedPlay.item_type || '' })
+    await actions.setSource(target, { uri: found.uri, metadata: found.metadata || '', title: relatedPlay.title || '', service: extSid, kind: relatedPlay.item_type || '',
+                                      ...((zone || room)?.local ? { from_zone: favZone } : {}) })
   } : null
   // Where the service says whether the item is one of its favorites (a
   // dynamic isHearted), only the row that applies is offered.

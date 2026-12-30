@@ -14,6 +14,8 @@
 //     mean nothing. The store refuses join and leave for it, and the grouping
 //     pickers leave it out.
 
+import { rowItem } from './browserQueue.js'
+
 export const BROWSER_UUID = 'SONORA_BROWSER'
 export const BROWSER_GROUP_ID = 'SONORA_BROWSER:0'
 
@@ -142,6 +144,19 @@ function liveActions(out) {
   }
 }
 
+// The song the room is on, as the item of its service it is: its row of the list, or the song by
+// itself where it was started alone. The room's own addresses are the stream's, which names no
+// song, and the list's, so this is what Info & Options goes by. Null for a station, which has a
+// page of its own, and where no service is known.
+const SONG = /^x-(?:sonos-http|sonosprog-http|sonosapi-hls-static|sonos-spotify):/i
+function songItem(out, viaList) {
+  const row = viaList ? out.queue[out.queueIndex] : null
+  if (row) return rowItem(row, out.serviceId, out.fromZone)
+  if (!out.serviceId || !(viaList ? out.itemId : SONG.test(out.mediaUri || ''))) return null
+  return rowItem({ id: out.itemId, uri: out.itemId || out.mediaUri, sid: out.serviceId, sn: out.account, title: out.title, artist: out.artist,
+                   album: out.album, art: out.art, kind: 'track', is_container: false }, 0, out.fromZone)
+}
+
 export function browserTransport(out, system = '') {
   // Whether the room is playing through its list. A station or a stream
   // playing beside the list leaves it held and out of use, which is the
@@ -228,7 +243,8 @@ export function browserTransport(out, system = '') {
     service_id: (out.url || out.restored) && out.serviceId ? out.serviceId : null,
     item_id: out.url ? out.itemId || '' : '',
     // The speaker the item was browsed through, which homeZone reads.
-    from_zone: out.url ? out.fromZone || '' : '',
+    from_zone: out.url || out.restored ? out.fromZone || '' : '',
+    item: songItem(out, viaList),
     // Radio does not fill a queue, here or on a speaker; an album does, and
     // the list is still counted while radio plays beside it.
     queue_length: out.queue ? out.queue.length : 0,

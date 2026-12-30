@@ -828,7 +828,18 @@ export function SystemProvider({ children }) {
       removeFromQueue: (index) => run(() => localOut.editQueue({ action: 'remove', index: Number(index) - 1 }),
         { describe: 'notice.conflict.title' }),
       saveQueue: (title) => run(() => localOut.saveQueue(title), { describe: 'notice.error.title' }),
-      addFavorite: refuseFeature,
+      // The station the room plays, kept for the household it was browsed in, as a speaker's is. A
+      // song goes by what its service says of it: the address in hand is the list's.
+      addFavorite: () => {
+        const { fromZone, mediaUri, serviceId, itemId, account, service, station, inList, title, art } = localOut.state
+        if (!fromZone || !mediaUri) return refuseFeature()
+        return run(async () => {
+          const song = itemId && (inList || !station) ? await api.serviceItem(serviceId, itemId, fromZone, account) : null
+          const played = recallBody.current?.uri === mediaUri ? recallBody.current.metadata || '' : ''
+          return api.addFavoriteItem({ zone: fromZone, uri: song?.uri || mediaUri, metadata: song ? song.metadata || '' : played,
+                                       title: (song ? '' : station) || title, art, description: song || !service ? '' : `${service} Station` })
+        }, { describe: 'notice.conflict.title' })
+      },
       // "Add Radio Station" for this room plays the URL rather than saving it:
       // a browser belongs to no household, so there is no saved-station list
       // of its own to put it in. It is also the only source Sonora has when
@@ -854,10 +865,10 @@ export function SystemProvider({ children }) {
       relist: async () => {
         const held = localOut.state
         if (held.session || !Array.isArray(held.queue) || !held.queue.length) return false
-        const zone = held.fromZone || listBody.current?.from_zone || ''
+        const zone = listBody.current?.from_zone || held.fromZone || ''
         const answer = await api.streamRebuild({ rows: held.queue.map((r) => ({
           uri: r.uri || '', sid: Number(r.sid) || 0, sn: r.sn || '', title: r.title || '', artist: r.artist || '', album: r.album || '',
-          art: r.art || '', duration: r.duration || '' })), zone, source: listBody.current?.uri || '',
+          art: r.art || '', duration: r.duration || '', from_zone: r.from_zone || '' })), zone, source: listBody.current?.uri || '',
           index: held.queueIndex ?? -1 }).catch(() => null)
         if (!answer || answer.reason || !answer.session || localOut.state.session) return false
         const session = answer.session
@@ -1008,7 +1019,7 @@ export function SystemProvider({ children }) {
     // Play resumes the track the album was on, or the station that was on
     // beside it; a double-click in the restored queue names its own track.
     const at = shown.queue?.[shown.queueIndex]?.uri || ''
-    localOut.restore(shown,
+    localOut.restore({ ...shown, fromZone: saved.body.from_zone || list?.from_zone || '' },
       async (start, index) => {
         // The list is played from as the page shows it, rows added after its source included,
         // and a list built a song at a time, which has no source of its own, as much as an album's.

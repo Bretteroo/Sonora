@@ -2054,8 +2054,13 @@ async def _radio_track(session: dict) -> dict | None:
 _ALBUM_LIMIT = 2000
 
 
-def _queue_entry(item, position: int, sid: int = 0, account: str = "") -> dict:
-    """A track of the browser room's list, shaped like a speaker's queue item."""
+def _queue_entry(item, position: int, sid: int = 0, account: str = "", zone: str = "") -> dict:
+    """A track of the browser room's list, shaped like a speaker's queue item.
+
+    ``from_zone`` is the speaker it was browsed through. The room is in no
+    household, so whatever is asked of the track's service, or kept in a
+    household's favorites and playlists, goes by that one's.
+    """
     seconds = int(item.duration or 0)
     # The art goes through Sonora's cache, as a speaker queue's does, so the
     # page never fetches from the service itself.
@@ -2066,7 +2071,7 @@ def _queue_entry(item, position: int, sid: int = 0, account: str = "") -> dict:
     return {"id": f"BQ:{position}", "title": item.title, "artist": item.artist,
             "album": item.album, "art": art, "kind": "track", "is_container": False,
             "uri": item.id, "track_number": position, **({"sid": sid} if sid else {}),
-            **({"sn": account} if account else {}),
+            **({"sn": account} if account else {}), **({"from_zone": zone} if zone else {}),
             "duration": f"{seconds // 3600}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}" if seconds else ""}
 
 
@@ -2175,8 +2180,8 @@ async def _album_tracks(session: dict) -> list:
     return tracks
 
 
-async def _radio_session(uri: str, household, service, context: dict, station: str,
-                         container: bool = False, start: str = "", account: str = "") -> dict | None:
+async def _radio_session(uri: str, household, service, context: dict, station: str, container: bool = False,
+                         start: str = "", account: str = "", zone: str = "") -> dict | None:
     """Open a listening session on a station and resolve its first track.
 
     An album or a playlist (``container``) is read whole first, and the answer
@@ -2188,7 +2193,7 @@ async def _radio_session(uri: str, household, service, context: dict, station: s
     _sweep_radio_sessions()
     session = {"station": station, "smapi": context, "queue": [], "index": 0, "sid": getattr(service, "id", 0) or 0,
                "account": account, "service": service.name, "household": household.id,
-               "uri": uri, "at": time.time()}
+               "zone": zone, "uri": uri, "at": time.time()}
     at = None
     if container:
         try:
@@ -2205,8 +2210,7 @@ async def _radio_session(uri: str, household, service, context: dict, station: s
         return first
     key = secrets.token_urlsafe(18)
     _RADIO_SESSIONS[key] = session
-    listing = ({"queue": [_queue_entry(t, n + 1, session.get("sid", 0), account) for n, t in enumerate(session["tracks"])]}
-               if session.get("tracks") is not None else {})
+    listing = {"queue": _album_listing(session)["queue"]} if session.get("tracks") is not None else {}
     return {**first, **listing, "reason": "", "service": service.name, "session": key}
 
 
@@ -2257,8 +2261,9 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
     _sweep_radio_sessions()
     name = read["services"][sids[tracks[0].id]].name
     session = {"station": read["object_id"], "smapi": {}, "queue": [], "index": 0,
-               "service": name, "household": read["household"].id, "uri": uri, "at": time.time(),
-               "tracks": tracks, "pos": -1, "contexts": contexts, "sids": sids, "accounts": read["accounts"]}
+               "service": name, "household": read["household"].id, "zone": zone or "", "uri": uri,
+               "at": time.time(), "tracks": tracks, "pos": -1, "contexts": contexts, "sids": sids,
+               "accounts": read["accounts"]}
     # A song picked on the playlist's page is named by its row on the speakers; the page
     # coming back after a reload names it by the service's id.
     at = next((n for ids in (read["row_ids"], [t.id for t in tracks])
@@ -2375,7 +2380,7 @@ async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict |
         return {"url": "", "reason": "needs-link", "service": service.name}
     if container:
         walked = await _radio_session(uri, household, service, context, item, container=True, start=start,
-                                      account=account)
+                                      account=account, zone=zone or "")
         return walked if walked is not None else {
             "url": "", "reason": "service-refused", "service": service.name}
     try:
@@ -2721,7 +2726,7 @@ async def _browser_track(uri: str, zone: str) -> dict:
     if found is None or found.is_container:
         return {"reason": "service-refused", "service": service.name}
     return {"item": found, "context": context, "sid": sid, "account": account, "service": service,
-            "household": household}
+            "household": household, "zone": zone}
 
 
 async def _browser_tracks(uri: str, zone: str) -> dict:
@@ -2739,7 +2744,7 @@ async def _browser_tracks(uri: str, zone: str) -> dict:
             return {"reason": "needs-speaker"}
         return {"items": [{"item": t, "context": read["contexts"][t.id], "sid": read["sids"][t.id],
                            "account": read["accounts"][t.id], "service": read["services"][read["sids"][t.id]],
-                           "household": read["household"]}
+                           "household": read["household"], "zone": zone}
                           for t in read["tracks"]]}
     sid, item_id = smapi_container_ref(uri)
     if not sid or not item_id:
@@ -2763,7 +2768,7 @@ async def _browser_tracks(uri: str, zone: str) -> dict:
     if not tracks:
         return {"reason": "service-refused", "service": service.name}
     return {"items": [{"item": t, "context": context, "sid": sid, "account": account, "service": service,
-                       "household": household} for t in tracks]}
+                       "household": household, "zone": zone} for t in tracks]}
 
 
 def _hold_track(session: dict, got: dict, at: int) -> None:
@@ -2775,6 +2780,7 @@ def _hold_track(session: dict, got: dict, at: int) -> None:
     session.setdefault("contexts", {})[item.id] = got["context"]
     session.setdefault("sids", {})[item.id] = got["sid"]
     session.setdefault("accounts", {})[item.id] = got.get("account", "")
+    session.setdefault("zones", {})[item.id] = got.get("zone", "")
 
 
 def _track_context(session: dict, item) -> dict:
@@ -2842,8 +2848,9 @@ def _album_listing(session: dict) -> dict:
     ``playing`` is False once the track playing has been taken out of the
     list: it plays on, nothing is marked, and Next goes to what followed it.
     """
-    sids = session.get("sids", {})
-    return {"queue": [_queue_entry(t, n + 1, sids.get(t.id) or session.get("sid", 0), _track_account(session, t))
+    sids, zones = session.get("sids", {}), session.get("zones", {})
+    return {"queue": [_queue_entry(t, n + 1, sids.get(t.id) or session.get("sid", 0), _track_account(session, t),
+                                   zones.get(t.id) or session.get("zone", ""))
                       for n, t in enumerate(session["tracks"])],
             "index": session["pos"], "playing": session.get("playing", True)}
 
@@ -2859,6 +2866,8 @@ class BrowserQueueRow(BaseModel):
     album: str = ""
     art: str = ""
     duration: str = ""
+    #: The speaker the row was browsed through, where the list says.
+    from_zone: str = ""
 
 
 class BrowserQueueRebuild(BaseModel):
@@ -2935,8 +2944,8 @@ async def stream_queue_rebuild(body: BrowserQueueRebuild) -> dict:
             art = unquote(art[len("/api/art?u="):])
         item = SmapiItem(id=item_id, title=row.title, item_type="track", art=art, can_play=True,
                          artist=row.artist, album=row.album, duration=_didl_seconds(row.duration))
-        _hold_track(session, {"item": item, "context": context, "sid": sid, "account": account},
-                    len(session["tracks"]))
+        _hold_track(session, {"item": item, "context": context, "sid": sid, "account": account,
+                              "zone": row.from_zone or body.zone}, len(session["tracks"]))
     first = services[session["sids"][session["tracks"][0].id]]
     session["service"] = first.name
     session["smapi"] = _track_context(session, session["tracks"][0])

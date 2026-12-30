@@ -6,7 +6,7 @@ import { useMyRadioStations } from '../lib/myRadio.js'
 import { api } from '../lib/api.js'
 import { orderedHouseholds } from '../lib/format.js'
 import * as Icon from '../components/Icons.jsx'
-import { playTarget } from '../lib/browserRoom.js'
+import { homeZone, playTarget } from '../lib/browserRoom.js'
 import { albumPlayback } from '../lib/albumPlayback.js'
 import { CautionBadge, serviceCaution } from '../components/CautionBadge.jsx'
 import { readLibraryPrefs, libraryRows } from '../lib/libraryPrefs.js'
@@ -179,15 +179,18 @@ export default function Browse({
   // the header (i) pushes it, showing the active room's track.
   useEffect(() => {
     if (!infoSignal || !activeZone) return
+    // This browser belongs to no household: what it plays is asked about, and kept, through the
+    // speaker it was browsed by.
+    const home = (infoItem || activeZone.transport?.item)?.from_zone || homeZone(activeZone) || activeZone.uuid
     // Already showing: the page stays put, with no slide (reported
     // 2026-09-23 on the header (i)).
     const top = stack[stack.length - 1]
     if (top?.info && (infoItem
       ? top.id === '__info-item' && top.item && (top.item.id || top.item.uri) === (infoItem.id || infoItem.uri)
-      : top.id === '__info' && top.hzone === activeZone.uuid)) return
+      : top.id === '__info' && top.hzone === home)) return
     const transport = activeZone.transport || {}
-    const hh = households.find((h) => h.zone_uuids.includes(activeZone.uuid))
-    const sid = infoItem ? Number((/[?&]sid=(\d+)/.exec(infoItem.uri || '') || [])[1]) || transport.service_id : transport.service_id
+    const hh = households.find((h) => h.zone_uuids.includes(home))
+    const sid = infoItem ? Number((/[?&]sid=(\d+)/.exec(infoItem.uri || '') || [])[1]) || infoItem.service_id || transport.service_id : transport.service_id
     const service = (servicesByHh[hh?.id] || []).find((svc) => svc.id === sid)
     // Slides in like any other page, as the app's does. A queue row's Info &
     // Options hands its item in; the header (i) shows the playing track.
@@ -195,9 +198,9 @@ export default function Browse({
       infoItem
         ? { id: '__info-item', info: true, title: t('desk.now.infoOptions'), icon: service?.icon || '',
             Glyph: Icon.serviceGlyph(sid), item: { ...infoItem, serviceName: service?.name || '' },
-            hzone: activeZone.uuid, hh: hh?.id, serviceName: service?.name || '' }
+            hzone: home, hh: hh?.id, serviceName: service?.name || '' }
         : { id: '__info', info: true, title: t('desk.now.infoOptions'), icon: service?.icon || '',
-            Glyph: Icon.serviceGlyph(sid), zone: activeZone, hzone: activeZone.uuid, hh: hh?.id,
+            Glyph: Icon.serviceGlyph(sid), zone: activeZone, hzone: home, hh: hh?.id,
             serviceName: transport.service_name || service?.name || '' }], 'forward')
   }, [infoSignal])  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1145,7 +1148,7 @@ export default function Browse({
           <ProsePage node={node} />
         ) : node.info ? (
           <InfoPage zone={activeZone?.uuid === node.zone?.uuid ? activeZone : node.zone} serviceName={node.serviceName}
-                    onMessage={onMessage} item={node.item} hzone={node.hzone} services={servicesByHh[node.hh] || []}
+                    onMessage={onMessage} item={node.item} hzone={node.hzone} room={activeZone} services={servicesByHh[node.hh] || []}
                     onOpen={(next) => navigate([...stack, { ...next, hzone: node.hzone, hh: node.hh, icon: node.icon }], 'forward')}
                     onAddToPlaylist={(pick, source) => navigate([...stack, {
                       id: '__addpl', addToPlaylist: true, cancel: true, title: t('desk.playlists.addTitle'),
@@ -2260,9 +2263,13 @@ function ProsePage({ node }) {
   return <>{header}<div className="dk-browse-prose">{text.split('\n').map((line, i) => <p key={i}>{line}</p>)}</div></>
 }
 
-function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onAddToPlaylist = null, onOpen = null, services = [] }) {
+function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, hzone = null, room = null, onAddToPlaylist = null, onOpen = null, services = [] }) {
   const { t } = useI18n()
   const { actions } = useSystem()
+  // The song This browser is on comes as an item of its service, there being no speaker to ask
+  // about it (lib/browserRoom.js), and its page is an item's.
+  const item = given || playing?.transport?.item || null
+  const zone = item ? null : playing
   const transport = item
     ? { title: item.title, artist: item.artist, album: item.album, album_art_uri: item.art,
         source: /^x-sonosapi-(radio|stream|hls):/.test(item.uri || '') || item.item_type === 'program' || item.item_type === 'stream' ? 'service_radio' : 'queue' }
@@ -2279,17 +2286,17 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
   const addStation = async () => {
     const song = saveTrack.current
     const result = item
-      ? await actions.addFavoriteItem(hzone, { uri: favUri, metadata: held.metadata || held.favorite_metadata || '', title: item.title,
+      ? await actions.addFavoriteItem(favZone, { uri: favUri, metadata: held.metadata || held.favorite_metadata || '', title: item.title,
                                                 art: held.art || '', description: item.favoriteDescription || '' })
       : song
-        ? await actions.addFavoriteItem(zone.uuid, song)
+        ? await actions.addFavoriteItem(favZone, song)
         : await actions.addFavorite(zone.uuid)
     if (!result) return
     const title = result.title || transport.container_title || transport.title
     onMessage?.(t(result.exists ? 'desk.info.alreadyFavorite' : 'desk.info.addedFavorite', { title }))
     setFavoritesVersion((v) => v + 1)
   }
-  const favZone = (item ? hzone : zone?.uuid) || ''
+  const favZone = item?.from_zone || hzone || zone?.uuid || ''
   const myRadio = useMyRadioStations(favZone)
   useEffect(() => {
     let canceled = false
@@ -2651,10 +2658,11 @@ function InfoPage({ zone, serviceName, onMessage, item = null, hzone = null, onA
   const startRadio = relatedPlay && extSid
     ? async () => {
         const found = await api.serviceItem(extSid, relatedPlay.id, favZone, extAccount).catch(() => null)
-        const target = zone?.uuid || hzone
+        const target = zone?.uuid || playTarget(room, favZone)
         if (!found?.uri || !target) { onMessage?.(t('notice.error.title')); return }
         await actions.setSource(target, { uri: found.uri, metadata: found.metadata || '',
-                                          title: relatedPlay.title || '', service: extSid, kind: relatedPlay.item_type || '' })
+                                          title: relatedPlay.title || '', service: extSid, kind: relatedPlay.item_type || '',
+                                          ...((zone || room)?.local ? { from_zone: favZone } : {}) })
       }
     : null
   // Whether the service says the item is already one of its favorites: a

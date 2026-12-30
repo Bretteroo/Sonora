@@ -8,7 +8,7 @@
 // virtual room can present a transport the way a real one does.
 
 import { api } from './api.js'
-import { setBrowserQueue } from './browserQueue.js'
+import { rowItem, setBrowserQueue } from './browserQueue.js'
 import { setBrowserItem } from './browserItem.js'
 
 const listeners = new Set()
@@ -914,7 +914,7 @@ export const localOut = {
    * it for real when Play is pressed.
    */
   restore({ title = '', sub = '', artist = '', album = '', art = '', service = '', serviceId = 0, mediaUri = '', station = '',
-            queue = null, queueIndex = -1, inList, duration = 0 }, again, reopen = null) {
+            fromZone = '', queue = null, queueIndex = -1, inList, duration = 0 }, again, reopen = null) {
     if (current.url || current.state !== 'STOPPED') return
     replay = again
     // The album's list comes back as it was, stopped; it has no session yet,
@@ -931,7 +931,7 @@ export const localOut = {
     // service until it plays again.
     current = { ...current, title, sub, artist, album, art, service, mediaUri, station, restored: true,
                 serviceId: Number(serviceId) || Number((/[?&]sid=(\d+)/.exec(mediaUri || '') || [])[1]) || 0,
-                itemId: '', fromZone: '', account: '',
+                itemId: '', fromZone, account: '',
                 duration: Number(duration) || 0, position: 0,
                 queue: list, queueIndex: within ? queueIndex : -1, inList: within, session: null }
     emit()
@@ -1202,7 +1202,7 @@ export const localOut = {
 // The queue panes read the browser room's queue through api.queue.
 setBrowserQueue((start = 0, count = 200) => {
   const list = current.queue || []
-  return { items: list.slice(start, start + count), total: list.length }
+  return { items: list.slice(start, start + count).map((row) => rowItem(row, current.serviceId, current.fromZone)), total: list.length }
 })
 
 setBrowserItem(() => ({ sid: current.url ? current.serviceId : 0, item: current.itemId, zone: current.fromZone, account: current.account }))

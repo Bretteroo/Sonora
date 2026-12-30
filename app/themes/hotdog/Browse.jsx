@@ -2823,10 +2823,6 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
     if (m.item === 'RelatedPlay') return Boolean(extended.related_play) && !['album', 'artist', 'playlist'].includes(kind)
     return true
   })
-  // A song its service keeps among favorites of its own, and says whether it is one, has that row
-  // alone: the Windows app's page for a Spotify song offers "Save to Your Music" and no Sonos
-  // Favorites. A Mixcloud show, whose service doesn't say, has both.
-  const keptByService = songKind && hearted !== undefined && (extended.menu || []).some((m) => /^Add(Track)?ToFavorites$/.test(m.item || ''))
   const serviceRows = [
     // Start Radio heads the page wherever the item seeds a station and the
     // service's map names no row of its own for it (it does for Plex: "Start
@@ -2889,7 +2885,12 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
     // The app lists them here, after the navigations and before the Sonos
     // rows, without chevrons (2026-09-07).
     ...(extended.links || []).filter((l) => l.label).map((l) => [l.label, false, () => runLink(l)]),
-    ...(keptByService ? [] : [favoriteRow]),
+    // Kept beside a service's own favorites row too: the Windows apps draw
+    // "Add Song to Sonos Favorites" on a Spotify song's page (S1 and S2,
+    // 2026-12-29), and so does the Mac app, a moment after the rest
+    // (2026-09-24). One older picture (2026-09-05) lacks it; the app's code
+    // skips the row while another company's app controls the room.
+    favoriteRow,
     // An audiobook is never queued or put in a playlist: the app's page for
     // one ends at "Add Book to Sonos Favorites" (Libby, 2026-09-08).
     ...(kind === 'audiobook' || namedTrack || (folder && !held.uri) ? [] : [[t(kind === 'album' ? 'desk.info.addAlbumPlaylist'

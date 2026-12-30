@@ -1,6 +1,7 @@
 """A service's heart: looked up item by item, and written for the item and account it is of."""
 
 import asyncio
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -82,3 +83,13 @@ def test_every_info_page_saves_the_services_own_id_for_the_items_account():
         assert "item: target" in call and "account: extAccount" in call, path
         assert "const target = providerId || extended.item_id" in text, path
         assert "!meta.borrowed && meta.can_add_to_favorites" in text, path
+
+
+def test_every_info_page_offers_sonos_favorites_beside_the_services_own():
+    """The Windows and Mac apps both have Add Song to Sonos Favorites on a Spotify song, under Save to Your Music."""
+    pages = [p for p in [*(APP / "themes").glob("*/*.jsx"), APP / "frontend/src/parts/Browse.jsx"]
+             if "const favoriteRow = already" in p.read_text()]
+    assert len(pages) >= 17
+    for page in pages:
+        # Once in a station's rows, and once in everything else's, whatever the service keeps of its own.
+        assert len(re.findall(r"^    favoriteRow,$", page.read_text(), re.M)) == 2, page

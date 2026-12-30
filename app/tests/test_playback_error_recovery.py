@@ -9,7 +9,9 @@ when the group has stopped a moment later.
 import asyncio
 from types import SimpleNamespace
 
-from backend.sonos.controller import SonosController
+import pytest
+
+from backend.sonos.controller import SonosController, error_parts
 
 
 def _controller(state_after: str):
@@ -46,6 +48,16 @@ def _controller(state_after: str):
     # Every failure is a dropout, whether or not the pages are told.
     assert noted == [state_after == "PLAYING"]
     return sent
+
+
+@pytest.mark.parametrize("said, parts", [
+    # As speakers sent them.
+    (r"2,0,A\, B \\ C;.mp3,192.0.2.1,http://192.0.2.1/A\,%20B%20%5C%20C%3B.mp3,",
+     ["2", "0", r"A, B \ C;.mp3", "192.0.2.1", "http://192.0.2.1/A,%20B%20%5C%20C%3B.mp3", ""]),
+    ("71,0,,,,", ["71", "0", "", "", "", ""]),
+    ("", [""])])
+def test_a_comma_in_a_title_is_part_of_it(said, parts):
+    assert error_parts(said) == parts
 
 
 def test_a_failure_the_speaker_plays_past_is_not_shown():
@@ -196,7 +208,7 @@ def test_the_empty_report_after_a_failure_is_not_told_in_its_place():
         failure = SimpleNamespace(properties={
             "TransportStatus": "ERROR_CORRUPT_FILE",
             "TransportErrorURI": "x-sonosapi-stream:s1?sid=336",
-            "TransportErrorDescription": "8,0,A Station,A Service,https://example.test/a.aac,",
+            "TransportErrorDescription": r"8,0,Long\, Long Ago,A Service,https://example.test/a.aac,",
         })
         echo = SimpleNamespace(properties={
             "TransportStatus": "ERROR_NO_PLAYABLE_CONTENT", "TransportErrorURI": "",
@@ -207,7 +219,7 @@ def test_the_empty_report_after_a_failure_is_not_told_in_its_place():
         await asyncio.sleep(0.1)
     asyncio.run(run())
     assert [m["status"] for m in sent] == ["ERROR_CORRUPT_FILE"]
-    assert sent[0]["title"] == "A Station"
+    assert (sent[0]["title"], sent[0]["service"], sent[0]["host"]) == ("Long, Long Ago", "A Service", "example.test")
 
 
 BROADCAST = "x-sonosapi-hls:station?sid=336&flags=8224&sn=68"

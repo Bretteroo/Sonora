@@ -540,6 +540,23 @@ def _clock_seconds(text: str) -> int | None:
     return h * 3600 + m * 60 + sec
 
 
+def error_parts(description: str) -> list[str]:
+    r"""The parts of a speaker's account of what it could not play
+    (``TransportErrorDescription``), which are set apart by commas.
+
+    A comma or a backslash inside a part has a backslash before it. A speaker
+    sent ``2,0,Long\, Long Ago.mp3,192.0.2.1,...``, which split at every comma
+    was a song called "Long\" from a service called "Long Ago.mp3".
+    """
+    parts, rest = [""], iter(description)
+    for char in rest:
+        if char == ",":
+            parts.append("")
+        else:
+            parts[-1] += next(rest, "") if char == "\\" else char
+    return [part.strip() for part in parts]
+
+
 def actions_of(text: object) -> tuple[bool, bool, bool, bool, bool]:
     """Pause, seek, next, previous, and stop, from a ``CurrentTransportActions``
     list, whether asked for or sent in an event.
@@ -2643,7 +2660,7 @@ class SonosController:
         # and the page showed the echo in place of the failure it followed.
         description = event.properties.get("TransportErrorDescription", "") or ""
         if (not signature[1] and before is not None and before[1] and now - when < 10.0
-                and not "".join(description.split(",")[2:4]).strip()):
+                and not "".join(error_parts(description)[2:4])):
             log.info("%s reports nothing left to play after %s (%s)", state.name, before[0], status)
             return
         # A speaker keeps the last failure in its status long after it has
@@ -2667,8 +2684,7 @@ class SonosController:
             if failed not in asked:
                 return
         # "<code>,<service type>,<title>,<service>,<resolved uri>,"
-        parts = [p.strip() for p in
-                 (event.properties.get("TransportErrorDescription", "") or "").split(",")]
+        parts = error_parts(description)
         title = parts[2] if len(parts) > 2 else ""
         service = parts[3] if len(parts) > 3 else ""
         resolved = parts[4] if len(parts) > 4 else ""

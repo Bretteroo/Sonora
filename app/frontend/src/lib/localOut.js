@@ -136,8 +136,41 @@ function readFormat(url, seconds, others = []) {
 // back): shown stopped, and started again on Play by asking the backend for a
 // fresh stream, since the resolved stream URL does not outlive its session.
 let replay = null
-// A replay under way: a jump it leads to does not start another (they would go round for ever).
-let replaying = false
+// A replay under way, as the promise of it: a jump it leads to does not start another (they would
+// go round for ever), and a song picked meanwhile waits for it.
+let replaying = null
+// What the room has been asked for and is waiting on: a place in its list (`index`), or -1 for a
+// station's next song and for something not of the list. The last press counts: an answer to
+// anything asked before it is let go of (`gone`), and Next and Previous count from the song on its
+// way rather than the one still playing. A Pause pressed meanwhile is kept (`held`), and the song
+// then comes in paused. `was` is how the room stood before the first of the presses, `over` that
+// the song playing has come to its end since, and `fade` marks a crossfade's asking early, which
+// is the room's own doing and no press.
+let coming = null
+function want(index = -1, more = {}) {
+  const was = coming ? coming.was : current.state
+  letGo()
+  coming = { index, held: false, gone: false, over: false, was, ...more }
+  return coming
+}
+function letGo() {
+  if (coming) coming.gone = true
+  coming = null
+}
+// What was asked for came to nothing, and nothing was let go of to ask: what was playing plays
+// on, the list's own song as much as a station beside it, and a room that was not playing is as it
+// was. One whose song had come to its end has stopped, or goes on from it as it would have.
+function cameToNothing(mine) {
+  if (mine.gone || coming !== mine) return undefined
+  coming = null
+  if (mine.over && !mine.held) return afterEnd(false)
+  const sounding = Boolean(element && current.url && !element.paused && !element.ended)
+  const over = Boolean(element && current.url && (element.ended || element.error))
+  const state = sounding ? 'PLAYING' : over || mine.was === 'STOPPED' || !current.url ? 'STOPPED'
+    : mine.held || mine.was === 'TRANSITIONING' ? 'PAUSED_PLAYBACK' : mine.was
+  if (state !== current.state) { current = { ...current, state }; emit() }
+  return undefined
+}
 // A Web Audio analyser on the element, made the first time a display asks
 // for one (analyser() below). This is the one room whose sound the page
 // itself plays, and so the one a level display can honestly show, for the
@@ -264,6 +297,10 @@ const repeats = () => (current.playMode.endsWith('REPEAT_ONE') ? 'one'
 // Whether what plays is a track of the room's list, which is what the modes steer.
 const listed = () => Array.isArray(current.queue) && current.inList
   && current.queueIndex >= 0 && current.queueIndex < current.queue.length
+// The place in the list the room is on its way to, or else at: what Next and Previous count from.
+// -1 where neither is of the list.
+const headed = () => Boolean(coming && !coming.fade && coming.index >= 0 && coming.index < (current.queue?.length || 0))
+const standing = () => (headed() ? coming.index : listed() ? current.queueIndex : -1)
 
 // The shuffled order: the list's places (from 0) in the order they play. It is
 // made for one list (orderRows) and remembers each row by a key (orderKeys),
@@ -312,25 +349,28 @@ function playOrder() {
   orderKeys = keys
   return order
 }
-// Where the list goes after the track playing: a place in it, -1 for nowhere
-// (the order has run out), or null where the modes have no say and the
-// list's own Next decides.
+// Where the list goes after the track playing, or the one on its way: a place in it, -1 for
+// nowhere (the order has run out), or null where what plays has no place there (a station, or a
+// track taken out of the list) and its own Next decides. The page names the place it goes to, in
+// the list's own order as in a shuffled one: the server's own place is wherever it last answered
+// for, which a press since may have let go of.
 function following() {
-  if (!listed()) return null
+  const at = standing()
+  if (at < 0 || !(jumpTrack || reopenList || replaying)) return null
   const rows = current.queue
   const round = repeats() === 'all'
-  if (!shuffles()) return round && current.queueIndex + 1 >= rows.length ? 0 : null
+  if (!shuffles()) return at + 1 < rows.length ? at + 1 : round ? 0 : -1
   const turns = playOrder()
-  const pos = turns.indexOf(current.queueIndex)
+  const pos = turns.indexOf(at)
   if (pos + 1 < turns.length) return turns[pos + 1]
   if (!round) return -1
   // Round again in a new order, which does not open with the track just played.
   const again = []
   for (let i = 0; i < rows.length; i += 1) again.splice(pick(again.length + 1), 0, i)
-  if (again.length > 1 && again[0] === current.queueIndex) {
+  if (again.length > 1 && again[0] === at) {
     const other = 1 + pick(again.length - 1)
     again[0] = again[other]
-    again[other] = current.queueIndex
+    again[other] = at
   }
   order = again
   orderRows = rows
@@ -395,7 +435,7 @@ function crossable() {
   return (round && current.queueIndex + 1 >= rows.length) || (Boolean(nextTrack) && current.queueIndex + 1 < rows.length)
 }
 function maybeCross(el) {
-  if (outgoing || crossing || crossedFor === current.url || el.paused || !crossable()) return
+  if (outgoing || crossing || coming || crossedFor === current.url || el.paused || !crossable()) return
   const length = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : current.duration
   const left = length - (el.currentTime || 0)
   // A track barely longer than the overlap is left to end as it is.
@@ -466,8 +506,9 @@ function snapshot() {
   const positionAt = el && Number.isFinite(el.currentTime)
     ? performance.now() - Math.max(0, el.currentTime - (current.position || 0)) * 1000 : null
   const base = { ...current, positionAt }
-  if (!current.hasNext || !listed() || repeats() === 'all') return base
-  const at = shuffles() ? playOrder().indexOf(current.queueIndex) : current.queueIndex
+  const place = standing()
+  if (place < 0 || !(current.hasNext || headed()) || repeats() === 'all') return base
+  const at = shuffles() ? playOrder().indexOf(place) : place
   return { ...base, hasNext: at + 1 < current.queue.length }
 }
 
@@ -545,7 +586,7 @@ function audio() {
     // under it, or a jump within it found nothing there to play. It is loaded again and taken
     // up where it stopped, then from its start if that fails too, before it is called an end.
     const at = element.currentTime || 0
-    if (lastLoad && lastLoad.url === current.url && firstLength > 0 && at < firstLength - 5 && short < 2) {
+    if (!coming && lastLoad && lastLoad.url === current.url && firstLength > 0 && at < firstLength - 5 && short < 2) {
       short += 1
       takeUp(short === 1 ? at : 0)
       return
@@ -558,6 +599,8 @@ function audio() {
     // failure moves to the next entry before it is called a failure.
     const next = rest.shift()
     if (next) { element.src = next; element.play().catch(() => {}); return }
+    // Another is on its way in its place.
+    if (coming && !coming.fade) { coming.over = true; return }
     // A track that had loaded and then failed (a jump within it the connection would not
     // serve) is loaded again and taken up where it was, then from its start, as one whose
     // data ran out is.
@@ -582,6 +625,8 @@ function audio() {
 // of it for a crossfade (`crossing`), when what plays goes on sounding until
 // the next track is there to fade under.
 function afterEnd(crossing) {
+  // One is on its way already, picked before the end or asked for early: that is waited for.
+  if (!crossing && coming) { coming.over = true; return undefined }
   // The list's modes come first: one track over again, or the place the
   // shuffled or repeating list goes to next.
   if (!crossing && listed() && repeats() === 'one') {
@@ -593,13 +638,13 @@ function afterEnd(crossing) {
   }
   const to = following()
   if (to !== null) {
-    if (to >= 0) return go(to, later(to), crossing)
+    if (to >= 0) return go(to, later(to), { by: crossing ? 'fade' : 'end' })
     if (!crossing) { current = { ...current, state: 'STOPPED' }; emit() }
     return undefined
   }
   // A station serves one track at a time: ask for the next, as a speaker
   // does, rather than falling silent after one song.
-  if (nextTrack) return advance(crossing, crossing)
+  if (nextTrack) return advance(crossing)
   if (!crossing) { current = { ...current, state: 'STOPPED' }; emit() }
   return undefined
 }
@@ -615,31 +660,31 @@ async function takeUp(from) {
   setTimeout(() => { if (current.url === url && lastLoad?.url === url && current.state !== 'STOPPED') localOut.seek(from) }, 900)
 }
 
-// `pressed` is a press of Next, where the track is still playing: with nothing after it the track
-// plays on, as a speaker's does when Next is pressed on the last of its queue. Asked for the sake
-// of a crossfade, it does too, and why there is nothing is said at its end (`quiet`).
-async function advance(pressed = false, quiet = false) {
+// The next song of what serves them one at a time, with no places to name: a station, or a list
+// whose playing track was taken out of it. With nothing after it the track plays on, as a
+// speaker's does when Next is pressed on the last of its queue. Asked for the sake of a crossfade
+// (`fade`), it does too, and why there is nothing is said at its end.
+async function advance(fade = false) {
   const asked = nextTrack
+  const mine = want(-1, { fade, more: 0 })
   let more = null
-  try {
-    more = await asked()
-  } catch {
-    more = null
+  for (;;) {
+    let got = null
+    try { got = await asked() } catch { got = null }
+    // Something else may have been asked for while this was in flight, or the station swapped for
+    // something else; only the answer to the current one is used.
+    if (mine.gone) return undefined
+    if (asked !== nextTrack) return cameToNothing(mine)
+    if (!more || got?.url) more = got
+    // Next pressed again meanwhile is one more song on, asked for once this one is answered: the
+    // two asked for at once can both be answered with the same song.
+    if (!mine.more || !got?.url) break
+    mine.more -= 1
   }
-  // The station may have been swapped for something else while this was in
-  // flight; only the answer to the current one is used.
-  if (asked !== nextTrack) return
-  if (!more || !more.url) {
-    // Nothing further down the list can play here: one that repeats goes round to its start.
-    if (more && listed() && !shuffles() && repeats() === 'all') return go(0, later(0), quiet)
-    tell(more, quiet)
-    const sounding = pressed && element && !element.paused && !element.ended
-    if (!sounding) { current = { ...current, state: 'STOPPED' }; emit() }
-    return
-  }
-  tell(more)
+  tell(more, fade)
+  if (!more || !more.url) return cameToNothing(mine)
   // A track of a list says which service it is from; a station's need not.
-  await localOut.load({ ...more, service: more.service || current.service, next: asked })
+  return localOut.load({ ...more, service: more.service || current.service, next: asked, turn: mine })
 }
 
 function detachHls() {
@@ -679,55 +724,61 @@ export function editRows(queue, index, edit) {
   return { queue: rows.map((row, i) => ({ ...row, track_number: i + 1 })), index: at }
 }
 
+// Starts for real what a reload brought back, at a place in its list where one was picked.
+async function begin(index = -1) {
+  const start = replay
+  const row = index >= 0 ? current.queue[index] : null
+  const mine = want(row ? index : current.inList ? current.queueIndex : -1)
+  current = { ...current, state: 'TRANSITIONING' }
+  emit()
+  replaying = Promise.resolve().then(() => start(row?.uri, row ? index : undefined, mine))
+  try { await replaying } catch { /* it came to nothing, below */ } finally { replaying = null }
+  cameToNothing(mine)
+}
+
 // Play the list's track at a place (from 0), whoever asked: a double-click, or the modes. The
 // modes give the places with their turns after it (`after`), and it is passed over for the first
-// of those this room can play; one picked by hand plays or is said not to.
-async function go(index, after = null, quiet = false) {
-  if (current.restored && replay && current.queue?.[index] && !replaying) {
-    const again = replay
-    replaying = true
-    current = { ...current, state: 'TRANSITIONING' }
-    emit()
-    let started = false
-    try { started = await again(current.queue[index].uri, index) } finally { replaying = false }
-    if (!started && !current.url) { current = { ...current, state: 'STOPPED' }; emit() }
-    return
+// of those this room can play; one picked by hand plays or is said not to. `by` is what asked: a
+// 'press', the 'end' of the track before, or a 'fade' into it. `turn` is something already asked
+// for (want) that this is the rest of, and whoever asked for it says when it came to nothing.
+async function go(index, after = null, { by = 'press', turn = null } = {}) {
+  if (turn?.gone) return undefined
+  if (current.restored && replay && current.queue?.[index] && !replaying) return begin(index)
+  if (!current.queue?.[index]) return undefined
+  const mine = turn || want(index, { fade: by === 'fade' })
+  mine.index = index
+  if (by === 'press') { current = { ...current, state: 'TRANSITIONING' }; emit() }
+  // The list a reload brought back is still being handed to the server, and nothing in it can be
+  // asked for until it is.
+  if (!turn && replaying) {
+    await replaying.catch(() => null)
+    if (mine.gone) return undefined
   }
+  const nothing = () => (turn ? undefined : cameToNothing(mine))
   const row = current.queue?.[index]
   const asked = jumpTrack
   const back = reopenList
-  if (!row || (!asked && !back)) return
-  const was = current.state
+  if (!row || (!asked && !back)) return nothing()
   const beside = !current.inList
-  current = { ...current, state: 'TRANSITIONING' }
-  emit()
   let more = null
   if (asked) { try { more = await asked(index, after) } catch { more = null } }
-  if (asked !== jumpTrack) return
-  if (after) tell(more, quiet)
+  if (mine.gone) return undefined
+  if (asked !== jumpTrack) return nothing()
+  if (after) tell(more, by === 'fade')
   if (more && more.url) {
     // Back in the list, whatever was playing beside it: the list's own
     // Next and the track's own service, not the station's.
-    await localOut.load({ ...more, service: more.service || (beside ? listService : '') || current.service,
-                          next: (beside ? listNext : null) || nextTrack || listNext, inList: true })
-    return
+    return localOut.load({ ...more, service: more.service || (beside ? listService : '') || current.service,
+                           next: (beside ? listNext : null) || nextTrack || listNext, inList: true, turn: mine })
   }
   // The server no longer holds the list, so its source is opened again at
   // this track. It is the same list come back, so a shuffled order stands.
   // A track it would not give is another matter: its source would say the same.
   if (back && !more) {
     reopening = true
-    try { if (await back(row.uri)) return } finally { reopening = false }
+    try { if (await back(row.uri, mine)) return undefined } finally { reopening = false }
   }
-  if (current.state !== 'TRANSITIONING') return
-  // Nothing came, and nothing was let go of to ask: what was playing plays on, the list's
-  // own track as much as a station beside it, and a room that was not playing is as it was.
-  // One whose track had come to its end has stopped.
-  const sounding = Boolean(element && current.url && !element.paused && !element.ended)
-  const ended = Boolean(element && element.ended)
-  current = { ...current, state: sounding ? 'PLAYING' : ended ? 'STOPPED'
-    : was === 'TRANSITIONING' ? (current.url ? 'PAUSED_PLAYBACK' : 'STOPPED') : was }
-  emit()
+  return nothing()
 }
 
 export const localOut = {
@@ -745,7 +796,10 @@ export const localOut = {
   async load({ url, urls = null, title = '', sub = '', artist = '', album = '', art = '',
                service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
-               serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0 }) {
+               serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0, turn = null }) {
+    // What this is the answer to (asking), or a new thing asked for.
+    const mine = turn || want()
+    if (mine.gone) return
     if (through && direct(url)) {
       const own = await through(url, isHls)
       if (own) {
@@ -753,7 +807,10 @@ export const localOut = {
         // What follows it (a pre-roll, then the station) goes the same way.
         urls = urls && [own, ...(await Promise.all(urls.slice(1).map((next) => through(next, false)))).filter(Boolean)]
       }
+      if (mine.gone) return
     }
+    if (coming === mine) coming = null
+    const { held } = mine
     const able = typeof window !== 'undefined' && readable(url, isHls)
     // The next track of a crossfade starts on an element of its own while the
     // one before it fades out; anything else played ends a fade under way.
@@ -775,7 +832,7 @@ export const localOut = {
     if (fresh && !reopening) forgetOrder()
     const inIt = inList === undefined ? (fresh ? Boolean(queue) : current.inList) : Boolean(inList)
     const list = fresh ? queue : (inIt || current.session || reopenList ? current.queue : null)
-    const held = !list ? null : (session === undefined ? current.session : session)
+    const kept = !list ? null : (session === undefined ? current.session : session)
     if (jump !== undefined) jumpTrack = jump
     if (fresh && list) { listNext = next; listService = service; reopenList = reopen }
     if (!list) { jumpTrack = null; listNext = null; listService = ''; reopenList = null }
@@ -793,8 +850,9 @@ export const localOut = {
                 account, audioMime, audioBitrate, audioPending: Boolean(url), audioCodec: '', audioVariable: null, audioSampleRate: 0, audioBitDepth: 0,
                 audioLossless: null, restored: false, readable: able,
                 position: 0, duration: stated, hasNext: Boolean(next), streamText: '',
-                queue: list || null, queueIndex: within ? queueIndex : -1, inList: within, session: held,
-                error: '', state: 'TRANSITIONING' }
+                queue: list || null, queueIndex: within ? queueIndex : -1, inList: within, session: kept,
+                error: '', state: held ? 'PAUSED_PLAYBACK' : 'TRANSITIONING' }
+    if (held) clock(false)
     // The level displays hold the analyser they were given; the new element is
     // routed to it, as the one it follows was.
     if (reroute) { reroute = false; if (able) localOut.analyser() }
@@ -809,6 +867,7 @@ export const localOut = {
       // plays a manifest natively.
       try {
         const { default: Hls } = await import('hls.js')
+        if (current.url !== url || el !== element) return
         if (Hls.isSupported()) {
           hls = new Hls({ enableWorker: true })
           // A manifest that will not load leaves the element at readyState 0
@@ -830,9 +889,13 @@ export const localOut = {
     } else {
       el.src = url
     }
+    // Pause was pressed while it was on its way: it waits at its start.
+    if (held && current.url === url && current.state === 'PAUSED_PLAYBACK') return
     try {
       await el.play()
     } catch (exc) {
+      // Paused, or taken over by something else, before it was heard: no failure of its own.
+      if (exc?.name === 'AbortError' || current.url !== url) return
       // Autoplay policies: a play() not started by a click is refused, and the
       // room shows stopped rather than pretending.
       current = { ...current, state: 'STOPPED', error: exc?.name === 'NotAllowedError' ? 'blocked' : 'playback' }
@@ -856,7 +919,7 @@ export const localOut = {
    */
   async passThrough(ask) {
     through = ask
-    if (!lastLoad || !direct(current.url) || !['PLAYING', 'TRANSITIONING'].includes(current.state)) return
+    if (coming || !lastLoad || !direct(current.url) || !['PLAYING', 'TRANSITIONING'].includes(current.state)) return
     const at = Number.isFinite(element?.duration) ? element.currentTime : 0
     await localOut.load({ ...lastLoad, queueIndex: current.queueIndex, inList: current.inList })
     if (at > 2) localOut.seek(at)
@@ -944,7 +1007,7 @@ export const localOut = {
    * taken up again in its place.
    */
   async retake({ url, title = '', sub = '', artist = '', album = '', art = '', duration = 0 }) {
-    if (!lastLoad || !url || url === current.url) return
+    if (coming || !lastLoad || !url || url === current.url) return
     await localOut.load({ ...lastLoad, url, urls: null, title, sub, artist, album, art, duration,
                           queueIndex: current.queueIndex, inList: current.inList })
   },
@@ -952,14 +1015,15 @@ export const localOut = {
   async play() {
     wakeAudio()
     const el = audio()
-    if (el && !current.url && replay) {
-      const again = replay
-      current = { ...current, state: 'TRANSITIONING' }
-      emit()
-      const started = await again()
-      if (!started && !current.url) { current = { ...current, state: 'STOPPED' }; emit() }
+    // A song on its way plays when it is here, and the one before it plays until then.
+    if (coming && !coming.fade) {
+      coming.held = false
+      if (el && current.url && el.getAttribute('src') && !el.ended && !el.error) {
+        if (el.paused) await el.play().catch(() => {})
+      } else if (current.state !== 'TRANSITIONING') { current = { ...current, state: 'TRANSITIONING' }; emit() }
       return
     }
+    if (el && !current.url && replay) return begin()
     if (!el || !current.url) return
     // Stopped, the element holds no source any more; starting it again is a
     // load of what it last played, as a speaker's Play after Stop is.
@@ -988,12 +1052,22 @@ export const localOut = {
 
   pause() {
     endFade()
+    // A crossfade's next song is let go of: the one playing is the one paused, where it is.
+    if (coming?.fade) letGo()
     const el = audio()
     if (el) el.pause()
+    if (!coming) return
+    // The next song comes in paused. With the one before it at its end there is no sound to pause,
+    // and the room is paused all the same.
+    coming.held = true
+    clock(false)
+    current = { ...current, state: current.url ? 'PAUSED_PLAYBACK' : 'STOPPED' }
+    emit()
   },
 
   stop() {
     endFade()
+    letGo()
     const el = audio()
     detachHls()
     rest = []
@@ -1017,6 +1091,7 @@ export const localOut = {
   /** Move within the current track. Seconds; a live stream ignores it. */
   seek(seconds) {
     endFade()
+    if (coming?.fade) letGo()
     const el = audio()
     const length = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : stated
     if (!el || !length) return
@@ -1031,8 +1106,15 @@ export const localOut = {
    */
   next() {
     endFade()
-    const to = current.hasNext ? following() : null
-    if (to === null) return nextTrack ? advance(true) : undefined
+    // Something without places is on its way: a station's song, and this is one more of them, or
+    // something new, which nothing is known to come after yet.
+    if (coming && !coming.fade && coming.index < 0) {
+      if (coming.more !== undefined) { coming.more += 1; coming.held = false }
+      return undefined
+    }
+    if (!current.hasNext && !headed()) return undefined
+    const to = following()
+    if (to === null) return nextTrack ? advance() : undefined
     return to >= 0 ? go(to, later(to)) : undefined
   },
 
@@ -1061,11 +1143,23 @@ export const localOut = {
    * Play one track of the album or playlist, by its place (from 0): a
    * double-click in the queue, as on a speaker.
    */
-  async jump(index) {
+  async jump(index, turn = null) {
     endFade()
+    // Picked again while it is on its way, it is the one song asked for.
+    if (!turn && headed() && coming.index === index && !coming.held) return undefined
     if (shuffles() && current.queue?.[index]) pull(index)
-    return go(index)
+    return go(index, null, { turn })
   },
+
+  /**
+   * Something new is about to be asked for in the room's name (an album, a station). What this
+   * gives back goes with it to `load` as its `turn`: `gone` is then true if the reader has asked
+   * for something else since, or stopped the room, and the answer is not for them any more.
+   */
+  asking() { return want() },
+
+  /** What was asked for so came to nothing. */
+  cameToNothing(turn) { cameToNothing(turn) },
 
   /**
    * An edit of the album or playlist's list (remove / move, places from 0):
@@ -1084,10 +1178,14 @@ export const localOut = {
     return { queue, index: current.queueIndex ?? -1 }
   },
 
+  // The track of the list that is on, as an edit names it to the server: the server's own place is
+  // wherever it last answered for, which the room may have let go of.
+  place() { return listed() ? { at: current.queueIndex, on: current.queue[current.queueIndex].uri || '' } : {} },
+
   async editQueue(edit) {
     if (current.session) {
       try {
-        const answer = await api.streamQueueEdit(current.session, edit)
+        const answer = await api.streamQueueEdit(current.session, { ...edit, ...localOut.place() })
         // The server's place is the list's last track played, which is not what
         // plays while a station is on beside the list.
         current = { ...current, queue: answer.queue, queueIndex: answer.playing && current.inList ? answer.index : -1 }
@@ -1132,8 +1230,8 @@ export const localOut = {
     // its top, or with the first turn of a shuffled one.
     if (!current.url) {
       const shown = Array.isArray(queue) && queueIndex >= 0 && queueIndex < queue.length ? queueIndex : -1
-      if (shown >= 0) replay = async () => { await go(shown); return Boolean(current.url) }
-      else if (!replay) replay = async () => { const first = shuffles() ? (playOrder()[0] ?? 0) : 0; await go(first, later(first)); return Boolean(current.url) }
+      if (shown >= 0) replay = async (_uri, _index, turn) => { await go(shown, null, { turn }); return Boolean(current.url) }
+      else if (!replay) replay = async (_uri, _index, turn) => { const first = shuffles() ? (playOrder()[0] ?? 0) : 0; await go(first, later(first), { turn }); return Boolean(current.url) }
     }
     current = { ...current, queue, queueIndex, inList: playing || current.inList, session, restored: false,
                 hasNext: Boolean(nextTrack) }
@@ -1174,12 +1272,15 @@ export const localOut = {
    */
   previous() {
     endFade()
-    if (listed() && current.position < 3) {
+    // A song on its way has barely begun either.
+    const place = standing()
+    if (place >= 0 && (headed() || current.position < 3)) {
       // The turns before this one, the last of them first: one this room cannot play is passed over.
       const turns = shuffles() ? playOrder() : current.queue.map((_, i) => i)
-      const [to, ...before] = turns.slice(0, Math.max(0, turns.indexOf(current.queueIndex))).reverse()
+      const [to, ...before] = turns.slice(0, Math.max(0, turns.indexOf(place))).reverse()
       if (to !== undefined) return go(to, before)
     }
+    if (coming && !coming.fade) return undefined
     const el = audio()
     if (el) { el.currentTime = 0; current = { ...current, position: 0 }; emit() }
   },

@@ -654,3 +654,46 @@ def test_a_stations_next_song_that_cannot_play_here_says_whose_it_is(monkeypatch
     answer = asyncio.run(main.stream_next("station"))
     assert (answer["url"], answer["reason"], answer["service"]) == ("", "protected", "Mixdown")
     assert answer["track"]["title"] == "Song 1"
+
+
+# --- Songs asked for faster than they are found -----------------------------------------------
+
+def test_of_two_songs_asked_for_the_list_is_put_on_the_last(monkeypatch):
+    """The first one's answer, coming in last, put the list on that song, and what followed was the song after it."""
+    held = Listed(monkeypatch, "AAAAAAA")
+    look = main._listed_track
+
+    async def both():
+        slow = asyncio.Event()
+
+        async def track(session, item, known=False):
+            if item is held.session["tracks"][2]:
+                await slow.wait()
+            return await look(session, item, known=known)
+
+        monkeypatch.setattr(main, "_listed_track", track)
+        first = asyncio.create_task(main.stream_jump("mixed", 2))
+        await asyncio.sleep(0)
+        second = await main.stream_jump("mixed", 5)
+        slow.set()
+        return (await first)["index"], second["index"]
+
+    assert asyncio.run(both()) == (2, 5)          # each is answered; the page takes the one it asked for last
+    assert held.session["pos"] == 5 and held.next()["index"] == 6
+
+
+@pytest.mark.parametrize("edit, place", [
+    ({"action": "remove", "index": 0}, 0), ({"action": "remove", "index": 3}, 1), ({"action": "move", "start": 1, "insert_before": 5}, 4)])
+def test_an_edit_goes_by_the_song_the_page_has_on(edit, place):
+    """The list is on the last song it answered for. The page may have let that one go: the room was stopped first."""
+    session = _session(5, pos=4)
+    listing = _edit(session, **edit, at=1, on=session["tracks"][1].id)
+    assert (listing["index"], listing["playing"]) == (place, True)
+    assert session["tracks"][place].title == "Song 2"
+
+
+def test_a_song_another_edit_has_moved_is_found_by_its_id():
+    session = _session(5, pos=2)
+    session["tracks"].insert(4, session["tracks"][2])                      # the same song twice
+    assert _edit(session, action="remove", index=5, at=3, on=session["tracks"][2].id)["index"] == 2
+    assert _edit(_session(5, pos=2), action="remove", index=4, at=1, on="track:gone")["index"] == 2

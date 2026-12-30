@@ -2137,8 +2137,11 @@ async def _walk(session: dict, turns: list) -> dict:
     One it cannot play is passed over for the next, as a speaker skips it, and
     named in ``passed`` for the page to say so. With none to play the place
     stays where it was, and the answer is the first one's ``reason``,
-    ``service``, and ``title``, or ``ended`` where there was none to try.
+    ``service``, and ``title``, or ``ended`` where there was none to try. A
+    song picked while another is being looked up is where the room goes, so
+    the place is the last one's asked for, not the last one's found.
     """
+    mine = session["asked"] = session.get("asked", 0) + 1
     strikes: dict[tuple, int] = {}
     passed: list[dict] = []
     served = session.setdefault("served", set())
@@ -2152,7 +2155,8 @@ async def _walk(session: dict, turns: list) -> dict:
         if got["url"]:
             served.add(whose)
         if got["url"] and place is not None:
-            session.update(pos=place, playing=True, at=time.time())
+            if session["asked"] == mine:
+                session.update(pos=place, playing=True, at=time.time())
             return {**got, "index": place, **({"passed": passed} if passed else {})}
         if place is not None:
             strikes[whose] = strikes.get(whose, 0) + got["strikes"]
@@ -2709,6 +2713,12 @@ class BrowserQueueEdit(BaseModel):
     uri: str = ""
     zone: str = ""
     next: bool = False
+    #: The track of the list the page has on: its place, and its id in case
+    #: another edit has moved it since. The list's own place is wherever it
+    #: last answered for, and the page may have let that answer go: a song was
+    #: picked and then another, or the room stopped.
+    at: int | None = None
+    on: str = ""
 
 
 async def _browser_track(uri: str, zone: str) -> dict:
@@ -2981,6 +2991,10 @@ async def stream_queue_edit(session: str, body: BrowserQueueEdit) -> dict:
     held = _RADIO_SESSIONS.get(session)
     if held is None or held.get("tracks") is None:
         raise HTTPException(404, "that album is no longer playing here")
+    if body.at is not None:
+        same = [n for n, track in enumerate(held["tracks"]) if track.id == body.on]
+        if same:
+            held["pos"], held["playing"] = min(same, key=lambda n: abs(n - body.at)), True
     tracks, pos = held["tracks"], held["pos"]
     playing = held.get("playing", True)
     if body.action == "add":

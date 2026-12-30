@@ -755,7 +755,7 @@ export function SystemProvider({ children }) {
         jump: Array.isArray(answer.queue) && answer.session ? toPlace(answer.session, body) : undefined,
         // The list's source again, begun at one of its tracks: the way back
         // into the list when the server has let its session go.
-        reopen: Array.isArray(answer.queue) ? (start) => local.setSource({ ...body, start }) : undefined,
+        reopen: Array.isArray(answer.queue) ? (start, turn) => openSource({ ...body, start }, turn) : undefined,
       }
     }
     // The two ways on through a session: what comes next in it, and a place in its list. Each
@@ -775,8 +775,12 @@ export function SystemProvider({ children }) {
       return more
     }
     // Named, because one of these is built out of another.
+    // A song picked in the queue plays of itself here. The panes follow a pick in a room that was
+    // paused with a Play, which a speaker needs; a Pause pressed while the song was on its way
+    // stands, so that one Play is not taken for the reader's.
+    let picked = false
     const local = {
-      play: () => localOut.play(),
+      play: () => (picked ? undefined : localOut.play()),
       pause: () => localOut.pause(),
       stop: () => localOut.stop(),
       next: () => localOut.next(),
@@ -786,7 +790,11 @@ export function SystemProvider({ children }) {
         String(position).split(':').reduce((total, part) => total * 60 + Number(part), 0)),
       // A double-click in the queue: the album or playlist's track at that
       // place (the panes count from 1, as a speaker's queue does).
-      seekTrack: (n) => localOut.jump(Number(n) - 1),
+      seekTrack: async (n) => {
+        await localOut.jump(Number(n) - 1)
+        picked = true
+        setTimeout(() => { picked = false }, 0)
+      },
       setPlayMode: (mode) => localOut.setPlayMode(mode),
       setAlbumShuffle: (shuffle) => {
         const want = albumMode(localOut.state.playMode || 'NORMAL', shuffle)
@@ -904,7 +912,7 @@ export function SystemProvider({ children }) {
         const listed = Boolean(held.session && Array.isArray(held.queue))
         const track = held.url && !held.queue && !held.station ? held.mediaUri : ''
         const answer = await run(() => (listed
-          ? api.streamQueueEdit(held.session, { action: 'add', uri: body.uri, zone, next: Boolean(body.next) })
+          ? api.streamQueueEdit(held.session, { action: 'add', uri: body.uri, zone, next: Boolean(body.next), ...localOut.place() })
           : api.streamQueueStart({ uri: body.uri, zone, now_uri: track, now_zone: held.fromZone || '' })),
           { describe: 'notice.conflict.title' })
         if (!answer) return null
@@ -926,85 +934,98 @@ export function SystemProvider({ children }) {
       // `at_end` it goes to the end of the list instead and plays from
       // there. Null where there is no list to take it or the list will not,
       // and the track then plays on its own.
-      playInList: async (asked) => {
+      playInList: async (asked, turn = null) => {
         const held = localOut.state
         if (!held.session || !Array.isArray(held.queue)) return null
         // A song asked for at the end (a song reserved from the karaoke songbook) is a single
         // track whatever its metadata says; a library's often says nothing.
         if (!asked.at_end && !/object\.item\.audioItem\.musicTrack/.test(classFrom(asked.metadata))) return null
         const zone = asked.from_zone || held.fromZone || ''
-        const answer = await api.streamQueueEdit(held.session, { action: 'add', uri: asked.uri, zone, next: !asked.at_end }).catch(() => null)
+        const answer = await api.streamQueueEdit(held.session, { action: 'add', uri: asked.uri, zone, next: !asked.at_end, ...localOut.place() }).catch(() => null)
         if (!answer || answer.reason || !Array.isArray(answer.queue)) return null
         // The first of what was added: an album or a playlist adds all its tracks.
         const at = asked.at_end ? held.queue.length : answer.index + 1
         localOut.adopt({ session: held.session, queue: answer.queue,
                          queueIndex: held.inList && answer.playing ? answer.index : -1 })
-        await localOut.jump(at)
+        await localOut.jump(at, turn)
         const now = localOut.state
-        return now.inList && now.queueIndex === at ? answer : null
+        return turn?.gone || (now.inList && now.queueIndex === at) ? answer : null
       },
+      // Of several sources asked for one after the other the last is the one played, whichever
+      // answers last, and a Pause pressed meanwhile holds it (localOut.asking).
       setSource: async (body) => {
         if (body.enqueue && !body.replace) return local.enqueueTrack(body)
-        // `start`: a track of the album to begin at (a restored queue).
-        const { start = '', ...asked } = body
-        if (!start && !body.replace) {
-          // A song started from the room's list is what a reload comes back to: the request
-          // kept for it is the song's own, not that of a station or album played before it.
-          const keep = () => {
-            recallBody.current = asked
-            saveLast(asked, localOut.state, listBody.current)
-          }
-          const placed = await local.playInList(asked)
-          if (placed) { keep(); return placed }
-          // Played from the end with no list on the server to join: the room starts one with it,
-          // as a speaker's empty queue takes it, and plays it from there. A list held only on the
-          // page (after a reload) is not added to here: a jump into it would replay its saved
-          // request, which is no way to play a song just added.
-          if (asked.at_end && !(Array.isArray(localOut.state.queue) && localOut.state.queue.length && !localOut.state.session)) {
-            const listed = await local.enqueueTrack({ ...asked, enqueue: true })
-            if (listed && Array.isArray(listed.queue) && listed.queue.length && localOut.state.session) {
-              await localOut.jump(listed.queue.length - 1)
-              if (localOut.state.inList) keep()
-              return listed
-            }
-          }
-        }
-        const answer = await run(() => api.streamUrl(asked.uri, asked.from_zone || '', start), { describe: 'notice.error.title' })
-        if (!answer) return null
-        if (!answer.url) return local.refuseSource(answer)
-        refusing.current.clear()
-        // An album or a playlist brings its list, which becomes the room's.
-        // A station, a stream, or a lone track brings none and plays beside
-        // the list the room holds, which stays as it was: a speaker's queue
-        // is still there after radio, and so is this one.
-        const listed = Array.isArray(answer.queue)
-        // A list begun with shuffle on opens on any of its tracks, not always
-        // its first. The list and its session are the first answer's.
-        let first = answer
-        if (listed && !start && body.play !== false && answer.session && answer.queue.length > 1
-            && String(localOut.state.playMode || '').startsWith('SHUFFLE')) {
-          const at = Math.floor(Math.random() * answer.queue.length)
-          if (at !== answer.index) {
-            const more = await api.streamJump(answer.session, at).catch(() => null)
-            if (more && more.url) first = { ...more, queue: answer.queue, session: answer.session }
-          }
-        }
-        // A list whose first songs the room cannot play has begun at the one after them.
-        if (first.passed?.length) sayUnplayed(first.passed[0], true)
-        const loaded = { ...fromAnswer(first, asked), ...(listed ? {} : { inList: false }) }
-        recallBody.current = asked
-        if (listed) listBody.current = asked
-        await localOut.load(loaded)
-        // A queue loaded without being started (Replace Queue with play: false) waits, paused.
-        if (body.play === false) localOut.pause()
-        if (!localOut.state.queue) listBody.current = null
-        // The length may have arrived while it loaded, and was saved then;
-        // this save comes after and must not take it away.
-        saveLast(asked, localOut.state, listBody.current)
-        return answer
+        const turn = localOut.asking()
+        try { return await openSource(body, turn) } finally { localOut.cameToNothing(turn) }
       },
     }
-    return local
+    // Plays a source as the answer to something the room was asked for. Where the reader has asked
+    // for something else since, or stopped the room, nothing is begun.
+    const openSource = async (body, turn) => {
+      if (turn.gone) return null
+      // `start`: a track of the album to begin at (a restored queue).
+      const { start = '', ...asked } = body
+      if (!start && !body.replace) {
+        // A song started from the room's list is what a reload comes back to: the request
+        // kept for it is the song's own, not that of a station or album played before it.
+        const keep = () => {
+          recallBody.current = asked
+          saveLast(asked, localOut.state, listBody.current)
+        }
+        const placed = await local.playInList(asked, turn)
+        if (turn.gone) return placed
+        if (placed) { keep(); return placed }
+        // Played from the end with no list on the server to join: the room starts one with it,
+        // as a speaker's empty queue takes it, and plays it from there. A list held only on the
+        // page (after a reload) is not added to here: a jump into it would replay its saved
+        // request, which is no way to play a song just added.
+        if (asked.at_end && !(Array.isArray(localOut.state.queue) && localOut.state.queue.length && !localOut.state.session)) {
+          const listed = await local.enqueueTrack({ ...asked, enqueue: true })
+          if (listed && Array.isArray(listed.queue) && listed.queue.length && localOut.state.session) {
+            await localOut.jump(listed.queue.length - 1, turn)
+            if (localOut.state.inList && !turn.gone) keep()
+            return listed
+          }
+        }
+      }
+      const answer = await run(() => api.streamUrl(asked.uri, asked.from_zone || '', start)
+        // Nobody is waiting on one let go of, so there is nothing to say of its failing.
+        .catch((error) => { if (turn.gone) return null; throw error }), { describe: 'notice.error.title' })
+      if (!answer || turn.gone) return null
+      if (!answer.url) return local.refuseSource(answer)
+      refusing.current.clear()
+      // An album or a playlist brings its list, which becomes the room's.
+      // A station, a stream, or a lone track brings none and plays beside
+      // the list the room holds, which stays as it was: a speaker's queue
+      // is still there after radio, and so is this one.
+      const listed = Array.isArray(answer.queue)
+      // A list begun with shuffle on opens on any of its tracks, not always
+      // its first. The list and its session are the first answer's.
+      let first = answer
+      if (listed && !start && body.play !== false && answer.session && answer.queue.length > 1
+          && String(localOut.state.playMode || '').startsWith('SHUFFLE')) {
+        const at = Math.floor(Math.random() * answer.queue.length)
+        if (at !== answer.index) {
+          const more = await api.streamJump(answer.session, at).catch(() => null)
+          if (turn.gone) return null
+          if (more && more.url) first = { ...more, queue: answer.queue, session: answer.session }
+        }
+      }
+      // A list whose first songs the room cannot play has begun at the one after them.
+      if (first.passed?.length) sayUnplayed(first.passed[0], true)
+      const loaded = { ...fromAnswer(first, asked), ...(listed ? {} : { inList: false }) }
+      recallBody.current = asked
+      if (listed) listBody.current = asked
+      // A queue loaded without being started (Replace Queue with play: false) waits, paused.
+      if (body.play === false) turn.held = true
+      await localOut.load({ ...loaded, turn })
+      if (!localOut.state.queue) listBody.current = null
+      // The length may have arrived while it loaded, and was saved then;
+      // this save comes after and must not take it away.
+      saveLast(asked, localOut.state, listBody.current)
+      return answer
+    }
+    return { ...local, openSource }
   }, [run, notify, sayUnplayed])
 
   // What the room last played comes back after a reload, stopped, and Play
@@ -1023,19 +1044,19 @@ export function SystemProvider({ children }) {
     // beside it; a double-click in the restored queue names its own track.
     const at = shown.queue?.[shown.queueIndex]?.uri || ''
     localOut.restore({ ...shown, fromZone: saved.body.from_zone || list?.from_zone || '' },
-      async (start, index) => {
+      async (start, index, turn) => {
         // The list is played from as the page shows it, rows added after its source included,
         // and a list built a song at a time, which has no source of its own, as much as an album's.
         const place = index ?? (inList ? shown.queueIndex : -1)
         if (shown.queue?.length && place >= 0 && await localActions.relist()) {
-          await localOut.jump(place)
+          await localOut.jump(place, turn)
           return Boolean(localOut.state.url)
         }
         return (list && (start || inList)
-          ? localActions.setSource({ ...list, start: start || at })
-          : localActions.setSource(saved.body))
+          ? localActions.openSource({ ...list, start: start || at }, turn)
+          : localActions.openSource(saved.body, turn))
       },
-      list ? (start) => localActions.setSource({ ...list, start }) : null)
+      list ? (start, turn) => localActions.openSource({ ...list, start }, turn) : null)
     // The page was reloaded while the room played: it takes up the same source again, and a
     // track at the place it had reached. A browser may refuse sound that no press started; the
     // room then waits, stopped, and starts at the first press or key anywhere on the page.

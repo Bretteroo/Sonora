@@ -1902,7 +1902,7 @@ async def service_user_playlist_add(sid: int, body: UserPlaylistBody) -> dict:
             return {"ok": True, "playlist": body.playlist}
         made = await ctl.smapi.create_container(
             endpoint=service.endpoint, service_name=service.name,
-            title=body.title.strip(), seed_id=body.item, **login)
+            title=body.title.strip(), parent_id=_USER_PLAYLISTS, seed_id=body.item, **login)
         _USER_PLAYLISTS_KNOWN.pop((household.id, sid, body.account), None)
         return {"ok": True, "playlist": made, "created": True}
     except SmapiError as exc:

@@ -885,14 +885,18 @@ class SmapiClient:
         return found.group(1) if found else ""
 
     async def create_container(self, *, endpoint: str, service_name: str,
-                               title: str, seed_id: str = "",
+                               title: str, parent_id: str, seed_id: str = "",
                                household_id: str = "", token: str = "",
                                key: str = "", device_id: str = "") -> str:
-        """A new playlist named ``title``, holding ``seed_id``; its id."""
+        """A new playlist named ``title``, holding ``seed_id``; its id.
+
+        ``parent_id`` is the list it goes into, which the apps always name:
+        without it Spotify answers "Action not found" (2026-12-29).
+        """
         text = await self._call(
             endpoint, service_name, "createContainer",
             f"<containerType>playlist</containerType><title>{escape(title)}</title>"
-            f"<parentId></parentId><seedId>{escape(seed_id)}</seedId>",
+            f"<parentId>{escape(parent_id)}</parentId><seedId>{escape(seed_id)}</seedId>",
             household_id=household_id, token=token, key=key, device_id=device_id)
         found = re.search(r"<(?:\w+:)?id>([^<]*)</", text)
         return found.group(1) if found else ""

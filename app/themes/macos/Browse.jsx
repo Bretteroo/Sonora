@@ -2787,7 +2787,10 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
   // (whose row is worded for it, `playlist_label`): asked once (the answer is
   // remembered), and the row only drawn where the service keeps any.
   const songKind = !station && !episode && !folder && !['album', 'artist', 'playlist', 'audiobook'].includes(kind)
-  const listed = songKind || Boolean(meta.playlist_label && held.uri)
+  // An album opened from a song (Album Info) comes with no address of its own,
+  // and on S2 its page has neither playlist row.
+  const linked = folder && !item?.uri && meta.playlists_from_link === false
+  const listed = songKind || Boolean(meta.playlist_label && held.uri && !linked)
   const [userPlaylists, setUserPlaylists] = useState(false)
   useEffect(() => {
     setUserPlaylists(false)
@@ -2922,7 +2925,7 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
     favoriteRow,
     // An audiobook is never queued or put in a playlist: the app's page for
     // one ends at "Add Book to Sonos Favorites" (Libby, 2026-09-08).
-    ...(kind === 'audiobook' || namedTrack || (folder && !held.uri) ? [] : [[t(kind === 'album' ? 'desk.info.addAlbumPlaylist'
+    ...(kind === 'audiobook' || namedTrack || linked || (folder && !held.uri) ? [] : [[t(kind === 'album' ? 'desk.info.addAlbumPlaylist'
         : episode ? 'desk.info.addEpisodePlaylist' : folder ? 'desk.favorites.addToSonosPlaylist' : 'desk.info.addToSonosPlaylist'), true, addToPlaylist]]),
   ].filter(([label]) => label)
   return (

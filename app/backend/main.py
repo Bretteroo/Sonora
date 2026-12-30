@@ -3812,6 +3812,11 @@ async def service_item(sid: int, item: str, zone: str | None = None,
     out["properties"] = _own_properties(found)
     # Read with another account's login, its favorite state is that account's.
     out["borrowed"] = _reading_creds(ctl, household, sid, account)[1]
+    # Whether its page has the two playlist rows when it is opened from a song
+    # ("Album Info"). The S2 app leaves them off there, and has them on the page
+    # of the same album opened from a list; the S1 app has them on both (seen
+    # with Spotify and Plex, 2026-12-29).
+    out["playlists_from_link"] = household.generation != "S2"
     # The URI a speaker plays this item with, and the DIDL that names it. The
     # Info & Options page needs them to favorite the thing it is describing:
     # a station playing a track the service can name offers "Add Song to Sonos

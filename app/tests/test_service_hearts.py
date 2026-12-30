@@ -15,7 +15,7 @@ from backend.sonos.smapi import SmapiClient, SmapiItem
 APP = Path(__file__).resolve().parents[1]
 SONG = "spotify:track:song"
 EPISODE = "spotify:episode:episode"
-HOUSE = SimpleNamespace(id="house")
+HOUSE = SimpleNamespace(id="house", generation="S1")
 SERVICE = SimpleNamespace(id=12, name="Spotify", auth="AppLink", endpoint="service", manifest_uri="map")
 HEART = {"id": "7", "icon": "https://img.example/heart.png", "label": "Save", "message": "Liked"}
 

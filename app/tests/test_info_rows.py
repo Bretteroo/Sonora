@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from backend import main
-from backend.sonos.smapi import SmapiClient
+from backend.sonos.smapi import SmapiClient, SmapiItem
 
 APP = Path(__file__).resolve().parents[1]
 ANSWER = """<Envelope xmlns="http://schemas.xmlsoap.org/soap/envelope/"><Body>
@@ -55,3 +55,31 @@ def test_every_info_page_uses_those_words():
         assert "meta.favorite_label || t(" in text, page
         if "(extended.related || [])" in text:                  # Karaoke Machine leads nowhere from there
             assert "title: r.title || r.label, item: r.id" in text, page
+
+
+@pytest.mark.parametrize("generation, kept", [("S1", True), ("S2", False)])
+def test_an_albums_page_opened_from_a_song_has_playlist_rows_on_s1_alone(monkeypatch, generation, kept):
+    """Album Info in the S2 app leaves both off, where the album's page opened from a list has them."""
+    album = SmapiItem(id="spotify:album:one", title="One", item_type="album")
+    ctl = SimpleNamespace(household_of=lambda _zone: SimpleNamespace(id="house", generation=generation),
+                          cloud=SimpleNamespace(signed_in=False), account_udn=lambda *_a: "")
+    monkeypatch.setattr(main, "controller", lambda: ctl)
+    monkeypatch.setattr(main, "_described_item", AsyncMock(return_value=album))
+    monkeypatch.setattr(main, "_reading_creds", lambda *_a, **_k: ({"token": "own"}, False))
+    monkeypatch.setattr(main, "_cached_service", AsyncMock(return_value=None))
+    assert asyncio.run(main.service_item(12, "spotify:album:one", zone="room", account="32"))["playlists_from_link"] is kept
+
+
+PAGES = [p for p in [*(APP / "themes").glob("*/Info.jsx"), *(APP / "themes").glob("*/Browse.jsx"), APP / "frontend/src/parts/Browse.jsx"]
+         if "desk.info.addAlbumPlaylist" in p.read_text(encoding="utf-8")]
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.parent.name)
+def test_every_theme_leaves_them_off_together(page):
+    text = page.read_text(encoding="utf-8")
+    assert "meta.playlist_label && held.uri && !linked" in text, "the service's playlist row"
+    assert "|| linked || (folder && !held.uri) ? []" in text, "the Sonos playlist row"
+
+
+def test_those_are_all_the_pages_there_are():
+    assert len(PAGES) == 17

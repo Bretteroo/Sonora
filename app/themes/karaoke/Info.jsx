@@ -190,7 +190,10 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
   // playlists of the account's own, and the row drawn only where it does. An
   // album or a playlist has the row too, worded for it (`playlist_label`).
   const songKind = !station && !episode && !folder && !['album', 'artist', 'playlist', 'audiobook'].includes(kind)
-  const listed = songKind || Boolean(meta.playlist_label && held.uri)
+  // An album opened from a song (Album Info) comes with no address of its own, and on S2 its
+  // page has neither playlist row.
+  const linked = folder && !item?.uri && meta.playlists_from_link === false
+  const listed = songKind || Boolean(meta.playlist_label && held.uri && !linked)
   const [userPlaylists, setUserPlaylists] = useState(false)
   const [pickingService, setPickingService] = useState(false)
   useEffect(() => {
@@ -259,7 +262,7 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
       : (transport.album && transport.artist ? [{ label: t('desk.info.albumInfo'), more: true }, { label: t('desk.info.artistInfo'), more: true }] : [])),
     ...(extended.links || []).filter((l) => l.label).map((l) => ({ label: l.label, act: () => runLink(l), icon: <G.Link size={24} /> })),
     favoriteRow,
-    ...(kind === 'audiobook' || (folder && !held.uri) ? [] : [{ label: t(kind === 'album' ? 'desk.info.addAlbumPlaylist' : episode ? 'desk.info.addEpisodePlaylist' : folder ? 'desk.favorites.addToSonosPlaylist' : 'desk.info.addToSonosPlaylist'), more: true, act: addToPlaylist, icon: <G.Playlist size={24} /> }]),
+    ...(kind === 'audiobook' || linked || (folder && !held.uri) ? [] : [{ label: t(kind === 'album' ? 'desk.info.addAlbumPlaylist' : episode ? 'desk.info.addEpisodePlaylist' : folder ? 'desk.favorites.addToSonosPlaylist' : 'desk.info.addToSonosPlaylist'), more: true, act: addToPlaylist, icon: <G.Playlist size={24} /> }]),
   ].filter((r) => r.label)
 
   return (

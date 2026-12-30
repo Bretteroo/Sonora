@@ -22,8 +22,9 @@ const ROWS = '.c3-row, .c3-li, .c3-setrow, .c3-qrow, .c3-zone, .c3-group-row, .c
 const PRESSABLE = 'button:not(:disabled), [role="button"][tabindex]:not([aria-disabled="true"]), input:not(:disabled):not([type="hidden"]), a[href]'
 const STOPS = `${ROWS}, ${PRESSABLE}`
 // What is drawn round the drum: the rows, and a setting that holds its own keys.
-// (And a small heading among the rows, which goes round with them but is never stopped on.)
-const DRUMMED = `${ROWS}, .c3-setting, .c3-theme-manage, .c3-lens-head`
+// (And a heading among the rows, which goes round with them but is never stopped on.)
+const HEADS = '.c3-lens-head, .c3-results-head'
+const DRUMMED = `${ROWS}, .c3-setting, .c3-theme-manage, ${HEADS}`
 const LENS = '.c3-lens'
 // A page that is sliders and nothing else (the volumes; a level on a slider of its own) says so,
 // and there the wheel moves the slider it is on without taking hold of it first, and the key in
@@ -112,7 +113,7 @@ function focusOf(lens) {
 
 const nearestRow = (table, y) => {
   const i = nearest(table, y)
-  if (i < 0 || !table.els[i].matches('.c3-lens-head')) return i
+  if (i < 0 || !table.els[i].matches(HEADS)) return i
   const up = i > 0 ? i - 1 : -1
   const down = i < table.els.length - 1 ? i + 1 : -1
   if (up < 0) return down

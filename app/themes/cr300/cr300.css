@@ -669,8 +669,8 @@
   & .c3-prompt-text[data-hint] { color: var(--c3-faint); font-size: 15px; }
   & .c3-results { display: block; }
   /* Search All Services: each service's name over its finds. */
-  & .c3-results-head { margin: 14px 18px 4px; font-size: 13.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c3-dim); }
-  & .c3-results > .c3-listing:first-child .c3-results-head { margin-top: 6px; }
+  & .c3-results-head { margin: 0; padding: 14px 18px 4px; font-size: 13.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c3-dim); transform-origin: 0 50%; }
+  & .c3-results > .c3-listing:first-child .c3-results-head { padding-top: 6px; }
 
   /* --- settings ------------------------------------------------------------------------- */
   & .c3-stack { display: block; }

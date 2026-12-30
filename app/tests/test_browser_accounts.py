@@ -110,7 +110,7 @@ def house(monkeypatch):
     async def service(_ctl, _household, sid):
         return SimpleNamespace(id=sid, name="Tonewell", auth="AppLink", endpoint="https://e", manifest_uri="")
 
-    async def followed(url, depth=2):
+    async def followed(url, depth=2, headers=None):
         return {"url": url, "reason": ""}
 
     before = set(main._RADIO_SESSIONS)

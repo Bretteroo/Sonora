@@ -17,7 +17,7 @@ from backend.sonos.smapi import SmapiError
 @pytest.fixture(autouse=True)
 def _nothing_fetched(monkeypatch):
     """Every address is the audio itself, as a song's nearly always is; nothing is asked of the network."""
-    async def followed(url, depth=2):
+    async def followed(url, depth=2, headers=None):
         return {"url": url, "reason": ""}
     monkeypatch.setattr(main, "_followed", followed)
 
@@ -508,7 +508,7 @@ class Listed:
                 raise TimeoutError
             return {"url": "x-spotify://no" if way == "nothing" else f"https://a.example/{at}.mp3", "headers": {}}
 
-        async def followed(url, depth=2):
+        async def followed(url, depth=2, headers=None):
             at = int(url.rsplit("/", 1)[1].split(".")[0])
             self.followed.append(at)
             return {"url": "", "reason": "protected"} if self.ways.get(at) == "protected" else {"url": url, "reason": ""}
@@ -646,7 +646,7 @@ def test_a_stations_next_song_that_cannot_play_here_says_whose_it_is(monkeypatch
     async def track(_session):
         return {"url": "https://a.example/1.m3u8", "track": {"title": "Song 1"}, "account": ""}
 
-    async def followed(url, depth=2):
+    async def followed(url, depth=2, headers=None):
         return {"url": "", "reason": "protected"}
     monkeypatch.setattr(main, "_radio_track", track)
     monkeypatch.setattr(main, "_followed", followed)

@@ -12,7 +12,7 @@ import hashlib
 import hmac
 import json
 from contextvars import ContextVar
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 import html
 import re
 import secrets
@@ -2054,12 +2054,8 @@ async def _radio_track(session: dict) -> dict | None:
         if not url:
             continue
         session["at"] = time.time()
-        headers = answer.get("headers") or {}
-        if headers:
-            key = _issue_stream_ticket(url, headers)
-            return {"url": f"/api/stream/audio/{key}", "upstream": url, "track": _track_facts(item),
-                    "account": session.get("account", "")}
-        return {"url": url, "track": _track_facts(item), "account": session.get("account", "")}
+        return {"url": url, "headers": answer.get("headers") or {}, "track": _track_facts(item),
+                "account": session.get("account", "")}
     return None
 
 
@@ -2120,15 +2116,10 @@ async def _listed_track(session: dict, item, known: bool = False) -> dict:
     url = _page_playable(answer.get("url"))
     if not url:
         return refused
-    found = {"track": _track_facts(item), "account": _track_account(session, item), **whose}
-    headers = answer.get("headers") or {}
-    if headers:
-        key = _issue_stream_ticket(url, headers)
-        return {"url": f"/api/stream/audio/{key}", "upstream": url, **found}
-    led = await _followed(url)
+    led = await _followed(url, headers=answer.get("headers"))
     if not led["url"]:
         return {**refused, "reason": led["reason"], "strikes": _OF_THIS_ONE}
-    return {**found, **led, "followed": True}
+    return {"track": _track_facts(item), "account": _track_account(session, item), **whose, **led, "followed": True}
 
 
 async def _walk(session: dict, turns: list) -> dict:
@@ -2423,14 +2414,8 @@ async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict |
     # station's name and its logo. The speakers get this
     # from the same call.
     facts = await _stream_facts(item, service, context)
-    headers = answer.get("headers") or {}
-    if headers:
-        # The page cannot send an Authorization header on a media element, so
-        # Sonora fetches it and passes the bytes through.
-        key = _issue_stream_ticket(url, headers)
-        return {"url": f"/api/stream/audio/{key}", "reason": "", "upstream": url,
-                "service": service.name, "account": account, **facts}
-    return {"url": url, "reason": "", "service": service.name, "account": account, **facts}
+    return {"url": url, "reason": "", "headers": answer.get("headers") or {}, "service": service.name,
+            "account": account, **facts}
 
 
 async def _stream_facts(item: str, service, context: dict) -> dict:
@@ -2447,12 +2432,19 @@ async def _stream_facts(item: str, service, context: dict) -> dict:
     return {"track": _track_facts(found)} if found is not None else {}
 
 
-async def _variant_protected(url: str) -> bool:
+def _its_headers(url: str, named: str, headers: dict | None) -> dict:
+    """The headers a service sent with the address ``named``, for one at the same host: they may be a login, and
+    no other host is shown them."""
+    here, there = urlsplit(url), urlsplit(named)
+    return dict(headers or {}) if (here.scheme, here.netloc) == (there.scheme, there.netloc) else {}
+
+
+async def _variant_protected(url: str, headers: dict | None = None) -> bool:
     """Whether an HLS variant's playlist names a key only the service can open."""
     if not fetchguard.safe_to_fetch(url):
         return False
     try:
-        async with state["outward"].get(url, headers={"Range": "bytes=0-8191"},
+        async with state["outward"].get(url, headers={**(headers or {}), "Range": "bytes=0-8191"},
                                         timeout=aiohttp.ClientTimeout(total=15)) as answer:
             body = (await answer.content.read(8192)).decode("utf-8", "replace")
     except Exception as exc:
@@ -2482,7 +2474,8 @@ async def _recording_instead(uri: str, zone: str) -> str | None:
     url = answer.get("url") or ""
     # A station that was walked answers with the next of its songs, which is a
     # short, whole file too and no word from the station.
-    if not url or answer.get("session") or not fetchguard.safe_to_fetch(url):
+    # Nor is an address that wants headers, which a speaker is not given.
+    if not url or answer.get("session") or answer.get("headers") or not fetchguard.safe_to_fetch(url):
         return None
     try:
         async with state["outward"].get(url, headers={"Range": "bytes=0-1"},
@@ -2505,7 +2498,7 @@ async def _recording_instead(uri: str, zone: str) -> str | None:
     return where
 
 
-async def _followed(url: str, depth: int = 2) -> dict:
+async def _followed(url: str, depth: int = 2, headers: dict | None = None) -> dict:
     """The URL the page should actually load.
 
     A station is often published as a playlist -- TuneIn's getMediaURI answers
@@ -2513,9 +2506,18 @@ async def _followed(url: str, depth: int = 2) -> dict:
     follow one, so Sonora reads it and takes the first stream. Everything else
     is handed back untouched, the connection dropped as soon as the headers
     have been read.
+
+    ``headers`` are what the service said to fetch its address with. They come
+    back with a stream at that same host, which wants them too; one anywhere
+    else is asked for without them.
     """
     session = state["outward"]
     seen = url
+
+    def led(to: str, **more) -> dict:
+        own = _its_headers(to, url, headers)
+        return {"url": to, "reason": "", **more, **({"headers": own} if own else {})}
+
     for _ in range(depth):
         # Checked every time round: a redirect is a second URL, chosen by
         # whoever answered the first one.
@@ -2523,7 +2525,8 @@ async def _followed(url: str, depth: int = 2) -> dict:
             fetchguard.refuse(seen, "not a place Sonora fetches from")
             return {"url": "", "reason": "unknown"}
         try:
-            async with session.get(seen, headers={"Range": "bytes=0-8191", "Icy-MetaData": "1"},
+            async with session.get(seen, headers={**_its_headers(seen, url, headers),
+                                                  "Range": "bytes=0-8191", "Icy-MetaData": "1"},
                                    timeout=aiohttp.ClientTimeout(total=20)) as answer:
                 kind = answer.headers.get("Content-Type", "")
                 where = str(answer.url)
@@ -2531,24 +2534,24 @@ async def _followed(url: str, depth: int = 2) -> dict:
                     # A stream that carries its own titles says so here; the
                     # page cannot read them, so Sonora will (see stream_audio).
                     icy_on = bool(answer.headers.get("icy-metaint"))
-                    return {"url": seen, "reason": "", **({"icy": True} if icy_on else {})}
+                    return led(seen, **({"icy": True} if icy_on else {}))
                 body = (await answer.content.read(8192)).decode("utf-8", "replace")
         except Exception as exc:
             log.info("could not read %s as a playlist: %s", seen, exc)
-            return {"url": seen, "reason": ""}
+            return led(seen)
         found = localplay.playlist_streams(body)
         if found["hls"] and localplay.hls_is_protected(body):
             return {"url": "", "reason": "protected"}
         if found["hls"]:
             # The keys are in a variant's own playlist, not the master's.
             variant = localplay.hls_first_variant(body, where)
-            if variant and await _variant_protected(variant):
+            if variant and await _variant_protected(variant, _its_headers(variant, url, headers)):
                 return {"url": "", "reason": "protected"}
             # A manifest, not a list of streams: the page plays it with hls.js
             # (Firefox has no HLS of its own), so it goes back as it is.
-            return {"url": seen, "reason": "", "hls": True}
+            return led(seen, hls=True)
         if not found["urls"]:
-            return {"url": seen, "reason": ""}
+            return led(seen)
         if len(found["urls"]) > 1:
             # A pre-roll and then the station, or several mirrors of it: the
             # page plays them in turn, as a speaker does. The first is looked
@@ -2556,12 +2559,12 @@ async def _followed(url: str, depth: int = 2) -> dict:
             # each a redirect to an HLS manifest, and handed over as plain
             # audio they played nothing at all.
             if depth > 1:
-                head = await _followed(found["urls"][0], depth - 1)
+                head = await _followed(found["urls"][0], depth - 1, _its_headers(found["urls"][0], url, headers))
                 if head.get("hls") or head.get("reason") == "protected":
                     return head
-            return {"url": found["urls"][0], "urls": found["urls"], "reason": ""}
+            return led(found["urls"][0], urls=found["urls"])
         seen = found["urls"][0]
-    return {"url": seen, "reason": ""}
+    return led(seen)
 
 
 async def _station_known(uri: str) -> bool:
@@ -2630,12 +2633,14 @@ async def _for_page(answer: dict) -> dict:
     """An answer with a stream in it as the page is given it.
 
     Whatever the source, what goes to the page has to be audio and not a list
-    of places to find it. A proxied stream is followed at the proxy, and a
-    track of a list was followed as it was chosen (``_listed_track``).
+    of places to find it, from a service that wants headers too: TuneIn on S2
+    sends one with the address of a list. A track of an album or playlist was
+    followed as it was chosen (``_listed_track``).
     """
     followed = answer.pop("followed", False)
-    if answer["url"] and not answer.get("upstream") and not followed:
-        answer = {**answer, **await _followed(answer["url"])}
+    if answer["url"] and not followed:
+        headers = answer.pop("headers", None)
+        answer = {**answer, **await _followed(answer["url"], headers=headers)}
     answer = _through_sonora_if_titled(answer)
     return {**answer, "host": localplay.stream_host(answer.get("upstream") or answer["url"])}
 
@@ -3123,28 +3128,32 @@ def _through_sonora_if_titled(answer: dict) -> dict:
     for the line (80s80s). Such a stream is handed to the page
     through /api/stream/audio instead, which takes the blocks out as the audio
     passes and keeps the latest title. It is still one connection to the
-    station. A stream without titles still goes to the page directly.
+    station. A stream without titles still goes to the page directly, unless
+    its service wants ``headers`` with the request, which a media element
+    cannot send either.
     """
+    headers = answer.pop("headers", None) or {}
     if answer.get("upstream") or not answer.get("url"):
         return answer
     # A page closed to other servers plays everything through here, HLS
     # included, whose manifest is passed on naming its pieces here too.
-    if not answer.get("icy") and not _closed_page.get():
+    if not answer.get("icy") and not headers and not _closed_page.get():
         for url in [answer["url"], *(answer.get("urls") or [])]:
             _HANDED[url] = None
         while len(_HANDED) > 256:
             del _HANDED[next(iter(_HANDED))]
         return answer
     url = answer["url"]
-    key = _issue_stream_ticket(url, {"Icy-MetaData": "1"} if answer.get("icy") else {})
+    key = _issue_stream_ticket(url, {**headers, **({"Icy-MetaData": "1"} if answer.get("icy") else {})})
     _STREAM_TICKETS[key]["icy"] = bool(answer.get("icy"))
     _STREAM_TICKETS[key]["hls"] = bool(answer.get("hls"))
     rest = {k: v for k, v in answer.items() if k not in ("icy", "urls")}
     own = f"/api/stream/audio/{key}"
     # A pre-roll and then the station, or mirrors of it, which the page plays in
     # turn: each comes through here.
-    if _closed_page.get() and len(answer.get("urls") or []) > 1:
-        rest["urls"] = [own, *(f"/api/stream/audio/{_issue_stream_ticket(u, {})}" for u in answer["urls"][1:])]
+    if len(answer.get("urls") or []) > 1:
+        rest["urls"] = [own, *(f"/api/stream/audio/{_issue_stream_ticket(u, _its_headers(u, url, headers))}"
+                               for u in answer["urls"][1:])]
     return {**rest, "url": own, "upstream": url}
 
 
@@ -3230,7 +3239,10 @@ async def _hls_part(key: str, url: str, request: Request) -> Response:
     if not fetchguard.safe_to_fetch(url):
         fetchguard.refuse(url, "part of a stream")
         raise HTTPException(404, "no such stream")
-    headers = {"Range": request.headers["range"]} if request.headers.get("range") else {}
+    ticket = _STREAM_TICKETS[key]
+    headers = _its_headers(url, ticket["url"], ticket["headers"])
+    if request.headers.get("range"):
+        headers["Range"] = request.headers["range"]
     try:
         upstream = await state["outward"].get(
             url, headers=headers, timeout=aiohttp.ClientTimeout(total=60, sock_connect=15))

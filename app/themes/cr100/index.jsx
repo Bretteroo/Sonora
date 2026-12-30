@@ -11,7 +11,8 @@ import { togglePlay, canNext, canPrevious } from './house.js'
 import { layoutOf } from './NowPlaying.jsx'
 import { press, setGate, useKeys, useSoftKeys, wheelMode } from './engine.js'
 import { nav, useNav } from './nav.js'
-import { PopupHost, popupCount, closeAllPopups, msg, lowBattery, closeLowBattery } from './popups.jsx'
+import { PopupHost, popupCount, closeAllPopups, msg, sayFault, lowBattery, closeLowBattery } from './popups.jsx'
+import { faultText } from './faults.js'
 import { usePrefs, writePref } from './prefs.js'
 import { beep, seatSound, dropSound, wakeSound } from './sound.js'
 import { loadFaces } from './fonts.js'
@@ -495,7 +496,7 @@ function ZoomSlider({ t, onPick, gone = false }) {
 
 
 function Shell() {
-  const { zones, groups, households, actions, servicesEpoch } = useSystem()
+  const { zones, groups, households, actions, servicesEpoch, notices, dismiss } = useSystem()
   const { t } = useI18n()
   const prefs = usePrefs()
   const where = useNav()
@@ -561,6 +562,20 @@ function Shell() {
   const { elapsed, duration } = useElapsed(tr)
   const live = useRef({})
   live.current = { coordinator, tr, elapsed, duration, power, volume, groups, zones }
+
+  // --- what went wrong -------------------------------------------------------------------------
+  // A room's playback error, or Sonora's word that something could not be done, for the five
+  // seconds the controller gave that. The room is named where every room's errors show (Rooms),
+  // and where it is not the one in hand.
+  const notice = notices[0]
+  useEffect(() => {
+    if (!notice) return
+    if (live.current.power === 'off') { dismiss(notice.id); return }
+    const inHand = activeGroup?.members?.includes(notice.zone)
+    const play = Boolean(notice.status) || /cannotPlay/.test(notice.titleKey || '')
+    sayFault(faultText(t, notice, where.view === 'rooms' || !inHand), play ? {} : { ms: 5000, least: 0 })
+      .then(() => dismiss(notice.id))
+  }, [notice?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- sleep ---------------------------------------------------------------------------------
   const idle = useRef(Date.now())

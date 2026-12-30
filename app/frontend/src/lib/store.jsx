@@ -374,9 +374,12 @@ export function SystemProvider({ children }) {
           // says so.
           // A music service's own words for its fault are the whole message, as in the S1 app
           // ("You need to renew your Apple Music subscription..."), with nothing before them.
+          // The speaker's own code goes with it, and the room, for a theme with words of its own.
+          const whose = { status: message.status || 'ERROR', room: message.room || '', zone: message.zone || '' }
           if (message.service_text) {
-            notify({ kind: 'warning', titleKey: 'notice.cannotPlay.title', detail: message.service_text })
+            notify({ kind: 'warning', titleKey: 'notice.cannotPlay.title', detail: message.service_text, ...whose })
           } else notify({
+            ...whose,
             kind: 'warning',
             titleKey: 'notice.cannotPlay.title',
             // The machine is only worth naming when reaching it was the

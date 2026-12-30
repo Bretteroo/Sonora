@@ -141,6 +141,43 @@ function MsgBox({ text, ms, dismissOnKey, level, done }) {
 export function msg(text, { ms = 5000, dismissOnKey = true, top = false } = {}) {
   return ask(MsgBox, { text, ms, dismissOnKey }, { top })
 }
+
+// --- what went wrong --------------------------------------------------------------------------
+// The firmware has one box for a room's playback error. It stays ten seconds, and in the first of
+// them no key closes it. A newer error takes the place of the one it holds, and its time starts
+// over. Any other key closes it and then does its own work underneath; the wheel does nothing
+// while it is up. It comes and goes between one frame and the next: its clip has a single frame,
+// and no script moves or fades it.
+let fault = { text: '', ms: 0, least: 0 }
+let faultUp = null
+const faultListeners = new Set()
+
+function FaultBox({ level, done }) {
+  const now = useSyncExternalStore((fn) => { faultListeners.add(fn); return () => faultListeners.delete(fn) }, () => fault, () => fault)
+  const held = useRef(true)
+  useEffect(() => {
+    held.current = now.least > 0
+    const least = setTimeout(() => { held.current = false }, now.least)
+    const out = setTimeout(() => done(null), now.ms)
+    return () => { clearTimeout(least); clearTimeout(out) }
+  }, [now, done])
+  useKeys(level, (key, phase) => {
+    if (key === 'wheel') return true
+    if (phase !== 'down') return false
+    // Not to be closed yet: a soft key does nothing, and any other still does its work.
+    if (held.current) return key.startsWith('soft')
+    done(key)
+    return false
+  })
+  return <Frame className="c1-msg"><p className="c1-pop-text" role="alert">{now.text}</p></Frame>
+}
+/** Says what went wrong, in the box already up if there is one. Settles when the box is gone. */
+export function sayFault(text, { ms = 10000, least = 1000 } = {}) {
+  fault = { text, ms, least }
+  if (faultUp) faultListeners.forEach((fn) => fn())
+  else faultUp = ask(FaultBox, {}).then(() => { faultUp = null })
+  return faultUp
+}
 // --- online update ----------------------------------------------------------------------------
 
 /** The firmware's Sonos Update panel: full screen, a page at a time. `run` drives it with

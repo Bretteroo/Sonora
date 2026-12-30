@@ -206,6 +206,15 @@ is(at(), '1 PLAYING', 'Next while the next song is asked for early goes to that 
 await begin(); await nearEnd(); await ends()
 is(asked.length, 1, 'a song that ends before the next has come waits for it'); await answer(0)
 is(at(), '1 PLAYING', 'and it follows')
+// What moves the reader within the song, or pauses it, lets go of the next one, and the song crosses into it when its end comes
+// round again.
+for (const [what, press, place] of [['Previous', () => localOut.previous(), 0], ['a jump back', () => localOut.seek(60), 60], ['Pause', () => localOut.pause(), 195]]) {
+  await begin(); await nearEnd(); press(); await answer(0)
+  is([localOut.state.queueIndex, element().currentTime], [0, place], `${what} while the next song is asked for early`)
+  if (what === 'Pause') await localOut.play()
+  await nearEnd(); is(asked.length, 2, `${what}: it is asked for again when the end comes round`)
+  await answer(1); is(at(), '1 PLAYING', `${what}: and the song crosses into it`)
+}
 localOut.setCrossfade(false)
 
 // Paused before it was heard: the browser gives up the play it was asked for, which is no failure.

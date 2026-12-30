@@ -495,6 +495,13 @@ function fadeStep() {
   inGain = Math.sin(w * Math.PI / 2)
   applyLevel()
 }
+// The reader has paused, or moved within the track: a crossfade under way ends, one only asked for
+// is let go of, and the track's end is crossed when it comes round again.
+function uncross() {
+  endFade()
+  if (coming?.fade) letGo()
+  crossedFor = ''
+}
 // The overlap ends at once: the tail is let go and the new track is at full level.
 function endFade() {
   crossing = ''
@@ -1072,9 +1079,8 @@ export const localOut = {
   },
 
   pause() {
-    endFade()
-    // A crossfade's next song is let go of: the one playing is the one paused, where it is.
-    if (coming?.fade) letGo()
+    // The song playing is the one paused, where it is, and not the next.
+    uncross()
     const el = audio()
     if (el) el.pause()
     if (!coming) return
@@ -1111,8 +1117,7 @@ export const localOut = {
 
   /** Move within the current track. Seconds; a live stream ignores it. */
   seek(seconds) {
-    endFade()
-    if (coming?.fade) letGo()
+    uncross()
     const el = audio()
     const length = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : stated
     if (!el || !length) return
@@ -1292,7 +1297,7 @@ export const localOut = {
    * this one has barely begun; otherwise back to the top of this one.
    */
   previous() {
-    endFade()
+    uncross()
     // A song on its way has barely begun either.
     const place = standing()
     if (place >= 0 && (headed() || current.position < 3)) {

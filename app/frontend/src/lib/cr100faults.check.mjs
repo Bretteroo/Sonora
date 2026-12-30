@@ -12,8 +12,9 @@ const failed = (status, more = {}, own = {}) => ({ titleKey: 'notice.cannotPlay.
 const said = (status, more, own) => faultText(t, failed(status, more, own), false)
 
 // The codes speakers have been seen to send, and the names they give a service of their own.
-assert.equal(said('ERROR_CANT_REACH_SERVER'), "Unable to play 'Song' - unable to connect to music.example.")
-assert.equal(said('ERROR_LOST_CONNECTION', { host: '' }), "Unable to play 'Song' - the connection to Plex was lost.")
+assert.equal(said('ERROR_CANT_REACH_SERVER'), "Unable to play 'Song' - unable to connect to Plex.")
+assert.equal(said('ERROR_CANT_REACH_SERVER', { service: '' }), "Unable to play 'Song' - unable to connect to music.example.")
+assert.equal(said('ERROR_LOST_CONNECTION'), "Unable to play 'Song' - the connection to Plex was lost.")
 assert.equal(said('ERROR_CORRUPT_FILE'), "Unable to play 'Song' - the track is not encoded correctly.")
 assert.equal(said('ERROR_UNSUPPORTED_FORMAT'), "Unable to play 'Song' - the file is in an unsupported format.")
 assert.equal(said('ERROR_ACCESS_DENIED'), "Unable to play 'Song' - access is denied.")

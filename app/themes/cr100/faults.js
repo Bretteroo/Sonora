@@ -26,7 +26,8 @@ export function faultText(t, notice, named) {
   const own = notice.detail || (notice.detailKey ? t(notice.detailKey, notice.detailParams) : '') || t(notice.titleKey)
   if (!notice.status) return own
   const { item = '', service = '', host = '' } = notice.detailParams || {}
-  const known = { item, service, host: host || service }
+  // The speaker names the service it was playing from; a stream of no service's is named by its server.
+  const known = { item, service, host: service || host }
   const said = SAID.find(([status, , needs]) => status.test(notice.status) && needs.every((need) => known[need]))
   const text = notice.detail || (said ? t(said[1], known) : t('c1.err.generic'))
   return named && notice.room ? `${notice.room}: ${text}` : text

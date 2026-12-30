@@ -56,13 +56,20 @@ function tell(more, quiet = false) {
   if (more.url) { if (more.passed?.length) unplayed?.(more.passed[0], true) }
   else if (!quiet && more.reason && more.reason !== 'ended') unplayed?.(more, false)
 }
+// Hands the list back to a server that no longer answers for it: one that was restarted, or that
+// let it go after some hours. It comes to true where the server took it.
+let handBack = null
+export function onForgotten(fn) {
+  handBack = fn
+  return () => { if (handBack === fn) handBack = null }
+}
 // Whether nothing is said if what is loaded now fails: something else follows it by itself.
 let quietly = false
 // The page could not play what it was given. The element's own error codes say little a person
 // can act on; that it did not play, and what it was, is told to the reader. The element and its
 // play() each report the same failure, so it is told once.
 function failed() {
-  if (replaced()) return
+  if (replaced() || renewed()) return
   // A player of HLS that has given up stays given up: Play is to start another.
   detachHls()
   const news = current.error !== 'playback' && !quietly
@@ -71,10 +78,10 @@ function failed() {
   if (news) unplayed?.({ title: current.title, service: current.service, reason: 'no-sound' }, false)
 }
 // Whether another is on its way in place of what has just failed. It is then told that what came
-// before it is over.
+// before it is over, unless it is the same thing asked for anew.
 function replaced() {
   if (!coming || coming.fade) return false
-  coming.over = true
+  if (!coming.anew) coming.over = true
   return true
 }
 // A paused room whose connection is lost stays as it is, silent, until Play goes back to it.
@@ -82,6 +89,38 @@ function resting() {
   if (current.state !== 'PAUSED_PLAYBACK' || coming) return false
   detachHls()
   return true
+}
+// Set when Play goes back to an address from before, which may have run out meanwhile: Sonora
+// forgets its own when it restarts and after some hours, and a service's can expire. `at` is where
+// the song was, and `since` when Play was pressed. Should the address fail, its source is asked
+// for a new one, once, before anyone is told of a failure. A browser holds up to a minute of a
+// paused stream, so this counts for a little longer than that.
+let stale = null
+const STALE_MS = 90000
+const agedAt = (at = 0) => ({ at, since: performance.now() })
+function renewed() {
+  const old = stale
+  stale = null
+  if (!old || performance.now() - old.since > STALE_MS || !(listed() || lastLoad?.again)) return false
+  renew(old)
+  return true
+}
+async function renew({ at }) {
+  const inIt = listed()
+  // A station has gone on to another song, or has none to take up; a song goes on where it was.
+  const same = inIt || !current.station
+  const mine = want(inIt ? current.queueIndex : -1, { anew: true })
+  current = { ...current, state: 'TRANSITIONING' }
+  emit()
+  if (inIt) await go(current.queueIndex, null, { turn: mine })
+  else await lastLoad.again(mine)
+  if (coming === mine) cameToNothing(mine)
+  else if (same && !mine.gone) goOnFrom(at)
+}
+// Not at once: a jump asked for in the moment a track starts is the one seen to fail.
+function goOnFrom(at) {
+  const url = current.url
+  if (at > 2) setTimeout(() => { if (current.url === url && lastLoad?.url === url && current.state !== 'STOPPED') localOut.seek(at) }, 900)
 }
 // The next of a station's addresses, with its titles read from there.
 function turnTo(next) {
@@ -703,10 +742,8 @@ function afterEnd(crossing) {
 async function takeUp(from) {
   const url = current.url
   const load = lastLoad
-  await localOut.load({ ...load, queueIndex: current.queueIndex, inList: current.inList })
-  if (!(from > 2)) return
-  // Not at once: a jump asked for in the moment a track starts is the one seen to fail.
-  setTimeout(() => { if (current.url === url && lastLoad?.url === url && current.state !== 'STOPPED') localOut.seek(from) }, 900)
+  await localOut.load({ ...load, queueIndex: current.queueIndex, inList: current.inList, stale: stale && { ...stale, at: from } })
+  if (current.url === url) goOnFrom(from)
 }
 
 // The next song of what serves them one at a time, with no places to name: a station, or a list
@@ -717,9 +754,12 @@ async function advance(fade = false) {
   const asked = nextTrack
   const mine = want(-1, { fade, more: 0 })
   let more = null
+  let ask = asked
   for (;;) {
     let got = null
-    try { got = await asked() } catch { got = null }
+    try { got = await ask() } catch { got = null }
+    // A station begun afresh has a way on of its own.
+    if (got?.next) ask = got.next
     // Something else may have been asked for while this was in flight, or the station swapped for
     // something else; only the answer to the current one is used.
     if (mine.gone) return undefined
@@ -733,7 +773,7 @@ async function advance(fade = false) {
   tell(more, fade)
   if (!more || !more.url) return cameToNothing(mine)
   // A track of a list says which service it is from; a station's need not.
-  return localOut.load({ ...more, service: more.service || current.service, next: asked, turn: mine })
+  return localOut.load({ ...more, service: more.service || current.service, next: ask, turn: mine })
 }
 
 function detachHls() {
@@ -805,13 +845,22 @@ async function go(index, after = null, { by = 'press', turn = null } = {}) {
   }
   const nothing = () => (turn ? undefined : cameToNothing(mine))
   const row = current.queue?.[index]
-  const asked = jumpTrack
-  const back = reopenList
+  let asked = jumpTrack
+  let back = reopenList
   if (!row || (!asked && !back)) return nothing()
   const beside = !current.inList
   let more = null
   if (asked) { try { more = await asked(index, after) } catch { more = null } }
   if (mine.gone) return undefined
+  // Nobody answers for the list: it is handed back as the page shows it, with whatever was added
+  // to it or moved, and asked again.
+  if (asked && !more && asked === jumpTrack && await handBack?.()) {
+    if (mine.gone) return undefined
+    asked = jumpTrack
+    back = null
+    try { more = await asked(index, after) } catch { more = null }
+    if (mine.gone) return undefined
+  }
   if (asked !== jumpTrack) return nothing()
   if (after) tell(more, by === 'fade')
   if (more && more.url) {
@@ -820,13 +869,13 @@ async function go(index, after = null, { by = 'press', turn = null } = {}) {
     return localOut.load({ ...more, service: more.service || (beside ? listService : '') || current.service,
                            next: (beside ? listNext : null) || nextTrack || listNext, inList: true, turn: mine })
   }
-  // The server no longer holds the list, so its source is opened again at
+  // It would not have the list back, so the list's source is opened again at
   // this track. It is the same list come back, so a shuffled order stands.
   // A track it would not give is another matter: its source would say the same.
   if (back && !more) {
     reopening = true
     try { if (await back(row.uri, mine)) return undefined } finally { reopening = false }
-  }
+  } else if (!more && by === 'press' && !mine.gone) unplayed?.({ title: row.title, service: current.service, reason: 'no-sound' }, false)
   return nothing()
 }
 
@@ -846,7 +895,7 @@ export const localOut = {
                service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
                serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0, turn = null,
-               quiet = false }) {
+               again = null, stale: aged = null, quiet = false }) {
     // What this is the answer to (asking), or a new thing asked for.
     const mine = turn || want()
     if (mine.gone) return
@@ -894,7 +943,8 @@ export const localOut = {
     // The list is not kept here: Play after Stop keeps whatever list the
     // room holds by then, which an edit may have changed.
     lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, hls: isHls, next,
-                 serviceId, itemId, fromZone, account, duration: stated, audioMime, audioBitrate }
+                 serviceId, itemId, fromZone, account, duration: stated, audioMime, audioBitrate, again }
+    stale = aged
     nextTrack = next
     replay = null
     quietly = quiet
@@ -1079,10 +1129,12 @@ export const localOut = {
     const cutShort = el.ended && firstLength > 0 && el.currentTime < firstLength - 5
     if (((!el.getAttribute('src') && !hls) || el.error || cutShort) && lastLoad) {
       short = 0
+      stale = agedAt()
       // A song paused when it lost its connection goes on from where it was.
       await takeUp(current.state === 'PAUSED_PLAYBACK' ? current.position : 0)
       return
     }
+    if (el.paused) stale = agedAt(el.ended ? 0 : el.currentTime)
     try {
       await el.play()
       // An element already playing says nothing new when asked to play, so a room that had

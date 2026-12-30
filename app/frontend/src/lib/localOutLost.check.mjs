@@ -1,5 +1,7 @@
-// The page-only room when its connection is lost: a paused room stays silent, Play brings any room back, and a stream that sends
-// nothing at all does not leave the reader waiting for ever.
+// The page-only room when its sound is lost. A dropped connection leaves a paused room silent, Play brings any room back, and a
+// stream that sends nothing at all does not leave the reader waiting for ever. What the server held for the page is gone too once
+// Sonora restarts, and after some hours: Play finds a new address for what it goes back to, a station goes on with a new song, and
+// a list is handed back as the page shows it.
 class Audio {
   constructor() { Object.assign(this, { on: {}, paused: true, ended: false, error: null, currentTime: 0, duration: 200, readyState: 4, plays: 0, held: '' }) }
   get src() { return this.held }
@@ -25,7 +27,7 @@ const looks = []; const soon = globalThis.setTimeout
 globalThis.setTimeout = (fn, ms, ...rest) => (ms >= 20000 ? looks.push(fn) : soon(fn, ms, ...rest))
 globalThis.document = { createElement: () => { elements.push(new Audio()); return elements.at(-1) }, querySelector: () => null, body: { appendChild() {} } }
 globalThis.fetch = () => Promise.reject(new Error('no network here'))
-const { localOut, onUnplayed } = await import('./localOut.js')
+const { localOut, onForgotten, onUnplayed } = await import('./localOut.js')
 
 let failures = 0
 const is = (got, want, what) => {
@@ -65,6 +67,62 @@ is([now(), said], ['KXYZ STOPPED', ['no-sound']], 'and with nothing after its ow
 // Another of the station's addresses has its turn before it is called a failure.
 await open(live); slow.add('one'); localOut.load({ ...live, url: 'one', urls: ['one', 'two'] }); await settle(); looks.at(-1)(); await settle()
 is([now(), sounded.at(-1), said], ['KXYZ PLAYING', 'two', []], 'the next address after one that sends nothing')
+
+// The server has forgotten the address of what the room goes back to, which `again` asks for anew: a new one each time, or none
+// where the source is `gone`.
+let asked = 0; let gone = false
+const station = (n = 0) => ({ url: `station-${n}`, title: 'KXYZ', station: 'KXYZ', again: async (turn) => {
+  asked += 1
+  if (!gone && !turn.gone) await localOut.load({ ...station(asked), turn })
+} })
+const song = (n = 0) => ({ url: `song-${n}`, title: 'Song', duration: 200, again: async (turn) => { asked += 1; await localOut.load({ ...song(asked), turn }) } })
+const forgotten = async (what, press) => { asked = 0; gone = false; await open(what); press(); dead.add(what.url) }
+await forgotten(station(), () => localOut.stop()); await localOut.play(); await settle()
+is([now(), asked, said], ['KXYZ PLAYING', 1, []], 'Play after Stop')
+await forgotten(station(), () => {}); element().fail(); await settle(); await localOut.play(); await settle()
+is([now(), asked, said], ['KXYZ PLAYING', 1, ['no-sound']], 'Play after it was cut off')
+await forgotten(station(), () => localOut.pause()); element().fail(); await settle(); await localOut.play(); await settle()
+is([now(), asked, said], ['KXYZ PLAYING', 1, []], 'Play after Pause')
+await forgotten(song(), () => { localOut.seek(80); localOut.pause() }); element().fail(); await settle(); await localOut.play(); await wait(1000)
+is([now(), asked, element().currentTime], ['Song PLAYING', 1, 80], 'a paused song goes on from where it was')
+await forgotten(station(), () => localOut.stop()); dead.clear(); await localOut.play(); await settle()
+is([now(), asked, sounded.at(-1)], ['KXYZ PLAYING', 0, 'station-0'], 'an address that still works is gone back to')
+await forgotten(station(), () => localOut.stop()); gone = true; await localOut.play(); await settle()
+is([localOut.state.state, asked], ['STOPPED', 1], 'a source that is gone too is asked once')
+await forgotten(station(), () => localOut.stop()); { const play = localOut.play(); localOut.stop(); await play }; await settle()
+is(localOut.state.state, 'STOPPED', 'Stop pressed before the new address has come')
+
+// The next song of a station whose session is gone comes from the station begun afresh, and so does the one after it.
+const served = []
+const songs = (from, n) => ({ url: `${from}${n}`, title: `${from}${n}`, station: 'Mix', next: async () => {
+  served.push(from)
+  return from === 'a' ? songs('b', 1) : songs('b', n + 1)
+} })
+await open(songs('a', 1)); element().end(); await settle(); element().end(); await settle()
+is([now(), served], ['b2 PLAYING', ['a', 'b']], 'a station begun afresh goes on by its own session')
+
+// A list the server has forgotten is handed back once, and Next, a pick, and Play go on in it.
+const rows = [0, 1, 2, 3, 4].map((n) => ({ uri: `s${n}`, title: `Song ${n}` }))
+let sessions = 1; let held = 'S1'; let handed = 0; let willTake = true
+const jump = (mine) => async (n) => (held === mine ? { url: `${mine}-${n}`, title: `Song ${n}`, duration: 200, queueIndex: n } : null)
+onForgotten(async () => {
+  handed += 1
+  if (!willTake) return false
+  sessions += 1; held = `S${sessions}`
+  localOut.adopt({ session: held, queue: rows, queueIndex: localOut.state.queueIndex, playing: localOut.state.inList, next: async () => null, jump: jump(held) })
+  return true
+})
+const begin = async (at = 0) => { willTake = true; handed = 0; held = `S${sessions}`; await open({ ...await jump(held)(at), queue: rows, session: held, next: async () => null, jump: jump(held) }) }
+await begin(); held = 'none'; localOut.next(); await settle()
+is([now(), handed, localOut.state.session], ['Song 1 PLAYING', 1, held], 'Next in a list the server forgot')
+localOut.next(); await settle()
+is([now(), handed], ['Song 2 PLAYING', 1], 'and the one after it, in the list it was given')
+await begin(2); held = 'none'; element().end(); await settle()
+is([now(), handed], ['Song 3 PLAYING', 1], 'the end of a song in such a list')
+await begin(1); localOut.stop(); dead.add(`S${sessions}-1`); held = 'none'; await localOut.play(); await settle()
+is([now(), handed, said], ['Song 1 PLAYING', 1, []], 'Play after Stop in such a list, its address gone as well')
+await begin(1); held = 'none'; willTake = false; said.length = 0; localOut.jump(3); await settle()
+is([now(), handed, said], ['Song 1 PLAYING', 1, ['no-sound']], 'a list that is not taken back: told of, and the song playing plays on')
 
 localOut.stop()
 console.log(failures ? `${failures} failed` : 'localOutLost: ok')

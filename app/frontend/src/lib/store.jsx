@@ -3,7 +3,7 @@ import React, {
   useRef, useState,
 } from 'react'
 import { ApiError, api, refusalKey } from './api.js'
-import { localOut, onUnplayed } from './localOut.js'
+import { localOut, onForgotten, onUnplayed } from './localOut.js'
 import { PAGE_ID, socketUrl } from './base.js'
 import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds } from './browserRoom.js'
 import { browserSleep } from './browserSleep.js'
@@ -749,7 +749,7 @@ export function SystemProvider({ children }) {
         account: answer.account || '',
         // The songs passed over on the way to this one, for the reader to be told of.
         passed: answer.passed || null,
-        next: answer.session ? onward(answer.session, body) : null,
+        next: answer.session ? onward(answer.session, body, !Array.isArray(answer.queue) && !Number.isInteger(answer.index)) : null,
         // An album or playlist answers with its whole list once, as it
         // starts; each later answer only says where in it the room is.
         // `undefined` leaves the list the room already holds.
@@ -761,13 +761,18 @@ export function SystemProvider({ children }) {
         // The list's source again, begun at one of its tracks: the way back
         // into the list when the server has let its session go.
         reopen: Array.isArray(answer.queue) ? (start, turn) => openSource({ ...body, start }, turn) : undefined,
+        // The source again, for when the address it gave has run out.
+        again: (turn) => openSource(body, turn),
       }
     }
     // The two ways on through a session: what comes next in it, and a place in its list. Each
     // comes to something to load, or to the server's word on why there is nothing, or to null
     // where the server does not answer for the session.
-    const onward = (session, body) => async () => {
-      const more = await api.streamNext(session).catch(() => null)
+    const onward = (session, body, station = false) => async () => {
+      let more = await api.streamNext(session).catch(() => null)
+      // The server restarts, and lets a session go after some hours. A station is then begun
+      // afresh, which is what its next song comes to.
+      if (!more && station) more = await api.streamUrl(body.uri, body.from_zone || '').catch(() => null)
       return more && more.url ? fromAnswer(more, body) : more
     }
     // A song picked by hand that the room cannot play is answered here: the room goes on with
@@ -778,6 +783,14 @@ export function SystemProvider({ children }) {
       if (more && more.url) return fromAnswer(more, body)
       if (more && more.reason && !after) local.refuseSource(more)
       return more
+    }
+    // Something asked about the list of the server that holds it. One that has forgotten it is
+    // handed it back, and asked again.
+    const askList = async (ask) => {
+      try { return await ask(localOut.state.session) } catch (error) {
+        if (error?.status !== 404 || !await local.relist(true)) throw error
+        return ask(localOut.state.session)
+      }
     }
     // Named, because one of these is built out of another.
     // A song picked in the queue plays of itself here. The panes follow a pick in a room that was
@@ -842,7 +855,7 @@ export function SystemProvider({ children }) {
         { describe: 'notice.conflict.title' }),
       saveQueue: (title, objectId = '') => run(async () => {
         await local.relist()
-        return localOut.saveQueue(title, objectId)
+        return askList(() => localOut.saveQueue(title, objectId))
       }, { describe: 'notice.error.title' }),
       // The station the room plays, kept for the household it was browsed in, as a speaker's is. A
       // song goes by what its service says of it: the address in hand is the list's.
@@ -875,21 +888,23 @@ export function SystemProvider({ children }) {
       // a speaker's queue would take it. A room holding no list (a single
       // track or a station playing, or nothing) starts one, headed by the
       // track playing; a station playing keeps playing beside the list.
-      // A list the page holds with no session on the server (restored after a reload) given
-      // back to the server as it stands, so an add or a play goes by the rows the reader sees
-      // and not by the source the list first came from. True when the server took it.
-      relist: async () => {
+      // A list the page holds with no session on the server (restored after a reload, or
+      // `forgotten` by a server that restarted) given back to the server as it stands, so an add
+      // or a play goes by the rows the reader sees and not by the source the list first came
+      // from. True when the server took it.
+      relist: async (forgotten = false) => {
         const held = localOut.state
-        if (held.session || !Array.isArray(held.queue) || !held.queue.length) return false
+        if ((held.session && !forgotten) || !Array.isArray(held.queue) || !held.queue.length) return false
         const zone = listBody.current?.from_zone || held.fromZone || ''
         const answer = await api.streamRebuild({ rows: held.queue.map((r) => ({
           uri: r.uri || '', sid: Number(r.sid) || 0, sn: r.sn || '', title: r.title || '', artist: r.artist || '', album: r.album || '',
           art: r.art || '', duration: r.duration || '', from_zone: r.from_zone || '' })), zone, source: listBody.current?.uri || '',
           index: held.queueIndex ?? -1 }).catch(() => null)
-        if (!answer || answer.reason || !answer.session || localOut.state.session) return false
+        const now = localOut.state
+        if (!answer || answer.reason || !answer.session || now.session !== held.session) return false
         const session = answer.session
         const asked = { uri: listBody.current?.uri || '', from_zone: zone }
-        localOut.adopt({ session, queue: answer.queue, queueIndex: held.queueIndex ?? -1, playing: false,
+        localOut.adopt({ session, queue: answer.queue, queueIndex: now.queueIndex ?? -1, playing: Boolean(now.url && now.inList),
                          service: answer.service || '', next: onward(session, asked), jump: toPlace(session, asked) })
         return true
       },
@@ -917,13 +932,13 @@ export function SystemProvider({ children }) {
         const listed = Boolean(held.session && Array.isArray(held.queue))
         const track = held.url && !held.queue && !held.station ? held.mediaUri : ''
         const answer = await run(() => (listed
-          ? api.streamQueueEdit(held.session, { action: 'add', uri: body.uri, zone, next: Boolean(body.next), ...localOut.place() })
+          ? askList((session) => api.streamQueueEdit(session, { action: 'add', uri: body.uri, zone, next: Boolean(body.next), ...localOut.place() }))
           : api.streamQueueStart({ uri: body.uri, zone, now_uri: track, now_zone: held.fromZone || '' })),
           { describe: 'notice.conflict.title' })
         if (!answer) return null
         if (answer.reason) return local.refuseSource(answer)
         const asked = { uri: body.uri, from_zone: zone }
-        const session = answer.session || held.session
+        const session = answer.session || localOut.state.session
         const follow = answer.session ? { next: onward(session, asked), jump: toPlace(session, asked) } : {}
         // The server's place is the list's last track played. That is the
         // one playing unless a station is on beside the list.
@@ -946,11 +961,11 @@ export function SystemProvider({ children }) {
         // track whatever its metadata says; a library's often says nothing.
         if (!asked.at_end && !/object\.item\.audioItem\.musicTrack/.test(classFrom(asked.metadata))) return null
         const zone = asked.from_zone || held.fromZone || ''
-        const answer = await api.streamQueueEdit(held.session, { action: 'add', uri: asked.uri, zone, next: !asked.at_end, ...localOut.place() }).catch(() => null)
+        const answer = await askList((session) => api.streamQueueEdit(session, { action: 'add', uri: asked.uri, zone, next: !asked.at_end, ...localOut.place() })).catch(() => null)
         if (!answer || answer.reason || !Array.isArray(answer.queue)) return null
         // The first of what was added: an album or a playlist adds all its tracks.
         const at = asked.at_end ? held.queue.length : answer.index + 1
-        localOut.adopt({ session: held.session, queue: answer.queue,
+        localOut.adopt({ session: localOut.state.session, queue: answer.queue,
                          queueIndex: held.inList && answer.playing ? answer.index : -1 })
         await localOut.jump(at, turn)
         const now = localOut.state
@@ -1032,6 +1047,7 @@ export function SystemProvider({ children }) {
     }
     return { ...local, openSource }
   }, [run, notify, sayUnplayed])
+  useEffect(() => onForgotten(() => localActions.relist(true)), [localActions])
 
   // What the room last played comes back after a reload, stopped, and Play
   // starts it again (browserRecall.js).

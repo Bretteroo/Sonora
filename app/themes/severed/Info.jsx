@@ -235,6 +235,10 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
     if (m.item === 'RelatedPlay') return Boolean(extended.related_play) && !['album', 'artist', 'playlist'].includes(kind)
     return true
   })
+  // A song its service keeps among favorites of its own, and says whether it is one, has that row
+  // alone: the Windows app's page for a Spotify song offers "Save to Your Music" and no Sonos
+  // Favorites. A Mixcloud show, whose service doesn't say, has both.
+  const keptByService = songKind && hearted !== undefined && (extended.menu || []).some((m) => /^Add(Track)?ToFavorites$/.test(m.item || ''))
   const serviceRows = [
     ...(startRadio && !menuRows.some((m) => m.item === 'RelatedPlay') ? [{ label: t('desk.info.startRadio'), act: startRadio, icon: <G.Radio size={24} /> }] : []),
     // The service's own playlists, where it keeps any for the account.
@@ -262,7 +266,7 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
          ...(meta.artist_id ? [{ label: t('desk.info.artistInfo'), more: true, act: openItem(meta.artist_id, meta.artist, true, 'artist') }] : [])]
       : (transport.album && transport.artist ? [{ label: t('desk.info.albumInfo'), more: true }, { label: t('desk.info.artistInfo'), more: true }] : [])),
     ...(extended.links || []).filter((l) => l.label).map((l) => ({ label: l.label, act: () => runLink(l), icon: <G.Link size={24} /> })),
-    favoriteRow,
+    ...(keptByService ? [] : [favoriteRow]),
     ...(kind === 'audiobook' || (folder && !held.uri) ? [] : [{ label: t(kind === 'album' ? 'desk.info.addAlbumPlaylist' : episode ? 'desk.info.addEpisodePlaylist' : folder ? 'desk.favorites.addToSonosPlaylist' : 'desk.info.addToSonosPlaylist'), more: true, act: addToPlaylist, icon: <G.Playlist size={24} /> }]),
   ].filter((r) => r.label)
 

@@ -36,6 +36,8 @@ let listService = ''
 // no source to ask again.
 let reopenList = null
 let ticker = null
+// How many loads there have been, for one to know whether it is still the last.
+let loads = 0
 // What the last load was asked to play, so that Play after Stop can start it
 // again: Stop drops the element's source to end the connection, and a
 // speaker's Play after Stop goes back to the station.
@@ -60,16 +62,41 @@ let quietly = false
 // can act on; that it did not play, and what it was, is told to the reader. The element and its
 // play() each report the same failure, so it is told once.
 function failed() {
+  if (replaced()) return
+  // A player of HLS that has given up stays given up: Play is to start another.
+  detachHls()
   const news = current.error !== 'playback' && !quietly
   current = { ...current, state: 'STOPPED', error: 'playback' }
   emit()
   if (news) unplayed?.({ title: current.title, service: current.service, reason: 'no-sound' }, false)
+}
+// Whether another is on its way in place of what has just failed. It is then told that what came
+// before it is over.
+function replaced() {
+  if (!coming || coming.fade) return false
+  coming.over = true
+  return true
+}
+// A paused room whose connection is lost stays as it is, silent, until Play goes back to it.
+function resting() {
+  if (current.state !== 'PAUSED_PLAYBACK' || coming) return false
+  detachHls()
+  return true
 }
 // The next of a station's addresses, with its titles read from there.
 function turnTo(next) {
   element.src = next
   element.play().catch(() => {})
   watchTitle(current.url, current.title, false, next)
+}
+// Nothing at all after twenty seconds is a failure, whatever the element and the library have to
+// say about it: the next of a station's addresses has its turn, or that was the last of them.
+function lookIn(nth) {
+  setTimeout(() => {
+    if (nth !== loads || current.state !== 'TRANSITIONING' || element?.readyState > 0) return
+    const next = rest.shift()
+    if (next) { turnTo(next); lookIn(nth) } else failed()
+  }, 20000)
 }
 // Set on a page that may reach no server but Sonora (lib/themeCode.js): gives
 // Sonora's address for a stream that was going to be played from its own.
@@ -620,12 +647,12 @@ function audio() {
     afterEnd(false)
   }))
   element.addEventListener('error', mine(() => {
+    if (resting()) return
     // A station's list is often the same stream several ways over, so a
     // failure moves to the next entry before it is called a failure.
     const next = rest.shift()
     if (next) { turnTo(next); return }
-    // Another is on its way in its place.
-    if (coming && !coming.fade) { coming.over = true; return }
+    if (replaced()) return
     // A track that had loaded and then failed (a jump within it the connection would not
     // serve) is loaded again and taken up where it was, then from its start, as one whose
     // data ran out is.
@@ -833,6 +860,7 @@ export const localOut = {
       if (mine.gone) return
     }
     if (coming === mine) coming = null
+    const nth = (loads += 1)
     const { held } = mine
     const able = typeof window !== 'undefined' && readable(url, isHls)
     // The next track of a crossfade starts on an element of its own while the
@@ -898,7 +926,7 @@ export const localOut = {
           // with no error of its own, so the room would sit on "connecting"
           // for ever. hls.js knows, and says so here.
           hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (data?.fatal) failed()
+            if (data?.fatal && !resting()) failed()
           })
           hls.loadSource(url)
           hls.attachMedia(el)
@@ -913,6 +941,7 @@ export const localOut = {
     }
     // Pause was pressed while it was on its way: it waits at its start.
     if (held && current.url === url && current.state === 'PAUSED_PLAYBACK') return
+    lookIn(nth)
     const given = el.src
     try {
       await el.play()
@@ -929,15 +958,6 @@ export const localOut = {
       current = { ...current, state: 'STOPPED', error: 'blocked' }
       emit()
     }
-    // Nothing at all after twenty seconds is a failure, whatever the element
-    // and the library have to say about it.
-    const started = url
-    setTimeout(() => {
-      if (current.url !== started || current.state !== 'TRANSITIONING') return
-      const now = audio()
-      if (now && now.readyState > 0) return
-      failed()
-    }, 20000)
   },
 
   /**
@@ -1059,7 +1079,8 @@ export const localOut = {
     const cutShort = el.ended && firstLength > 0 && el.currentTime < firstLength - 5
     if (((!el.getAttribute('src') && !hls) || el.error || cutShort) && lastLoad) {
       short = 0
-      await localOut.load({ ...lastLoad, queueIndex: current.queueIndex, inList: current.inList })
+      // A song paused when it lost its connection goes on from where it was.
+      await takeUp(current.state === 'PAUSED_PLAYBACK' ? current.position : 0)
       return
     }
     try {
@@ -1072,6 +1093,8 @@ export const localOut = {
         emit()
       }
     } catch (exc) {
+      // Paused again before it was heard, which is no failure.
+      if (exc?.name === 'AbortError') return
       if (exc?.name !== 'NotAllowedError') { failed(); return }
       current = { ...current, state: 'STOPPED', error: 'blocked' }
       emit()

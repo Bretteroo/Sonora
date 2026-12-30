@@ -81,8 +81,9 @@ export function canSkip(tr) {
 // Next as well: where the position cannot be moved, the speaker's word on Next decides, as in
 // Sonos' own apps. A skip it then refuses (UPnP 800, a skip limit) is said in a notice and the
 // key stays live.
+// This browser says itself whether a song follows, and its key goes nowhere else.
 export function canNext(tr) {
-  return canSkip(tr) && (tr?.can_seek !== false || tr?.can_next !== false)
+  return canSkip(tr) && ((tr?.can_seek !== false && !tr?.local) || tr?.can_next !== false)
 }
 // Previous the same way: a Sonos Radio station offers no Previous and answers it with
 // UPnP 701 (2026-10-03).

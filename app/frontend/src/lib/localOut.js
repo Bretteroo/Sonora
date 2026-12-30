@@ -456,7 +456,8 @@ function endFade() {
 }
 
 // What subscribers are told. Next is offered while the list has somewhere to
-// go: a shuffled list that does not repeat ends with its last turn.
+// go: one that does not repeat ends with its last row, or shuffled, with its
+// last turn.
 function snapshot() {
   // When the reported whole second began, on the page's clock, so a reader can tell exactly how
   // far into the song the music is at any moment rather than to the nearest second: words and a
@@ -465,9 +466,9 @@ function snapshot() {
   const positionAt = el && Number.isFinite(el.currentTime)
     ? performance.now() - Math.max(0, el.currentTime - (current.position || 0)) * 1000 : null
   const base = { ...current, positionAt }
-  if (!current.hasNext || !listed() || !shuffles() || repeats() === 'all') return base
-  const turns = playOrder()
-  return { ...base, hasNext: turns.indexOf(current.queueIndex) + 1 < turns.length }
+  if (!current.hasNext || !listed() || repeats() === 'all') return base
+  const at = shuffles() ? playOrder().indexOf(current.queueIndex) : current.queueIndex
+  return { ...base, hasNext: at + 1 < current.queue.length }
 }
 
 // The clock, while something plays: the position is passed on once a second,

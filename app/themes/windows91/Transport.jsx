@@ -60,7 +60,8 @@ export default function Transport({ zone, group, query, onQuery, searchRef, scop
   // -- while a broadcast, which allows none of the four, grays both.
   const movable = transport.can_seek !== false
   const skipBack = skippable && (movable || transport.can_previous !== false)
-  const skipForward = skippable && (movable || transport.can_next !== false)
+  // This browser says itself whether a song follows, and its key goes nowhere else.
+  const skipForward = skippable && ((movable && !transport.local) || transport.can_next !== false)
   // The position and the length, counted locally between the speaker's
   // reports; a live broadcast has neither (lib/useElapsed.js).
   const { elapsed, duration, live } = useElapsed(transport)

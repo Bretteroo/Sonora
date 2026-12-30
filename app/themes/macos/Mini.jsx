@@ -156,7 +156,7 @@ export default function Mini({ zone, mode = 'panel', win = window, onClose, onIn
                   title={t('common.previous')} onClick={() => actions.previous(zone.uuid)}><Icon.Prev /></button>
           <button type="button" className="mac-mini-btn mac-mini-play" disabled={!zone || !loaded || !canAct(transport)}
                   title={t('desk.shortcuts.playPause')} onClick={toggle}><PlayGlyph /></button>
-          <button type="button" className="mac-mini-btn mac-mini-forward" disabled={!skippable || (transport.can_seek === false && transport.can_next === false)}
+          <button type="button" className="mac-mini-btn mac-mini-forward" disabled={!skippable || (transport.can_next === false && (transport.can_seek === false || transport.local))}
                   title={t('common.next')} onClick={() => actions.next(zone.uuid)}><Icon.Next /></button>
           <button type="button" className="mac-mini-btn mac-mini-info" disabled={!zone}
                   title={t('desk.now.infoOptions')} onClick={onInfo}><Icon.Info /></button>

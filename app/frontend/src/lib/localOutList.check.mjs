@@ -14,6 +14,7 @@ const elements = []
 globalThis.document = { createElement: () => { elements.push(new Audio()); return elements.at(-1) }, querySelector: () => null, body: { appendChild() {} } }
 globalThis.fetch = () => Promise.reject(new Error('no network here'))
 const { localOut, onUnplayed } = await import('./localOut.js')
+const { browserTransport } = await import('./browserRoom.js')
 
 let failures = 0
 const is = (got, want, what) => {
@@ -37,7 +38,7 @@ const answer = (turns) => {
   for (const at of turns) {
     if (bad.has(at)) { passed.push({ title: `Song ${at}`, reason: 'service-refused', service: 'B' }); continue }
     from = at
-    return { url: `u${at}`, title: `Song ${at}`, queueIndex: at, passed: passed.length ? passed : null }
+    return { url: `u${at}`, title: `Song ${at}`, duration: 200, queueIndex: at, passed: passed.length ? passed : null }
   }
   return { url: '', ...(passed[0] || { reason: 'ended' }) }
 }
@@ -47,7 +48,7 @@ const begin = async (mode, at, cannot = []) => {
   localOut.stop()
   bad = new Set(cannot); gone = false; from = at
   localOut.setPlayMode(mode)
-  await localOut.load({ url: `u${at}`, title: `Song ${at}`, queue: rows, queueIndex: at, session: 'S', next, jump,
+  await localOut.load({ url: `u${at}`, title: `Song ${at}`, duration: 200, queue: rows, queueIndex: at, session: 'S', next, jump,
                         reopen: async (uri) => { reopened.push(uri); return false } })
   await settle()
   asked = []; told.length = 0; reopened = []
@@ -86,6 +87,27 @@ is(new Set(asked[0]).size, asked[0].length, 'for each song only once')
 await begin('SHUFFLE_NOREPEAT', 0, [1, 2, 3, 4, 5])
 await ends()
 is([at(), told.length, reopened], ['0 STOPPED', 1, []], 'and with none the room stops, saying why, and does not open the list again')
+
+// Next is offered while a song follows, in the list's own order as in a shuffled one, and Previous
+// still is on the last song: both keys went dark there, or Next stayed lit and did nothing.
+const keys = () => { const tr = browserTransport(localOut.state); return [tr.can_next, tr.can_previous, tr.can_skip] }
+for (const mode of ['NORMAL', 'REPEAT_ONE']) {
+  await begin(mode, 4)
+  is(keys(), [true, true, true], `${mode}: with a song after it, both`)
+  await localOut.next(); await settle()
+  is([at(), keys()], ['5 PLAYING', [false, true, true]], `${mode}: on the last song, Previous alone`)
+}
+await begin('REPEAT_ALL', 5)
+is(keys(), [true, true, true], 'a repeating list goes round from its last')
+await begin('SHUFFLE_NOREPEAT', 0)
+while (localOut.state.hasNext) { await localOut.next(); await settle() }
+is(keys(), [false, true, true], 'a shuffled list on its last turn, the same')
+localOut.stop()
+await localOut.load({ url: 'alone', title: 'Alone', queue: null, inList: false, duration: 200 }); await settle()
+is(keys(), [false, true, true], 'a song by itself can be taken back to its start')
+localOut.stop()
+await localOut.load({ url: 'live', title: 'Live', mediaUri: 'x-sonosapi-stream:s1?sid=254', queue: null, inList: false }); await settle()
+is(keys(), [false, false, false], 'and a broadcast goes neither way')
 
 // Repeating: round to the start past what cannot play, and to the same song again if it is the only one.
 await begin('REPEAT_ALL', 3, [4, 5, 0])

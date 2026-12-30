@@ -163,6 +163,7 @@ export function browserTransport(out, system = '') {
   // shape a speaker reports with radio on and a queue waiting: the source is
   // the radio, and the queue's length is still there.
   const viaList = Boolean(out.queue) && (out.inList || (!out.url && !out.restored))
+  const can = liveActions(out)
   return {
     state: out.state,
     status: out.error ? 'ERROR' : 'OK',
@@ -249,8 +250,12 @@ export function browserTransport(out, system = '') {
     // the list is still counted while radio plays beside it.
     queue_length: out.queue ? out.queue.length : 0,
     // A station or a book has a next track to ask the service for; a live
-    // stream has nowhere to go. Seeking works wherever there is a duration.
-    can_skip: Boolean(out.hasNext),
+    // stream has nowhere to go, either way. Seeking works wherever there is a
+    // duration.
+    can_skip: Boolean(out.hasNext) || can.can_previous,
+    // This room's own word on Next is all there is to it: a speaker's key stays
+    // lit at the end of a queue, since the apps' fast-forwards there.
+    local: true,
     // A remembered item has a length but no stream yet, so nothing to move in.
     can_seek: out.duration > 0 && Boolean(out.url),
     // What a speaker would say it can do, which is what every pane reads.
@@ -258,7 +263,7 @@ export function browserTransport(out, system = '') {
     // ("Set, Stop, Play"): the source is a broadcast, or it plays and has no
     // length. Unset, the panes took it as pausable and drew pause bars over
     // 80s80s Reggae playing here.
-    ...liveActions(out),
+    ...can,
   }
 }
 

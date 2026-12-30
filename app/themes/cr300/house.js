@@ -109,8 +109,9 @@ function canSkip(tr) {
 // speaker refuses a Next (lib/transport.js atQueueEnd). Sonos' desktop app keeps its forward
 // button lit there because that button also fast-forwards; this key only skips, so it goes
 // dark, as Sonora Pocket's does.
+// This browser says itself whether a song follows, and its key goes nowhere else.
 export function canNext(tr) {
-  return canSkip(tr) && (tr?.can_seek !== false || tr?.can_next !== false) && !atQueueEnd(tr)
+  return canSkip(tr) && ((tr?.can_seek !== false && !tr?.local) || tr?.can_next !== false) && !atQueueEnd(tr)
 }
 // Previous the same way: a Sonos Radio station offers no Previous and answers it with
 // UPnP 701 (2026-10-03). On a queue's first song the key stays live: the speaker refuses

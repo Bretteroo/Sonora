@@ -231,7 +231,7 @@ export default function Mini({ zone, mode = 'panel', win = window, onClose, onIn
                       title={t('desk.shortcuts.playPause')} onClick={toggle}>
                 <PlayGlyph />
               </button>
-              <button type="button" className="win-mini-btn win-mini-next" disabled={!skippable || (transport.can_seek === false && transport.can_next === false) || zone?.transport?.state === 'STOPPED'}
+              <button type="button" className="win-mini-btn win-mini-next" disabled={!skippable || (transport.can_next === false && (transport.can_seek === false || transport.local)) || zone?.transport?.state === 'STOPPED'}
                       title={t('common.next')} onClick={() => actions.next(zone.uuid)}>
                 <Icon.WinMiniNext />
               </button>

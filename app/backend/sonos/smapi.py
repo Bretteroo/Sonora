@@ -233,6 +233,10 @@ class SmapiItem:
     #: Favorite Show / Unfavorite Show up -- reading silence as false made
     #: those two rows vanish a moment after they appeared.
     can_add_to_favorites: bool | None = None
+    #: Whether the service has it among its own favorites already, where it says
+    #: so (``isFavorite``: Spotify on songs and albums, Amazon Music on albums
+    #: and artists, 2026-12-29). Mixcloud never does.
+    is_favorite: bool | None = None
     #: The service's ``<displayType>`` for the row, an id into the DisplayType
     #: map in its presentation map, which names the lines the row shows.
     #: Plex marks its Other Sources libraries ``titleSummary`` (title over the
@@ -678,10 +682,15 @@ class SmapiClient:
                                 key=key, device_id=device_id)
         root = _lenient_fromstring(text)
         out: dict = {"actions": [], "related": [], "text": "", "text_type": "", "links": [],
-                     "related_play": None}
+                     "related_play": None, "kind": "", "title": "", "opens": True}
         for node in root.iter():
             name = _local(node.tag)
-            if name == "action":
+            if name in ("mediaCollection", "mediaMetadata") and not out["kind"]:
+                # What the answer is about, before what goes with it.
+                out["kind"] = (node.findtext("./{*}itemType") or "").strip()
+                out["title"] = prose(node.findtext("./{*}title") or "")
+                out["opens"] = _flag(node.findtext("./{*}canEnumerate") or "") is not False
+            elif name == "action":
                 # <relatedActions> carries the things a container offers that
                 # are not browsing: Amazon Music's "Try Amazon Music
                 # Unlimited" is a container that cannot enumerate and holds an
@@ -1367,6 +1376,7 @@ class SmapiClient:
             artist_id=artist_id,
             album_id=album_id,
             can_add_to_favorites=can_favorite,
+            is_favorite=_flag(text("isFavorite")),
             display_type=text("displayType"),
             explicit=explicit,
             bitrate=bitrate,

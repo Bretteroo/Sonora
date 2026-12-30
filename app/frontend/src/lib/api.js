@@ -100,6 +100,18 @@ function worded(data) {
   return data
 }
 
+// Where a service says only what a row leads to, or what kind of thing an item
+// is, the apps have words of their own for it ("Related Artists", "Add Artist to
+// Sonos Favorites"). They are put in here, once, for every theme's page.
+const RELATED = { BROWSE_ARTIST: 'desk.info.browseArtist', RELATED_ARTISTS: 'desk.info.relatedArtists' }
+const FAVORITES = { artist: 'desk.info.addArtistFavorite', playlist: 'desk.info.addPlaylistFavorite' }
+function described(data) {
+  if (!data || !translate) return data
+  for (const row of data.related || []) if (!row.label && RELATED[row.type]) row.label = translate(RELATED[row.type])
+  if (FAVORITES[data.item_type]) data.favorite_label = translate(FAVORITES[data.item_type])
+  return data
+}
+
 // Set once a theme's own code runs (lib/themeCode.js): the page may then reach
 // no server but Sonora, which has to pass on what it would have fetched itself.
 let closed = false
@@ -280,7 +292,7 @@ export const api = {
   serviceText: (sid, item, type, zone, account = '') =>
     request(`/api/services/${sid}/text?item=${encodeURIComponent(item)}&type=${encodeURIComponent(type)}${zone ? `&zone=${zone}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`),
   serviceExtended: (sid, item, zone, account = '') =>
-    request(`/api/services/${sid}/extended?item=${encodeURIComponent(item)}${zone ? `&zone=${zone}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`),
+    request(`/api/services/${sid}/extended?item=${encodeURIComponent(item)}${zone ? `&zone=${zone}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`).then(described),
   serviceAction: (sid, body) => request(`/api/services/${sid}/action`, { method: 'POST', body }),
   // The account's own playlists on the service ("Add Song to <service>
   // Playlist"); `probe` only asks whether there are any.
@@ -293,7 +305,7 @@ export const api = {
   },
   addToUserPlaylist: (sid, body) => request(`/api/services/${sid}/user-playlists/add`, { method: 'POST', body }),
   serviceItem: (sid, item, zone, account = '') =>
-    request(`/api/services/${sid}/item?item=${encodeURIComponent(item)}${zone ? `&zone=${zone}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`),
+    request(`/api/services/${sid}/item?item=${encodeURIComponent(item)}${zone ? `&zone=${zone}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`).then(described),
   // The browser room has no speaker behind it, so its item is asked for by
   // what it plays (browserItem.js), straight from the service; with nothing
   // a service serves playing there, the answer is the empty one, rather than

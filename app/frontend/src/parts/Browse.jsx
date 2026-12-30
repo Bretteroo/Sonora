@@ -2528,7 +2528,7 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
     : null
   const favoriteRow = already
     ? [t('desk.info.removeFavorite'), false, removeFavorite]
-    : [t(namedTrack ? (episode ? 'desk.info.addEpisodeFavorite' : 'desk.info.addSongFavorite')
+    : [meta.favorite_label || t(namedTrack ? (episode ? 'desk.info.addEpisodeFavorite' : 'desk.info.addSongFavorite')
           : station ? 'desk.info.addStationFavorite'
           : kind === 'album' ? 'desk.info.addAlbumFavorite'
           : kind === 'audiobook' ? 'desk.info.addBookFavorite'
@@ -2539,7 +2539,9 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
   // the thing is, which is all the page they open has to go by.
   const openItem = (id, title, info, kind = '', art = '') => (onOpen && id
     ? () => onOpen(info
-        ? { id: `__info-${id}`, info: true, title: title || t('desk.now.infoOptions'), serviceName,
+        // Headed "Info & Options" like the song's own page, whose name is in the block below (S1 and S2 Windows
+        // apps, 2026-12-29).
+        ? { id: `__info-${id}`, info: true, title: t('desk.now.infoOptions'), serviceName,
             item: { id, title, item_type: kind, service_id: extSid, account: extAccount, art: cachedArt(art) } }
         : { id, title, item: id, service: extSid, account: extAccount, serviceName })
     : null)
@@ -2702,7 +2704,7 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
     ...(servicePlaylistRow ? [servicePlaylistRow] : []),
     ...menuRows.map((m) => [m.label, false, m.item === 'RelatedPlay' ? startRadio : favoriteAction(m)]),
     ...(extended.related || []).filter((r) => r.label && r.id).map((r) => [r.label, true,
-      onOpen ? () => onOpen({ id: r.id, title: r.label, item: r.id, service: extSid,
+      onOpen ? () => onOpen({ id: r.id, title: r.title || r.label, item: r.id, service: extSid,
                               account: extAccount, serviceName }) : null]),
     ...(extended.text && extended.text_label
       ? [[extended.text_label, true, onOpen

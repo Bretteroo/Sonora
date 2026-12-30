@@ -144,7 +144,7 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
 
   const favoriteRow = already
     ? { label: t('desk.info.removeFavorite'), act: removeFavorite, icon: <G.Star size={24} /> }
-    : { label: t(station ? 'desk.info.addStationFavorite' : kind === 'album' ? 'desk.info.addAlbumFavorite' : kind === 'audiobook' ? 'desk.info.addBookFavorite'
+    : { label: meta.favorite_label || t(station ? 'desk.info.addStationFavorite' : kind === 'album' ? 'desk.info.addAlbumFavorite' : kind === 'audiobook' ? 'desk.info.addBookFavorite'
                  : episode ? 'desk.info.addEpisodeFavorite' : folder ? 'desk.actions.addFavorite' : 'desk.info.addSongFavorite'), act: addFavorite, icon: <G.Star size={24} /> }
   // An info link (Album Info, Artist Info, Podcast Info) carries the service, the account, and what
   // the item is, so the sheet can open on it; without the service the browser took its id for a folder of the

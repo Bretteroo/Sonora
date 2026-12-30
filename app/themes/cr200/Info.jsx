@@ -145,7 +145,7 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
 
   const favoriteRow = already
     ? { label: t('desk.info.removeFavorite'), act: removeFavorite, icon: <G.Star size={24} /> }
-    : { label: t(station ? 'desk.info.addStationFavorite' : kind === 'album' ? 'desk.info.addAlbumFavorite' : kind === 'audiobook' ? 'desk.info.addBookFavorite'
+    : { label: meta.favorite_label || t(station ? 'desk.info.addStationFavorite' : kind === 'album' ? 'desk.info.addAlbumFavorite' : kind === 'audiobook' ? 'desk.info.addBookFavorite'
                  : episode ? 'desk.info.addEpisodeFavorite' : folder ? 'desk.actions.addFavorite' : 'desk.info.addSongFavorite'), act: addFavorite, icon: <G.Star size={24} /> }
   // An info link (Album Info, Artist Info, Podcast Info) carries the service, the account, and what
   // the item is, so the sheet can open on it; without the service the browser took its id for a folder of the
@@ -244,7 +244,7 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
     ...menuRows.map((m) => (m.item === 'RelatedPlay'
       ? { label: m.label, act: startRadio, icon: <G.Radio size={24} /> }
       : { label: m.label, act: favoriteAction(m), icon: <G.Heart size={24} /> })),
-    ...(extended.related || []).filter((r) => r.label && r.id).map((r) => ({ label: r.label, more: true, act: onOpen ? () => onOpen({ id: r.id, title: r.label, item: r.id, service: extSid, account: extAccount, serviceName }) : null })),
+    ...(extended.related || []).filter((r) => r.label && r.id).map((r) => ({ label: r.label, more: true, act: onOpen ? () => onOpen({ id: r.id, title: r.title || r.label, item: r.id, service: extSid, account: extAccount, serviceName }) : null })),
     ...(extended.text && extended.text_label
       ? [{ label: extended.text_label, more: true, act: onOpen ? () => onOpen({ id: `__text-${extended.text}`, prose: true, title: extended.text_label, header: { art: headerArt, lines }, textOf: { sid: extSid, item: extended.text, type: extended.text_type || 'DESCRIPTION', account: extAccount } }) : null }]
       : []),

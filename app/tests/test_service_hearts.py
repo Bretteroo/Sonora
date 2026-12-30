@@ -5,11 +5,12 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from xml.etree import ElementTree
 
 import pytest
 
 from backend import main
-from backend.sonos.smapi import SmapiItem
+from backend.sonos.smapi import SmapiClient, SmapiItem
 
 APP = Path(__file__).resolve().parents[1]
 SONG = "spotify:track:song"
@@ -93,3 +94,28 @@ def test_every_info_page_offers_sonos_favorites_beside_the_services_own():
     for page in pages:
         # Once in a station's rows, and once in everything else's, whatever the service keeps of its own.
         assert len(re.findall(r"^    favoriteRow,$", page.read_text(), re.M)) == 2, page
+
+
+ALBUM = ('<mediaCollection xmlns="http://www.sonos.com/Services/1.1"><id>spotify:album:one</id><itemType>album</itemType>'
+         '<title>One</title>%s<canPlay>true</canPlay>%s</mediaCollection>')
+HEARTED = "<dynamic><property><name>isHearted</name><value>%s</value></property></dynamic>"
+
+
+@pytest.mark.parametrize("schema, own, said", [
+    ("<isFavorite>false</isFavorite>", "", "0"), ("<isFavorite>true</isFavorite>", "", "1"),   # a Spotify album
+    ("<isFavorite>false</isFavorite>", HEARTED % "1", "1"), ("", HEARTED % "0", "0"),            # its own word first
+    ("", "", None)])                                                                             # a Mixcloud show
+def test_an_item_says_whether_the_service_has_it_as_a_favorite_either_way(ctl, monkeypatch, schema, own, said):
+    found = SmapiClient._item(ElementTree.fromstring(ALBUM % (schema, own)), "mediaCollection", "https://service.example/")
+    monkeypatch.setattr(main, "controller", lambda: ctl)
+    monkeypatch.setattr(main, "_described_item", AsyncMock(return_value=found))
+    monkeypatch.setattr(main, "_cached_service", AsyncMock(return_value=None))
+    ctl.cloud = SimpleNamespace(signed_in=False)
+    ctl.account_udn = lambda *_a: ""
+    assert asyncio.run(main.service_item(12, "spotify:album:one", zone="room", account="32"))["properties"].get("isHearted") == said
+
+
+def test_a_playing_item_says_it_too(ctl):
+    ctl.smapi.get_media_metadata.side_effect = lambda **k: SmapiItem(id=k["item_id"], title="One", item_type="track", is_favorite=True)
+    ctl.smapi.get_extended_metadata_item.side_effect = [item(SONG)]
+    assert asyncio.run(main._provider_item(ctl, HOUSE, SERVICE, 12, SONG, "43", 0, "room"))["properties"] == {"isHearted": "1"}

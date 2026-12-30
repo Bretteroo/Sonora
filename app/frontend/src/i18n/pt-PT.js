@@ -382,6 +382,10 @@ export default {
   'desk.info.actionFailed': 'O serviço recusou o pedido.',
   'desk.info.viewAllSongs': 'Ver todas as músicas do álbum',
   'desk.info.addAlbumFavorite': 'Adicionar álbum aos Favoritos Sonos',
+  'desk.info.browseArtist': 'Explorar o artista',
+  'desk.info.relatedArtists': 'Artistas relacionados',
+  'desk.info.addArtistFavorite': 'Adicionar artista aos Favoritos Sonos',
+  'desk.info.addPlaylistFavorite': 'Adicionar lista de reprodução aos Favoritos Sonos',
   'desk.info.addBookFavorite': 'Adicionar livro aos Favoritos Sonos',
   'desk.info.addAlbumPlaylist':
     'Adicionar álbum a uma Lista de reprodução Sonos',

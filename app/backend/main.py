@@ -1469,6 +1469,19 @@ async def _track_details(uuid: str) -> dict:
             "album": item.get("album") or "", "duration": int(item.get("duration") or 0), "art": item.get("art") or ""}
 
 
+def _own_properties(item: SmapiItem) -> dict:
+    """What a service says of an item in its own terms, with whether it is one
+    of the service's own favorites always under one name.
+
+    A Spotify song says it as an isHearted among its dynamic properties, a
+    Spotify album only as the schema's isFavorite. Said either way, the apps
+    offer the one row that applies ("Save to Your Music") and not its
+    opposite as well (S1 and S2 Windows apps, 2026-12-29).
+    """
+    said = {} if item.is_favorite is None else {"isHearted": "1" if item.is_favorite else "0"}
+    return {**said, **(item.properties or {})}
+
+
 async def _provider_item(ctl, household, service, sid: int, item_id: str, account: str,
                          reported: int, zone: str | None) -> dict:
     """The provider's view of one item, with its rating buttons: what
@@ -1499,7 +1512,7 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
            "summary": item.summary, "art": item.art, "author": item.author,
            "narrator": item.narrator, "book": item.book, "menu": [], "related": [], "text": "",
            "text_label": "", "item_id": item_id, "ratings": [],
-           "properties": dict(item.properties or {})}
+           "properties": _own_properties(item)}
     # The rating buttons Now Playing draws, which are the service's own: its
     # NowPlayingRatings map matches a property of the playing item and names
     # the buttons for that value, each with the icon to draw, the rating id to
@@ -3553,6 +3566,13 @@ async def service_extended(sid: int, item: str, zone: str | None = None,
     found["menu"] = view.get("menu") or []
     for entry in found.get("related") or []:
         entry["label"] = strings.get(entry.get("type") or "", "")
+    # An artist's own page leads to the artist's music first, "Browse the
+    # Artist", then to "Related Artists" (the S1 Windows app on Spotify,
+    # 2026-12-29). Neither name is the service's: the page words them in the
+    # reader's language (lib/api.js).
+    kind, title, opens = (found.pop(key, "") for key in ("kind", "title", "opens"))
+    if kind == "artist" and opens:
+        found["related"].insert(0, {"id": item, "type": "BROWSE_ARTIST", "label": "", "title": title})
     # A relatedActions title is a string id in the service's own table
     # (Amazon's openUrl action is titled GO_UNLIMITED).
     for entry in found.get("links") or []:
@@ -3719,6 +3739,7 @@ async def service_item(sid: int, item: str, zone: str | None = None,
     if found is None:
         return {}
     out = found.as_dict()
+    out["properties"] = _own_properties(found)
     # Read with another account's login, its favorite state is that account's.
     out["borrowed"] = _reading_creds(ctl, household, sid, account)[1]
     # The URI a speaker plays this item with, and the DIDL that names it. The

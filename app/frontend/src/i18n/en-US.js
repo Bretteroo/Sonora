@@ -339,6 +339,11 @@ export default {
   'desk.info.actionFailed': 'The service refused the request.',
   'desk.info.viewAllSongs': 'View All Songs on Album',
   'desk.info.addAlbumFavorite': 'Add Album to Sonos Favorites',
+  // An artist's own page. lib/api.js words these rows, by what the service calls them.
+  'desk.info.browseArtist': 'Browse the Artist',
+  'desk.info.relatedArtists': 'Related Artists',
+  'desk.info.addArtistFavorite': 'Add Artist to Sonos Favorites',
+  'desk.info.addPlaylistFavorite': 'Add Playlist to Sonos Favorites',
   'desk.info.addBookFavorite': 'Add Book to Sonos Favorites',
   'desk.info.addAlbumPlaylist': 'Add Album to Sonos Playlist',
   'desk.info.addToSonosPlaylist': 'Add Song to Sonos Playlist',

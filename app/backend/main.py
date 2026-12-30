@@ -2459,6 +2459,13 @@ async def _variant_protected(url: str, headers: dict | None = None) -> bool:
 RECORDING_MAX_BYTES = 4 * 1024 * 1024
 
 
+def _whole_length(reply) -> int:
+    """How long the file behind a reply says it is, in bytes: 0 for a broadcast that says nothing."""
+    stated = (reply.headers.get("Content-Range", "").rpartition("/")[2] if reply.status == 206
+              else reply.headers.get("Content-Length", "") if reply.status == 200 else "")
+    return int(stated) if stated.isdigit() else 0
+
+
 async def _recording_instead(uri: str, zone: str) -> str | None:
     """Where the station a speaker could not play sent a recording instead.
 
@@ -2483,12 +2490,7 @@ async def _recording_instead(uri: str, zone: str) -> str | None:
                                         timeout=aiohttp.ClientTimeout(total=10)) as reply:
             where = str(reply.url)
             kind = (reply.headers.get("Content-Type", "") or "").split(";")[0].strip().lower()
-            total = 0
-            if reply.status == 206:
-                spread = reply.headers.get("Content-Range", "")
-                total = int(spread.rsplit("/", 1)[1]) if "/" in spread and spread.rsplit("/", 1)[1].isdigit() else 0
-            elif reply.status == 200 and reply.headers.get("Content-Length", "").isdigit():
-                total = int(reply.headers["Content-Length"])
+            total = _whole_length(reply)
     except Exception as exc:
         log.info("could not look at %s for a recording: %s", url, exc)
         return None
@@ -2499,7 +2501,44 @@ async def _recording_instead(uri: str, zone: str) -> str | None:
     return where
 
 
-async def _followed(url: str, depth: int = 2, headers: dict | None = None) -> dict:
+#: The most addresses of one station the page is given to play in turn.
+_IN_TURN = 8
+
+
+async def _in_turn(urls: list[str], named: str, headers: dict | None, depth: int) -> dict:
+    """The page's answer for a list of several addresses, ``named`` being where the list was: a
+    greeting and then the station, or the station several ways over. The page plays them one
+    after the other, as a speaker does.
+
+    Only the first is looked at, and what follows a greeting (a short, whole file). Where that is
+    a list too, its addresses stand in its place: TuneIn names three .pls files for a SomaFM
+    station, and handed over as sound they played nothing. A list further down is left out. HLS is
+    played by itself, a greeting ahead of it passed over. A station with titles is asked for them
+    at every address, as the page may end up on any.
+    """
+    refused = None
+    for n, address in enumerate(urls):
+        head = await _followed(address, depth, _its_headers(address, named, headers))
+        if not head["url"]:
+            refused = refused or head
+            continue
+        station, later = head, urls[n + 1:]
+        if head.get("short") and later:
+            station = await _followed(later[0], depth, _its_headers(later[0], named, headers))
+            later = [*(station.get("urls") or [station["url"]] if station["url"] else []), *later[1:]]
+        for found in (head, station):
+            if found.get("hls"):
+                return found
+        every = [*(head.get("urls") or [head["url"]]),
+                 *(u for u in later if not localplay.looks_like_playlist("", u))]
+        every = list(dict.fromkeys(every))[:_IN_TURN]
+        return {**{k: v for k, v in head.items() if k not in ("urls", "icy", "short")},
+                **({"urls": every} if len(every) > 1 else {}),
+                **({"icy": True} if head.get("icy") or station.get("icy") else {})}
+    return refused or {"url": "", "reason": "unknown"}
+
+
+async def _followed(url: str, depth: int = 3, headers: dict | None = None) -> dict:
     """The URL the page should actually load.
 
     A station is often published as a playlist -- TuneIn's getMediaURI answers
@@ -2510,7 +2549,8 @@ async def _followed(url: str, depth: int = 2, headers: dict | None = None) -> di
 
     ``headers`` are what the service said to fetch its address with. They come
     back with a stream at that same host, which wants them too; one anywhere
-    else is asked for without them.
+    else is asked for without them. ``short`` marks a whole file too small for
+    a broadcast, ``icy`` a stream with titles in it.
     """
     session = state["outward"]
     seen = url
@@ -2519,7 +2559,7 @@ async def _followed(url: str, depth: int = 2, headers: dict | None = None) -> di
         own = _its_headers(to, url, headers)
         return {"url": to, "reason": "", **more, **({"headers": own} if own else {})}
 
-    for _ in range(depth):
+    for left in range(depth, 0, -1):
         # Checked every time round: a redirect is a second URL, chosen by
         # whoever answered the first one.
         if not fetchguard.safe_to_fetch(seen):
@@ -2535,7 +2575,8 @@ async def _followed(url: str, depth: int = 2, headers: dict | None = None) -> di
                     # A stream that carries its own titles says so here; the
                     # page cannot read them, so Sonora will (see stream_audio).
                     icy_on = bool(answer.headers.get("icy-metaint"))
-                    return led(seen, **({"icy": True} if icy_on else {}))
+                    short = 0 < _whole_length(answer) <= RECORDING_MAX_BYTES
+                    return led(seen, **({"icy": True} if icy_on else {}), **({"short": True} if short else {}))
                 body = (await answer.content.read(8192)).decode("utf-8", "replace")
         except Exception as exc:
             log.info("could not read %s as a playlist: %s", seen, exc)
@@ -2554,16 +2595,7 @@ async def _followed(url: str, depth: int = 2, headers: dict | None = None) -> di
         if not found["urls"]:
             return led(seen)
         if len(found["urls"]) > 1:
-            # A pre-roll and then the station, or several mirrors of it: the
-            # page plays them in turn, as a speaker does. The first is looked
-            # at first, though: Sonos Radio's BBC stations list four mirrors,
-            # each a redirect to an HLS manifest, and handed over as plain
-            # audio they played nothing at all.
-            if depth > 1:
-                head = await _followed(found["urls"][0], depth - 1, _its_headers(found["urls"][0], url, headers))
-                if head.get("hls") or head.get("reason") == "protected":
-                    return head
-            return led(found["urls"][0], urls=found["urls"])
+            return await _in_turn(found["urls"], url, headers, left - 1)
         seen = found["urls"][0]
     return led(seen)
 
@@ -2642,6 +2674,7 @@ async def _for_page(answer: dict) -> dict:
     if answer["url"] and not followed:
         headers = answer.pop("headers", None)
         answer = {**answer, **await _followed(answer["url"], headers=headers)}
+    answer.pop("short", None)
     answer = _through_sonora_if_titled(answer)
     return {**answer, "host": localplay.stream_host(answer.get("upstream") or answer["url"])}
 
@@ -3144,17 +3177,20 @@ def _through_sonora_if_titled(answer: dict) -> dict:
         while len(_HANDED) > 256:
             del _HANDED[next(iter(_HANDED))]
         return answer
-    url = answer["url"]
-    key = _issue_stream_ticket(url, {**headers, **({"Icy-MetaData": "1"} if answer.get("icy") else {})})
-    _STREAM_TICKETS[key]["icy"] = bool(answer.get("icy"))
-    _STREAM_TICKETS[key]["hls"] = bool(answer.get("hls"))
+    url, titled = answer["url"], bool(answer.get("icy"))
+
+    def through(address: str) -> str:
+        key = _issue_stream_ticket(address, {**_its_headers(address, url, headers),
+                                             **({"Icy-MetaData": "1"} if titled else {})})
+        _STREAM_TICKETS[key].update(icy=titled, hls=bool(answer.get("hls")))
+        return f"/api/stream/audio/{key}"
+
     rest = {k: v for k, v in answer.items() if k not in ("icy", "urls")}
-    own = f"/api/stream/audio/{key}"
+    own = through(url)
     # A pre-roll and then the station, or mirrors of it, which the page plays in
     # turn: each comes through here.
     if len(answer.get("urls") or []) > 1:
-        rest["urls"] = [own, *(f"/api/stream/audio/{_issue_stream_ticket(u, _its_headers(u, url, headers))}"
-                               for u in answer["urls"][1:])]
+        rest["urls"] = [own, *(through(u) for u in answer["urls"][1:])]
     return {**rest, "url": own, "upstream": url}
 
 

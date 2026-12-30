@@ -65,6 +65,12 @@ function failed() {
   emit()
   if (news) unplayed?.({ title: current.title, service: current.service, reason: 'no-sound' }, false)
 }
+// The next of a station's addresses, with its titles read from there.
+function turnTo(next) {
+  element.src = next
+  element.play().catch(() => {})
+  watchTitle(current.url, current.title, false, next)
+}
 // Set on a page that may reach no server but Sonora (lib/themeCode.js): gives
 // Sonora's address for a stream that was going to be played from its own.
 let through = null
@@ -98,7 +104,8 @@ const lengthOf = (el) => trackLength(el ? el.duration : 0, stated)
 // title). Asked every ten seconds while it plays; three empty answers in a
 // row and the stream is taken to have none.
 let titleTimer = null
-function watchTitle(url, station, isHls) {
+// `from` is where the sound is coming from now, where a station has several addresses.
+function watchTitle(url, station, isHls, from = url) {
   if (titleTimer) { clearTimeout(titleTimer); titleTimer = null }
   if (!url || isHls) return
   let empty = 0
@@ -107,7 +114,7 @@ function watchTitle(url, station, isHls) {
     if (current.url !== url) return
     if (current.state === 'PLAYING' || current.state === 'TRANSITIONING') {
       let title = ''
-      try { title = (await api.streamTitle(url, station))?.title || '' } catch { title = '' }
+      try { title = (await api.streamTitle(from, station))?.title || '' } catch { title = '' }
       if (current.url !== url) return
       empty = title ? 0 : empty + 1
       if (title !== current.streamText) { current = { ...current, streamText: title }; emit() }
@@ -592,7 +599,7 @@ function audio() {
     // something new belongs to what it held before.
     if (element.error || !element.ended) return
     const next = rest.shift()
-    if (next) { element.src = next; element.play().catch(() => {}); return }
+    if (next) { turnTo(next); return }
     // A track that stops well short of its own length has not ended: the connection gave out
     // under it, or a jump within it found nothing there to play. It is loaded again and taken
     // up where it stopped, then from its start if that fails too, before it is called an end.
@@ -609,7 +616,7 @@ function audio() {
     // A station's list is often the same stream several ways over, so a
     // failure moves to the next entry before it is called a failure.
     const next = rest.shift()
-    if (next) { element.src = next; element.play().catch(() => {}); return }
+    if (next) { turnTo(next); return }
     // Another is on its way in its place.
     if (coming && !coming.fade) { coming.over = true; return }
     // A track that had loaded and then failed (a jump within it the connection would not

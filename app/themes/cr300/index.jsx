@@ -1395,7 +1395,7 @@ export function Shell() {
                     serviceName={info.now ? (activeZone?.transport?.service_name || serviceNameOf(activeZone?.transport?.media_uri, activeZone?.transport?.service_id)) : info.serviceName}
                     onClose={() => setInfo(null)} onMessage={say} onOpen={infoOpen} onFavoritesChanged={() => setFavoritesEpoch((v) => v + 1)}
                     onAddToPlaylist={(pick, source) => setAddTo({ picks: [pick], source: source || info.source || '', hzone: infoZone })}
-                    services={Object.values(services.byHousehold || {}).flat()} />
+                    services={services.byHousehold?.[householdOf(households, infoZone)?.id] || Object.values(services.byHousehold || {}).flat()} />
       )}
       {quickMix && activeZone && grouped && (
         <VolumesWindow zone={activeZone} group={activeGroup} zones={zones} onClose={() => setQuickMix(false)} />

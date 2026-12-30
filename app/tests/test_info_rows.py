@@ -83,3 +83,10 @@ def test_every_theme_leaves_them_off_together(page):
 
 def test_those_are_all_the_pages_there_are():
     assert len(PAGES) == 17
+
+
+def test_an_account_is_named_only_where_its_own_system_has_two():
+    """Handed every system's services, a page named S2's one Spotify account because S1 had two."""
+    for shell in (APP / "themes").glob("*/*.jsx"):
+        text = shell.read_text(encoding="utf-8")
+        assert "services={Object.values(services.byHousehold || {}).flat()}" not in text, shell.parent.name

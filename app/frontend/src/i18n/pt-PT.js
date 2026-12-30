@@ -1001,6 +1001,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Esta conta já está a tocar no máximo de dispositivos que o serviço permite. Pare num deles e tente novamente.',
   'notice.cannotPlay.corrupt': 'A coluna não conseguiu ler o áudio recebido. Uma estação pode enviar outra coisa quando não está disponível onde se encontra.',
   'notice.cannotPlay.empty': 'Não havia nada que a coluna pudesse reproduzir.',
+  'notice.cannotPlay.reach': 'Não é possível reproduzir "{item}" - não foi possível ligar a {service}.',
+  'notice.cannotPlay.lost': 'Não é possível reproduzir "{item}" - a ligação a {service} foi perdida.',
+  'notice.cannotPlay.denied': 'Não é possível reproduzir "{item}" - acesso negado.',
+  'notice.cannotPlay.buffering': 'Não é possível reproduzir "{item}" - a ligação de rede é demasiado lenta para a reprodução.',
+  'notice.cannotPlay.account': 'Não é possível reproduzir "{item}" - os dados de acesso da conta do {service} não são válidos.',
+  'notice.cannotPlay.token': 'Não é possível reproduzir "{item}" porque tem de autorizar novamente o {service}.',
+  'notice.cannotPlay.place': 'Não é possível reproduzir "{item}" porque o {service} não está disponível na sua região.',
   'notice.cannotPlay.permission':
     'Esta conta não tem permissão para o reproduzir.',
   'notice.notPlaying.title': 'Nada começou a ser reproduzido',

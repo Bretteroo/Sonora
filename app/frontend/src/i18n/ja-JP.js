@@ -904,6 +904,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'このアカウントは、サービスが許可する台数のデバイスですでに再生中です。どれかで停止してから、もう一度お試しください。',
   'notice.cannotPlay.corrupt': 'スピーカーは送られてきた音声を読み取れませんでした。お住まいの地域で利用できない放送局は、別のものを送ってくることがあります。',
   'notice.cannotPlay.empty': 'スピーカーが再生できるものが含まれていませんでした。',
+  'notice.cannotPlay.reach': '「{item}」を再生できません - {service} に接続できません。',
+  'notice.cannotPlay.lost': '「{item}」を再生できません - {service} との接続が切れました。',
+  'notice.cannotPlay.denied': '「{item}」を再生できません - アクセスが拒否されました。',
+  'notice.cannotPlay.buffering': '「{item}」を再生できません - ネットワーク接続が遅すぎて再生を続けられません。',
+  'notice.cannotPlay.account': '「{item}」を再生できません - {service} アカウントのログイン情報が無効です。',
+  'notice.cannotPlay.token': '{service} の再認証が必要なため、「{item}」を再生できません。',
+  'notice.cannotPlay.place': 'お住まいの地域では {service} を利用できないため、「{item}」を再生できません。',
   'notice.cannotPlay.permission': 'このアカウントには再生の許可がありません。',
   'notice.notPlaying.title': '再生が始まりませんでした',
   'notice.notPlaying.detail':

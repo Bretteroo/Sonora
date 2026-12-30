@@ -969,6 +969,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Denne kontoen spiller allerede på så mange enheter som tjenesten tillater. Stopp den på én av dem, og prøv igjen.',
   'notice.cannotPlay.corrupt': 'Høyttaleren kunne ikke lese lyden den fikk. En stasjon kan sende noe annet når den ikke er tilgjengelig der du er.',
   'notice.cannotPlay.empty': 'Det var ingenting i den som høyttaleren kunne spille av.',
+  'notice.cannotPlay.reach': 'Kan ikke spille av "{item}" - får ikke kontakt med {service}.',
+  'notice.cannotPlay.lost': 'Kan ikke spille av "{item}" - forbindelsen til {service} ble brutt.',
+  'notice.cannotPlay.denied': 'Kan ikke spille av "{item}" - ingen tilgang.',
+  'notice.cannotPlay.buffering': 'Kan ikke spille av "{item}" - nettverksforbindelsen er for treg for avspillingen.',
+  'notice.cannotPlay.account': 'Kan ikke spille av "{item}" - påloggingsinformasjonen for {service}-kontoen er ugyldig.',
+  'notice.cannotPlay.token': 'Kan ikke spille av "{item}" fordi du må godkjenne {service} på nytt.',
+  'notice.cannotPlay.place': 'Kan ikke spille av "{item}" fordi {service} ikke er tilgjengelig i ditt område.',
   'notice.cannotPlay.permission':
     'Denne kontoen har ikke lov til å spille det av.',
   'notice.notPlaying.title': 'Ingenting startet',

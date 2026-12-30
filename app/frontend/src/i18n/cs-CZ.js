@@ -971,6 +971,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Tento účet už hraje na tolika zařízeních, kolik jeho služba dovoluje. Zastavte ho na jednom z nich a zkuste to znovu.',
   'notice.cannotPlay.corrupt': 'Reproduktor nedokázal přečíst přijatý zvuk. Stanice může posílat něco jiného, když není dostupná tam, kde jste.',
   'notice.cannotPlay.empty': 'Nebylo v tom nic, co by reproduktor mohl přehrát.',
+  'notice.cannotPlay.reach': 'Nelze přehrát „{item}“ - nelze se připojit k {service}.',
+  'notice.cannotPlay.lost': 'Nelze přehrát „{item}“ - spojení s {service} bylo přerušeno.',
+  'notice.cannotPlay.denied': 'Nelze přehrát „{item}“ - přístup byl odepřen.',
+  'notice.cannotPlay.buffering': 'Nelze přehrát „{item}“ - síťové připojení je pro přehrávání příliš pomalé.',
+  'notice.cannotPlay.account': 'Nelze přehrát „{item}“ - přihlašovací údaje k účtu {service} nejsou platné.',
+  'notice.cannotPlay.token': 'Nelze přehrát „{item}“, protože je nutné znovu autorizovat {service}.',
+  'notice.cannotPlay.place': 'Nelze přehrát „{item}“, protože služba {service} není ve vaší oblasti dostupná.',
   'notice.cannotPlay.permission': 'Tento účet nemá oprávnění to přehrát.',
   'notice.notPlaying.title': 'Nic se nezačalo přehrávat',
   'notice.notPlaying.detail':

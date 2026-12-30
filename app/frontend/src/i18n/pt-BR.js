@@ -973,6 +973,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Esta conta já está tocando no máximo de dispositivos que o serviço permite. Pare em um deles e tente de novo.',
   'notice.cannotPlay.corrupt': 'O alto-falante não conseguiu ler o áudio recebido. Uma estação pode enviar outra coisa quando não está disponível onde você está.',
   'notice.cannotPlay.empty': 'Não havia nada que o alto-falante pudesse tocar.',
+  'notice.cannotPlay.reach': 'Não é possível reproduzir "{item}" - não foi possível conectar a {service}.',
+  'notice.cannotPlay.lost': 'Não é possível reproduzir "{item}" - a conexão com {service} foi perdida.',
+  'notice.cannotPlay.denied': 'Não é possível reproduzir "{item}" - acesso negado.',
+  'notice.cannotPlay.buffering': 'Não é possível reproduzir "{item}" - a conexão de rede é lenta demais para a reprodução.',
+  'notice.cannotPlay.account': 'Não é possível reproduzir "{item}" - os dados de login da conta do {service} não são válidos.',
+  'notice.cannotPlay.token': 'Não é possível reproduzir "{item}" porque você precisa autorizar o {service} novamente.',
+  'notice.cannotPlay.place': 'Não é possível reproduzir "{item}" porque o {service} não está disponível na sua região.',
   'notice.cannotPlay.permission':
     'Esta conta não tem permissão para reproduzir isso.',
   'notice.notPlaying.title': 'Nada começou a tocar',

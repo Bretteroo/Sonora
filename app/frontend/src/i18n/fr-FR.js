@@ -986,6 +986,13 @@ export default {
   'notice.cannotPlay.permission': 'Ce compte n’est pas autorisé à le lire.',
   'notice.cannotPlay.corrupt': 'L’enceinte n’a pas pu lire l’audio reçu. Une station peut envoyer autre chose lorsqu’elle n’est pas disponible là où vous êtes.',
   'notice.cannotPlay.empty': 'Il n’y avait rien que l’enceinte puisse lire.',
+  'notice.cannotPlay.reach': 'Impossible de lire « {item} » - connexion à {service} impossible.',
+  'notice.cannotPlay.lost': 'Impossible de lire « {item} » - la connexion à {service} a été perdue.',
+  'notice.cannotPlay.denied': 'Impossible de lire « {item} » - accès refusé.',
+  'notice.cannotPlay.buffering': 'Impossible de lire « {item} » - la connexion réseau est trop lente pour la lecture.',
+  'notice.cannotPlay.account': 'Impossible de lire « {item} » - les identifiants du compte {service} ne sont pas valides.',
+  'notice.cannotPlay.token': 'Impossible de lire « {item} », car tu dois autoriser de nouveau {service}.',
+  'notice.cannotPlay.place': 'Impossible de lire « {item} », car {service} n’est pas disponible dans ta région.',
   'notice.notPlaying.title': 'Rien ne s’est lancé',
   'notice.notPlaying.detail':
     '{room} a accepté la lecture puis s’est arrêtée. Sa source actuelle n’a '

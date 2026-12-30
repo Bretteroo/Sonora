@@ -969,6 +969,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Dit account speelt al op zoveel apparaten als de dienst toestaat. Stop het op een daarvan en probeer het opnieuw.',
   'notice.cannotPlay.corrupt': 'De speaker kon de ontvangen audio niet lezen. Een zender stuurt soms iets anders als hij niet beschikbaar is waar je bent.',
   'notice.cannotPlay.empty': 'Er zat niets in wat de speaker kon afspelen.',
+  'notice.cannotPlay.reach': 'Kan "{item}" niet afspelen - geen verbinding met {service}.',
+  'notice.cannotPlay.lost': 'Kan "{item}" niet afspelen - de verbinding met {service} is verbroken.',
+  'notice.cannotPlay.denied': 'Kan "{item}" niet afspelen - de toegang is geweigerd.',
+  'notice.cannotPlay.buffering': 'Kan "{item}" niet afspelen - de netwerkverbinding is te traag om te blijven afspelen.',
+  'notice.cannotPlay.account': 'Kan "{item}" niet afspelen - de inloggegevens van het {service}-account zijn niet geldig.',
+  'notice.cannotPlay.token': 'Kan "{item}" niet afspelen omdat je {service} opnieuw moet autoriseren.',
+  'notice.cannotPlay.place': 'Kan "{item}" niet afspelen omdat {service} niet beschikbaar is in jouw regio.',
   'notice.cannotPlay.permission': 'Dit account mag het niet afspelen.',
   'notice.notPlaying.title': 'Er begon niets',
   'notice.notPlaying.detail':

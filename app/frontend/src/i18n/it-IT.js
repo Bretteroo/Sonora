@@ -977,6 +977,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Questo account sta già suonando su tutti i dispositivi consentiti dal suo servizio. Interrompilo su uno di essi, poi riprova.',
   'notice.cannotPlay.corrupt': 'Il diffusore non è riuscito a leggere l’audio ricevuto. Una stazione può inviare altro quando non è disponibile nella tua zona.',
   'notice.cannotPlay.empty': 'Non c’era nulla che il diffusore potesse riprodurre.',
+  'notice.cannotPlay.reach': 'Impossibile riprodurre "{item}" - impossibile connettersi a {service}.',
+  'notice.cannotPlay.lost': 'Impossibile riprodurre "{item}" - la connessione a {service} è stata persa.',
+  'notice.cannotPlay.denied': 'Impossibile riprodurre "{item}" - accesso negato.',
+  'notice.cannotPlay.buffering': 'Impossibile riprodurre "{item}" - la connessione di rete è troppo lenta per la riproduzione.',
+  'notice.cannotPlay.account': 'Impossibile riprodurre "{item}" - le credenziali dell’account {service} non sono valide.',
+  'notice.cannotPlay.token': 'Impossibile riprodurre "{item}" perché devi autorizzare di nuovo {service}.',
+  'notice.cannotPlay.place': 'Impossibile riprodurre "{item}" perché {service} non è disponibile nella tua zona.',
   'notice.cannotPlay.permission':
     'Questo account non è autorizzato a riprodurlo.',
   'notice.notPlaying.title': 'Non è partito nulla',

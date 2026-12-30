@@ -913,6 +913,13 @@ export default {
   'notice.cannotPlay.streamLimit': '이 계정은 서비스가 허용하는 기기 수만큼 이미 재생 중입니다. 그중 하나에서 재생을 멈춘 뒤 다시 시도하세요.',
   'notice.cannotPlay.corrupt': '스피커가 받은 오디오를 읽지 못했습니다. 현재 지역에서 이용할 수 없는 방송국은 다른 것을 보낼 수 있습니다.',
   'notice.cannotPlay.empty': '스피커가 재생할 수 있는 것이 없었습니다.',
+  'notice.cannotPlay.reach': '"{item}"을(를) 재생할 수 없습니다 - {service}에 연결할 수 없습니다.',
+  'notice.cannotPlay.lost': '"{item}"을(를) 재생할 수 없습니다 - {service}와(과)의 연결이 끊어졌습니다.',
+  'notice.cannotPlay.denied': '"{item}"을(를) 재생할 수 없습니다 - 액세스가 거부되었습니다.',
+  'notice.cannotPlay.buffering': '"{item}"을(를) 재생할 수 없습니다 - 네트워크 연결이 너무 느려 재생을 계속할 수 없습니다.',
+  'notice.cannotPlay.account': '"{item}"을(를) 재생할 수 없습니다 - {service} 계정의 로그인 정보가 올바르지 않습니다.',
+  'notice.cannotPlay.token': '{service}을(를) 다시 인증해야 하므로 "{item}"을(를) 재생할 수 없습니다.',
+  'notice.cannotPlay.place': '이 지역에서는 {service}을(를) 사용할 수 없으므로 "{item}"을(를) 재생할 수 없습니다.',
   'notice.cannotPlay.permission': '이 계정에는 재생 권한이 없습니다.',
   'notice.notPlaying.title': '아무것도 시작되지 않았습니다',
   'notice.notPlaying.detail':

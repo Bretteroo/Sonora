@@ -964,6 +964,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Denne konto spiller allerede på så mange enheder, som tjenesten tillader. Stop den på en af dem, og prøv igen.',
   'notice.cannotPlay.corrupt': 'Højttaleren kunne ikke læse den lyd, den fik. En station kan sende noget andet, når den ikke er tilgængelig der, hvor du er.',
   'notice.cannotPlay.empty': 'Der var intet i det, som højttaleren kunne afspille.',
+  'notice.cannotPlay.reach': 'Kan ikke afspille "{item}" - kan ikke oprette forbindelse til {service}.',
+  'notice.cannotPlay.lost': 'Kan ikke afspille "{item}" - forbindelsen til {service} blev afbrudt.',
+  'notice.cannotPlay.denied': 'Kan ikke afspille "{item}" - adgang nægtet.',
+  'notice.cannotPlay.buffering': 'Kan ikke afspille "{item}" - netværksforbindelsen er for langsom til afspilningen.',
+  'notice.cannotPlay.account': 'Kan ikke afspille "{item}" - loginoplysningerne til {service}-kontoen er ugyldige.',
+  'notice.cannotPlay.token': 'Kan ikke afspille "{item}", fordi du skal godkende {service} igen.',
+  'notice.cannotPlay.place': 'Kan ikke afspille "{item}", fordi {service} ikke er tilgængelig i dit område.',
   'notice.cannotPlay.permission':
     'Denne konto har ikke tilladelse til at afspille det.',
   'notice.notPlaying.title': 'Intet begyndte at spille',

@@ -4,6 +4,7 @@ import React, {
 } from 'react'
 import { ApiError, api, refusalKey } from './api.js'
 import { localOut, onForgotten, onUnplayed } from './localOut.js'
+import { playbackSays } from './playbackSays.js'
 import { PAGE_ID, socketUrl } from './base.js'
 import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds } from './browserRoom.js'
 import { browserSleep } from './browserSleep.js'
@@ -197,29 +198,6 @@ function reducer(state, action) {
   }
 }
 
-// The speaker's transport status, in words. Anything it reports that is not
-// listed keeps its own name rather than being flattened to "failed": a status
-// this does not know yet is still better read than hidden.
-function playbackReason(status) {
-  // A service that is already streaming to as many places as the account allows. Sonos names
-  // it per service (ERROR_SONOS_STREAM_LIMIT, and its kin), so it is told by its ending.
-  if (/_STREAM_LIMIT$/.test(status || '')) return 'notice.cannotPlay.streamLimit'
-  return PLAYBACK_REASONS[status] || ''
-}
-
-//: Statuses where the machine serving the source is the thing to name.
-const REACH_ERRORS = new Set(['ERROR_CANT_CONNECT', 'ERROR_NOT_FOUND'])
-
-const PLAYBACK_REASONS = {
-  ERROR_UNSUPPORTED_FORMAT: 'notice.cannotPlay.format',
-  ERROR_CANT_CONNECT: 'notice.cannotPlay.connect',
-  ERROR_CANNOT_PLAY: 'notice.cannotPlay.refused',
-  ERROR_NOT_FOUND: 'notice.cannotPlay.missing',
-  ERROR_NO_PERMISSION: 'notice.cannotPlay.permission',
-  ERROR_CORRUPT_FILE: 'notice.cannotPlay.corrupt',
-  ERROR_NO_PLAYABLE_CONTENT: 'notice.cannotPlay.empty',
-}
-
 // Why the browser room cannot play something, by the backend's word for it.
 const UNPLAYABLE = {
   'needs-speaker': 'local.cannotPlay.needsSpeaker',
@@ -372,31 +350,9 @@ export function SystemProvider({ children }) {
           // only place a playback failure is reported: a speaker answers Play
           // with success and then fails quietly, so nothing the caller sees
           // says so.
-          // A music service's own words for its fault are the whole message, as in the S1 app
-          // ("You need to renew your Apple Music subscription..."), with nothing before them.
-          // The speaker's own code goes with it, and the room, for a theme with words of its own.
-          const whose = { status: message.status || 'ERROR', room: message.room || '', zone: message.zone || '' }
-          if (message.service_text) {
-            notify({ kind: 'warning', titleKey: 'notice.cannotPlay.title', detail: message.service_text, ...whose })
-          } else notify({
-            ...whose,
-            kind: 'warning',
-            titleKey: 'notice.cannotPlay.title',
-            // The machine is only worth naming when reaching it was the
-            // problem. An unsupported format came back from a host that
-            // answered perfectly well, and saying "nothing came back from
-            // hls.somafm.com" about it would be wrong.
-            detailKey: message.host && REACH_ERRORS.has(message.status)
-              ? 'notice.cannotPlay.stream' : 'notice.cannotPlay.detail',
-            detailParams: {
-              room: message.room || '',
-              item: message.title || '',
-              service: message.service || '',
-              host: message.host || '',
-              reason: playbackReason(message.status) ? t(playbackReason(message.status))
-                : message.status,
-            },
-          })
+          // The speaker's own code goes with the words, and the room, for a theme with words of its own.
+          notify({ kind: 'warning', titleKey: 'notice.cannotPlay.title', ...playbackSays(message, t),
+                   status: message.status || 'ERROR', room: message.room || '', zone: message.zone || '' })
         } else if (message.type === 'queue') {
           // A container the speakers keep changed, here or in another
           // controller. Every kind is forwarded by name; this handler is an

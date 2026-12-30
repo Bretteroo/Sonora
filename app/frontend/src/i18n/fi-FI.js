@@ -970,6 +970,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Tällä tilillä toistetaan jo niin monella laitteella kuin palvelu sallii. Pysäytä toisto jollakin niistä ja yritä uudelleen.',
   'notice.cannotPlay.corrupt': 'Kaiutin ei pystynyt lukemaan sille lähetettyä ääntä. Asema voi lähettää jotain muuta, kun se ei ole saatavilla sijainnissasi.',
   'notice.cannotPlay.empty': 'Siinä ei ollut mitään, mitä kaiutin olisi voinut toistaa.',
+  'notice.cannotPlay.reach': 'Kohdetta "{item}" ei voi toistaa - yhteyttä kohteeseen {service} ei saada.',
+  'notice.cannotPlay.lost': 'Kohdetta "{item}" ei voi toistaa - yhteys kohteeseen {service} katkesi.',
+  'notice.cannotPlay.denied': 'Kohdetta "{item}" ei voi toistaa - pääsy on estetty.',
+  'notice.cannotPlay.buffering': 'Kohdetta "{item}" ei voi toistaa - verkkoyhteys on liian hidas toistoon.',
+  'notice.cannotPlay.account': 'Kohdetta "{item}" ei voi toistaa - palvelun {service} kirjautumistiedot eivät kelpaa.',
+  'notice.cannotPlay.token': 'Kohdetta "{item}" ei voi toistaa, koska {service} on valtuutettava uudelleen.',
+  'notice.cannotPlay.place': 'Kohdetta "{item}" ei voi toistaa, koska {service} ei ole käytettävissä alueellasi.',
   'notice.cannotPlay.permission': 'Tällä tilillä ei ole lupaa toistaa sitä.',
   'notice.notPlaying.title': 'Mitään ei alkanut soida',
   'notice.notPlaying.detail':

@@ -979,6 +979,13 @@ export default {
   'notice.cannotPlay.permission': 'Dieses Konto darf es nicht abspielen.',
   'notice.cannotPlay.corrupt': 'Der Lautsprecher konnte das gesendete Audio nicht lesen. Ein Sender schickt womöglich etwas anderes, wenn er dort, wo du bist, nicht verfügbar ist.',
   'notice.cannotPlay.empty': 'Darin war nichts, was der Lautsprecher abspielen konnte.',
+  'notice.cannotPlay.reach': 'Wiedergabe von „{item}“ nicht möglich - keine Verbindung zu {service}.',
+  'notice.cannotPlay.lost': 'Wiedergabe von „{item}“ nicht möglich - die Verbindung zu {service} wurde getrennt.',
+  'notice.cannotPlay.denied': 'Wiedergabe von „{item}“ nicht möglich - der Zugriff wurde verweigert.',
+  'notice.cannotPlay.buffering': 'Wiedergabe von „{item}“ nicht möglich - die Netzwerkverbindung ist für die Wiedergabe zu langsam.',
+  'notice.cannotPlay.account': 'Wiedergabe von „{item}“ nicht möglich - die Anmeldedaten für {service} sind ungültig.',
+  'notice.cannotPlay.token': 'Wiedergabe von „{item}“ nicht möglich, weil du {service} neu autorisieren musst.',
+  'notice.cannotPlay.place': 'Wiedergabe von „{item}“ nicht möglich, weil {service} in deiner Region nicht verfügbar ist.',
   'notice.notPlaying.title': 'Es hat nichts begonnen',
   'notice.notPlaying.detail':
     '{room} hat die Wiedergabe angenommen und dann wieder gestoppt. Die '

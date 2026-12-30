@@ -967,6 +967,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'Det här kontot spelar redan på så många enheter som tjänsten tillåter. Stoppa det på någon av dem och försök igen.',
   'notice.cannotPlay.corrupt': 'Högtalaren kunde inte läsa ljudet den fick. En station kan skicka något annat när den inte är tillgänglig där du är.',
   'notice.cannotPlay.empty': 'Det fanns inget i den som högtalaren kunde spela upp.',
+  'notice.cannotPlay.reach': 'Kan inte spela upp "{item}" - kan inte ansluta till {service}.',
+  'notice.cannotPlay.lost': 'Kan inte spela upp "{item}" - anslutningen till {service} bröts.',
+  'notice.cannotPlay.denied': 'Kan inte spela upp "{item}" - åtkomst nekad.',
+  'notice.cannotPlay.buffering': 'Kan inte spela upp "{item}" - nätverksanslutningen är för långsam för uppspelningen.',
+  'notice.cannotPlay.account': 'Kan inte spela upp "{item}" - inloggningsuppgifterna för {service}-kontot är ogiltiga.',
+  'notice.cannotPlay.token': 'Kan inte spela upp "{item}" eftersom du måste auktorisera {service} på nytt.',
+  'notice.cannotPlay.place': 'Kan inte spela upp "{item}" eftersom {service} inte är tillgängligt där du är.',
   'notice.cannotPlay.permission': 'Det här kontot får inte spela upp det.',
   'notice.notPlaying.title': 'Ingenting började spelas',
   'notice.notPlaying.detail':

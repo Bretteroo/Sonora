@@ -983,6 +983,13 @@ export default {
   'notice.cannotPlay.streamLimit': 'To konto gra już na tylu urządzeniach, na ile pozwala jego serwis. Zatrzymaj odtwarzanie na jednym z nich i spróbuj ponownie.',
   'notice.cannotPlay.corrupt': 'Głośnik nie mógł odczytać otrzymanego dźwięku. Stacja może wysyłać coś innego, gdy nie jest dostępna w Twojej okolicy.',
   'notice.cannotPlay.empty': 'Nie było w tym nic, co głośnik mógłby odtworzyć.',
+  'notice.cannotPlay.reach': 'Nie można odtworzyć „{item}” - nie można połączyć się z {service}.',
+  'notice.cannotPlay.lost': 'Nie można odtworzyć „{item}” - utracono połączenie z {service}.',
+  'notice.cannotPlay.denied': 'Nie można odtworzyć „{item}” - odmowa dostępu.',
+  'notice.cannotPlay.buffering': 'Nie można odtworzyć „{item}” - połączenie sieciowe jest zbyt wolne do odtwarzania.',
+  'notice.cannotPlay.account': 'Nie można odtworzyć „{item}” - dane logowania do konta {service} są nieprawidłowe.',
+  'notice.cannotPlay.token': 'Nie można odtworzyć „{item}”, ponieważ trzeba ponownie autoryzować {service}.',
+  'notice.cannotPlay.place': 'Nie można odtworzyć „{item}”, ponieważ usługa {service} jest niedostępna na tym obszarze.',
   'notice.cannotPlay.permission':
     'To konto nie ma uprawnień do odtwarzania tej pozycji.',
   'notice.notPlaying.title': 'Nic nie zaczęło grać',

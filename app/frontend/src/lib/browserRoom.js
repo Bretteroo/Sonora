@@ -131,9 +131,14 @@ function hms(seconds) {
   return `${Math.floor(whole / 3600)}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}`
 }
 
-function liveActions(out) {
+// A song's own address, as against a station's or a list's.
+const SONG = /^x-(?:sonos-http|sonosprog-http|sonosapi-hls-static|sonos-spotify):/i
+// The length of a song that hasn't said it yet. No length at all is a broadcast's, and reads "Live".
+const UNSAID = '-:--:--'
+
+function liveActions(out, song) {
   const live = /^x-sonosapi-stream:/i.test(out.mediaUri || '')
-    || (out.state === 'PLAYING' && !(out.duration > 0))
+    || (out.state === 'PLAYING' && !(out.duration > 0) && !song)
   return {
     can_pause: !live,
     can_next: Boolean(out.hasNext),
@@ -148,7 +153,6 @@ function liveActions(out) {
 // itself where it was started alone. The room's own addresses are the stream's, which names no
 // song, and the list's, so this is what Info & Options goes by. Null for a station, which has a
 // page of its own, and where no service is known.
-const SONG = /^x-(?:sonos-http|sonosprog-http|sonosapi-hls-static|sonos-spotify):/i
 function songItem(out, viaList) {
   const row = viaList ? out.queue[out.queueIndex] : null
   if (row) return rowItem(row, out.serviceId, out.fromZone)
@@ -163,7 +167,8 @@ export function browserTransport(out, system = '') {
   // shape a speaker reports with radio on and a queue waiting: the source is
   // the radio, and the queue's length is still there.
   const viaList = Boolean(out.queue) && (out.inList || (!out.url && !out.restored))
-  const can = liveActions(out)
+  const song = viaList || SONG.test(out.mediaUri || '')
+  const can = liveActions(out, song)
   return {
     state: out.state,
     status: out.error ? 'ERROR' : 'OK',
@@ -190,7 +195,7 @@ export function browserTransport(out, system = '') {
     media_uri: out.mediaUri || '',
     // A live stream has no duration and the panes read that as "Live"; a
     // track from a station or a book has one, and can be moved within.
-    track_duration: out.duration ? hms(out.duration) : '0:00:00',
+    track_duration: out.duration ? hms(out.duration) : song ? UNSAID : '0:00:00',
     rel_time: hms(out.position),
     position: out.position,
     // When that second began, as a speaker's report carries when it was read: the place in the
@@ -258,8 +263,9 @@ export function browserTransport(out, system = '') {
     // This room's own word on Next is all there is to it: a speaker's key stays
     // lit at the end of a queue, since the apps' fast-forwards there.
     local: true,
-    // A remembered item has a length but no stream yet, so nothing to move in.
-    can_seek: out.duration > 0 && Boolean(out.url),
+    // A remembered item has a length but no stream yet, and a stopped one has
+    // none any more, so there is nothing to move in.
+    can_seek: out.duration > 0 && Boolean(out.url) && out.state !== 'STOPPED',
     // What a speaker would say it can do, which is what every pane reads.
     // A live stream stops rather than pausing, as a speaker's broadcast does
     // ("Set, Stop, Play"): the source is a broadcast, or it plays and has no

@@ -122,6 +122,14 @@ for (const mode of ['REPEAT_ALL', 'SHUFFLE']) {
   is(at(), '2 PLAYING', `${mode}: a list with one song that can play plays it again`)
 }
 
+// Stopped (the sleep timer stops the room), a song keeps its length, with nothing loaded to move in; an emptied room has none.
+await begin('NORMAL', 3)
+localOut.stop(); await settle()
+const stopped = browserTransport(localOut.state)
+is([stopped.state, stopped.track_duration, stopped.rel_time, stopped.can_seek], ['STOPPED', '0:03:20', '0:00:00', false], 'a stopped song keeps its length')
+await localOut.clearQueue()
+is(browserTransport(localOut.state).track_duration, '0:00:00', 'and an emptied room has none')
+
 // Previous goes back past one, not into it each time.
 await begin('NORMAL', 3, [2, 1])
 await localOut.previous(); await settle()

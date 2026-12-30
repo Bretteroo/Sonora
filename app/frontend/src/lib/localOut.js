@@ -1007,9 +1007,10 @@ export const localOut = {
       el.load()
     }
     if (titleTimer) { clearTimeout(titleTimer); titleTimer = null }
-    // Nothing is loaded now; Play loads it again, with its length (lastLoad).
+    // Nothing is loaded now; Play loads it again (lastLoad). A song keeps its
+    // length meanwhile, as one stopped on a speaker does.
     stated = 0
-    current = { ...current, state: 'STOPPED', position: 0, duration: 0, hasNext: false, streamText: '' }
+    current = { ...current, state: 'STOPPED', position: 0, hasNext: false, streamText: '' }
     emit()
   },
 
@@ -1154,7 +1155,7 @@ export const localOut = {
     replay = null
     forgetOrder()
     current = { ...current, url: '', mediaUri: '', title: '', sub: '', artist: '', album: '', art: '', station: '',
-                service: '', serviceId: 0, itemId: '', fromZone: '', account: '',
+                service: '', serviceId: 0, itemId: '', fromZone: '', account: '', duration: 0,
                 streamText: '', hasNext: false, restored: false, queue: null, queueIndex: -1, inList: false, session: null }
     emit()
     return true

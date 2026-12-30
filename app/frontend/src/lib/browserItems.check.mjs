@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { browserQueue, rowItem } from './browserQueue.js'
 import { browserTransport, homeZone } from './browserRoom.js'
+import { isLiveStream, parseDuration } from './format.js'
 import { localOut } from './localOut.js'
 
 const row = { id: 'BQ:3', title: 'Echo Park', artist: 'Blue Stingrays', album: 'Surf-N-Burn', art: '/api/art?u=1', kind: 'track',
@@ -53,6 +54,14 @@ localOut.restore({ title: 'Echo Park', mediaUri: 'x-rincon-cpcontainer:album?sid
 assert.equal(browserQueue().items[0].id, row.uri)
 assert.equal(localOut.state.queue[0].id, 'BQ:3')
 assert.equal(localOut.state.fromZone, 'OFFICE')
+
+// Only a broadcast reads "Live": not a song of a list, or by itself, whose length isn't known yet.
+const reads = (over) => { const tr = browserTransport(out(over)); return [isLiveStream(tr.track_duration, tr.media_uri), parseDuration(tr.track_duration), tr.can_pause, tr.can_seek] }
+assert.deepEqual(reads({ duration: 200 }), [false, 200, true, true])
+assert.deepEqual(reads({ duration: 0, queue: [row], queueIndex: 0, inList: true }), [false, 0, true, false])
+assert.deepEqual(reads({ duration: 0, mediaUri: 'x-sonos-http:abc.mp3?sid=212' }), [false, 0, true, false])
+assert.deepEqual(reads({ duration: 0, mediaUri: 'x-sonosapi-stream:s1?sid=254', serviceId: 254 }), [true, 0, false, false])
+assert.deepEqual(reads({ duration: 0, mediaUri: 'http://radio.example/live', serviceId: 0 }), [true, 0, false, false])
 
 // Save Queue names the household the list is from, whose playlists it may be saved over, and that
 // one's room goes with the save: a station from the other system may be on beside the list.

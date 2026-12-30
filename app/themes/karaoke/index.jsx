@@ -83,6 +83,7 @@ const ENTRY_MS = 8000    // a number left half typed is forgotten
 const MISS_MS = 4800     // how long the window flashes Err at a number nothing answers to: four blinks
 const RESERVED_MS = 4000 // how long the window keeps the number of a song just reserved
 const LEVEL_MS = 2000    // how long the screen shows a change of volume
+const STEP_WAIT_MS = 4000 // how long a room has to reach the song Next or Previous asked for
 const BAR_MS = 3200      // how long the full screen keeps its keys up
 // How long a plug takes to go home in its jack, drawn afresh each time between these, and handed
 // to the sheet's transition so the plug moves as long as the sound says it does.
@@ -1276,19 +1277,32 @@ export function Shell() {
   // order; Next goes dark on the order's last turn. Anything else (a station, say) has the
   // speaker's own previous and next.
   const shuffled = inQueue && tr.source === 'queue' && tr.state !== 'STOPPED' && (tr.play_mode || '').startsWith('SHUFFLE')
+  // The song the last press asked for, which the room takes a moment to be on: another press
+  // counts from it, or two quick ones asked for the same song twice.
+  const stepped = useRef(null)
+  const place = () => {
+    const last = stepped.current
+    return last && last.uuid === activeZone?.uuid && performance.now() - last.at < STEP_WAIT_MS ? last.to : tr.track_number
+  }
   const stepOk = (by) => Boolean(activeZone) && (shuffled
     ? (by > 0 ? canNext(tr) : tr.can_seek !== false || tr.can_previous !== false)
-    : inQueue ? tr.track_number + by >= 1 && tr.track_number + by <= queueTotal
+    : inQueue ? place() + by >= 1 && place() + by <= queueTotal
       : by < 0 ? canPrevious(tr) : canNext(tr))
+  useEffect(() => { if (stepped.current?.to === tr.track_number) stepped.current = null }, [tr.track_number])
   const step = async (by) => {
     if (!stepOk(by)) return
     if (inQueue) {
       const resting = tr.state !== 'PLAYING' && tr.state !== 'TRANSITIONING'
-      if (!shuffled) await actions.seekTrack(activeZone.uuid, tr.track_number + by)
-      else if (by < 0) await actions.previous(activeZone.uuid)
-      else await actions.next(activeZone.uuid)
-      // The page's own room starts what it jumps to; at rest it is stopped again there.
+      let going
+      if (!shuffled) {
+        const to = place() + by
+        stepped.current = { uuid: activeZone.uuid, to, at: performance.now() }
+        going = actions.seekTrack(activeZone.uuid, to)
+      } else going = by < 0 ? actions.previous(activeZone.uuid) : actions.next(activeZone.uuid)
+      // The page's own room plays what it goes to. At rest it is paused at once, and the song
+      // comes in so.
       if (resting && activeZone.local) actions.pause(activeZone.uuid)
+      await going
     } else if (by < 0) actions.previous(activeZone.uuid)
     else actions.next(activeZone.uuid)
   }

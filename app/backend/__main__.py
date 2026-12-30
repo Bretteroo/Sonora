@@ -16,6 +16,7 @@ import ctypes.util
 import sys
 
 import uvicorn
+from uvicorn.protocols.http.auto import AutoHTTPProtocol
 
 from . import haoptions
 
@@ -39,6 +40,28 @@ def name_process(name: str = "sonora") -> None:
         libc.prctl(PR_SET_NAME, name.encode()[:15], 0, 0, 0)
     except (OSError, AttributeError):
         pass
+
+
+class _Line(AutoHTTPProtocol):
+    """A connection from a page, which ends at once if it carries sound when
+    the server is told to stop.
+
+    A station has no end, a book has hours of it, and a page holds the stream
+    of a paused song open. The server waits for its answers to finish before
+    it stops, and takes no new requests meanwhile, so one such page kept
+    everyone out until whatever had asked for the stop killed the process. A
+    page that wants its song back asks for it again. Everything else is let
+    finish.
+    """
+
+    #: Where Sonora passes a service's sound on (backend/main.py).
+    SOUND = "/api/stream/audio/"
+
+    def shutdown(self) -> None:
+        if ((self.scope or {}).get("path") or "").startswith(self.SOUND):
+            self.transport.abort()
+        else:
+            super().shutdown()
 
 
 class _Alongside(uvicorn.Server):
@@ -68,12 +91,13 @@ def main() -> None:
     level = settings.log_level.lower()
     ingress = haoptions.ingress_port()
     if not ingress or ingress == settings.port:
-        uvicorn.run("backend.main:app", host=settings.host, port=settings.port, log_level=level)
+        uvicorn.run("backend.main:app", host=settings.host, port=settings.port, log_level=level, http=_Line)
         return
     # The sidebar's port serves the same app; only the web port's server runs
     # its startup and shutdown, so there is one Sonora behind both.
-    web = uvicorn.Server(uvicorn.Config("backend.main:app", host=settings.host, port=settings.port, log_level=level))
-    sidebar = _Alongside(uvicorn.Config("backend.main:app", host=settings.host, port=ingress, log_level=level, lifespan="off"))
+    web = uvicorn.Server(uvicorn.Config("backend.main:app", host=settings.host, port=settings.port, log_level=level, http=_Line))
+    sidebar = _Alongside(uvicorn.Config("backend.main:app", host=settings.host, port=ingress, log_level=level, http=_Line,
+                                        lifespan="off"))
     asyncio.run(_serve(web, [sidebar]))
 
 

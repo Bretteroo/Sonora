@@ -226,6 +226,8 @@ function savedMode() {
     return MODES.includes(raw) ? raw : null
   } catch { return null }
 }
+// Read as the room is first made, below, so it is named before that.
+const SAVED_CROSSFADE = 'sonora.browser.crossfade'
 let current = {
   url: '',
   // The service URI the room was asked to play, kept beside the resolved
@@ -287,8 +289,6 @@ let current = {
   if (mode) current = { ...current, playMode: mode }
   try { if (typeof window !== 'undefined' && window.localStorage.getItem(SAVED_CROSSFADE) === '1') current = { ...current, crossfade: true } } catch { /* fine */ }
 }
-
-const SAVED_CROSSFADE = 'sonora.browser.crossfade'
 
 const shuffles = () => current.playMode.startsWith('SHUFFLE')
 // 'one', 'all', or '' for no repeat.

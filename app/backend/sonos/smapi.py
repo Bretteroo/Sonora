@@ -961,16 +961,16 @@ class SmapiClient:
         # The callback is where the provider sends the browser once the person
         # has signed in. Sonora does not receive it (the token is fetched by
         # polling getDeviceAuthToken with the link code), but some providers
-        # reject an empty or arbitrary callback: deliver.media requires the
-        # "sonos://" app scheme and Soundtrack requires any non-empty value.
-        # Sending the app scheme the real controller uses satisfies every
-        # AppLink provider tested and breaks none.
+        # insist on its form: deliver.media requires the "sonos://" app scheme,
+        # Soundtrack requires any non-empty value, and Nova, Smooth, FIVEAA,
+        # and Star 104.5 require an address with a query. The Sonos apps send
+        # a full one, so that is the form every provider is built to take.
         body = (
             f"<householdId>{escape(household_id)}</householdId>"
             "<hardware>Sonora</hardware>"
             "<osVersion>1.0</osVersion>"
             "<sonosAppName>Sonora</sonosAppName>"
-            "<callbackPath>sonos://</callbackPath>"
+            "<callbackPath>sonos://x-callback-url/addAccount?state=sonora</callbackPath>"
         )
         text = await self._call(endpoint, service_name, "getAppLink", body,
                                 household_id=household_id, device_id=device_id)

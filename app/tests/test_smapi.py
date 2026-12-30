@@ -1,5 +1,10 @@
 """SMAPI fault handling for the account-linking flow."""
 
+import asyncio
+import re
+from unittest.mock import AsyncMock
+from urllib.parse import urlsplit
+
 import pytest
 
 from backend.sonos.smapi import SmapiClient, SmapiError, _is_fault
@@ -74,6 +79,21 @@ def test_an_app_link_with_nowhere_to_sign_in_has_no_address():
     assert SmapiClient._link_details(_app_link(
         "<authorizeAccount><appUrlStringId>authorize</appUrlStringId></authorizeAccount>",
         NEW_ACCOUNT))["reg_url"] == ""
+
+
+def test_an_app_link_is_asked_for_with_a_full_return_address():
+    """deliver.media refuses one outside the apps' scheme, and Nova, Smooth,
+    FIVEAA, and Star 104.5 refuse one without a query."""
+    client = SmapiClient(None)
+    client._call = AsyncMock(return_value=_app_link(SIGN_IN))
+    details = asyncio.run(client.get_app_link(
+        endpoint="https://example.test/smapi", service_name="Example", household_id="Sonos_example"))
+    action, body = client._call.call_args.args[2:4]
+    address = urlsplit(re.search("<callbackPath>(.*?)</callbackPath>", body)[1])
+    assert action == "getAppLink"
+    assert (address.scheme, address.netloc, address.path) == ("sonos", "x-callback-url", "/addAccount")
+    assert address.query
+    assert details["link_code"] == "ABCD"
 
 
 def test_rate_result_reads_dynamic_skip_and_message():

@@ -963,6 +963,7 @@ export default {
   'notice.cannotPlay.title': 'Isso não tocou',
   'notice.cannotPlay.detail':
     '{room} não conseguiu reproduzir {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} não conseguiu reproduzi-lo. {reason}',
   'notice.cannotPlay.stream':
     '{room} não conseguiu reproduzir {item}: nada voltou de {host}. '
     + '{reason}',

@@ -861,6 +861,7 @@ export default {
   'desk.shortcuts.prevZone': 'Előző szobacsoport kijelölése',
   'notice.cannotPlay.title': 'Ez nem sz\u00f3lalt meg',
   'notice.cannotPlay.detail': 'A(z) {room} nem tudta lej\u00e1tszani ezt: {item}. {reason}',
+  'notice.cannotPlay.untitled': 'A(z) {room} nem tudta lejátszani. {reason}',
   'notice.cannotPlay.stream': 'A(z) {room} nem tudta lej\u00e1tszani ezt: {item} \u2013 a(z) {host} nem v\u00e1laszolt. {reason}',
   'notice.cannotPlay.format': 'A hangsz\u00f3r\u00f3 nem t\u00e1mogatja ezt a form\u00e1tumot.',
   'notice.cannotPlay.connect': 'A hangsz\u00f3r\u00f3 nem \u00e9rte el.',

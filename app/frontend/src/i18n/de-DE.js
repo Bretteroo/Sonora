@@ -967,6 +967,7 @@ export default {
   'desk.shortcuts.prevZone': 'Vorherige Raumgruppe auswählen',
   'notice.cannotPlay.title': 'Das ließ sich nicht abspielen',
   'notice.cannotPlay.detail': '{room} konnte {item} nicht abspielen. {reason}',
+  'notice.cannotPlay.untitled': '{room} konnte es nicht abspielen. {reason}',
   'notice.cannotPlay.stream':
     '{room} konnte {item} nicht abspielen: von {host} kam nichts zurück. '
     + '{reason}',

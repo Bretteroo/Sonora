@@ -863,6 +863,7 @@ export default {
   'desk.shortcuts.prevZone': 'Seleccionar el grupo anterior',
   'notice.cannotPlay.title': 'Eso no se reprodujo',
   'notice.cannotPlay.detail': '{room} no pudo reproducir {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} no pudo reproducirlo. {reason}',
   'notice.cannotPlay.stream': '{room} no pudo reproducir {item}: {host} no respondi\u00f3. {reason}',
   'notice.cannotPlay.format': 'El altavoz no admite ese formato.',
   'notice.cannotPlay.connect': 'El altavoz no pudo conectarse.',

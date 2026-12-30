@@ -945,6 +945,7 @@ export default {
   'desk.shortcuts.prevZone': 'Вибрати попередню групу кімнат',
   'notice.cannotPlay.title': 'Це не відтворилося',
   'notice.cannotPlay.detail': '{room} не змогла відтворити {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} не змогла це відтворити. {reason}',
   'notice.cannotPlay.stream':
     '{room} не змогла відтворити {item}: від {host} нічого не надійшло. '
     + '{reason}',

@@ -895,6 +895,7 @@ export default {
   'desk.shortcuts.prevZone': '前の部屋グループを選択',
   'notice.cannotPlay.title': '再生できませんでした',
   'notice.cannotPlay.detail': '{room} は {item} を再生できませんでした。{reason}',
+  'notice.cannotPlay.untitled': '{room} で再生できませんでした。{reason}',
   'notice.cannotPlay.stream':
     '{room} は {item} を再生できませんでした。{host} から何も返りませんでした。{reason}',
   'notice.cannotPlay.format': 'スピーカーがその形式に対応していません。',

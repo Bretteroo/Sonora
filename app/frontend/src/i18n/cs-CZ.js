@@ -962,6 +962,7 @@ export default {
   'desk.shortcuts.prevZone': 'Vybrat předchozí skupinu místností',
   'notice.cannotPlay.title': 'Nelze přehrát',
   'notice.cannotPlay.detail': '{room} nemohl přehrát {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} to nemohl přehrát. {reason}',
   'notice.cannotPlay.stream':
     '{room} nemohl přehrát {item}: z {host} nic nepřišlo. {reason}',
   'notice.cannotPlay.format': 'Reproduktor tento formát nepodporuje.',

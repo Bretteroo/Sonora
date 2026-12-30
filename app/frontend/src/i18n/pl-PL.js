@@ -973,6 +973,7 @@ export default {
   'desk.shortcuts.prevZone': 'Wybierz poprzednią grupę pomieszczeń',
   'notice.cannotPlay.title': 'Nie udało się odtworzyć',
   'notice.cannotPlay.detail': '{room}: nie można odtworzyć {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room}: nie można tego odtworzyć. {reason}',
   'notice.cannotPlay.stream':
     '{room}: nie można odtworzyć {item}, serwer {host} nic nie zwrócił. '
     + '{reason}',

@@ -877,6 +877,7 @@ export default {
   'desk.shortcuts.prevZone': '选择上一个房间编组',
   'notice.cannotPlay.title': '无法播放',
   'notice.cannotPlay.detail': '{room} 无法播放 {item}。{reason}',
+  'notice.cannotPlay.untitled': '{room} 无法播放此内容。{reason}',
   'notice.cannotPlay.stream': '{room} 无法播放 {item}：{host} 没有任何返回。{reason}',
   'notice.cannotPlay.format': '扬声器不支持该格式。',
   'notice.cannotPlay.connect': '扬声器无法连接到它。',

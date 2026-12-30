@@ -19,8 +19,11 @@ assert.equal(say('ERROR_BUFFERING'), "Unable to play 'Blue Monday' - network con
 assert.equal(say('ERROR_SONOS_BAD_ACCOUNT'), "Unable to play 'Blue Monday' - the Plex account login information is not valid.")
 assert.equal(say('ERROR_SONOS_TOKEN_EXPIRED'), "Unable to play 'Blue Monday' because you need to reauthorize Plex.")
 assert.equal(say('ERROR_SONOS_BAD_LOCATION'), "Unable to play 'Blue Monday' because Plex is not available in your area.")
-// Nothing to put in it: Sonora's words, and never the bare code for a server out of reach.
-assert.doesNotMatch(say('ERROR_CANT_REACH_SERVER', { title: '' }), /ERROR_|Unable/)
+// A speaker that does not say what would not play: Sonora's words, with no gap where the title goes, and never the bare code for
+// a server out of reach.
+assert.equal(say('ERROR_NO_PLAYABLE_CONTENT', { title: '', service: '', host: '' }), 'Den could not play it. There was nothing in it the speaker could play.')
+assert.equal(say('ERROR_CANT_REACH_SERVER', { title: '' }), 'Den could not play it. The speaker could not reach it.')
+assert.equal(say('ERROR_NOT_FOUND', { title: '' }), 'Den could not play it. It is no longer there.')
 // Those Sonora had words for keep them, a status it does not know keeps its name, and a service's own words come first.
 assert.equal(say('ERROR_CORRUPT_FILE'), t('notice.cannotPlay.detail', { room: 'Den', item: 'Blue Monday', reason: t('notice.cannotPlay.corrupt') }))
 assert.match(say('ERROR_NOT_FOUND'), /nothing came back from music\.example/)

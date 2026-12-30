@@ -955,6 +955,7 @@ export default {
   'desk.shortcuts.prevZone': 'Vælg forrige rumgruppe',
   'notice.cannotPlay.title': 'Det kunne ikke afspilles',
   'notice.cannotPlay.detail': '{room} kunne ikke afspille {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} kunne ikke afspille det. {reason}',
   'notice.cannotPlay.stream':
     '{room} kunne ikke afspille {item}: intet svar fra {host}. {reason}',
   'notice.cannotPlay.format': 'Højttaleren understøtter ikke det format.',

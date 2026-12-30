@@ -904,6 +904,7 @@ export default {
   'desk.shortcuts.prevZone': '이전 방 그룹 선택',
   'notice.cannotPlay.title': '재생되지 않았습니다',
   'notice.cannotPlay.detail': '{room}이(가) {item}을(를) 재생하지 못했습니다. {reason}',
+  'notice.cannotPlay.untitled': '{room}에서 재생하지 못했습니다. {reason}',
   'notice.cannotPlay.stream':
     '{room}이(가) {item}을(를) 재생하지 못했습니다. {host}에서 아무것도 오지 않았습니다. {reason}',
   'notice.cannotPlay.format': '스피커가 이 형식을 지원하지 않습니다.',

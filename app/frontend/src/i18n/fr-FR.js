@@ -976,6 +976,7 @@ export default {
   'desk.shortcuts.prevZone': 'Sélectionner le groupe de pièces précédent',
   'notice.cannotPlay.title': 'La lecture a échoué',
   'notice.cannotPlay.detail': '{room} n’a pas pu lire {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} n’a pas pu le lire. {reason}',
   'notice.cannotPlay.stream':
     '{room} n’a pas pu lire {item} : aucune réponse de {host}. {reason}',
   'notice.cannotPlay.format': 'L’enceinte ne prend pas en charge ce format.',

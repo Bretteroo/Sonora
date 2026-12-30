@@ -967,6 +967,7 @@ export default {
   'notice.cannotPlay.title': 'Non è stato possibile riprodurlo',
   'notice.cannotPlay.detail':
     '{room} non è riuscita a riprodurre {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} non è riuscita a riprodurlo. {reason}',
   'notice.cannotPlay.stream':
     '{room} non è riuscita a riprodurre {item}: da {host} non è arrivato '
     + 'nulla. {reason}',

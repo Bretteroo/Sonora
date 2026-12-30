@@ -877,6 +877,7 @@ export default {
   'desk.shortcuts.prevZone': '選擇上一個房間群組',
   'notice.cannotPlay.title': '無法播放',
   'notice.cannotPlay.detail': '{room} 無法播放 {item}。{reason}',
+  'notice.cannotPlay.untitled': '{room} 無法播放此內容。{reason}',
   'notice.cannotPlay.stream': '{room} 無法播放 {item}：{host} 沒有任何回應。{reason}',
   'notice.cannotPlay.format': '喇叭不支援這個格式。',
   'notice.cannotPlay.connect': '喇叭無法連上它。',

@@ -49,11 +49,14 @@ export function playbackSays({ status = '', title = '', service = '', host = '',
   const said = SONOS_SAYS[Object.keys(SONOS_SAYS).find((code) => status.endsWith(code))]
   if (said && title && (from || UNNAMED.has(said))) return { detailKey: said, detailParams: { room, item: title, service: from } }
   return {
+    // A speaker does not always say what would not play: a station at an
+    // address nobody answers at is reported with the status alone.
     // The machine is only worth naming when reaching it was the
     // problem. An unsupported format came back from a host that
     // answered perfectly well, and saying "nothing came back from
     // hls.somafm.com" about it would be wrong.
-    detailKey: host && REACH_ERRORS.has(status) ? 'notice.cannotPlay.stream' : 'notice.cannotPlay.detail',
+    detailKey: !title ? 'notice.cannotPlay.untitled'
+      : host && REACH_ERRORS.has(status) ? 'notice.cannotPlay.stream' : 'notice.cannotPlay.detail',
     detailParams: { room, item: title, service, host, reason: reason(status) ? t(reason(status)) : status },
   }
 }

@@ -991,6 +991,7 @@ export default {
   'notice.cannotPlay.title': 'Não foi possível reproduzir',
   'notice.cannotPlay.detail':
     '{room} não conseguiu reproduzir {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} não o conseguiu reproduzir. {reason}',
   'notice.cannotPlay.stream':
     '{room} não conseguiu reproduzir {item}: {host} não devolveu nada. '
     + '{reason}',

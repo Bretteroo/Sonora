@@ -957,6 +957,7 @@ export default {
   'desk.shortcuts.prevZone': 'Välj föregående rumsgrupp',
   'notice.cannotPlay.title': 'Det gick inte att spela upp',
   'notice.cannotPlay.detail': '{room} kunde inte spela upp {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} kunde inte spela upp det. {reason}',
   'notice.cannotPlay.stream':
     '{room} kunde inte spela upp {item}: inget svar kom från {host}. '
     + '{reason}',

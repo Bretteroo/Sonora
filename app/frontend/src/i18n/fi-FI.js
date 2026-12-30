@@ -960,6 +960,7 @@ export default {
   'notice.cannotPlay.title': 'Toisto ei onnistunut',
   'notice.cannotPlay.detail':
     '{room} ei voinut toistaa kohdetta {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} ei voinut toistaa sitä. {reason}',
   'notice.cannotPlay.stream':
     '{room} ei voinut toistaa kohdetta {item}: palvelimelta {host} ei '
     + 'tullut mitään. {reason}',

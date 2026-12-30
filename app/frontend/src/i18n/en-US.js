@@ -878,6 +878,7 @@ export default {
   'desk.shortcuts.prevZone': 'Select Previous Room Group',
   'notice.cannotPlay.title': 'That would not play',
   'notice.cannotPlay.detail': '{room} could not play {item}. {reason}',
+  'notice.cannotPlay.untitled': '{room} could not play it. {reason}',
   'notice.cannotPlay.stream': '{room} could not play {item}: nothing came back from {host}. {reason}',
   'notice.cannotPlay.format': 'The speaker does not support that format.',
   'notice.cannotPlay.connect': 'The speaker could not reach it.',

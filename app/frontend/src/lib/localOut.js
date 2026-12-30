@@ -69,7 +69,22 @@ let quietly = false
 // can act on; that it did not play, and what it was, is told to the reader. The element and its
 // play() each report the same failure, so it is told once.
 function failed() {
-  if (!replaced() && !renewed()) giveUp()
+  if (!replaced() && !renewed() && !passedBy()) giveUp()
+}
+// A station whose next song can be asked for by what it follows goes on past one that will not
+// play, as a speaker does, and names it unless it has no name, as an ad has none. So many of them
+// running are no song's fault.
+const PASSES = 3
+let passes = 0
+function passedBy() {
+  if (!current.program || !nextTrack || passes >= PASSES) return false
+  passes += 1
+  if (current.program.named) unplayed?.({ title: current.title, service: current.service, reason: 'no-sound' }, true)
+  const { url } = current
+  current = { ...current, state: 'TRANSITIONING' }
+  emit()
+  advance().then(() => { if (current.url === url && !coming) giveUp() })
+  return true
 }
 function giveUp() {
   // A player of HLS that has given up stays given up: Play is to start another.
@@ -79,6 +94,12 @@ function giveUp() {
   current = { ...current, state: 'STOPPED', error: 'playback' }
   emit()
   if (news) unplayed?.({ title: current.title, service: current.service, reason: 'no-sound' }, false)
+}
+// Autoplay policies: a play() not started by a click is refused, and the room shows stopped rather
+// than pretending.
+function blocked() {
+  current = { ...current, state: 'STOPPED', error: 'blocked' }
+  emit()
 }
 // Whether another is on its way in place of what has just failed. It is then told that what came
 // before it is over, unless it is the same thing asked for anew.
@@ -197,7 +218,8 @@ let broadcast = false
 // Whether what is loaded has places to go to: a song or a book, and no broadcast. A browser can
 // read a length for a station too, that of the little it has of it so far, so where the service
 // states none the length has to be a long one.
-const placed = () => firstLength > 0 && !broadcast && (stated > 0 || listed() || !current.station || firstLength > 300)
+const placed = () => firstLength > 0 && !broadcast
+  && (stated > 0 || listed() || !current.station || Boolean(current.program) || firstLength > 300)
 // The loaded track's length. The service's figure stands from the moment the
 // track is loaded, and goes on standing while the element's own measurement
 // agrees with it to within a couple of seconds: the lyrics are looked up by
@@ -330,8 +352,11 @@ function retire() {
   const old = element
   if (!old) return
   element = null
-  try { old.pause(); old.removeAttribute('src'); old.load() } catch { /* already gone */ }
-  old.remove()
+  dispose(old)
+}
+function dispose(el) {
+  try { el.pause(); el.removeAttribute('src'); el.load() } catch { /* already gone */ }
+  el.remove()
 }
 function wakeAudio() {
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
@@ -387,6 +412,11 @@ let current = {
   duration: 0,
   // Whether a station or a book has another track after this one.
   hasNext: false,
+  // What a station says may be done while this song of its plays, and what it wants to be told of
+  // the listening, for a service that says (backend, _program_rules). Null for anything else.
+  program: null,
+  // How much of the song was in pieces before the one playing, in seconds.
+  offset: 0,
   // An album or playlist playing here: its tracks, shaped like a speaker's
   // queue items, and the place of the one playing (from 0). Null otherwise.
   queue: null,
@@ -576,7 +606,9 @@ function maybeCross(el) {
   crossing = url
   Promise.resolve(afterEnd(true)).finally(() => { if (crossing === url) crossing = '' })
 }
-function handOff() {
+// The one playing is set aside for the one after it: to fade out under it, or, where the two are to
+// join (lookAhead), to play its last moment out.
+function handOff(joining = false) {
   const el = element
   outgoing = el
   element = null
@@ -585,12 +617,12 @@ function handOff() {
   outgoingHls = hls
   hls = null
   outGain = 1
-  inGain = 0
+  inGain = joining ? 1 : 0
   fadeLen = 0
   const done = () => { if (outgoing === el) endFade() }
   el.addEventListener('ended', done)
   el.addEventListener('error', done)
-  fadeTimer = setInterval(fadeStep, 50)
+  fadeTimer = joining ? setTimeout(done, 2000) : setInterval(fadeStep, 50)
   crossing = ''
 }
 function fadeStep() {
@@ -622,14 +654,67 @@ function endFade() {
   const old = outgoing
   outgoing = null
   if (outgoingHls) { try { outgoingHls.destroy() } catch { /* already gone */ } outgoingHls = null }
-  if (old) {
-    try { old.pause(); old.removeAttribute('src'); old.load() } catch { /* already gone */ }
-    old.remove()
-  }
+  if (old) dispose(old)
   if (outgoingSource) { try { outgoingSource.disconnect() } catch { /* gone with its element */ } outgoingSource = null }
   inGain = 1
   outGain = 1
   fadeLen = 0
+  applyLevel()
+}
+
+// The song a station hands over next, where it says what may be done with its songs: asked for a
+// little before the one playing ends, and given an element of its own to load in, so that one
+// follows the other with no hole between them. Some stations cut a song into pieces, to be heard as
+// one. `of` is the address it is to follow, `more` what the server said, and `el` the element,
+// silent until load takes it up.
+const AHEAD_S = 12
+// How long before the end the next is started. An element that is ready is that long in making its
+// first sound: about 50 ms in Firefox and 10 in Chromium.
+const LEAD_MS = 60
+let ahead = null
+// Whether this browser lets no element sound by itself but one a press has started, as Safari does:
+// one song then follows another on the one element, with the moment of silence that takes.
+let alone = false
+function lookAhead(el) {
+  if (!current.program || !nextTrack || coming || el.paused || listed()) return
+  const length = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : current.duration
+  const left = length - (el.currentTime || 0)
+  if (!(left > 0 && left <= AHEAD_S)) return
+  if (ahead?.of !== current.url) { getReady(); return }
+  if (!ahead.el || ahead.timer || left > 1) return
+  const mine = ahead
+  mine.timer = setTimeout(() => {
+    mine.timer = null
+    if (ahead === mine && el === element && !el.paused && !el.ended && !coming) afterEnd(false)
+  }, Math.max(0, left * 1000 - LEAD_MS))
+}
+async function getReady() {
+  dropAhead()
+  const mine = { of: current.url, more: null, el: null, timer: null }
+  ahead = mine
+  const more = await nextTrack({ why: 'early', at: current.program.item }).catch(() => null)
+  if (ahead !== mine || !more?.url) return
+  mine.more = more
+  // HLS is played by a library, and a page that may reach only Sonora has the address turned.
+  if (alone || more.hls || more.hold || (through && direct(more.url))) return
+  mine.el = make()
+  mine.el.preload = 'auto'
+  mine.el.src = more.url
+}
+function dropAhead() {
+  const was = ahead
+  ahead = null
+  if (was?.timer) clearTimeout(was.timer)
+  if (was?.el) dispose(was.el)
+}
+// Another element takes the place of the one before it.
+function takeOver(el, able) {
+  if (element) {
+    if (element === graphElement && able) reroute = true
+    retire()
+  }
+  element = el
+  el.id = 'sonora-local-out'
   applyLevel()
 }
 
@@ -643,7 +728,9 @@ function snapshot() {
   const el = element
   const positionAt = el && Number.isFinite(el.currentTime)
     ? performance.now() - Math.max(0, el.currentTime - (current.position || 0)) * 1000 : null
-  const base = { ...current, positionAt }
+  // A song in pieces is counted through them, and has no length anybody has said.
+  const base = { ...current, positionAt, position: current.position + current.offset,
+                 duration: current.program?.unsaid ? 0 : current.duration }
   const place = standing()
   if (place < 0 || !(current.hasNext || headed()) || repeats() === 'all') return base
   const at = shuffles() ? playOrder().indexOf(place) : place
@@ -664,6 +751,7 @@ function clock(on) {
     // One that failed is no longer where it was, and one on its way to a place is not there yet.
     if (!el || el.error) return
     maybeCross(el)
+    lookAhead(el)
     const position = resumeAt ? current.position : Math.floor(el.currentTime || 0)
     if (short && position > shortAt + 10) short = 0
     const duration = lengthOf(el)
@@ -681,44 +769,51 @@ function emit() {
 function audio() {
   if (element) return element
   if (typeof document === 'undefined') return null
-  const el = document.createElement('audio')
-  element = el
-  // A retired element (see retire()) may still fire an event or two as it
-  // is taken down; only the current one speaks for the room.
-  const mine = (fn) => (...args) => { if (el === element) fn(...args) }
+  element = make()
   element.id = 'sonora-local-out'
-  element.preload = 'none'
-  // A stream is live: never let the browser try to resume from a cached point.
-  element.autoplay = false
   applyLevel()
-  element.addEventListener('playing', mine(() => {
+  return element
+}
+// What the element has found out about what it holds.
+function measured() {
+  if (element.readyState > 0) arrived = true
+  if (!firstLength && Number.isFinite(element.duration) && element.duration > 0) firstLength = element.duration
+  const duration = lengthOf(element)
+  if (duration === current.duration) return
+  current = { ...current, duration }
+  emit()
+}
+function make() {
+  const el = document.createElement('audio')
+  // A retired element (see retire()) may still fire an event or two as it
+  // is taken down, and one made ready speaks for nobody yet (lookAhead);
+  // only the current one speaks for the room.
+  const mine = (fn) => (...args) => { if (el === element) fn(...args) }
+  el.preload = 'none'
+  // A stream is live: never let the browser try to resume from a cached point.
+  el.autoplay = false
+  el.addEventListener('playing', mine(() => {
     current = { ...current, state: 'PLAYING', error: '' }
+    pausedAt = 0
+    passes = 0
     clock(true)
     emit()
     goOn()
   }))
-  element.addEventListener('seeked', mine(() => { if (hushed && !resumeAt) hush(false) }))
-  const measured = () => {
-    if (element.readyState > 0) arrived = true
-    if (!firstLength && Number.isFinite(element.duration) && element.duration > 0) firstLength = element.duration
-    const duration = lengthOf(element)
-    if (duration === current.duration) return
-    current = { ...current, duration }
-    emit()
-  }
-  element.addEventListener('loadedmetadata', mine(measured))
-  element.addEventListener('durationchange', mine(measured))
-  element.addEventListener('pause', mine(() => {
+  el.addEventListener('seeked', mine(() => { if (hushed && !resumeAt) hush(false) }))
+  el.addEventListener('loadedmetadata', mine(measured))
+  el.addEventListener('durationchange', mine(measured))
+  el.addEventListener('pause', mine(() => {
     // A track that plays to its end is paused by the browser a moment before
     // the browser says it has ended. `ended` speaks for that; reported as a
     // pause, the end of a song would look like someone stopping it.
     if (element.ended) { clock(false); return }
     // Pausing a live stream and pausing a track look the same to the element;
     // the room reports PAUSED and picks up from live on the next play.
-    if (current.state !== 'STOPPED') { clock(false); current = { ...current, state: 'PAUSED_PLAYBACK' }; emit() }
+    if (current.state !== 'STOPPED') { clock(false); pausedAt = performance.now(); current = { ...current, state: 'PAUSED_PLAYBACK' }; emit() }
   }))
-  element.addEventListener('waiting', mine(() => { current = { ...current, state: 'TRANSITIONING' }; emit() }))
-  element.addEventListener('ended', mine(() => {
+  el.addEventListener('waiting', mine(() => { current = { ...current, state: 'TRANSITIONING' }; emit() }))
+  el.addEventListener('ended', mine(() => {
     // An element that failed is moved to its end by the browser and says it has ended, which
     // is the failure's doing and no end; and an end told of after the element was given
     // something new belongs to what it held before.
@@ -731,7 +826,7 @@ function audio() {
     short = 0
     afterEnd(false)
   }))
-  element.addEventListener('error', mine(() => {
+  el.addEventListener('error', mine(() => {
     if (resting()) return
     // A station's list is often the same stream several ways over, so a
     // failure moves to the next entry before it is called a failure.
@@ -741,8 +836,8 @@ function audio() {
   }))
   // In the page rather than detached: the element is then inspectable, and a
   // browser treats a document's own media element consistently.
-  document.body.appendChild(element)
-  return element
+  document.body.appendChild(el)
+  return el
 }
 
 // What follows the end of a track: at its real end, or CROSS_S seconds short
@@ -791,21 +886,24 @@ function takenUp(at = current.position) {
 // Load what is loaded over again, to go on from a place in it.
 function takeUp(at) {
   return localOut.load({ ...lastLoad, duration: lastLoad.duration || (placed() ? firstLength : 0),
-                         queueIndex: current.queueIndex, inList: current.inList, stale, at })
+                         queueIndex: current.queueIndex, inList: current.inList, offset: current.offset, stale, at })
 }
 
 // The next song of what serves them one at a time, with no places to name: a station, or a list
 // whose playing track was taken out of it. With nothing after it the track plays on, as a
 // speaker's does when Next is pressed on the last of its queue. Asked for the sake of a crossfade
 // (`fade`), it does too, and why there is nothing is said at its end.
-async function advance(fade = false) {
+// `why` is what a station may want to know: whether the song came to its end (`next`), or was left
+// for the one after it (`skip`), which it may refuse. What was made ready follows an end only.
+async function advance(fade = false, why = 'next') {
   const asked = nextTrack
   const mine = want(-1, { fade, more: 0 })
   let more = null
   let ask = asked
+  let at = current.program?.item || ''
+  let got = why === 'next' && ahead?.of === current.url ? ahead.more : null
   for (;;) {
-    let got = null
-    try { got = await ask() } catch { got = null }
+    if (!got) try { got = await ask({ why, at }) } catch { got = null }
     // A station begun afresh has a way on of its own.
     if (got?.next) ask = got.next
     // Something else may have been asked for while this was in flight, or the station swapped for
@@ -817,11 +915,35 @@ async function advance(fade = false) {
     // two asked for at once can both be answered with the same song.
     if (!mine.more || !got?.url) break
     mine.more -= 1
+    at = got.program?.item || at
+    got = null
   }
   tell(more, fade)
   if (!more || !more.url) return cameToNothing(mine)
+  // A station's limit on playing with nobody there: its next song waits for a press.
+  if (more.hold) mine.held = true
   // A track of a list says which service it is from; a station's need not.
-  return localOut.load({ ...more, service: more.service || current.service, next: ask, turn: mine })
+  return localOut.load({ ...more, service: more.service || current.service, next: ask, turn: mine, came: why })
+}
+// A station keeps a listener's place through a pause for so long (`program.pause`), and says after
+// that where to go on from.
+let pausedAt = 0
+const expired = () => Boolean(current.program?.pause && pausedAt && nextTrack)
+  && performance.now() - pausedAt > current.program.pause * 1000
+async function goOnFrom() {
+  const { item } = current.program
+  const mine = want()
+  current = { ...current, state: 'TRANSITIONING' }
+  emit()
+  const more = await nextTrack({ why: 'resume', at: item }).catch(() => null)
+  if (mine.gone) return undefined
+  if (more?.url && (!more.program?.same || more.at)) return localOut.load({ ...more, next: more.next || nextTrack, turn: mine })
+  tell(more)
+  // The same song, and no word of where in it: it goes on from where it was left.
+  const { held } = mine
+  cameToNothing(mine)
+  pausedAt = 0
+  return held || (more && !more.url && more.reason !== 'ended') ? undefined : localOut.play()
 }
 
 function detachHls() {
@@ -927,6 +1049,20 @@ async function go(index, after = null, { by = 'press', turn = null } = {}) {
   return nothing()
 }
 
+function moveTo(seconds) {
+  uncross()
+  const el = audio()
+  const length = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : stated
+  if (!el || !length) return
+  const to = Math.max(0, Math.min(length, Number(seconds) || 0))
+  short = 0
+  // A song that is being taken up again, or has failed, goes there once it plays.
+  if (resumeAt || coming?.anew || el.error) resumeAt = to
+  else el.currentTime = to
+  current = { ...current, position: Math.floor(resumeAt || el.currentTime) }
+  emit()
+}
+
 export const localOut = {
   subscribe(listener) {
     listeners.add(listener)
@@ -943,7 +1079,7 @@ export const localOut = {
                service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
                serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0, turn = null,
-               again = null, stale: aged = null, at = null, quiet = false }) {
+               again = null, stale: aged = null, at = null, quiet = false, program = null, came = '', offset = null }) {
     // What this is the answer to (asking), or a new thing asked for.
     const mine = turn || want()
     if (mine.gone) return
@@ -957,15 +1093,21 @@ export const localOut = {
       if (mine.gone) return
     }
     if (coming === mine) coming = null
+    const ready = ahead?.el && ahead.more.url === url && !ahead.el.error ? ahead.el : null
+    if (ready) { clearTimeout(ahead.timer); ahead = null } else dropAhead()
     const nth = (loads += 1)
     const { held } = mine
     const able = typeof window !== 'undefined' && readable(url, isHls)
     // The next track of a crossfade starts on an element of its own while the
     // one before it fades out; anything else played ends a fade under way.
-    if (crossing && crossing === current.url && element && !element.paused && !element.ended) handOff()
+    const before = element
+    const sounding = element && !element.paused && !element.ended
+    if (crossing && crossing === current.url && sounding) handOff()
+    else if (ready && sounding && came === 'next') handOff(true)
     else endFade()
     crossedFor = ''
-    if (!able && element && element === graphElement) retire()
+    if (ready) takeOver(ready, able)
+    else if (!able && element && element === graphElement) retire()
     const el = audio()
     if (!el) return
     wakeAudio()
@@ -985,13 +1127,16 @@ export const localOut = {
     if (fresh && list) { listNext = next; listService = service; reopenList = reopen }
     if (!list) { jumpTrack = null; listNext = null; listService = ''; reopenList = null }
     const within = Boolean(list) && inIt
+    // How much of this song has been heard in pieces before this one.
+    const anew = mine.anew && title === mine.title
+    const heard = offset ?? (anew ? current.offset : program?.part && current.program ? current.offset + (firstLength || current.position) : 0)
     stated = Math.max(0, Math.floor(Number(duration) || 0))
     firstLength = 0
     arrived = false
     broadcast = false
     // A song given a new address goes on from where it was, and anything else begins at its start:
     // a station asked anew has gone on to another song.
-    const from = at ?? (mine.anew && title === mine.title ? resumeAt : 0)
+    const from = at ?? (anew ? resumeAt : 0)
     if (at === null && !mine.anew) short = 0
     resumeAt = from > 2 ? from : 0
     if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null }
@@ -999,7 +1144,7 @@ export const localOut = {
     // The list is not kept here: Play after Stop keeps whatever list the
     // room holds by then, which an edit may have changed.
     lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, hls: isHls, next,
-                 serviceId, itemId, fromZone, account, duration: stated, audioMime, audioBitrate, again }
+                 serviceId, itemId, fromZone, account, duration: stated, audioMime, audioBitrate, again, program }
     stale = aged
     nextTrack = next
     replay = null
@@ -1007,15 +1152,16 @@ export const localOut = {
     current = { ...current, url, title, sub, artist, album, art, service, mediaUri, station, serviceId, itemId, fromZone,
                 account, audioMime, audioBitrate, audioPending: Boolean(url), audioCodec: '', audioVariable: null, audioSampleRate: 0, audioBitDepth: 0,
                 audioLossless: null, restored: false, readable: able,
+                program: program ? { ...program, came, unsaid: !stated } : null, offset: heard,
                 position: Math.floor(resumeAt), duration: stated, hasNext: Boolean(next), streamText: '',
                 queue: list || null, queueIndex: within ? queueIndex : -1, inList: within, session: kept,
                 error: '', state: held ? 'PAUSED_PLAYBACK' : 'TRANSITIONING' }
-    if (held) clock(false)
+    if (held) { clock(false); pausedAt = performance.now() }
     // The level displays hold the analyser they were given; the new element is
     // routed to it, as the one it follows was.
     if (reroute) { reroute = false; if (able) localOut.analyser() }
     emit()
-    watchTitle(url, title, isHls)
+    watchTitle(program ? '' : url, title, isHls)
     readFormat(url, stated, urls || [])
     detachHls()
     rest = (urls || []).slice(1)
@@ -1043,6 +1189,8 @@ export const localOut = {
       } catch {
         el.src = url
       }
+    } else if (ready) {
+      measured()
     } else {
       el.src = url
     }
@@ -1055,15 +1203,21 @@ export const localOut = {
     } catch (exc) {
       // Paused, or taken over by something else, before it was heard: no failure of its own.
       if (exc?.name === 'AbortError' || current.url !== url) return
+      if (exc?.name === 'NotAllowedError' && ready && before) {
+        alone = true
+        endFade()
+        takeOver(before, able)
+        document.body.appendChild(before)
+        before.src = url
+        try { await before.play() } catch (again) { if (again?.name === 'NotAllowedError') blocked(); else if (again?.name !== 'AbortError') failed() }
+        return
+      }
       if (exc?.name !== 'NotAllowedError') {
         // Nor is it one while a station's list has another stream to try.
         if (!rest.length && el.src === given) failed()
         return
       }
-      // Autoplay policies: a play() not started by a click is refused, and the
-      // room shows stopped rather than pretending.
-      current = { ...current, state: 'STOPPED', error: 'blocked' }
-      emit()
+      blocked()
     }
   },
 
@@ -1075,8 +1229,8 @@ export const localOut = {
     through = ask
     if (coming || !lastLoad || !direct(current.url) || !['PLAYING', 'TRANSITIONING'].includes(current.state)) return
     const at = Number.isFinite(element?.duration) ? element.currentTime : 0
-    await localOut.load({ ...lastLoad, queueIndex: current.queueIndex, inList: current.inList })
-    if (at > 2) localOut.seek(at)
+    await localOut.load({ ...lastLoad, queueIndex: current.queueIndex, inList: current.inList, offset: current.offset })
+    if (at > 2) moveTo(at)
   },
 
   /**
@@ -1191,6 +1345,7 @@ export const localOut = {
       await takeUp(resumeAt || (current.state === 'PAUSED_PLAYBACK' && placed() ? current.position : 0))
       return
     }
+    if (el.paused && expired()) { await goOnFrom(); return }
     if (el.paused) stale = performance.now()
     try {
       await el.play()
@@ -1205,8 +1360,7 @@ export const localOut = {
       // Paused again before it was heard, which is no failure.
       if (exc?.name === 'AbortError') return
       if (exc?.name !== 'NotAllowedError') { failed(); return }
-      current = { ...current, state: 'STOPPED', error: 'blocked' }
-      emit()
+      blocked()
     }
   },
 
@@ -1227,6 +1381,7 @@ export const localOut = {
   stop() {
     endFade()
     letGo()
+    dropAhead()
     const el = audio()
     detachHls()
     rest = []
@@ -1248,19 +1403,9 @@ export const localOut = {
     emit()
   },
 
-  /** Move within the current track. Seconds; a live stream ignores it. */
+  /** Move within the current track, where it may be. Seconds; a live stream ignores it. */
   seek(seconds) {
-    uncross()
-    const el = audio()
-    const length = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : stated
-    if (!el || !length) return
-    const to = Math.max(0, Math.min(length, Number(seconds) || 0))
-    short = 0
-    // A song that is being taken up again, or has failed, goes there once it plays.
-    if (resumeAt || coming?.anew || el.error) resumeAt = to
-    else el.currentTime = to
-    current = { ...current, position: Math.floor(resumeAt || el.currentTime) }
-    emit()
+    if (current.program?.seek !== false) moveTo(seconds)
   },
 
   /**
@@ -1268,6 +1413,8 @@ export const localOut = {
    * its modes, otherwise whatever the station, book, or list serves next.
    */
   next() {
+    // A song its station will not have skipped, an ad for one, plays on.
+    if (current.program?.skip === false && !coming) return undefined
     endFade()
     // Something without places is on its way: a station's song, and this is one more of them, or
     // something new, which nothing is known to come after yet.
@@ -1277,7 +1424,7 @@ export const localOut = {
     }
     if (!current.hasNext && !headed()) return undefined
     const to = following()
-    if (to === null) return nextTrack ? advance() : undefined
+    if (to === null) return nextTrack ? advance(false, 'skip') : undefined
     return to >= 0 ? go(to, later(to)) : undefined
   },
 
@@ -1416,7 +1563,7 @@ export const localOut = {
     replay = null
     forgetOrder()
     current = { ...current, url: '', mediaUri: '', title: '', sub: '', artist: '', album: '', art: '', station: '',
-                service: '', serviceId: 0, itemId: '', fromZone: '', account: '', duration: 0,
+                service: '', serviceId: 0, itemId: '', fromZone: '', account: '', duration: 0, program: null, offset: 0,
                 streamText: '', hasNext: false, restored: false, queue: null, queueIndex: -1, inList: false, session: null }
     emit()
     return true
@@ -1434,6 +1581,7 @@ export const localOut = {
    * this one has barely begun; otherwise back to the top of this one.
    */
   previous() {
+    if (current.program?.back === false) return undefined
     uncross()
     // A song on its way has barely begun either.
     const place = standing()
@@ -1446,6 +1594,7 @@ export const localOut = {
     if (coming && !coming.fade) return undefined
     const el = audio()
     if (el) { el.currentTime = 0; resumeAt = 0; current = { ...current, position: 0 }; emit() }
+    return undefined
   },
 
   setVolume(level) {

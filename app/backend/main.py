@@ -22,6 +22,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 from xml.sax.saxutils import escape
 
 import aiohttp
@@ -64,6 +65,7 @@ from .errorlog import ErrorLog
 from .pages import Page
 from .sonos import fetchguard, localplay
 from .sonos.network import room_health
+from .sonos.programradio import Program, RadioError, Song, Window
 from .sonos import icy
 from .sonos import hhsettings
 from .sonos.cloud import CloudError, NotSignedIn, service_categories
@@ -2064,6 +2066,228 @@ async def _radio_track(session: dict) -> dict | None:
     return None
 
 
+#: The most of a radio endpoint's songs tried for one that plays before its
+#: station is given up on.
+_PROGRAM_TRIES = 5
+
+#: Why a radio endpoint is asked for a song, by what the page wants one for:
+#: to begin; what will follow the song playing, asked a little before its end
+#: (``early``) or at it (``next``); what follows one the listener has had
+#: enough of; what to go on with after a pause longer than the station allows;
+#: the same song by a fresh address (``again``); or the one a page that was
+#: reloaded had been playing (``back``).
+_PROGRAM_REASONS = {"load": "load", "early": "refresh", "next": "refresh", "skip": "skipNext",
+                    "resume": "resume", "again": "refresh", "back": "refresh"}
+
+
+async def _program_session(uri: str, household, service, context: dict, station: str,
+                           account: str = "", zone: str = "") -> dict | None:
+    """Open a listening session on a station whose service has a radio endpoint.
+
+    None where it has none, or where the endpoint has nothing for Sonora: the
+    station is then asked for as any other is.
+    """
+    ctl = controller()
+    base, version = await ctl.presentation.radio_endpoint(service.manifest_uri)
+    if not base.lower().startswith("https://"):
+        return None
+    token = context.get("token", "")
+    program = Program(base, station, version=version, token=token,
+                      household_id=ctl.smapi.household_for(household.id, token))
+    session = {"station": station, "smapi": context, "queue": [], "index": 0, "sid": service.id,
+               "account": account, "service": service.name, "household": household.id, "zone": zone, "uri": uri,
+               "at": time.time(), "program": program, "songs": {}, "here": "", "touched": time.time()}
+    try:
+        first = await _program_song(session, "load")
+    except RadioError as exc:
+        log.info("%s's radio endpoint gave nothing for %s: %s", service.name, station, exc)
+        return {"url": "", "reason": "stream-limit", "service": service.name} if exc.limited else None
+    if first is None or not first["url"]:
+        return first
+    _sweep_radio_sessions()
+    key = secrets.token_urlsafe(18)
+    _RADIO_SESSIONS[key] = session
+    return {**first, "reason": "", "service": service.name, "session": key}
+
+
+async def _program_song(session: dict, why: str = "next", at: str = "") -> dict | None:
+    """The song of a radio endpoint's station to play, and what may be done during it.
+
+    ``why`` is one of ``_PROGRAM_REASONS``, and ``at`` the song the page is
+    on, which the service is told as a speaker tells it. The service says
+    which song it is to be: one it has moved on from is not come back to.
+    None when the station has nothing more.
+    """
+    program: Program = session["program"]
+    pressed = why in ("load", "skip", "resume")
+    before, window = session.get("window"), await _program_window(session, _PROGRAM_REASONS[why], at, pressed)
+    # Not from the song the page is on when that has only come to its end, or Next was
+    # pressed: what follows it is then begun at its start.
+    if why == "resume" or window.start != at:
+        window.catch_up()
+    if why == "load":
+        # What it allows is not worth the station: with no answer the usual holds.
+        try:
+            await controller().programs.context(program)
+        except RadioError as exc:
+            log.info("no rules from %s for %s: %s", session["service"], program.station, exc)
+    if why == "skip" and window.skipped_out:
+        return {"url": "", "reason": "skip-limit", "service": session["service"]}
+    if pressed:
+        session["touched"] = time.time()
+    current, _named, held = session["songs"].get(at, (None, "", None))
+    if why == "back" and held and window.around(at, before) < 0:
+        # The page reported the song as over when it went, and the service has moved on from it.
+        window, songs = before, [current]
+    elif pressed and window.start and window.start != at:
+        # The service names where to play from, and a press moves the listener there.
+        songs = window.opening()
+    elif why in ("early", "next", "skip"):
+        songs = window.after(at, before)
+        # Next leaves the whole song, whatever pieces of it are to come.
+        while why == "skip" and current and songs and songs[0].goes_on(current):
+            songs = songs[1:]
+    else:
+        songs = window.songs[max(0, window.around(at, before)):]
+    chosen = await _program_playable(session, songs)
+    if chosen is None and why == "back" and held:
+        chosen = current, held
+    if chosen is None:
+        # The end of what it said was coming: what comes after that.
+        last = songs[-1].id if songs else at
+        before, window = window, await _program_window(session, "queueCompleted", last)
+        chosen = await _program_playable(session, window.after(last, before))
+    if chosen is None and why in ("next", "skip"):
+        # A station has no end, so one with no more to say is begun once more. Pandora, for one,
+        # leaves the place of an ad empty until it has been told that the song before it is playing.
+        window = await _program_window(session, "load")
+        chosen = await _program_playable(session, [song for song in window.opening() if song.id != at])
+    if chosen is None or not chosen[1]["url"]:
+        return chosen[1] if chosen else None
+    song, found = chosen
+    same = why in ("resume", "again", "back") and window.place(song.id) == window.around(at, before)
+    session["window"], session["at"], session["here"] = window, time.time(), song.id
+    answer = {**found, "track": {**_track_facts(song), "id": song.object_id or song.id},
+              "account": session["account"], "program": _program_rules(program, song)}
+    if song.id == window.start and window.position and why not in ("again", "back"):
+        answer["from"] = window.position
+    if same:
+        # The song the page is on, whatever its id now is.
+        answer["program"]["same"] = True
+    if why in ("early", "next"):
+        if current and song.goes_on(current):
+            answer["program"]["part"] = True
+        # The station's limit on playing with nobody there: it goes on to the next song paused.
+        limit = program.seconds("playTtlSec")
+        if limit and time.time() - session["touched"] > limit:
+            answer["hold"] = True
+    return answer
+
+
+async def _program_playable(session: dict, songs: list[Song]) -> tuple[Song, dict] | None:
+    """The first of a station's songs the page can play, with where it is.
+
+    One with no address, or that the household's filter keeps out, is passed
+    over, and so many of them running are taken for the station's answer.
+    """
+    for song in songs[:_PROGRAM_TRIES]:
+        found = await _program_address(session, song)
+        if found is not None:
+            return song, found
+    return None
+
+
+async def _program_window(session: dict, reason: str, at: str = "", explicit: bool = False) -> Window:
+    """What a station plays from ``at`` on, asked again with a renewed login where the first has run out."""
+    program = session["program"]
+    try:
+        return await controller().programs.window(program, reason, at, explicit)
+    except RadioError as exc:
+        if exc.status != 401 or not await _program_login(session):
+            raise
+    return await controller().programs.window(program, reason, at, explicit)
+
+
+async def _program_login(session: dict) -> bool:
+    """Whether there is another way to say who is asking, after a radio endpoint would not take the first.
+
+    Such an endpoint only refuses a login that has run out. The same service's
+    SMAPI hands over the new one, so it is asked something small, and what
+    Sonora then holds is tried. A login made in a Sonos S2 app may also be
+    taken only under its account's own form of the household's id.
+    """
+    ctl, program = controller(), session["program"]
+    household = ctl.households.get(session["household"])
+    service = await _cached_service(ctl, household, session["sid"]) if household else None
+    if service is None or not program.token:
+        return False
+    try:
+        await ctl.smapi.get_media_metadata(item_id=session["station"], **session["smapi"])
+    except Exception as exc:  # noqa: BLE001 - whether it renewed the login is what matters
+        log.info("%s, asked about %s: %s", service.name, session["station"], exc)
+    context, _account = await _stream_login(ctl, household, service, smapi_account_serial(session["uri"]))
+    if context and context["token"] and context["token"] != program.token:
+        session["smapi"], program.token = context, context["token"]
+        return True
+    own = ctl.smapi.account_identity(household.id, program.token)
+    if own and own != program.household_id:
+        program.household_id = own
+        return True
+    return False
+
+
+async def _program_address(session: dict, song: Song) -> dict | None:
+    """Where one of a station's songs is, for the page to play; None for one to be passed over.
+
+    The window names the address itself, or only the song, for which SMAPI
+    gives the address as for any song of the service.
+    """
+    ctl = controller()
+    if song.explicit and ctl.smapi.filters(session["household"]):
+        return None
+    url, headers, named = song.url, {}, song.url
+    if not url and song.object_id:
+        try:
+            answer = await ctl.smapi.get_media_uri(item_id=song.object_id, **session["smapi"])
+        except Exception as exc:  # noqa: BLE001 - the next song may still play
+            log.info("no URL for %s: %s", song.object_id, exc)
+            if getattr(exc, "limited", False):
+                return {"url": "", "reason": "stream-limit", "service": session["service"]}
+            return None
+        url, headers = answer.get("url") or "", answer.get("headers") or {}
+        # Reported by the address a speaker knows it by, not the one it led to.
+        named = (f"x-sonos-http:{quote(song.object_id, safe='')}?sid={session['sid']}&flags=0"
+                 f"&sn={smapi_account_serial(session['uri'])}")
+    url = _page_playable(url)
+    if not url:
+        return None
+    # A song's own file needs no looking into, and some addresses answer only so often.
+    whole = (audiofacts.clean_mime(song.mime_type).startswith("audio/")
+             and not localplay.looks_like_playlist(song.mime_type, url))
+    found = {"url": url, **({"headers": headers} if headers or not whole else {}), **({"followed": True} if whole else {})}
+    session["songs"][song.id] = (song, named, found)
+    while len(session["songs"]) > 40:
+        del session["songs"][next(iter(session["songs"]))]
+    return found
+
+
+def _program_rules(program: Program, song: Song) -> dict:
+    """What the page keeps to while a song of a station plays, and what it is to report.
+
+    The defaults are the ones Sonos documents for a station that does not say.
+    Limits are in seconds, and what is reported when in milliseconds played.
+    """
+    def when(key: str) -> int | None:
+        said = program.reports.get(key)
+        return int(said) if isinstance(said, (int, float)) and not isinstance(said, bool) and said >= 0 else None
+
+    return {"item": song.id, "named": bool(song.title),
+            "skip": program.may(song, "canSkip", True), "seek": program.may(song, "canSeek", True),
+            "back": program.may(song, "canSkipBack", False), "pause": program.seconds("pauseTtlSec"),
+            "first": when("sendUpdateAfterMillis"), "every": when("periodicIntervalMillis") or None,
+            "presses": bool(program.reports.get("sendPlaybackActions") or program.policies.get("notifyUserIntent"))}
+
+
 #: The most tracks of one album or playlist the browser room lists.
 _ALBUM_LIMIT = 2000
 
@@ -2123,7 +2347,8 @@ async def _listed_track(session: dict, item, known: bool = False) -> dict:
     url = _page_playable(answer.get("url"))
     if not url:
         return refused
-    led = await _followed(url, headers=answer.get("headers"))
+    led = await _followed(url, headers=answer.get("headers"),
+                          unlock=_key_asker(item.id, _track_context(session, item)))
     if not led["url"]:
         return {**refused, "reason": led["reason"], "strikes": _OF_THIS_ONE}
     return {"track": _track_facts(item), "account": _track_account(session, item), **whose, **led, "followed": True}
@@ -2354,14 +2579,16 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
             "household": household, "object_id": object_id}
 
 
-async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict | None:
+async def _service_stream(uri: str, zone: str | None, start: str = "", listening: bool = True) -> dict | None:
     """Ask the service itself for a URL the page can play.
 
     A speaker handed ``x-sonosapi-stream:s34635?sid=254`` calls the service's
     ``getMediaURI`` with the household's own credentials and plays what comes
     back. Sonora makes the same call, with the same credentials it browses
     with, so the browser room can play a station or a track and not only a
-    plain radio URL.
+    plain radio URL. A station whose service has a radio endpoint of its own
+    is asked for there, as a speaker asks (``_program_session``), where
+    somebody is ``listening``: to be asked for songs is to be listened to.
     """
     ctl = controller()
     sid, item = smapi_media_ref(uri)
@@ -2393,6 +2620,10 @@ async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict |
     if context is None:
         # With no login, Sonora's own or the speakers', there is no asking it.
         return {"url": "", "reason": "needs-link", "service": service.name}
+    if listening and uri.startswith("x-sonosapi-radio:"):
+        begun = await _program_session(uri, household, service, context, item, account=account, zone=zone or "")
+        if begun is not None:
+            return begun
     if container:
         walked = await _radio_session(uri, household, service, context, item, container=True, start=start,
                                       account=account, zone=zone or "")
@@ -2424,7 +2655,19 @@ async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict |
     # from the same call.
     facts = await _stream_facts(item, service, context)
     return {"url": url, "reason": "", "headers": answer.get("headers") or {}, "service": service.name,
-            "account": account, **facts}
+            "account": account, "unlock": _key_asker(item, context), **facts}
+
+
+def _key_asker(item: str, context: dict):
+    """How the key to an encrypted stream is come by: from the service whose
+    ``item`` it is, asked as a speaker asks it. None where it gives none."""
+    async def ask(uri: str) -> bytes | None:
+        try:
+            return await controller().smapi.get_content_key(item_id=item, uri=uri, **context)
+        except Exception as exc:  # noqa: BLE001 - the stream is then said to be locked
+            log.info("no key to %s: %s", item, exc)
+            return None
+    return ask
 
 
 async def _stream_facts(item: str, service, context: dict) -> dict:
@@ -2448,18 +2691,18 @@ def _its_headers(url: str, named: str, headers: dict | None) -> dict:
     return dict(headers or {}) if (here.scheme, here.netloc) == (there.scheme, there.netloc) else {}
 
 
-async def _variant_protected(url: str, headers: dict | None = None) -> bool:
-    """Whether an HLS variant's playlist names a key only the service can open."""
+async def _variant_lock(url: str, headers: dict | None = None) -> str | None:
+    """What an HLS variant's playlist is locked with (``localplay.hls_lock``)."""
     if not fetchguard.safe_to_fetch(url):
-        return False
+        return None
     try:
         async with state["outward"].get(url, headers={**(headers or {}), "Range": "bytes=0-8191"},
                                         timeout=aiohttp.ClientTimeout(total=15)) as answer:
             body = (await answer.content.read(8192)).decode("utf-8", "replace")
     except Exception as exc:
         log.info("could not read the variant %s: %s", url, exc)
-        return False
-    return localplay.hls_is_protected(body)
+        return None
+    return localplay.hls_lock(body)
 
 
 #: The most a recording sent in place of a broadcast may weigh. A notice is a
@@ -2486,7 +2729,7 @@ async def _recording_instead(uri: str, zone: str) -> str | None:
     """
     answer = localplay.browser_url(uri)
     if not answer["url"] and answer["reason"] in ("needs-speaker", "needs-queue"):
-        answer = await _service_stream(uri, zone) or answer
+        answer = await _service_stream(uri, zone, listening=False) or answer
     url = answer.get("url") or ""
     # A station that was walked answers with the next of its songs, which is a
     # short, whole file too and no word from the station.
@@ -2513,7 +2756,7 @@ async def _recording_instead(uri: str, zone: str) -> str | None:
 _IN_TURN = 8
 
 
-async def _in_turn(urls: list[str], named: str, headers: dict | None, depth: int) -> dict:
+async def _in_turn(urls: list[str], named: str, headers: dict | None, depth: int, unlock=None) -> dict:
     """The page's answer for a list of several addresses, ``named`` being where the list was: a
     greeting and then the station, or the station several ways over. The page plays them one
     after the other, as a speaker does.
@@ -2526,13 +2769,13 @@ async def _in_turn(urls: list[str], named: str, headers: dict | None, depth: int
     """
     refused = None
     for n, address in enumerate(urls):
-        head = await _followed(address, depth, _its_headers(address, named, headers))
+        head = await _followed(address, depth, _its_headers(address, named, headers), unlock)
         if not head["url"]:
             refused = refused or head
             continue
         station, later = head, urls[n + 1:]
         if head.get("short") and later:
-            station = await _followed(later[0], depth, _its_headers(later[0], named, headers))
+            station = await _followed(later[0], depth, _its_headers(later[0], named, headers), unlock)
             later = [*(station.get("urls") or [station["url"]] if station["url"] else []), *later[1:]]
         for found in (head, station):
             if found.get("hls"):
@@ -2546,7 +2789,7 @@ async def _in_turn(urls: list[str], named: str, headers: dict | None, depth: int
     return refused or {"url": "", "reason": "unknown"}
 
 
-async def _followed(url: str, depth: int = 3, headers: dict | None = None) -> dict:
+async def _followed(url: str, depth: int = 3, headers: dict | None = None, unlock=None) -> dict:
     """The URL the page should actually load.
 
     A station is often published as a playlist -- TuneIn's getMediaURI answers
@@ -2559,6 +2802,10 @@ async def _followed(url: str, depth: int = 3, headers: dict | None = None) -> di
     back with a stream at that same host, which wants them too; one anywhere
     else is asked for without them. ``short`` marks a whole file too small for
     a broadcast, ``icy`` a stream with titles in it.
+
+    ``unlock`` asks the service for the key to an encrypted stream by what the
+    stream calls it (``_key_asker``). It comes back with the stream, beside
+    the ``keys`` it gave, for the page to be handed them.
     """
     session = state["outward"]
     seen = url
@@ -2590,20 +2837,22 @@ async def _followed(url: str, depth: int = 3, headers: dict | None = None) -> di
             log.info("could not read %s as a playlist: %s", seen, exc)
             return led(seen)
         found = localplay.playlist_streams(body)
-        if found["hls"] and localplay.hls_is_protected(body):
-            return {"url": "", "reason": "protected"}
         if found["hls"]:
+            lock = localplay.hls_lock(body)
             # The keys are in a variant's own playlist, not the master's.
             variant = localplay.hls_first_variant(body, where)
-            if variant and await _variant_protected(variant, _its_headers(variant, url, headers)):
-                return {"url": "", "reason": "protected"}
+            if lock is None and variant:
+                lock = await _variant_lock(variant, _its_headers(variant, url, headers))
             # A manifest, not a list of streams: the page plays it with hls.js
             # (Firefox has no HLS of its own), so it goes back as it is.
-            return led(seen, hls=True)
+            if lock is None:
+                return led(seen, hls=True)
+            key = await unlock(lock) if lock and unlock else None
+            return led(seen, hls=True, unlock=unlock, keys={lock: key}) if key else {"url": "", "reason": "protected"}
         if not found["urls"]:
             return led(seen)
         if len(found["urls"]) > 1:
-            return await _in_turn(found["urls"], url, headers, left - 1)
+            return await _in_turn(found["urls"], url, headers, left - 1, unlock)
         seen = found["urls"][0]
     return led(seen)
 
@@ -2682,15 +2931,15 @@ async def _for_page(answer: dict) -> dict:
     """
     followed = answer.pop("followed", False)
     if answer["url"] and not followed:
-        headers = answer.pop("headers", None)
-        answer = {**answer, **await _followed(answer["url"], headers=headers)}
+        headers, unlock = answer.pop("headers", None), answer.pop("unlock", None)
+        answer = {**answer, **await _followed(answer["url"], headers=headers, unlock=unlock)}
     answer.pop("short", None)
     answer = _through_sonora_if_titled(answer)
     return {**answer, "host": localplay.stream_host(answer.get("upstream") or answer["url"])}
 
 
 @app.get("/api/stream/next")
-async def stream_next(session: str) -> dict:
+async def stream_next(session: str, at: str = "", why: Literal["early", "next", "skip", "resume", "again", "back"] = "next") -> dict:
     """The next track of a station the browser room is listening to.
 
     A speaker asks the service for the next track as each one ends; the page
@@ -2698,12 +2947,91 @@ async def stream_next(session: str) -> dict:
     stopping after one song. Down a list, a track the room cannot play is
     passed over and named in ``passed``; with nothing left to play the
     ``reason`` says why, or ``ended`` at the list's end.
+
+    A station with rules of its own (the ``program`` of its answers) is also
+    told which of its songs the page is ``at``, by that answer's ``item``, and
+    ``why`` it wants one: a ``skip`` may be refused (``skip-limit``).
     """
     held = _RADIO_SESSIONS.get(session)
     if held is None:
         raise HTTPException(404, "that station is no longer playing here")
-    answer = await _radio_track(held) or {"url": "", "reason": "ended"}
+    if held.get("program") is None:
+        answer = await _radio_track(held)
+    else:
+        try:
+            answer = await _program_song(held, why, at or held["here"])
+        except RadioError as exc:
+            log.info("%s's radio endpoint gave nothing after %s: %s", held["service"], held["here"], exc)
+            if exc.limited:
+                answer = {"url": "", "reason": "stream-limit", "service": held["service"]}
+            elif exc.status == 401:
+                answer = {"url": "", "reason": "service-refused", "service": held["service"]}
+            else:
+                # Begun afresh, the station may well go on, which is the page's to try.
+                raise HTTPException(502, f"{held['service']} did not answer") from exc
+    answer = answer or {"url": "", "reason": "ended"}
     return {"reason": "", "service": held.get("service", ""), **await _for_page(answer), "session": session}
+
+
+class Played(BaseModel):
+    """How far the page has come with a song of a station, in milliseconds."""
+
+    #: The song, by the ``item`` it was handed over with, and this one playing
+    #: of it, by a UUID of the page's own.
+    item: str = Field(max_length=2000)
+    playing: str = Field("", pattern=r"^[0-9a-fA-F-]{0,40}$")
+    #: ``update`` while it plays, ``final`` once it is over, and ``pause`` and
+    #: ``play`` where the listener pressed one.
+    kind: Literal["update", "final", "pause", "play"]
+    #: Where it is, and where it was when the sound last started.
+    position: int = Field(0, ge=0, le=10 ** 9)
+    start: int = Field(0, ge=0, le=10 ** 9)
+    #: How long it has sounded, and how long ago it began.
+    played: int = Field(0, ge=0, le=10 ** 9)
+    since: int = Field(0, ge=0, le=10 ** 9)
+    #: Over because the listener pressed Next.
+    skipped: bool = False
+
+
+@app.post("/api/stream/{session}/played")
+async def stream_played(session: str, body: Played) -> dict:
+    """Pass on to a station's service what it asks players to tell it of the listening.
+
+    A speaker reports each song it plays (Sonos' guide calls it
+    ``timePlayed``), from which the service pays for the song and counts what
+    an account may still hear. Listening on this page counts the same.
+    """
+    held = _RADIO_SESSIONS.get(session)
+    if held is None or held.get("program") is None:
+        raise HTTPException(404, "that station is no longer playing here")
+    song, address, _found = held["songs"].get(body.item, (None, "", None))
+    if song is None:
+        raise HTTPException(404, "that song is not one of this station's")
+    program, programs = held["program"], controller().programs
+    held["at"] = time.time()
+    if body.kind in ("pause", "play"):
+        held["touched"] = time.time()
+    try:
+        if body.kind in ("pause", "play") and program.policies.get("notifyUserIntent"):
+            await programs.window(program, body.kind, song.id, explicit=True)
+        if body.kind == "play" or (body.kind == "pause" and not program.reports.get("sendPlaybackActions")):
+            return {"ok": True}
+        row = {"id": song.id, "mediaUrl": address, "queueVersion": program.queue_version,
+               "contextVersion": program.context_version, "type": "final" if body.kind == "final" else "update",
+               "positionMillis": body.position, "positionMillisAtSegmentStart": body.start,
+               "durationPlayedMillis": body.played, "timeSincePlaybackMillis": body.since}
+        if song.object_id:
+            row["objectId"] = song.object_id
+        if body.playing and program.speaks("2.3"):
+            row["reportId"] = body.playing
+        pressed = "pause" if body.kind == "pause" else "skip" if body.skipped else ""
+        if pressed and program.reports.get("sendPlaybackActions"):
+            row["actions"] = [{pressed: [{"positionMillis": body.position}]}]
+        await programs.report(program, row)
+    except RadioError as exc:
+        log.info("%s would not take a report of %s: %s", held["service"], song.id, exc)
+        return {"ok": False}
+    return {"ok": True}
 
 
 @app.get("/api/stream/jump")
@@ -3175,14 +3503,16 @@ def _through_sonora_if_titled(answer: dict) -> dict:
     passes and keeps the latest title. It is still one connection to the
     station. A stream without titles still goes to the page directly, unless
     its service wants ``headers`` with the request, which a media element
-    cannot send either.
+    cannot send either, or it is encrypted and Sonora has been given the
+    ``keys``, which its manifest names in a way no browser can follow.
     """
     headers = answer.pop("headers", None) or {}
+    keys, unlock = answer.pop("keys", None), answer.pop("unlock", None)
     if answer.get("upstream") or not answer.get("url"):
         return answer
     # A page closed to other servers plays everything through here, HLS
     # included, whose manifest is passed on naming its pieces here too.
-    if not answer.get("icy") and not headers and not _closed_page.get():
+    if not answer.get("icy") and not headers and not keys and not _closed_page.get():
         for url in [answer["url"], *(answer.get("urls") or [])]:
             _HANDED[url] = None
         while len(_HANDED) > 256:
@@ -3193,7 +3523,8 @@ def _through_sonora_if_titled(answer: dict) -> dict:
     def through(address: str) -> str:
         key = _issue_stream_ticket(address, {**_its_headers(address, url, headers),
                                              **({"Icy-MetaData": "1"} if titled else {})})
-        _STREAM_TICKETS[key].update(icy=titled, hls=bool(answer.get("hls")))
+        _STREAM_TICKETS[key].update(icy=titled, hls=bool(answer.get("hls")),
+                                    **({"keys": dict(keys), "unlock": unlock} if keys else {}))
         return f"/api/stream/audio/{key}"
 
     rest = {k: v for k, v in answer.items() if k not in ("icy", "urls")}
@@ -3270,8 +3601,12 @@ def _piece_signature(key: str, url: str) -> str:
     return hmac.new(_PIECE_SECRET, f"{key} {url}".encode(), hashlib.sha256).hexdigest()
 
 
-def _piece_address(key: str, url: str) -> str:
-    return f"/api/stream/audio/{key}/piece?u={quote(url, safe='')}&s={_piece_signature(key, url)}"
+def _piece_address(key: str, url: str, within: str = "") -> str:
+    """Where one part of a passed-on stream is, as a manifest at the path
+    ``within`` names it: beside itself, so that it is found under whatever
+    path the page is served at (Home Assistant's ingress)."""
+    return (f"{'' if within.endswith('/piece') else key + '/'}piece"
+            f"?u={quote(url, safe='')}&s={_piece_signature(key, url)}")
 
 
 @app.get("/api/stream/audio/{key}/piece")
@@ -3280,6 +3615,15 @@ async def stream_piece(key: str, u: str, s: str, request: Request) -> Response:
     a stretch of the sound."""
     if key not in _STREAM_TICKETS or not hmac.compare_digest(s, _piece_signature(key, u)):
         raise HTTPException(404, "no such stream")
+    ticket = _STREAM_TICKETS[key]
+    if ticket.get("unlock") and not u.lower().startswith(("http://", "https://")):
+        # The key, which only its service can find by the name the stream gives it.
+        keys = ticket["keys"]
+        if u not in keys:
+            keys[u] = await ticket["unlock"](u)
+        if not keys[u]:
+            raise HTTPException(502, "the service gave no key")
+        return Response(keys[u], media_type="application/octet-stream", headers=_NO_STORE)
     return await _hls_part(key, u, request)
 
 
@@ -3311,7 +3655,7 @@ async def _hls_part(key: str, url: str, request: Request) -> Response:
         finally:
             upstream.release()
         text = localplay.hls_through(body.decode("utf-8", "replace"), str(upstream.url),
-                                     lambda part: _piece_address(key, part))
+                                     lambda part: _piece_address(key, part, request.url.path))
         return Response(text, media_type="application/vnd.apple.mpegurl", headers=_NO_STORE)
 
     async def pieces():

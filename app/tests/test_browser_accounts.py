@@ -49,9 +49,12 @@ class House:
         self._held = {"22": "speakers-22", "43": "speakers-43"} if held is None else held
         self._dead, self._address, self.asked, self.rated = dead, address, [], []
         self.cloud = SimpleNamespace(last_registrations=lambda _cloud_id: [])
-        self.presentation = SimpleNamespace(ratings=self._ratings)
+        self.presentation = SimpleNamespace(ratings=self._ratings, radio_endpoint=self._radio)
         self.smapi = SimpleNamespace(get_media_uri=self._uri, get_metadata=self._list,
                                      get_media_metadata=self._facts, rate_item=self._rate)
+
+    async def _radio(self, _manifest):
+        return "", ""           # its stations are SMAPI's to serve
 
     def household_accounts(self, _household_id):
         return [Account(udn=f"udn-{serial}", service_type=SID * 256 + 7, username=f"u{serial}", nickname="",
@@ -110,7 +113,7 @@ def house(monkeypatch):
     async def service(_ctl, _household, sid):
         return SimpleNamespace(id=sid, name="Tonewell", auth="AppLink", endpoint="https://e", manifest_uri="")
 
-    async def followed(url, depth=2, headers=None):
+    async def followed(url, depth=2, headers=None, unlock=None):
         return {"url": url, "reason": ""}
 
     before = set(main._RADIO_SESSIONS)

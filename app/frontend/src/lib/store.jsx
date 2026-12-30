@@ -4,6 +4,7 @@ import React, {
 } from 'react'
 import { ApiError, api, refusalKey } from './api.js'
 import { localOut, onForgotten, onUnplayed } from './localOut.js'
+import { followPlays } from './playReports.js'
 import { playbackSays } from './playbackSays.js'
 import { PAGE_ID, socketUrl } from './base.js'
 import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds } from './browserRoom.js'
@@ -586,6 +587,10 @@ export function SystemProvider({ children }) {
   // so for every song of its own, and is told of once for as long as the list goes on past them.
   const refusing = useRef(new Set())
   const sayUnplayed = useCallback((song, going) => {
+    if (song.reason === 'skip-limit') {
+      notify({ kind: 'warning', titleKey: 'notice.skipLimit.title', detailKey: 'notice.skipLimit.body' })
+      return
+    }
     if (going && (song.reason === 'service-refused' || song.reason === 'stream-limit')) {
       if (refusing.current.has(song.service)) return
       refusing.current.add(song.service)
@@ -706,6 +711,11 @@ export function SystemProvider({ children }) {
         // The songs passed over on the way to this one, for the reader to be told of.
         passed: answer.passed || null,
         next: answer.session ? onward(answer.session, body, !Array.isArray(answer.queue) && !Number.isInteger(answer.index)) : null,
+        // What a service says may be done with this song of its station, where it is to be begun
+        // from, and whether it waits for a press first.
+        program: answer.program ? { ...answer.program, session: answer.session } : null,
+        at: Number(answer.from) || null,
+        hold: Boolean(answer.hold),
         // An album or playlist answers with its whole list once, as it
         // starts; each later answer only says where in it the room is.
         // `undefined` leaves the list the room already holds.
@@ -718,14 +728,24 @@ export function SystemProvider({ children }) {
         // into the list when the server has let its session go.
         reopen: Array.isArray(answer.queue) ? (start, turn) => openSource({ ...body, start }, turn) : undefined,
         // The source again, for when the address it gave has run out.
-        again: (turn) => openSource(body, turn),
+        again: (turn) => (answer.program ? sameAgain(body, answer.session, answer.program.item, turn) : openSource(body, turn)),
       }
+    }
+    // A song of a station over again, by a fresh address, or `at` the place a page that was reloaded
+    // had come to in it. Where the server no longer holds the station, it is begun afresh.
+    const sameAgain = async (body, session, item, turn, at = null) => {
+      const more = await api.streamNext(session, { why: at === null ? 'again' : 'back', at: item }).catch(() => null)
+      if (turn.gone) return null
+      if (!more?.url) return openSource(body, turn)
+      recallBody.current = body
+      await localOut.load({ ...fromAnswer(more, body), inList: false, at, turn })
+      return more
     }
     // The two ways on through a session: what comes next in it, and a place in its list. Each
     // comes to something to load, or to the server's word on why there is nothing, or to null
     // where the server does not answer for the session.
-    const onward = (session, body, station = false) => async () => {
-      let more = await api.streamNext(session).catch(() => null)
+    const onward = (session, body, station = false) => async (how) => {
+      let more = await api.streamNext(session, how).catch(() => null)
       // The server restarts, and lets a session go after some hours. A station is then begun
       // afresh, which is what its next song comes to.
       if (!more && station) more = await api.streamUrl(body.uri, body.from_zone || '').catch(() => null)
@@ -1004,9 +1024,11 @@ export function SystemProvider({ children }) {
       saveLast(asked, localOut.state, listBody.current)
       return answer
     }
-    return { ...local, openSource }
+    return { ...local, openSource, sameAgain }
   }, [run, notify, sayUnplayed])
   useEffect(() => onForgotten(() => localActions.relist(true)), [localActions])
+  // What a service asks to be told of the listening to its stations.
+  useEffect(() => followPlays(localOut), [])
 
   // What the room last played comes back after a reload, stopped, and Play
   // starts it again (browserRecall.js).
@@ -1020,6 +1042,10 @@ export function SystemProvider({ children }) {
     const list = shown.queue ? (saved.listBody === undefined ? saved.body : saved.listBody) : null
     listBody.current = list
     const inList = shown.inList === undefined ? shown.queueIndex >= 0 : shown.inList
+    // What was playing when the page went, where that is what is kept to be played again.
+    const resume = resumeAtLoad && !(resumeAtLoad.uri && shown.mediaUri && resumeAtLoad.uri !== shown.mediaUri) ? resumeAtLoad : null
+    resumeAtLoad = null
+    let retaken = false
     // Play resumes the track the album was on, or the station that was on
     // beside it; a double-click in the restored queue names its own track.
     const at = shown.queue?.[shown.queueIndex]?.uri || ''
@@ -1032,6 +1058,11 @@ export function SystemProvider({ children }) {
           await localOut.jump(place, turn)
           return Boolean(localOut.state.url)
         }
+        // The song of a station that was playing when the page went, at the place it had reached.
+        if (resume?.program && !inList && !start && !retaken) {
+          retaken = true
+          return localActions.sameAgain(saved.body, resume.program.session, resume.program.item, turn, resume.position)
+        }
         return (list && (start || inList)
           ? localActions.openSource({ ...list, start: start || at }, turn)
           : localActions.openSource(saved.body, turn))
@@ -1040,18 +1071,15 @@ export function SystemProvider({ children }) {
     // The page was reloaded while the room played: it takes up the same source again, and a
     // track at the place it had reached. A browser may refuse sound that no press started; the
     // room then waits, stopped, and starts at the first press or key anywhere on the page.
-    const resume = resumeAtLoad
-    resumeAtLoad = null
-    if (!resume || (resume.uri && shown.mediaUri && resume.uri !== shown.mediaUri)) { resumePending = false; return undefined }
+    if (!resume) { resumePending = false; return undefined }
     let waiting = null
-    let retaken = false
     const start = async () => {
       await localOut.play()
       // A station started again serves a new song: the one that was playing is put back in
       // its place, and the station carries on after it. Should its address no longer answer,
       // the station's next song plays.
       const first = localOut.state
-      if (!retaken && resume.url && resume.title && first.url && first.url !== resume.url && !first.inList && first.hasNext) {
+      if (!retaken && !first.program && resume.url && resume.title && first.url && first.url !== resume.url && !first.inList && first.hasNext) {
         retaken = true
         await localOut.retake(resume)
         setTimeout(() => { const s = localOut.state; if (s.url === resume.url && s.error === 'playback') localOut.next() }, 6000)
@@ -1061,7 +1089,7 @@ export function SystemProvider({ children }) {
       resumePending = false
       // Only the same track is gone into, and a live stream has no length to go into. The
       // length may not be known for a moment.
-      if (resume.position > 2 && now.url && now.title === (retaken ? resume.title : shown.title || '')) {
+      if (resume.position > 2 && now.url && !now.program && now.title === (retaken ? resume.title : shown.title || '')) {
         const url = now.url
         let tries = 60
         const into = () => {
@@ -1110,7 +1138,8 @@ export function SystemProvider({ children }) {
       const playing = Boolean(now.url) && (now.state === 'PLAYING' || now.state === 'TRANSITIONING')
       if (resumePending && now.state !== 'PLAYING') return
       resumePending = false
-      const record = { playing, position: playing ? Number(now.position) || 0 : 0, uri: now.mediaUri || '',
+      const record = { playing, position: playing ? Math.max(0, (Number(now.position) || 0) - (now.offset || 0)) : 0, uri: now.mediaUri || '',
+                       ...(playing && now.program ? { program: { session: now.program.session, item: now.program.item } } : {}),
                        ...(playing && !now.inList && now.hasNext ? { url: now.url, title: now.title, sub: now.sub, artist: now.artist, album: now.album, art: now.art, duration: Number(now.duration) || 0 } : {}) }
       const key = JSON.stringify(record)
       if (key === last) return

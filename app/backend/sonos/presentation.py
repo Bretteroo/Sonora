@@ -35,6 +35,9 @@ log = logging.getLogger(__name__)
 
 #: Manifests are versioned and change rarely; an hour is cautious.
 TTL = 3600.0
+#: How long a manifest that could not be read is taken for one that says
+#: nothing, before it is asked for again.
+FAILED_TTL = 60.0
 
 _MENU = re.compile(
     r'<MenuItem\b([^>]*)/?>', re.IGNORECASE)
@@ -100,12 +103,14 @@ class Presentation:
             hit = self._cache.get(key)
             if hit is not None and (time.monotonic() - hit[0]) < TTL:
                 return hit[1]
+            read_at = time.monotonic()
             try:
                 found = await self._read(manifest_uri, language)
             except Exception as exc:
                 log.info("no presentation for %s: %s", manifest_uri, exc)
                 found = blank
-            self._cache[key] = (time.monotonic(), found)
+                read_at -= TTL - FAILED_TTL
+            self._cache[key] = (read_at, found)
             return found
 
     async def search_categories(self, manifest_uri: str, language: str = "") -> list[dict]:
@@ -142,6 +147,13 @@ class Presentation:
         """
         view = await self.info_view(manifest_uri)
         return view.get("browse_endpoint", "")
+
+    async def radio_endpoint(self, manifest_uri: str) -> tuple[str, str]:
+        """Where the service serves its stations' songs, and by which version
+        of the interface, when its manifest names a ``radio`` endpoint
+        (programradio.py); ("", "") when they are SMAPI's to serve."""
+        view = await self.info_view(manifest_uri)
+        return tuple(view.get("radio_endpoint") or ("", ""))
 
     async def display_types(self, manifest_uri: str) -> dict:
         """The service's DisplayType map: id -> {"mode", "lines"}.
@@ -274,14 +286,17 @@ class Presentation:
             for button in buttons:
                 button["label"] = strings.get(button["string_id"], "")
                 button["message"] = strings.get(button["on_success"], "")
-        browse = ""
+        browse, radio = "", ("", "")
         for entry in manifest.get("endpoints") or []:
-            if (entry or {}).get("type") == "browse":
-                browse = (entry.get("uri") or "").strip()
+            kind, uri = (entry or {}).get("type"), ((entry or {}).get("uri") or "").strip()
+            if kind == "browse":
+                browse = uri
+            elif kind == "radio":
+                radio = (uri, str(entry.get("version") or ""))
         return {"menu": [e for e in menu if e["label"]], "strings": strings,
                 "ratings_propname": propname, "ratings": ratings,
                 "ratings_kinds": kinds,
-                "search": search, "browse_endpoint": browse,
+                "search": search, "browse_endpoint": browse, "radio_endpoint": radio,
                 "display_types": display_types,
                 "art_sizes": art_sizes, "icon_sizes": icon_sizes}
 

@@ -114,54 +114,70 @@ def looks_like_playlist(content_type: str, url: str) -> bool:
     return path.endswith((".m3u", ".m3u8", ".pls", ".xspf", ".asx"))
 
 
-def hls_is_protected(body: str) -> bool:
-    """Whether an HLS manifest is locked to something that can decode it.
+_KEY_TAGS = ("#EXT-X-KEY", "#EXT-X-SESSION-KEY")
+
+
+def _key_lock(line: str) -> str | None:
+    """What a manifest's key line is locked with, for ``hls_lock``."""
+    if not line.startswith(_KEY_TAGS) or "METHOD=NONE" in line:
+        return None
+    keyformat = re.search(r'KEYFORMAT="([^"]*)"', line)
+    match = re.search(r'URI="([^"]*)"', line)
+    if match is None or (keyformat and keyformat.group(1) != "identity"):
+        return ""
+    uri = match.group(1)
+    scheme = re.match(r"([a-z][a-z0-9+.-]*):", uri, re.IGNORECASE)
+    if scheme is None or scheme.group(1).lower() in ("http", "https"):
+        return None         # one with no scheme is beside the manifest
+    if scheme.group(1).lower() == "data":
+        payload = uri.split(",", 1)[1] if "," in uri else ""
+        if len(payload.encode("utf-8", "replace")) == 16:
+            return None
+    elif scheme.group(1).lower() == "skd":
+        return ""
+    return uri if "METHOD=AES-128" in line else ""
+
+
+def hls_lock(body: str) -> str | None:
+    """What an HLS manifest is locked with that a browser cannot open by
+    itself; None where there is no such lock.
 
     A manifest may name an AES-128 key by URL, which any player can fetch and
     use. Mixcloud instead writes ``URI="data:text/plain,/secure/hls_aes128/…"``
-    -- a path where the sixteen key bytes should be (measured 2026-09-10), so
-    only a player that knows how the service turns that into a key can decode
-    the segments. Sonora does not, and will not work it out: that is the
-    service's access control, not a bug.
+    -- a path where the sixteen key bytes should be (measured 2026-09-10). A
+    speaker that meets such an address shows it to the service, which gives
+    it the key (SMAPI's ``getContentKey``), so the address is what is handed
+    back here, for the service to be asked with.
 
-    A DRM system's key is locked the same way: Apple Music's live radio names
-    a FairPlay key (``METHOD=SAMPLE-AES``, ``URI="skd://…"``,
+    "" is a lock no asking opens. A DRM system's key is only for its own
+    players: Apple Music's live radio names a FairPlay key
+    (``METHOD=SAMPLE-AES``, ``URI="skd://…"``,
     ``KEYFORMAT="com.apple.streamingkeydelivery"``, measured 2026-11-02), and
-    Widevine and PlayReady name theirs alike. Any key format but the plain
-    "identity" one, or a key a browser cannot fetch over http(s), is one only
-    the service's own players can open.
+    Widevine and PlayReady name theirs alike, by a key format other than the
+    plain "identity" one.
     """
-    for line in (body or "").splitlines():
-        if not line.startswith(("#EXT-X-KEY", "#EXT-X-SESSION-KEY")):
-            continue
-        if "METHOD=NONE" in line:
-            continue
-        keyformat = re.search(r'KEYFORMAT="([^"]*)"', line)
-        if keyformat and keyformat.group(1) != "identity":
-            return True
-        match = re.search(r'URI="([^"]*)"', line)
-        if match is None:
-            return True
-        uri = match.group(1)
-        if uri.startswith("data:"):
-            payload = uri.split(",", 1)[1] if "," in uri else ""
-            if len(payload.encode("utf-8", "replace")) != 16:
-                return True
-        elif not uri.lower().startswith(("http://", "https://")):
-            return True     # a scheme only a DRM client resolves (skd:)
-    return False
+    locks = [lock for lock in map(_key_lock, (body or "").splitlines()) if lock is not None]
+    return ("" if "" in locks else locks[0]) if locks else None
+
+
+def hls_is_protected(body: str) -> bool:
+    """Whether an HLS manifest is locked with a key a browser cannot fetch."""
+    return hls_lock(body) is not None
 
 
 def hls_through(body: str, base: str, address) -> str:
     """An HLS manifest with every address in it replaced by ``address(url)``:
     the variants and pieces, a line each, and the keys, maps and alternate
-    tracks that tags name as ``URI="..."``."""
+    tracks that tags name as ``URI="..."``. A key the browser could not fetch
+    (``hls_lock``) goes by what the manifest calls it, which is no address."""
     def line(text: str) -> str:
         bare = text.strip()
         if not bare:
             return text
         if not bare.startswith("#"):
             return address(urljoin(base, bare))
+        if _key_lock(bare):
+            return re.sub(r'URI="([^"]+)"', lambda m: f'URI="{address(m.group(1))}"', text)
         return re.sub(r'URI="(?!data:)([^"]+)"', lambda m: f'URI="{address(urljoin(base, m.group(1)))}"', text)
     return "\n".join(line(text) for text in body.splitlines()) + "\n"
 

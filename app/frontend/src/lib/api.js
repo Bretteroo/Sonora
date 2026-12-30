@@ -166,8 +166,10 @@ export const api = {
   streamThrough: (url, hls) => request(`/api/stream/through?url=${encodeURIComponent(url)}&hls=${hls ? 1 : 0}`),
   streamUrl: (uri, zone = '', start = '') => request(
     `/api/stream?uri=${encodeURIComponent(uri)}${zone ? `&zone=${encodeURIComponent(zone)}` : ''}${start ? `&start=${encodeURIComponent(start)}` : ''}`),
-  // The next track of a station the browser room is listening to.
-  streamNext: (session) => request(`/api/stream/next?session=${encodeURIComponent(session)}`),
+  // The next track of a station the browser room is listening to. A station that says what may be
+  // done with its songs is told which of them the room is `at` and `why` another is wanted.
+  streamNext: (session, { why = '', at = '' } = {}) => request(
+    `/api/stream/next?session=${encodeURIComponent(session)}${at ? `&why=${encodeURIComponent(why || 'next')}&at=${encodeURIComponent(at)}` : ''}`),
   // One track of the album or playlist the browser room is playing, by its
   // place (from 0) in the list the session answered with. With the places that have
   // their turns after it, one that cannot play here is passed over for them.

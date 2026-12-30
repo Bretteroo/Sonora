@@ -17,7 +17,7 @@ from backend.sonos.smapi import SmapiError
 @pytest.fixture(autouse=True)
 def _nothing_fetched(monkeypatch):
     """Every address is the audio itself, as a song's nearly always is; nothing is asked of the network."""
-    async def followed(url, depth=2, headers=None):
+    async def followed(url, depth=2, headers=None, unlock=None):
         return {"url": url, "reason": ""}
     monkeypatch.setattr(main, "_followed", followed)
 
@@ -376,7 +376,7 @@ def test_a_song_asked_for_before_the_speakers_are_found_waits_for_them(monkeypat
     """A page that was playing when Sonora restarted asks again as soon as Sonora answers."""
     _playlist_household(monkeypatch, [])
 
-    async def followed(url, depth=2, headers=None):
+    async def followed(url, depth=2, headers=None, unlock=None):
         return {"url": url, "reason": ""}
 
     monkeypatch.setattr(main, "_followed", followed)
@@ -538,7 +538,7 @@ class Listed:
                 raise TimeoutError
             return {"url": "x-spotify://no" if way == "nothing" else f"https://a.example/{at}.mp3", "headers": {}}
 
-        async def followed(url, depth=2, headers=None):
+        async def followed(url, depth=2, headers=None, unlock=None):
             at = int(url.rsplit("/", 1)[1].split(".")[0])
             self.followed.append(at)
             return {"url": "", "reason": "protected"} if self.ways.get(at) == "protected" else {"url": url, "reason": ""}
@@ -676,7 +676,7 @@ def test_a_stations_next_song_that_cannot_play_here_says_whose_it_is(monkeypatch
     async def track(_session):
         return {"url": "https://a.example/1.m3u8", "track": {"title": "Song 1"}, "account": ""}
 
-    async def followed(url, depth=2, headers=None):
+    async def followed(url, depth=2, headers=None, unlock=None):
         return {"url": "", "reason": "protected"}
     monkeypatch.setattr(main, "_radio_track", track)
     monkeypatch.setattr(main, "_followed", followed)

@@ -141,11 +141,13 @@ function liveActions(out, song) {
     || (out.state === 'PLAYING' && !(out.duration > 0) && !song)
   return {
     can_pause: !live,
-    can_next: Boolean(out.hasNext),
+    // A service may keep a song of its station from being skipped, or gone back in.
+    can_next: Boolean(out.hasNext) && out.program?.skip !== false,
     // Previous here goes back to the top of what is playing, which a live
     // stream does not have. A list remembered or played to its end has no
     // stream until something is played, and still has a track before this one.
-    can_previous: !live && (Boolean(out.url) || (Array.isArray(out.queue) && out.inList && out.queueIndex > 0)),
+    can_previous: !live && out.program?.back !== false
+      && (Boolean(out.url) || (Array.isArray(out.queue) && out.inList && out.queueIndex > 0)),
   }
 }
 
@@ -167,7 +169,7 @@ export function browserTransport(out, system = '') {
   // shape a speaker reports with radio on and a queue waiting: the source is
   // the radio, and the queue's length is still there.
   const viaList = Boolean(out.queue) && (out.inList || (!out.url && !out.restored))
-  const song = viaList || SONG.test(out.mediaUri || '')
+  const song = viaList || SONG.test(out.mediaUri || '') || Boolean(out.url && out.program)
   const can = liveActions(out, song)
   return {
     state: out.state,
@@ -259,13 +261,13 @@ export function browserTransport(out, system = '') {
     // A station or a book has a next track to ask the service for; a live
     // stream has nowhere to go, either way. Seeking works wherever there is a
     // duration.
-    can_skip: Boolean(out.hasNext) || can.can_previous,
+    can_skip: can.can_next || can.can_previous,
     // This room's own word on Next is all there is to it: a speaker's key stays
     // lit at the end of a queue, since the apps' fast-forwards there.
     local: true,
     // A remembered item has a length but no stream yet, and a stopped one has
     // none any more, so there is nothing to move in.
-    can_seek: out.duration > 0 && Boolean(out.url) && out.state !== 'STOPPED',
+    can_seek: out.duration > 0 && Boolean(out.url) && out.state !== 'STOPPED' && out.program?.seek !== false,
     // What a speaker would say it can do, which is what every pane reads.
     // A live stream stops rather than pausing, as a speaker's broadcast does
     // ("Set, Stop, Play"): the source is a broadcast, or it plays and has no

@@ -92,7 +92,7 @@ def test_an_app_link_is_asked_for_with_a_full_return_address():
     address = urlsplit(re.search("<callbackPath>(.*?)</callbackPath>", body)[1])
     assert action == "getAppLink"
     assert (address.scheme, address.netloc, address.path) == ("sonos", "x-callback-url", "/addAccount")
-    assert address.query
+    assert re.fullmatch("state=[0-9a-f]{16}", address.query)
     assert details["link_code"] == "ABCD"
 
 

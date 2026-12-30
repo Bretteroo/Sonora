@@ -55,6 +55,7 @@ from . import pictures
 from .services import ServiceReader
 from .contentsvc import ContentService
 from .presentation import Presentation
+from .programradio import ProgramRadio
 from .smapi import SmapiClient, SmapiError, smapi_account_serial, smapi_item_id
 from .dropouts import DropoutLog, DropoutWatch
 from .artcache import ArtCache
@@ -592,6 +593,7 @@ class SonosController:
         #: last read off its speakers. Every SMAPI call carries it.
         self._filtering: dict[str, bool] = {}
         self.smapi = SmapiClient(session)
+        self.programs = ProgramRadio(session)
         self.smapi.content_filtering = self.filtering
         self.smapi.on_page = self._note_pictures
         # Pictures fetched once from the speakers or the providers and served

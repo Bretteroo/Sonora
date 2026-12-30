@@ -21,7 +21,7 @@ def house(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "_HANDED", {})
     fetched = []
 
-    async def followed(url, depth=2, headers=None):
+    async def followed(url, depth=2, headers=None, unlock=None):
         fetched.append(url)
         return {"url": url, "reason": ""}
 

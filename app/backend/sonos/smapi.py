@@ -22,6 +22,7 @@ import html
 import logging
 import os
 import re
+import secrets
 import time
 from dataclasses import dataclass, field
 from urllib.parse import unquote
@@ -964,13 +965,14 @@ class SmapiClient:
         # insist on its form: deliver.media requires the "sonos://" app scheme,
         # Soundtrack requires any non-empty value, and Nova, Smooth, FIVEAA,
         # and Star 104.5 require an address with a query. The Sonos apps send
-        # a full one, so that is the form every provider is built to take.
+        # a full one, so that is the form every provider is built to take. Its
+        # state is random, as nothing comes back here for it to be told by.
         body = (
             f"<householdId>{escape(household_id)}</householdId>"
             "<hardware>Sonora</hardware>"
             "<osVersion>1.0</osVersion>"
             "<sonosAppName>Sonora</sonosAppName>"
-            "<callbackPath>sonos://x-callback-url/addAccount?state=sonora</callbackPath>"
+            f"<callbackPath>sonos://x-callback-url/addAccount?state={secrets.token_hex(8)}</callbackPath>"
         )
         text = await self._call(endpoint, service_name, "getAppLink", body,
                                 household_id=household_id, device_id=device_id)
@@ -1035,6 +1037,37 @@ class SmapiClient:
             elif name == "appUrlStringId" and value:
                 out["app_url_id"] = value
         return out
+
+    async def get_content_key(self, *, endpoint: str, service_name: str, item_id: str, uri: str,
+                              household_id: str = "", token: str = "", key: str = "",
+                              device_id: str = "") -> bytes | None:
+        """The key to an encrypted HLS stream of one item, from the service itself.
+
+        A manifest may name its key by an address only the service can follow,
+        ``uri``, which a speaker then shows it for the key itself
+        (https://docs.sonos.com/docs/getcontentkey). None where the service
+        gives none, or seals it for one speaker to open (``deviceSessionKey``).
+        """
+        text = await self._call(endpoint, service_name, "getContentKey",
+                                f"<id>{escape(item_id)}</id><uri>{escape(uri)}</uri>",
+                                household_id=household_id, token=token, key=key, device_id=device_id)
+        found = ""
+        for node in _lenient_fromstring(text).iter():
+            name, said = _local(node.tag), (node.text or "").strip()
+            if name == "deviceSessionKey" and said and node.get("type", "").upper() != "NONE":
+                return None
+            if name == "contentKey" and said:
+                # Its bytes in hexadecimal, an initialization vector after a colon.
+                found = said.partition(":")[0]
+        try:
+            opened = bytes.fromhex(found)
+        except ValueError:
+            return None
+        return opened if len(opened) == 16 else None
+
+    def household_for(self, household_id: str, token: str) -> str:
+        """The household id a login has been found to be taken under (see ``_call``)."""
+        return self._identity.get((household_id, token), household_id)
 
     async def _call(self, endpoint: str, service_name: str, action: str,
                     body: str, *, household_id: str = "", token: str = "",

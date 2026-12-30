@@ -357,7 +357,9 @@ def test_a_song_a_station_would_hand_out_is_not_a_recording(monkeypatch):
             fetched.append(url)
             raise OSError("not to be fetched")
 
-    async def walked(uri, zone):
+    async def walked(uri, zone, listening=True):
+        # Nobody is listening here: a service asked for a station's songs would count one who is.
+        assert listening is False
         return {"url": "https://example.test/artist_album_01_song.m4a", "reason": "", "session": "k"}
     monkeypatch.setattr(main, "_service_stream", walked)
     monkeypatch.setattr(main.fetchguard, "safe_to_fetch", lambda url: True)

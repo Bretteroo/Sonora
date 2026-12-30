@@ -369,6 +369,34 @@ def test_a_row_with_no_service_to_fetch_it_leaves_the_page_its_copy(monkeypatch)
     assert answer == {"reason": "needs-link", "service": "Plex"}
 
 
+@pytest.mark.parametrize("ask", [
+    lambda: main.stream_for_browser("x-sonos-http:track%3a1.flac?sid=212", "RINCON_X"),
+    lambda: main.stream_queue_rebuild(main.BrowserQueueRebuild(rows=[main.BrowserQueueRow(uri="track:1", sid=212)], zone="RINCON_X"))])
+def test_a_song_asked_for_before_the_speakers_are_found_waits_for_them(monkeypatch, ask):
+    """A page that was playing when Sonora restarted asks again as soon as Sonora answers."""
+    _playlist_household(monkeypatch, [])
+
+    async def followed(url, depth=2, headers=None):
+        return {"url": url, "reason": ""}
+
+    monkeypatch.setattr(main, "_followed", followed)
+    ctl = main.controller()
+    ctl.ready, known = asyncio.Event(), ctl.household_of
+    ctl.household_of, ctl.ordered_households = (lambda _zone: None), (lambda: [])
+
+    async def start():
+        asked = asyncio.create_task(ask())
+        await asyncio.sleep(0.05)
+        early = asked.done()
+        ctl.household_of = known
+        ctl.ready.set()
+        return early, await asked
+
+    early, answer = asyncio.run(start())
+    main._RADIO_SESSIONS.pop(answer.get("session", ""), None)
+    assert not early and answer["reason"] == ""
+
+
 # --- The speaker a song was browsed through ------------------------------------------------------
 
 def _homes(answer):

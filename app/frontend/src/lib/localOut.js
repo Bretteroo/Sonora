@@ -69,9 +69,12 @@ let quietly = false
 // can act on; that it did not play, and what it was, is told to the reader. The element and its
 // play() each report the same failure, so it is told once.
 function failed() {
-  if (replaced() || renewed()) return
+  if (!replaced() && !renewed()) giveUp()
+}
+function giveUp() {
   // A player of HLS that has given up stays given up: Play is to start another.
   detachHls()
+  if (placed()) resumeAt = current.position
   const news = current.error !== 'playback' && !quietly
   current = { ...current, state: 'STOPPED', error: 'playback' }
   emit()
@@ -90,40 +93,74 @@ function resting() {
   detachHls()
   return true
 }
-// Set when Play goes back to an address from before, which may have run out meanwhile: Sonora
-// forgets its own when it restarts and after some hours, and a service's can expire. `at` is where
-// the song was, and `since` when Play was pressed. Should the address fail, its source is asked
-// for a new one, once, before anyone is told of a failure. A browser holds up to a minute of a
-// paused stream, so this counts for a little longer than that.
+// When an address from before was last gone back to, by Play or for something cut off under way.
+// It may have run out: Sonora forgets its own when it restarts and after some hours, and a
+// service's can expire. Should it fail, its source is asked for a new one, once, before anyone is
+// told of a failure. A browser holds up to a minute of a paused stream, so this counts for a
+// little longer than that.
 let stale = null
 const STALE_MS = 90000
-const agedAt = (at = 0) => ({ at, since: performance.now() })
 function renewed() {
-  const old = stale
+  const since = stale
   stale = null
-  if (!old || performance.now() - old.since > STALE_MS || !(listed() || lastLoad?.again)) return false
-  renew(old)
+  if (since === null || performance.now() - since > STALE_MS || !(listed() || lastLoad?.again)) return false
+  renew()
   return true
 }
-async function renew({ at }) {
+async function renew() {
   const inIt = listed()
-  // A station has gone on to another song, or has none to take up; a song goes on where it was.
-  const same = inIt || !current.station
-  const mine = want(inIt ? current.queueIndex : -1, { anew: true })
+  const mine = want(inIt ? current.queueIndex : -1, { anew: true, title: current.title })
   current = { ...current, state: 'TRANSITIONING' }
   emit()
+  if (!await answering(mine)) {
+    if (mine.gone) return
+    coming = null
+    // Paused meanwhile, it stays so, as a paused room does whose connection is lost.
+    if (!mine.held) giveUp()
+    return
+  }
   if (inIt) await go(current.queueIndex, null, { turn: mine })
   else await lastLoad.again(mine)
   if (coming === mine) cameToNothing(mine)
-  else if (same && !mine.gone) goOnFrom(at)
 }
+// Whether Sonora is there to be asked. When it restarts it ends every stream it was passing on, and
+// is a moment in coming back, so it is waited for, about as long as a restart can take.
+const AWAY_MS = 180000
+const after = (ms, value) => new Promise((done) => { setTimeout(() => done(value), ms) })
+async function answering(mine) {
+  const until = performance.now() + AWAY_MS
+  while (!mine.gone) {
+    if (await Promise.race([api.health().then((now) => Boolean(now?.ok), () => false), after(5000, false)])) return !mine.gone
+    if (performance.now() > until) return false
+    await after(2000)
+  }
+  return false
+}
+// Where a song goes on from once it plays again, in seconds: the room shows it there meanwhile,
+// and Play goes back there should it fail. 0 for one that plays from its start.
+let resumeAt = 0
+let resumeTimer = null
+// Whether what plays is kept from being heard: the start of a song on its way to that place.
+let hushed = false
+function hush(on) { hushed = on; applyLevel() }
 // Not at once: a jump asked for in the moment a track starts is the one seen to fail.
-function goOnFrom(at) {
-  const url = current.url
-  if (at > 2) setTimeout(() => { if (current.url === url && lastLoad?.url === url && current.state !== 'STOPPED') localOut.seek(at) }, 900)
+function goOn() {
+  if (!hushed || resumeTimer) return
+  resumeTimer = setTimeout(() => {
+    resumeTimer = null
+    if (!element || element.error) return
+    if (resumeAt) {
+      element.currentTime = resumeAt
+      current = { ...current, position: Math.floor(resumeAt) }
+      resumeAt = 0
+      emit()
+    }
+    if (!element.seeking) hush(false)
+  }, 900)
 }
 // The next of a station's addresses, with its titles read from there.
 function turnTo(next) {
+  broadcast = true
   element.src = next
   element.play().catch(() => {})
   watchTitle(current.url, current.title, false, next)
@@ -148,9 +185,19 @@ let stated = 0
 // has, and for a stream with no length. A browser may shorten its own figure to wherever the
 // data ran out, so the first reading is the one an early end is judged against.
 let firstLength = 0
-// How many times running the loaded address has stopped short of that length, and which address.
+// Whether what is loaded has begun to arrive.
+let arrived = false
+// How many times running it has been cut off short of its end, and where: played on past there, it
+// starts from none.
 let short = 0
-let shortUrl = ''
+let shortAt = 0
+// Whether what plays is known for a broadcast though a length was read: hls.js gives one a length,
+// which grows, and a station can open with a greeting that has one.
+let broadcast = false
+// Whether what is loaded has places to go to: a song or a book, and no broadcast. A browser can
+// read a length for a station too, that of the little it has of it so far, so where the service
+// states none the length has to be a long one.
+const placed = () => firstLength > 0 && !broadcast && (stated > 0 || listed() || !current.station || firstLength > 300)
 // The loaded track's length. The service's figure stands from the moment the
 // track is loaded, and goes on standing while the element's own measurement
 // agrees with it to within a couple of seconds: the lyrics are looked up by
@@ -248,7 +295,7 @@ function cameToNothing(mine) {
   if (mine.gone || coming !== mine) return undefined
   coming = null
   if (mine.over && !mine.held) return afterEnd(false)
-  const sounding = Boolean(element && current.url && !element.paused && !element.ended)
+  const sounding = Boolean(element && current.url && !element.paused && !element.ended && !element.error)
   const over = Boolean(element && current.url && (element.ended || element.error))
   const state = sounding ? 'PLAYING' : over || mine.was === 'STOPPED' || !current.url ? 'STOPPED'
     : mine.held || mine.was === 'TRANSITIONING' ? 'PAUSED_PLAYBACK' : mine.was
@@ -506,7 +553,7 @@ let reroute = false
 const unit = (n) => Math.max(0, Math.min(1, n))
 function applyLevel() {
   const base = current.volume / 100
-  if (element) { element.volume = unit(base * inGain); element.muted = current.muted }
+  if (element) { element.volume = unit(base * inGain); element.muted = current.muted || hushed }
   if (outgoing) { outgoing.volume = unit(base * outGain); outgoing.muted = current.muted }
 }
 // Whether the end of what plays is one to cross: a track of the list, not
@@ -614,9 +661,11 @@ function clock(on) {
   if (!on) return
   ticker = setInterval(() => {
     const el = element
-    if (!el) return
+    // One that failed is no longer where it was, and one on its way to a place is not there yet.
+    if (!el || el.error) return
     maybeCross(el)
-    const position = Math.floor(el.currentTime || 0)
+    const position = resumeAt ? current.position : Math.floor(el.currentTime || 0)
+    if (short && position > shortAt + 10) short = 0
     const duration = lengthOf(el)
     if (position === current.position && duration === current.duration) return
     current = { ...current, position, duration }
@@ -646,8 +695,11 @@ function audio() {
     current = { ...current, state: 'PLAYING', error: '' }
     clock(true)
     emit()
+    goOn()
   }))
+  element.addEventListener('seeked', mine(() => { if (hushed && !resumeAt) hush(false) }))
   const measured = () => {
+    if (element.readyState > 0) arrived = true
     if (!firstLength && Number.isFinite(element.duration) && element.duration > 0) firstLength = element.duration
     const duration = lengthOf(element)
     if (duration === current.duration) return
@@ -673,15 +725,9 @@ function audio() {
     if (element.error || !element.ended) return
     const next = rest.shift()
     if (next) { turnTo(next); return }
-    // A track that stops well short of its own length has not ended: the connection gave out
-    // under it, or a jump within it found nothing there to play. It is loaded again and taken
-    // up where it stopped, then from its start if that fails too, before it is called an end.
+    // A track that stops well short of its own length has not ended.
     const at = element.currentTime || 0
-    if (!coming && lastLoad && lastLoad.url === current.url && firstLength > 0 && at < firstLength - 5 && short < 2) {
-      short += 1
-      takeUp(short === 1 ? at : 0)
-      return
-    }
+    if (!coming && at < firstLength - 5 && takenUp(at)) return
     short = 0
     afterEnd(false)
   }))
@@ -691,17 +737,7 @@ function audio() {
     // failure moves to the next entry before it is called a failure.
     const next = rest.shift()
     if (next) { turnTo(next); return }
-    if (replaced()) return
-    // A track that had loaded and then failed (a jump within it the connection would not
-    // serve) is loaded again and taken up where it was, then from its start, as one whose
-    // data ran out is.
-    const at = element.currentTime || 0
-    if (lastLoad && lastLoad.url === current.url && firstLength > 0 && short < 2) {
-      short += 1
-      takeUp(short === 1 ? at : 0)
-      return
-    }
-    failed()
+    if (!replaced() && !takenUp()) failed()
   }))
   // In the page rather than detached: the element is then inspectable, and a
   // browser treats a document's own media element consistently.
@@ -737,13 +773,25 @@ function afterEnd(crossing) {
   return undefined
 }
 
-// Load what is loaded over again, and go to a place in it: for a track whose data ran out
-// early, or that failed under way.
-async function takeUp(from) {
-  const url = current.url
-  const load = lastLoad
-  await localOut.load({ ...load, queueIndex: current.queueIndex, inList: current.inList, stale: stale && { ...stale, at: from } })
-  if (current.url === url) goOnFrom(from)
+// Whether something that was cut off under way goes on: its connection gave out, its address has
+// run out, or a jump within a song found nothing there to play. It is loaded again, a song to be
+// taken up where it was, and by a new address where this one no longer answers (see renewed). A
+// song that stops at that place once more is begun from its start, before it is called a failure or
+// an end.
+function takenUp(at = current.position) {
+  const song = placed()
+  if (!arrived || lastLoad?.url !== current.url || short >= (song ? 2 : 1)) return false
+  short += 1
+  shortAt = song ? at : 0
+  stale = short === 1 ? performance.now() : null
+  // Lost again before it was back at its place, the place is not what was wrong.
+  takeUp(song && (short === 1 || resumeAt) ? at : 0)
+  return true
+}
+// Load what is loaded over again, to go on from a place in it.
+function takeUp(at) {
+  return localOut.load({ ...lastLoad, duration: lastLoad.duration || (placed() ? firstLength : 0),
+                         queueIndex: current.queueIndex, inList: current.inList, stale, at })
 }
 
 // The next song of what serves them one at a time, with no places to name: a station, or a list
@@ -850,7 +898,7 @@ async function go(index, after = null, { by = 'press', turn = null } = {}) {
   if (!row || (!asked && !back)) return nothing()
   const beside = !current.inList
   let more = null
-  if (asked) { try { more = await asked(index, after) } catch { more = null } }
+  if (asked) { try { more = await asked(index, after, mine) } catch { more = null } }
   if (mine.gone) return undefined
   // Nobody answers for the list: it is handed back as the page shows it, with whatever was added
   // to it or moved, and asked again.
@@ -858,7 +906,7 @@ async function go(index, after = null, { by = 'press', turn = null } = {}) {
     if (mine.gone) return undefined
     asked = jumpTrack
     back = null
-    try { more = await asked(index, after) } catch { more = null }
+    try { more = await asked(index, after, mine) } catch { more = null }
     if (mine.gone) return undefined
   }
   if (asked !== jumpTrack) return nothing()
@@ -895,7 +943,7 @@ export const localOut = {
                service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
                serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0, turn = null,
-               again = null, stale: aged = null, quiet = false }) {
+               again = null, stale: aged = null, at = null, quiet = false }) {
     // What this is the answer to (asking), or a new thing asked for.
     const mine = turn || want()
     if (mine.gone) return
@@ -939,7 +987,15 @@ export const localOut = {
     const within = Boolean(list) && inIt
     stated = Math.max(0, Math.floor(Number(duration) || 0))
     firstLength = 0
-    if (url !== shortUrl) { short = 0; shortUrl = url }
+    arrived = false
+    broadcast = false
+    // A song given a new address goes on from where it was, and anything else begins at its start:
+    // a station asked anew has gone on to another song.
+    const from = at ?? (mine.anew && title === mine.title ? resumeAt : 0)
+    if (at === null && !mine.anew) short = 0
+    resumeAt = from > 2 ? from : 0
+    if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null }
+    hush(resumeAt > 0)
     // The list is not kept here: Play after Stop keeps whatever list the
     // room holds by then, which an edit may have changed.
     lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, hls: isHls, next,
@@ -951,7 +1007,7 @@ export const localOut = {
     current = { ...current, url, title, sub, artist, album, art, service, mediaUri, station, serviceId, itemId, fromZone,
                 account, audioMime, audioBitrate, audioPending: Boolean(url), audioCodec: '', audioVariable: null, audioSampleRate: 0, audioBitDepth: 0,
                 audioLossless: null, restored: false, readable: able,
-                position: 0, duration: stated, hasNext: Boolean(next), streamText: '',
+                position: Math.floor(resumeAt), duration: stated, hasNext: Boolean(next), streamText: '',
                 queue: list || null, queueIndex: within ? queueIndex : -1, inList: within, session: kept,
                 error: '', state: held ? 'PAUSED_PLAYBACK' : 'TRANSITIONING' }
     if (held) clock(false)
@@ -976,8 +1032,9 @@ export const localOut = {
           // with no error of its own, so the room would sit on "connecting"
           // for ever. hls.js knows, and says so here.
           hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (data?.fatal && !resting()) failed()
+            if (data?.fatal && !resting() && (replaced() || !takenUp())) failed()
           })
+          hls.on(Hls.Events.LEVEL_LOADED, (_event, data) => { broadcast = Boolean(data?.details?.live) })
           hls.loadSource(url)
           hls.attachMedia(el)
         } else {
@@ -1129,12 +1186,12 @@ export const localOut = {
     const cutShort = el.ended && firstLength > 0 && el.currentTime < firstLength - 5
     if (((!el.getAttribute('src') && !hls) || el.error || cutShort) && lastLoad) {
       short = 0
-      stale = agedAt()
-      // A song paused when it lost its connection goes on from where it was.
-      await takeUp(current.state === 'PAUSED_PLAYBACK' ? current.position : 0)
+      stale = performance.now()
+      // A song that lost its connection, paused or playing, goes on from where it was.
+      await takeUp(resumeAt || (current.state === 'PAUSED_PLAYBACK' && placed() ? current.position : 0))
       return
     }
-    if (el.paused) stale = agedAt(el.ended ? 0 : el.currentTime)
+    if (el.paused) stale = performance.now()
     try {
       await el.play()
       // An element already playing says nothing new when asked to play, so a room that had
@@ -1186,6 +1243,7 @@ export const localOut = {
     // Nothing is loaded now; Play loads it again (lastLoad). A song keeps its
     // length meanwhile, as one stopped on a speaker does.
     stated = 0
+    resumeAt = 0
     current = { ...current, state: 'STOPPED', position: 0, hasNext: false, streamText: '' }
     emit()
   },
@@ -1196,8 +1254,12 @@ export const localOut = {
     const el = audio()
     const length = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : stated
     if (!el || !length) return
-    el.currentTime = Math.max(0, Math.min(length, Number(seconds) || 0))
-    current = { ...current, position: Math.floor(el.currentTime) }
+    const to = Math.max(0, Math.min(length, Number(seconds) || 0))
+    short = 0
+    // A song that is being taken up again, or has failed, goes there once it plays.
+    if (resumeAt || coming?.anew || el.error) resumeAt = to
+    else el.currentTime = to
+    current = { ...current, position: Math.floor(resumeAt || el.currentTime) }
     emit()
   },
 
@@ -1383,7 +1445,7 @@ export const localOut = {
     }
     if (coming && !coming.fade) return undefined
     const el = audio()
-    if (el) { el.currentTime = 0; current = { ...current, position: 0 }; emit() }
+    if (el) { el.currentTime = 0; resumeAt = 0; current = { ...current, position: 0 }; emit() }
   },
 
   setVolume(level) {

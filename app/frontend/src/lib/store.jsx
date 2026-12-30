@@ -734,10 +734,10 @@ export function SystemProvider({ children }) {
     // A song picked by hand that the room cannot play is answered here: the room goes on with
     // what it was playing, and saying nothing would leave a click with no answer. With the
     // turns that come `after` it, it may be passed over, which localOut tells of (onUnplayed).
-    const toPlace = (session, body) => async (index, after = null) => {
+    const toPlace = (session, body) => async (index, after = null, turn = null) => {
       const more = await api.streamJump(session, index, after).catch(() => null)
       if (more && more.url) return fromAnswer(more, body)
-      if (more && more.reason && !after) local.refuseSource(more)
+      if (more && more.reason && !after) local.refuseSource(more, turn)
       return more
     }
     // Something asked about the list of the server that holds it. One that has forgotten it is
@@ -833,10 +833,13 @@ export function SystemProvider({ children }) {
         const answer = await local.setSource({ uri: url, title })
         return answer ? { title: title || url } : null
       },
-      // Why the room cannot take a source, in the words the backend uses.
-      refuseSource: (answer) => {
+      // Why the room cannot take a source, in the words the backend uses. One asked for anew was
+      // playing until its connection was lost, so it is not one its service keeps to the speakers:
+      // the service could not be reached.
+      refuseSource: (answer, turn = null) => {
+        const reason = turn?.anew && answer.reason === 'service-refused' ? 'no-sound' : answer.reason
         notify({ kind: 'warning', titleKey: 'local.cannotPlay.title',
-                 detailKey: UNPLAYABLE[answer.reason] || 'local.cannotPlay.unknown',
+                 detailKey: UNPLAYABLE[reason] || 'local.cannotPlay.unknown',
                  detailParams: { service: answer.service || '' } })
         return null
       },
@@ -968,7 +971,7 @@ export function SystemProvider({ children }) {
         // Nobody is waiting on one let go of, so there is nothing to say of its failing.
         .catch((error) => { if (turn.gone) return null; throw error }), { describe: 'notice.error.title' })
       if (!answer || turn.gone) return null
-      if (!answer.url) return local.refuseSource(answer)
+      if (!answer.url) return local.refuseSource(answer, turn)
       refusing.current.clear()
       // An album or a playlist brings its list, which becomes the room's.
       // A station, a stream, or a lone track brings none and plays beside

@@ -391,7 +391,8 @@ FIRST_PICTURE_WAIT = 45.0
 
 async def _first_picture() -> None:
     """Wait, at start-up only, until the first look for speakers is over, so
-    a client is not handed an empty house a few seconds before a full one."""
+    a client is not handed an empty house a few seconds before a full one, nor
+    told that a song cannot be had when its system is merely not found yet."""
     ready = getattr(controller(), "ready", None)
     if ready is None or ready.is_set():
         return
@@ -2651,6 +2652,8 @@ async def stream_for_browser(uri: str, zone: str | None = None, start: str = "")
     names, and the answer's ``account`` says which, for the page to give back
     when it asks for the track's rating buttons.
     """
+    # A page that was playing when Sonora restarted asks again as soon as it can.
+    await _first_picture()
     answer = localplay.browser_url(uri)
     if answer["url"] and not await _station_known(uri):
         return {"url": "", "reason": "unknown", "host": ""}
@@ -2959,6 +2962,7 @@ async def stream_queue_rebuild(body: BrowserQueueRebuild) -> dict:
     reader sees. A row that cannot be fetched here makes it ``reason``, and the page keeps
     its own copy.
     """
+    await _first_picture()
     ctl = controller()
     household = ctl.household_of(body.zone) if body.zone else None
     if household is None:

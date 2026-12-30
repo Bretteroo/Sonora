@@ -377,6 +377,8 @@ export default {
   'desk.info.addArtistFavorite': 'Lisää artisti Sonos-suosikkeihin',
   'desk.info.addPlaylistFavorite': 'Lisää toistoluettelo Sonos-suosikkeihin',
   'desk.info.addBookFavorite': 'Lisää kirja Sonos-suosikkeihin',
+  'desk.info.addAlbumToServicePlaylist':
+    'Lisää albumi {service}-toistoluetteloon',
   'desk.info.addAlbumPlaylist': 'Lisää albumi Sonos-toistoluetteloon',
   'desk.info.addToSonosPlaylist': 'Lisää kappale Sonos-toistoluetteloon',
   'desk.info.addStationFavorite': 'Lisää asema Sonos-suosikkeihin',

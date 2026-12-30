@@ -340,6 +340,7 @@ export default {
   'desk.info.addArtistFavorite': '將演出者加入 Sonos 我的最愛',
   'desk.info.addPlaylistFavorite': '將播放清單加入 Sonos 我的最愛',
   'desk.info.addBookFavorite': '將書籍加入 Sonos 我的最愛',
+  'desk.info.addAlbumToServicePlaylist': '將專輯加入 {service} 播放清單',
   'desk.info.addAlbumPlaylist': '將專輯加入 Sonos 播放清單',
   'desk.info.addToSonosPlaylist': '將歌曲加入 Sonos 播放清單',
   'desk.info.addStationFavorite': '將電台加入 Sonos 我的最愛',

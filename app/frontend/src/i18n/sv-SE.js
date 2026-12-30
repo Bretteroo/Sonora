@@ -373,6 +373,8 @@ export default {
   'desk.info.addArtistFavorite': 'Lägg till artist i Sonos-favoriter',
   'desk.info.addPlaylistFavorite': 'Lägg till spellista i Sonos-favoriter',
   'desk.info.addBookFavorite': 'Lägg till bok i Sonos-favoriter',
+  'desk.info.addAlbumToServicePlaylist':
+    'Lägg till album i spellista på {service}',
   'desk.info.addAlbumPlaylist': 'Lägg till album i Sonos-spellista',
   'desk.info.addToSonosPlaylist': 'Lägg till låt i Sonos-spellista',
   'desk.info.addStationFavorite': 'Lägg till station i Sonos-favoriter',

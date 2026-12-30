@@ -177,7 +177,7 @@ export default function Browse({
   // account, asked when a song's menu first opens on it: the menu then
   // offers "Add to <service> (<account>) Playlist" as the app's does.
   const [userPlaylistsBy, setUserPlaylistsBy] = useState({})
-  const menuService = menu?.item && !menu.item.root && !menu.item.is_container && (menu.item.service || node.service)
+  const menuService = menu?.item && !menu.item.root && (!menu.item.is_container || canEnqueue(menu.item)) && (menu.item.service || node.service)
   const menuAccount = (menu?.item?.uri || '').match(/[?&]sn=(\d+)/)?.[1] || ''
   const menuKey = menuService ? `${menuService}:${menuAccount}` : ''
   useEffect(() => {
@@ -2783,25 +2783,28 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
   // names "Play Curated Mode", but a station carries none and the app shows
   // no such row (2026-09-23). A favorite row needs the provider to take the
   // item.
-  // The service's own playlists, for a song: asked once (the answer is
+  // The service's own playlists, for a song, and for an album or a playlist
+  // (whose row is worded for it, `playlist_label`): asked once (the answer is
   // remembered), and the row only drawn where the service keeps any.
   const songKind = !station && !episode && !folder && !['album', 'artist', 'playlist', 'audiobook'].includes(kind)
+  const listed = songKind || Boolean(meta.playlist_label && held.uri)
   const [userPlaylists, setUserPlaylists] = useState(false)
   useEffect(() => {
     setUserPlaylists(false)
-    if (!extSid || !providerId || !songKind) return undefined
+    if (!extSid || !providerId || !listed) return undefined
     let canceled = false
     api.userPlaylists(extSid, { zone: favZone, account: extAccount, probe: true })
       .then((r) => { if (!canceled) setUserPlaylists(Boolean(r?.available)) }).catch(() => {})
     return () => { canceled = true }
-  }, [extSid, providerId, songKind, favZone, extAccount])
+  }, [extSid, providerId, listed, favZone, extAccount])
   // With two accounts of the service the app names the one: "Spotify
   // (Sam's Spotify)".
   const sameService = services.filter((svc) => svc.id === extSid)
   const accountName = sameService.length > 1
     ? sameService.find((svc) => String(svc.account_id ?? '') === extAccount)?.nickname || '' : ''
   const serviceLabel = accountName ? `${serviceName} (${accountName})` : serviceName
-  const servicePlaylistLabel = t('desk.info.addToServicePlaylist', { service: serviceLabel })
+  const servicePlaylistLabel = meta.playlist_label?.replace('{service}', serviceLabel)
+    || t('desk.info.addToServicePlaylist', { service: serviceLabel })
   const servicePlaylistRow = userPlaylists && onOpen
     ? [servicePlaylistLabel, true, () => onOpen({
         id: `__svcpl-${providerId}`, servicePlaylist: true, cancel: true, title: servicePlaylistLabel,
@@ -2855,7 +2858,8 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
     ...(startRadio && !menuRows.some((m) => m.item === 'RelatedPlay')
       ? [[t('desk.info.startRadio'), false, startRadio]] : []),
     // "Add Song to Spotify (Sam's Spotify) Playlist", second in both apps,
-    // where the service keeps playlists of the user's own.
+    // where the service keeps playlists of the user's own. An album's or a
+    // playlist's page, which has no Start Radio, begins with it (2026-12-29).
     ...(servicePlaylistRow ? [servicePlaylistRow] : []),
     ...menuRows.map((m) => [m.label, false, m.item === 'RelatedPlay' ? startRadio : favoriteAction(m)]),
     ...(extended.related || []).filter((r) => r.label && r.id).map((r) => [r.label, true,
@@ -3117,8 +3121,9 @@ function ActionMenu({ item, x, y, onClose, onAct, canUnselect = false, saved = n
           {favoriteButton}
           <button type="button" role="menuitem" onClick={() => onAct('addToPlaylist')}>{t('desk.favorites.addToSonosPlaylist')}</button>
           {/* "Add to Spotify (Sam's Spotify) Playlist", under the Sonos one
-              in the app's menu on a song (2026-09-23). */}
-          {servicePlaylistLabel && !item.is_container && (
+              in the app's menu on a song (2026-09-23), an album, and a
+              playlist (S1 and S2, 2026-12-29). */}
+          {servicePlaylistLabel && (
             <button type="button" role="menuitem" onClick={() => onAct('addToServicePlaylist')}>{servicePlaylistLabel}</button>
           )}
           <hr className="dk-popover-sep" />

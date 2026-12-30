@@ -348,6 +348,7 @@ export default {
   'desk.info.addArtistFavorite': 'アーティストを Sonos のお気に入りに追加',
   'desk.info.addPlaylistFavorite': 'プレイリストを Sonos のお気に入りに追加',
   'desk.info.addBookFavorite': '書籍を Sonos のお気に入りに追加',
+  'desk.info.addAlbumToServicePlaylist': 'アルバムを {service} のプレイリストに追加',
   'desk.info.addAlbumPlaylist': 'アルバムを Sonos プレイリストに追加',
   'desk.info.addToSonosPlaylist': '曲を Sonos プレイリストに追加',
   'desk.info.addStationFavorite': 'ステーションを Sonos のお気に入りに追加',

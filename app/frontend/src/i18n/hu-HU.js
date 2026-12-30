@@ -341,6 +341,7 @@ export default {
   'desk.info.addArtistFavorite': 'Előadó hozzáadása a Sonos kedvencekhez',
   'desk.info.addPlaylistFavorite': 'Lejátszási lista hozzáadása a Sonos kedvencekhez',
   'desk.info.addBookFavorite': 'Könyv hozzáadása a Sonos kedvencekhez',
+  'desk.info.addAlbumToServicePlaylist': 'Album hozzáadása {service} lejátszási listához',
   'desk.info.addAlbumPlaylist': 'Album hozzáadása Sonos lejátszási listához',
   'desk.info.addToSonosPlaylist': 'Dal hozzáadása Sonos lejátszási listához',
   'desk.info.addStationFavorite': 'Állomás hozzáadása a Sonos kedvencekhez',

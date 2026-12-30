@@ -19,6 +19,10 @@ setRequestWords((key) => en[key])
 answer = { item_type: 'artist' }; assert.equal((await api.serviceItem(12, 'x', 'room')).favorite_label, 'Add Artist to Sonos Favorites')
 answer = { item_type: 'playlist' }; assert.equal((await api.serviceItem(12, 'x', 'room')).favorite_label, 'Add Playlist to Sonos Favorites')
 answer = { item_type: 'album' }; assert.equal((await api.serviceItem(12, 'x', 'room')).favorite_label, undefined)
+// What goes whole into one of the service's own playlists is worded for what it is; the page puts the service's name in.
+const label = async (item_type) => { answer = { item_type }; return (await api.serviceItem(12, 'x', 'room')).playlist_label }
+assert.deepEqual([await label('album'), await label('playlist'), await label('track'), await label('artist')],
+  ['Add Album to {service} Playlist', 'Add to {service} Playlist', undefined, undefined])
 setRequestWords(null)
 answer = { item_type: 'artist', related: [{ type: 'BROWSE_ARTIST', label: '' }] }; assert.equal((await api.serviceItem(12, 'x', 'room')).favorite_label, undefined)
 console.log('info rows: ok')

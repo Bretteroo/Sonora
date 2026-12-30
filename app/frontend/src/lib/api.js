@@ -105,10 +105,13 @@ function worded(data) {
 // Sonos Favorites"). They are put in here, once, for every theme's page.
 const RELATED = { BROWSE_ARTIST: 'desk.info.browseArtist', RELATED_ARTISTS: 'desk.info.relatedArtists' }
 const FAVORITES = { artist: 'desk.info.addArtistFavorite', playlist: 'desk.info.addPlaylistFavorite' }
+// An album or a playlist added whole to one of the service's own playlists, whose name the page puts in.
+const PLAYLISTS = { album: 'desk.info.addAlbumToServicePlaylist', playlist: 'desk.favorites.addToServicePlaylist' }
 function described(data) {
   if (!data || !translate) return data
   for (const row of data.related || []) if (!row.label && RELATED[row.type]) row.label = translate(RELATED[row.type])
   if (FAVORITES[data.item_type]) data.favorite_label = translate(FAVORITES[data.item_type])
+  if (PLAYLISTS[data.item_type]) data.playlist_label = translate(PLAYLISTS[data.item_type])
   return data
 }
 

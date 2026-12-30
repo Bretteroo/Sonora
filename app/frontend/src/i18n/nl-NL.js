@@ -375,6 +375,8 @@ export default {
   'desk.info.addArtistFavorite': 'Artiest aan Sonos-favorieten toevoegen',
   'desk.info.addPlaylistFavorite': 'Afspeellijst aan Sonos-favorieten toevoegen',
   'desk.info.addBookFavorite': 'Boek aan Sonos-favorieten toevoegen',
+  'desk.info.addAlbumToServicePlaylist':
+    'Album aan {service}-afspeellijst toevoegen',
   'desk.info.addAlbumPlaylist': 'Album aan Sonos-afspeellijst toevoegen',
   'desk.info.addToSonosPlaylist': 'Nummer aan Sonos-afspeellijst toevoegen',
   'desk.info.addStationFavorite': 'Zender aan Sonos-favorieten toevoegen',

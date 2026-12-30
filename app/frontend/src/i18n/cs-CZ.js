@@ -379,6 +379,7 @@ export default {
   'desk.info.addArtistFavorite': 'Přidat umělce do Oblíbených Sonos',
   'desk.info.addPlaylistFavorite': 'Přidat playlist do Oblíbených Sonos',
   'desk.info.addBookFavorite': 'Přidat knihu do Oblíbených Sonos',
+  'desk.info.addAlbumToServicePlaylist': 'Přidat album do playlistu {service}',
   'desk.info.addAlbumPlaylist': 'Přidat album do playlistu Sonos',
   'desk.info.addToSonosPlaylist': 'Přidat skladbu do playlistu Sonos',
   'desk.info.addStationFavorite': 'Přidat stanici do Oblíbených Sonos',

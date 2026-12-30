@@ -194,22 +194,25 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
     }
   }
   // "Add Song to <service> Playlist": asked once whether the service keeps
-  // playlists of the account's own, and the row drawn only where it does.
+  // playlists of the account's own, and the row drawn only where it does. An
+  // album or a playlist has the row too, worded for it (`playlist_label`).
   const songKind = !station && !episode && !folder && !['album', 'artist', 'playlist', 'audiobook'].includes(kind)
+  const listed = songKind || Boolean(meta.playlist_label && held.uri)
   const [userPlaylists, setUserPlaylists] = useState(false)
   const [pickingService, setPickingService] = useState(false)
   useEffect(() => {
     setUserPlaylists(false)
-    if (!extSid || !providerId || !songKind) return undefined
+    if (!extSid || !providerId || !listed) return undefined
     let canceled = false
     api.userPlaylists(extSid, { zone: favZone, account: extAccount, probe: true })
       .then((r) => { if (!canceled) setUserPlaylists(Boolean(r?.available)) }).catch(() => {})
     return () => { canceled = true }
-  }, [extSid, providerId, songKind, favZone, extAccount])
+  }, [extSid, providerId, listed, favZone, extAccount])
   const sameService = services.filter((svc) => svc.id === extSid)
   const accountName = sameService.length > 1
     ? sameService.find((svc) => String(svc.account_id ?? '') === extAccount)?.nickname || '' : ''
-  const servicePlaylistLabel = t('desk.info.addToServicePlaylist', { service: accountName ? `${serviceName} (${accountName})` : serviceName })
+  const serviceLabel = accountName ? `${serviceName} (${accountName})` : serviceName
+  const servicePlaylistLabel = meta.playlist_label?.replace('{service}', serviceLabel) || t('desk.info.addToServicePlaylist', { service: serviceLabel })
   // Start the station the service seeds from this item (its relatedPlay).
   const relatedPlay = extended.related_play?.id && !['album', 'artist', 'playlist'].includes(kind) ? extended.related_play : null
   const startRadio = relatedPlay && extSid ? async () => {

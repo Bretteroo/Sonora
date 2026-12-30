@@ -368,6 +368,7 @@ export default {
   'desk.info.addArtistFavorite': 'Додати виконавця до Обраного Sonos',
   'desk.info.addPlaylistFavorite': 'Додати плейлист до Обраного Sonos',
   'desk.info.addBookFavorite': 'Додати книгу до Обраного Sonos',
+  'desk.info.addAlbumToServicePlaylist': 'Додати альбом до плейлиста {service}',
   'desk.info.addAlbumPlaylist': 'Додати альбом до плейлиста Sonos',
   'desk.info.addToSonosPlaylist': 'Додати пісню до плейлиста Sonos',
   'desk.info.addStationFavorite': 'Додати станцію до Обраного Sonos',

@@ -1874,7 +1874,7 @@ async def service_user_playlists(sid: int, zone: str | None = None, account: str
 class UserPlaylistBody(BaseModel):
     zone: str | None = None
     account: str = ""
-    #: The track to add (the service's own id).
+    #: The song, album, or playlist to add (the service's own id).
     item: str
     #: The playlist to add it to; empty with ``title`` makes a new one.
     playlist: str = ""
@@ -1883,14 +1883,15 @@ class UserPlaylistBody(BaseModel):
 
 @app.post("/api/services/{sid}/user-playlists/add")
 async def service_user_playlist_add(sid: int, body: UserPlaylistBody) -> dict:
-    """Add a song to one of the account's playlists, or to a new one.
+    """Add a song, an album, or a playlist to one of the account's playlists,
+    or to a new one.
 
     addToContainer at the end of the playlist, or createContainer seeded
-    with the song for the picker's New Playlist. Both change the account's
+    with the item for the picker's New Playlist. Both change the account's
     library on the service itself.
     """
     if not body.item or not (body.playlist or body.title.strip()):
-        raise HTTPException(400, "a song and a playlist or a name are required")
+        raise HTTPException(400, "something to add and a playlist or a name are required")
     ctl, household, service, creds = await _service_login(sid, body.zone, body.account, exact=True)
     login = dict(household_id=household.id, token=creds.get("token", ""),
                  key=creds.get("key", ""), device_id=await ctl.device_serial(household))

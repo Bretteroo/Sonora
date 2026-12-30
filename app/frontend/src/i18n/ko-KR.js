@@ -353,6 +353,7 @@ export default {
   'desk.info.addArtistFavorite': '아티스트를 Sonos 즐겨찾기에 추가',
   'desk.info.addPlaylistFavorite': '재생목록을 Sonos 즐겨찾기에 추가',
   'desk.info.addBookFavorite': '도서를 Sonos 즐겨찾기에 추가',
+  'desk.info.addAlbumToServicePlaylist': '앨범을 {service} 재생목록에 추가',
   'desk.info.addAlbumPlaylist': '앨범을 Sonos 재생목록에 추가',
   'desk.info.addToSonosPlaylist': '곡을 Sonos 재생목록에 추가',
   'desk.info.addStationFavorite': '스테이션을 Sonos 즐겨찾기에 추가',

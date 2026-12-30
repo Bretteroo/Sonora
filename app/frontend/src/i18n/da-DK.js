@@ -71,6 +71,8 @@ export default {
   'local.cannotPlay.serviceRefused':
     '{service} tillader ikke, at Sonora streamer dette uden for Sonos. Prøv '
     + 'at streame det direkte til en Sonos-afspiller.',
+  'local.cannotPlay.noSound':
+    'Lyden nåede ikke frem, eller den er i et format, som en browser ikke kan afspille.',
   'local.cannotPlay.protected':
     '{service} tillader ikke, at Sonora streamer dette uden for Sonos. Prøv '
     + 'at streame det direkte til en Sonos-afspiller.',

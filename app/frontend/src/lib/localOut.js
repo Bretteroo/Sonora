@@ -54,6 +54,17 @@ function tell(more, quiet = false) {
   if (more.url) { if (more.passed?.length) unplayed?.(more.passed[0], true) }
   else if (!quiet && more.reason && more.reason !== 'ended') unplayed?.(more, false)
 }
+// Whether nothing is said if what is loaded now fails: something else follows it by itself.
+let quietly = false
+// The page could not play what it was given. The element's own error codes say little a person
+// can act on; that it did not play, and what it was, is told to the reader. The element and its
+// play() each report the same failure, so it is told once.
+function failed() {
+  const news = current.error !== 'playback' && !quietly
+  current = { ...current, state: 'STOPPED', error: 'playback' }
+  emit()
+  if (news) unplayed?.({ title: current.title, service: current.service, reason: 'no-sound' }, false)
+}
 // Set on a page that may reach no server but Sonora (lib/themeCode.js): gives
 // Sonora's address for a stream that was going to be played from its own.
 let through = null
@@ -610,10 +621,7 @@ function audio() {
       takeUp(short === 1 ? at : 0)
       return
     }
-    // The element's own error codes say little a person can act on; what
-    // matters is that the page could not play it.
-    current = { ...current, state: 'STOPPED', error: 'playback' }
-    emit()
+    failed()
   }))
   // In the page rather than detached: the element is then inspectable, and a
   // browser treats a document's own media element consistently.
@@ -796,7 +804,8 @@ export const localOut = {
   async load({ url, urls = null, title = '', sub = '', artist = '', album = '', art = '',
                service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
-               serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0, turn = null }) {
+               serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0, turn = null,
+               quiet = false }) {
     // What this is the answer to (asking), or a new thing asked for.
     const mine = turn || want()
     if (mine.gone) return
@@ -846,6 +855,7 @@ export const localOut = {
                  serviceId, itemId, fromZone, account, duration: stated, audioMime, audioBitrate }
     nextTrack = next
     replay = null
+    quietly = quiet
     current = { ...current, url, title, sub, artist, album, art, service, mediaUri, station, serviceId, itemId, fromZone,
                 account, audioMime, audioBitrate, audioPending: Boolean(url), audioCodec: '', audioVariable: null, audioSampleRate: 0, audioBitDepth: 0,
                 audioLossless: null, restored: false, readable: able,
@@ -874,9 +884,7 @@ export const localOut = {
           // with no error of its own, so the room would sit on "connecting"
           // for ever. hls.js knows, and says so here.
           hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (!data?.fatal) return
-            current = { ...current, state: 'STOPPED', error: 'playback' }
-            emit()
+            if (data?.fatal) failed()
           })
           hls.loadSource(url)
           hls.attachMedia(el)
@@ -891,14 +899,20 @@ export const localOut = {
     }
     // Pause was pressed while it was on its way: it waits at its start.
     if (held && current.url === url && current.state === 'PAUSED_PLAYBACK') return
+    const given = el.src
     try {
       await el.play()
     } catch (exc) {
       // Paused, or taken over by something else, before it was heard: no failure of its own.
       if (exc?.name === 'AbortError' || current.url !== url) return
+      if (exc?.name !== 'NotAllowedError') {
+        // Nor is it one while a station's list has another stream to try.
+        if (!rest.length && el.src === given) failed()
+        return
+      }
       // Autoplay policies: a play() not started by a click is refused, and the
       // room shows stopped rather than pretending.
-      current = { ...current, state: 'STOPPED', error: exc?.name === 'NotAllowedError' ? 'blocked' : 'playback' }
+      current = { ...current, state: 'STOPPED', error: 'blocked' }
       emit()
     }
     // Nothing at all after twenty seconds is a failure, whatever the element
@@ -908,8 +922,7 @@ export const localOut = {
       if (current.url !== started || current.state !== 'TRANSITIONING') return
       const now = audio()
       if (now && now.readyState > 0) return
-      current = { ...current, state: 'STOPPED', error: 'playback' }
-      emit()
+      failed()
     }, 20000)
   },
 
@@ -1004,12 +1017,12 @@ export const localOut = {
   /**
    * Put a track back in place of the one just loaded, keeping the station it came from and what
    * follows it: after a reload a station serves a new song, and the one that was playing is
-   * taken up again in its place.
+   * taken up again in its place. If it will not play, the station goes on without it.
    */
   async retake({ url, title = '', sub = '', artist = '', album = '', art = '', duration = 0 }) {
     if (coming || !lastLoad || !url || url === current.url) return
     await localOut.load({ ...lastLoad, url, urls: null, title, sub, artist, album, art, duration,
-                          queueIndex: current.queueIndex, inList: current.inList })
+                          queueIndex: current.queueIndex, inList: current.inList, quiet: true })
   },
 
   async play() {
@@ -1045,7 +1058,8 @@ export const localOut = {
         emit()
       }
     } catch (exc) {
-      current = { ...current, state: 'STOPPED', error: exc?.name === 'NotAllowedError' ? 'blocked' : 'playback' }
+      if (exc?.name !== 'NotAllowedError') { failed(); return }
+      current = { ...current, state: 'STOPPED', error: 'blocked' }
       emit()
     }
   },

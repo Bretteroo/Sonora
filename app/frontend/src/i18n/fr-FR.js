@@ -69,6 +69,8 @@ export default {
     '{service} n’autorise pas Sonora à diffuser ce contenu en dehors de '
     + 'l’écosystème Sonos. Essaie de le diffuser directement sur un lecteur '
     + 'Sonos.',
+  'local.cannotPlay.noSound':
+    'Le son n’est pas arrivé, ou il est dans un format qu’un navigateur ne sait pas lire.',
   'local.cannotPlay.protected':
     '{service} n’autorise pas Sonora à diffuser ce contenu en dehors de '
     + 'l’écosystème Sonos. Essaie de le diffuser directement sur un lecteur '

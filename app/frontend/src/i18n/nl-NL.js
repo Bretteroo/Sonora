@@ -68,6 +68,8 @@ export default {
   'local.cannotPlay.serviceRefused':
     '{service} staat Sonora niet toe dit buiten het Sonos-ecosysteem te '
     + 'streamen. Probeer het rechtstreeks naar een Sonos-speler te streamen.',
+  'local.cannotPlay.noSound':
+    'Het geluid kwam niet aan, of het heeft een formaat dat een browser niet kan afspelen.',
   'local.cannotPlay.protected':
     '{service} staat Sonora niet toe dit buiten het Sonos-ecosysteem te '
     + 'streamen. Probeer het rechtstreeks naar een Sonos-speler te streamen.',

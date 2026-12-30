@@ -72,6 +72,8 @@ export default {
     'Serwis {service} nie pozwala aplikacji Sonora przesyłać tego '
     + 'strumieniowo poza ekosystem Sonos. Spróbuj odtworzyć to bezpośrednio '
     + 'na odtwarzaczu Sonos.',
+  'local.cannotPlay.noSound':
+    'Dźwięk nie dotarł albo jest w formacie, którego przeglądarka nie potrafi odtworzyć.',
   'local.cannotPlay.protected':
     'Serwis {service} nie pozwala aplikacji Sonora przesyłać tego '
     + 'strumieniowo poza ekosystem Sonos. Spróbuj odtworzyć to bezpośrednio '

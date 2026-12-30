@@ -72,6 +72,8 @@ export default {
     'O {service} não permite que o Sonora transmita isto fora do '
     + 'ecossistema Sonos. Experimente transmiti-lo diretamente para um leitor '
     + 'Sonos.',
+  'local.cannotPlay.noSound':
+    'O som não chegou ou está num formato que um navegador não consegue reproduzir.',
   'local.cannotPlay.protected':
     'O {service} não permite que o Sonora transmita isto fora do '
     + 'ecossistema Sonos. Experimente transmiti-lo diretamente para um leitor '

@@ -62,6 +62,7 @@ export default {
   'local.cannotPlay.serviceRefused':
     '{service}는 Sonos 생태계 밖에서의 스트리밍을 Sonora에 허용하지 않습니다. Sonos 플레이어로 바로 '
     + '스트리밍해 보세요.',
+  'local.cannotPlay.noSound': '소리가 도착하지 않았거나 브라우저에서 재생할 수 없는 형식입니다.',
   'local.cannotPlay.protected':
     '{service}는 Sonos 생태계 밖에서의 스트리밍을 Sonora에 허용하지 않습니다. Sonos 플레이어로 바로 '
     + '스트리밍해 보세요.',

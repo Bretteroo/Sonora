@@ -59,6 +59,7 @@ export default {
   'local.cannotPlay.serviceRefused':
     '{service} は Sonos のエコシステム外での配信を Sonora に許可していません。Sonos '
     + 'プレーヤーに直接ストリーミングしてみてください。',
+  'local.cannotPlay.noSound': '音声が届かなかったか、ブラウザでは再生できない形式です。',
   'local.cannotPlay.protected':
     '{service} は Sonos のエコシステム外での配信を Sonora に許可していません。Sonos '
     + 'プレーヤーに直接ストリーミングしてみてください。',

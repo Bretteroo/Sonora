@@ -71,6 +71,8 @@ export default {
   'local.cannotPlay.serviceRefused':
     'Palvelu {service} ei salli Sonoran toistaa tätä Sonos-ympäristön '
     + 'ulkopuolella. Kokeile toistaa se suoraan Sonos-soittimella.',
+  'local.cannotPlay.noSound':
+    'Ääni ei tullut perille, tai se on muodossa, jota selain ei osaa toistaa.',
   'local.cannotPlay.protected':
     'Palvelu {service} ei salli Sonoran toistaa tätä Sonos-ympäristön '
     + 'ulkopuolella. Kokeile toistaa se suoraan Sonos-soittimella.',

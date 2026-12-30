@@ -55,6 +55,7 @@ export default {
   'local.cannotPlay.needsQueue': 'Only a speaker can open this list. Albums and playlists from many music services play here.',
   'local.cannotPlay.needsLink': 'Sonora browses {service} through the speakers, and has no login of its own to ask it for a stream. Link the service in Sonora and this will play here.',
   'local.cannotPlay.serviceRefused': '{service} does not allow Sonora to stream this outside of the Sonos ecosystem. Try streaming it directly to a Sonos player.',
+  'local.cannotPlay.noSound': 'The sound did not arrive, or it is in a format a browser cannot play.',
   'local.cannotPlay.protected': '{service} does not allow Sonora to stream this outside of the Sonos ecosystem. Try streaming it directly to a Sonos player.',
   'local.cannotDo.title': 'Only a speaker can do that',
   'local.cannotDo.detail': 'This browser is an output, not a player: no equalizer, no status light, and no stereo pair. Volume, the queue, and the playback controls work.',

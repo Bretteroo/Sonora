@@ -57,6 +57,7 @@ export default {
   'local.cannotPlay.needsQueue': 'Solo un altavoz puede abrir esta lista. Los álbumes y las listas de muchos servicios de música sí suenan aquí.',
   'local.cannotPlay.needsLink': 'Sonora explora {service} a través de los altavoces y no tiene una cuenta propia para pedirle la emisión. Vincula el servicio en Sonora y esto sonará aquí.',
   'local.cannotPlay.serviceRefused': '{service} no permite que Sonora reproduzca esto fuera del ecosistema Sonos. Prueba a reproducirlo directamente en un altavoz Sonos.',
+  'local.cannotPlay.noSound': 'El sonido no llegó o está en un formato que un navegador no puede reproducir.',
   'local.cannotPlay.protected': '{service} no permite que Sonora reproduzca esto fuera del ecosistema Sonos. Prueba a reproducirlo directamente en un altavoz Sonos.',
   'local.cannotDo.title': 'Solo un altavoz puede hacer eso',
   'local.cannotDo.detail': 'Este navegador es una salida, no un reproductor: sin ecualizador, sin luz de estado y sin pareja estéreo. El volumen, la cola y los controles de reproducción sí funcionan.',

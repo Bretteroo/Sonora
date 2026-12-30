@@ -56,6 +56,7 @@ export default {
   'local.cannotPlay.needsQueue': 'Ezt a listát csak hangszóró tudja megnyitni. Sok zeneszolgáltatás albumai és lejátszási listái itt is szólnak.',
   'local.cannotPlay.needsLink': 'A Sonora a hangszórókon keresztül böngészi a(z) {service} szolgáltatást, saját belépése nincs hozzá. Kösd össze a szolgáltatást a Sonorában, és itt is szólni fog.',
   'local.cannotPlay.serviceRefused': 'A(z) {service} nem engedi, hogy a Sonora a Sonos ökoszisztémáján kívül játssza le ezt. Próbáld közvetlenül egy Sonos hangszórón.',
+  'local.cannotPlay.noSound': 'A hang nem érkezett meg, vagy olyan formátumú, amelyet egy böngésző nem tud lejátszani.',
   'local.cannotPlay.protected': 'A(z) {service} nem engedi, hogy a Sonora a Sonos ökoszisztémáján kívül játssza le ezt. Próbáld közvetlenül egy Sonos hangszórón.',
   'local.cannotDo.title': 'Erre csak hangszóró képes',
   'local.cannotDo.detail': 'Ez a böngésző kimenet, nem lejátszó: nincs hangszínszabályzó, állapotjelző fény és sztereó pár. A hangerő, a várólista és a lejátszásvezérlők működnek.',

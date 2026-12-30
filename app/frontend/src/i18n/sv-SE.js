@@ -71,6 +71,8 @@ export default {
   'local.cannotPlay.serviceRefused':
     '{service} tillåter inte att Sonora strömmar detta utanför '
     + 'Sonos-systemet. Prova att strömma det direkt till en Sonos-spelare.',
+  'local.cannotPlay.noSound':
+    'Ljudet kom inte fram, eller så är det i ett format som en webbläsare inte kan spela upp.',
   'local.cannotPlay.protected':
     '{service} tillåter inte att Sonora strömmar detta utanför '
     + 'Sonos-systemet. Prova att strömma det direkt till en Sonos-spelare.',

@@ -55,6 +55,7 @@ export default {
     'Sonora 通过扬声器浏览 {service}，自己没有账号去向它请求音频流。把该服务关联到 Sonora，就能在这里播放。',
   'local.cannotPlay.serviceRefused':
     '{service} 不允许 Sonora 在 Sonos 生态之外播放该内容。可以试着直接推流到 Sonos 播放器。',
+  'local.cannotPlay.noSound': '声音没有传来，或者它的格式无法在浏览器中播放。',
   'local.cannotPlay.protected':
     '{service} 不允许 Sonora 在 Sonos 生态之外播放该内容。可以试着直接推流到 Sonos 播放器。',
   'local.cannotDo.title': '只有扬声器能做到',

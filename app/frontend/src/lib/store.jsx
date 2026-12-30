@@ -228,6 +228,7 @@ const UNPLAYABLE = {
   'service-refused': 'local.cannotPlay.serviceRefused',
   protected: 'local.cannotPlay.protected',
   gone: 'notice.cannotPlay.missing',
+  'no-sound': 'local.cannotPlay.noSound',
 }
 
 // What to call a room in a message about it: the group's name when it is in

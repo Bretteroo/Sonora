@@ -71,6 +71,8 @@ export default {
   'local.cannotPlay.serviceRefused':
     '{service} nedovoluje Sonoře streamovat toto mimo ekosystém Sonos. '
     + 'Zkuste to streamovat přímo do přehrávače Sonos.',
+  'local.cannotPlay.noSound':
+    'Zvuk nedorazil, nebo je ve formátu, který prohlížeč neumí přehrát.',
   'local.cannotPlay.protected':
     '{service} nedovoluje Sonoře streamovat toto mimo ekosystém Sonos. '
     + 'Zkuste to streamovat přímo do přehrávače Sonos.',

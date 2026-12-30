@@ -55,6 +55,7 @@ export default {
     'Sonora 透過喇叭瀏覽 {service}，本身沒有帳號可以向它要求串流。把該服務連結到 Sonora，就能在這裡播放。',
   'local.cannotPlay.serviceRefused':
     '{service} 不允許 Sonora 在 Sonos 生態系之外串流這個內容。可以試著直接串流到 Sonos 播放器。',
+  'local.cannotPlay.noSound': '聲音沒有傳來，或是它的格式無法在瀏覽器中播放。',
   'local.cannotPlay.protected':
     '{service} 不允許 Sonora 在 Sonos 生態系之外串流這個內容。可以試著直接串流到 Sonos 播放器。',
   'local.cannotDo.title': '只有喇叭做得到',

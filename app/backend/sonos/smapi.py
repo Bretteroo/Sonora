@@ -1014,7 +1014,14 @@ class SmapiClient:
         root = _lenient_fromstring(text)
         out = {"reg_url": "", "link_code": "", "show_link_code": True,
                "device_id": "", "app_url_id": ""}
-        for node in root.iter():
+        # A getAppLink answer can hold two addresses under one link code: where
+        # to sign in, and where to open a new account. The first is the one to
+        # open: JazzGroove.org's page for a new account never hands a login
+        # back (2026-12-30). A getDeviceLinkCode answer has a single address
+        # and names no such part.
+        sign_in = next((node for node in root.iter()
+                        if _local(node.tag) == "authorizeAccount"), root)
+        for node in sign_in.iter():
             name = _local(node.tag)
             value = (node.text or "").strip()
             if name == "regUrl" and value:

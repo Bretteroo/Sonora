@@ -1,5 +1,7 @@
 """SMAPI fault handling for the account-linking flow."""
 
+import pytest
+
 from backend.sonos.smapi import SmapiClient, SmapiError, _is_fault
 
 RETRY = (
@@ -36,6 +38,42 @@ def test_link_details_read_the_registration_answer():
     assert SmapiClient._link_details(text) == {
         "reg_url": "https://example.test/link", "link_code": "ABCD",
         "show_link_code": True, "device_id": "dev-1", "app_url_id": ""}
+
+
+SIGN_IN = (
+    "<authorizeAccount><appUrlStringId>authorize</appUrlStringId><deviceLink>"
+    "<regUrl>https://example.test/authorize?state=ABCD</regUrl><linkCode>ABCD</linkCode>"
+    "<showLinkCode>false</showLinkCode></deviceLink></authorizeAccount>")
+NEW_ACCOUNT = (
+    "<createAccount><appUrlStringId>create</appUrlStringId><deviceLink>"
+    "<regUrl>https://example.test/join</regUrl><linkCode>ABCD</linkCode>"
+    "<showLinkCode>true</showLinkCode></deviceLink></createAccount>")
+
+
+def _app_link(*parts: str) -> str:
+    return ("<s:Envelope xmlns:s='http://schemas.xmlsoap.org/soap/envelope/'><s:Body>"
+            "<getAppLinkResponse xmlns='http://www.sonos.com/Services/1.1'><getAppLinkResult>"
+            f"{''.join(parts)}</getAppLinkResult></getAppLinkResponse></s:Body></s:Envelope>")
+
+
+@pytest.mark.parametrize("parts", [
+    (SIGN_IN,),
+    (SIGN_IN, NEW_ACCOUNT),
+    (NEW_ACCOUNT, SIGN_IN),
+    (SIGN_IN, "<createAccount><appUrlStringId>create</appUrlStringId></createAccount>"),
+])
+def test_an_app_link_opens_the_sign_in_page_and_not_the_new_account_one(parts):
+    """JazzGroove.org, RadioSparx, and Art Radio send both addresses under one
+    code, and JazzGroove.org's page for a new account never finishes the link."""
+    assert SmapiClient._link_details(_app_link(*parts)) == {
+        "reg_url": "https://example.test/authorize?state=ABCD", "link_code": "ABCD",
+        "show_link_code": False, "device_id": "", "app_url_id": "authorize"}
+
+
+def test_an_app_link_with_nowhere_to_sign_in_has_no_address():
+    assert SmapiClient._link_details(_app_link(
+        "<authorizeAccount><appUrlStringId>authorize</appUrlStringId></authorizeAccount>",
+        NEW_ACCOUNT))["reg_url"] == ""
 
 
 def test_rate_result_reads_dynamic_skip_and_message():

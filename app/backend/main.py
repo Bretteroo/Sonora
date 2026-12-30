@@ -3859,6 +3859,10 @@ async def _favorite_named(body: FavoriteAddBody) -> tuple[str, str, str]:
     titled with the library ("Music", on such a server) and none with an
     artist. The service is asked what a row without an artist is, and its own
     name for the album or the song is what gets saved.
+
+    A song may come by its address alone, as a row of a queue does. What the
+    service calls it is then what a speaker is told of it, as for one picked
+    on the service's own page.
     """
     title = body.title.strip()
     plain = (title, body.metadata, body.description)
@@ -3882,12 +3886,19 @@ async def _favorite_named(body: FavoriteAddBody) -> tuple[str, str, str]:
     except Exception as exc:
         log.info("favorite %r saved as listed: %s", title, exc)
         return plain
-    if found is not None and found.item_type == "artist" and not body.description:
-        return title, body.metadata, "Artist"
-    if found is None or found.item_type not in ("album", "track") or not (found.title and found.artist):
+    if found is None:
         return plain
+    metadata = body.metadata
+    if not metadata:
+        serial = smapi_account_serial(body.uri)
+        built = playable(found, sid, serial, udn=ctl.account_udn(household.id, sid, serial))
+        metadata = built[1] if built else ""
+    if found.item_type == "artist" and not body.description:
+        return title, metadata, "Artist"
+    if found.item_type not in ("album", "track") or not (found.title and found.artist):
+        return title, metadata, body.description
     metadata = re.sub(r"<dc:title>[^<]*</dc:title>",
-                      lambda _: f"<dc:title>{escape(found.title)}</dc:title>", body.metadata, count=1)
+                      lambda _: f"<dc:title>{escape(found.title)}</dc:title>", metadata, count=1)
     by = "Album by" if found.item_type == "album" else "By"
     return found.title, metadata, f"{by} {found.artist}"
 
@@ -6771,21 +6782,27 @@ async def set_library_settings(body: LibraryBody) -> dict:
 
 @app.post("/api/zones/{uuid}/favorite")
 async def add_station_favorite(uuid: str) -> dict:
-    """Add what the room is playing (its station, playlist or album) to Sonos
-    Favorites, as the apps' "Add Station to Sonos Favorites" does."""
+    """Add what the room is playing to Sonos Favorites: its station, as the
+    apps' "Add Station to Sonos Favorites" does, or the song it is on where it
+    plays from the queue, as their "Add Song to Sonos Favorites" does."""
     ctl = controller()
     try:
         zone = ctl.coordinator_of(uuid)
     except KeyError:
         raise HTTPException(404, f"unknown zone {uuid}") from None
     info = await commands().media_info(uuid)
-    if not info["uri"] or info["uri"].startswith("x-rincon-queue:"):
+    queued = info["uri"].startswith("x-rincon-queue:")
+    if queued:
+        info = await commands().track_info(uuid)
+    if not info["uri"]:
         raise HTTPException(409, "Nothing is playing that can be saved as a favorite.")
     items = parse_didl(info["metadata"]) if info["metadata"] else []
     source = items[0] if items else None
     transport = zone.transport
-    title = (source.title if source else "") or transport.container_title or transport.title
+    title = (source.title if source else "") or ("" if queued else transport.container_title) or transport.title
     art = (pictures.of_item(source.art_uri, transport.service_id) if source else "") or transport.album_art_uri
+    if queued:
+        return await add_favorite(FavoriteAddBody(zone=uuid, uri=info["uri"], title=title, art=art))
     service = transport.service_name
     description = (f"{service} Station" if service
                    else (source.description if source and source.description else "Radio Station"))

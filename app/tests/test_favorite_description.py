@@ -17,6 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
 from backend import main
 from backend.sonos.smapi import SmapiItem
@@ -79,7 +80,7 @@ ALBUM = "x-rincon-cpcontainer:0004206cserver%3A3%3A23028%3Aalbum?sid=212&flags=8
 DIDL = "<DIDL-Lite><container><dc:title>Music</dc:title></container></DIDL-Lite>"
 
 
-def _named(monkeypatch, found, description="From Plex", uri=ALBUM):
+def _named(monkeypatch, found, description="From Plex", uri=ALBUM, metadata=DIDL):
     asked = []
 
     async def described(ctl, household, sid, item, account):
@@ -90,8 +91,9 @@ def _named(monkeypatch, found, description="From Plex", uri=ALBUM):
 
     monkeypatch.setattr(main, "_described_item", described)
     monkeypatch.setattr(main, "controller",
-                        lambda: SimpleNamespace(household_of=lambda zone: SimpleNamespace(id="H")))
-    body = main.FavoriteAddBody(zone="Z", uri=uri, metadata=DIDL, title="Music", description=description)
+                        lambda: SimpleNamespace(household_of=lambda zone: SimpleNamespace(id="H"),
+                                                account_udn=lambda household, sid, serial: f"SA_RINCON{sid}_{serial}"))
+    body = main.FavoriteAddBody(zone="Z", uri=uri, metadata=metadata, title="Music", description=description)
     return asyncio.run(main._favorite_named(body)), asked
 
 
@@ -124,3 +126,73 @@ def test_an_artist_opened_from_a_song_is_saved_as_an_artist(monkeypatch):
     found = SmapiItem(id="a", title="Paul Simon", item_type="artist")
     assert _named(monkeypatch, found, description="")[0] == ("Music", DIDL, "Artist")
     assert _named(monkeypatch, found)[0] == ("Music", DIDL, "From Plex")
+
+
+# --- a song known by its address alone: a queue's row, or what plays from one ------------------------
+
+SONG = "x-sonos-http:server%3A3%3A41%3Atrack.mp3?sid=212&flags=8224&sn=2"
+
+
+def test_a_song_from_a_queue_is_saved_with_what_its_service_calls_it(monkeypatch):
+    """A queue names a song by its address, and a favorite saved with no more than that is one
+    Sonos' own lists leave out."""
+    found = SmapiItem(id="server:3:41:track", title="Monsoon", item_type="track", artist="Blue Stingrays", can_play=True)
+    (title, metadata, description), asked = _named(monkeypatch, found, description="", uri=SONG, metadata="")
+    assert asked == [(212, "server:3:41:track", "2")]
+    assert (title, description) == ("Monsoon", "By Blue Stingrays")
+    assert "server%3a3%3a41%3atrack" in metadata.lower() and "<dc:title>Monsoon</dc:title>" in metadata
+    assert ">SA_RINCON212_2</desc>" in metadata
+
+
+def test_an_episode_from_a_queue_keeps_its_name_and_gets_its_description(monkeypatch):
+    found = SmapiItem(id="server:3:41:track", title="Encore", item_type="track", can_play=True)
+    (title, metadata, description), _ = _named(monkeypatch, found, description="", uri=SONG, metadata="")
+    assert (title, description) == ("Music", "") and ">SA_RINCON212_2</desc>" in metadata
+
+
+def _playing(monkeypatch, loaded, song=""):
+    """A room with ``loaded`` on it, on ``song`` where that is its queue; what gets saved, by keyword."""
+    saved = []
+
+    async def media_info(_uuid):
+        return {"uri": loaded, "metadata": ""}
+
+    async def track_info(_uuid):
+        return {"uri": song, "metadata": ""}
+
+    async def add_favorite(zone, title, uri, metadata, description, art):
+        saved.append({"zone": zone, "title": title, "uri": uri, "description": description, "art": art, "described": bool(metadata)})
+        return {"ObjectID": "FV:2/7"}
+
+    async def described(ctl, household, sid, item, account):
+        return SmapiItem(id=item, title="Monsoon", item_type="track", artist="Blue Stingrays", can_play=True)
+
+    transport = SimpleNamespace(title="Monsoon", container_title="Surf-N-Burn", album_art_uri="/getaa?s=1&u=x", service_id=212, service_name="Plex")
+    monkeypatch.setattr(main, "_described_item", described)
+    monkeypatch.setattr(main, "commands", lambda: SimpleNamespace(media_info=media_info, track_info=track_info, add_favorite=add_favorite))
+    monkeypatch.setattr(main, "controller", lambda: SimpleNamespace(
+        coordinator_of=lambda uuid: SimpleNamespace(uuid=uuid, transport=transport),
+        household_of=lambda zone: SimpleNamespace(id="H"), account_udn=lambda *_: "SA_RINCON212_2"))
+    return saved
+
+
+def test_the_song_a_queue_is_on_can_be_kept(monkeypatch):
+    """Sonora took the queue for what was playing, and refused it."""
+    saved = _playing(monkeypatch, "x-rincon-queue:RINCON_1#0", SONG)
+    answer = asyncio.run(main.add_station_favorite("Z"))
+    assert answer == {"id": "FV:2/7", "title": "Monsoon", "exists": False}
+    assert saved == [{"zone": "Z", "title": "Monsoon", "uri": SONG, "description": "By Blue Stingrays", "art": "/getaa?s=1&u=x", "described": True}]
+
+
+def test_a_station_is_still_kept_as_the_station(monkeypatch):
+    saved = _playing(monkeypatch, "x-sonosapi-radio:c?sid=212&sn=2", SONG)
+    asyncio.run(main.add_station_favorite("Z"))
+    assert [(s["title"], s["uri"], s["description"]) for s in saved] == [("Surf-N-Burn", "x-sonosapi-radio:c?sid=212&sn=2", "Plex Station")]
+
+
+@pytest.mark.parametrize("loaded", ["", "x-rincon-queue:RINCON_1#0"])
+def test_a_room_on_nothing_has_nothing_to_keep(monkeypatch, loaded):
+    saved = _playing(monkeypatch, loaded)
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(main.add_station_favorite("Z"))
+    assert caught.value.status_code == 409 and saved == []

@@ -2680,7 +2680,7 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
   // was already a favorite). On a station playing a named track that is the
   // track's own URI, which is what the app saves there.
   const favUri = item ? (held.uri || held.favorite_uri || '')
-    : (namedTrack && meta.uri ? meta.uri : (transport.media_uri || transport.track_uri || ''))
+    : (namedTrack && meta.uri ? meta.uri : ((transport.source !== 'queue' && transport.media_uri) || transport.track_uri || ''))
   const already = favUri ? favorites.find((f) => favoriteKey(f.uri) === favoriteKey(favUri)) : null
   const removeFavorite = already
     ? async () => {

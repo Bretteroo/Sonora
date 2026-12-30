@@ -49,7 +49,8 @@ export default function InfoSheet({ zone: playing, item: given = null, hzone = n
   // artist) has one for a favorite alone.
   const held = item?.uri ? item
     : { ...meta, favorite_uri: meta.favorite_uri || item?.favorite_uri, favorite_metadata: meta.favorite_metadata || item?.favorite_metadata }
-  const favUri = item ? (held.uri || held.favorite_uri || '') : (transport.media_uri || transport.track_uri || '')
+  // What plays from the queue is a song, known by its own address and not by the queue's.
+  const favUri = item ? (held.uri || held.favorite_uri || '') : ((transport.source !== 'queue' && transport.media_uri) || transport.track_uri || '')
   // An artist, a playlist, or a folder is no song: the rows that keep it use the plain words.
   const folder = Boolean(item && (meta.is_container ?? item.is_container))
   const [settled, setSettled] = useState(false)

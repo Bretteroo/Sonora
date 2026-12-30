@@ -7287,6 +7287,13 @@ class Commands:
         result = await self.soap.call(host, const.AV_TRANSPORT, "GetMediaInfo", {"InstanceID": 0})
         return {"uri": result.get("CurrentURI", ""), "metadata": result.get("CurrentURIMetaData", "")}
 
+    async def track_info(self, zone_uuid: str) -> dict:
+        """The song the coordinator is on, by AVTransport#GetPositionInfo: its
+        address and DIDL, where media_info names the queue it plays from."""
+        host = self._c.coordinator_of(zone_uuid).host
+        result = await self.soap.call(host, const.AV_TRANSPORT, "GetPositionInfo", {"InstanceID": 0})
+        return {"uri": result.get("TrackURI", ""), "metadata": result.get("TrackMetaData", "")}
+
     async def add_favorite(self, zone_uuid: str, title: str, uri: str, metadata: str,
                            description: str, art: str) -> dict:
         """Add a Sonos Favorite: ContentDirectory#CreateObject on "FV:2" with the

@@ -90,7 +90,7 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
   const already = favUri ? favorites.find((f) => favoriteKey(f.uri) === favoriteKey(favUri)) : null
   const addFavorite = async () => {
     const result = item
-      ? await actions.addFavoriteItem(hzone, { uri: favUri, metadata: held.metadata || held.favorite_metadata || '', title: item.title, art: held.art || '', description: item.favoriteDescription || '' })
+      ? await actions.addFavoriteItem(hzone, { uri: favUri, metadata: held.metadata || held.favorite_metadata || '', title: item.title || meta.title || '', art: held.art || '', description: item.favoriteDescription || '' })
       : await actions.addFavorite(zone.uuid)
     if (!result) return
     onMessage?.(t(result.exists ? 'desk.info.alreadyFavorite' : 'desk.info.addedFavorite', { title: result.title || transport.container_title || transport.title }))
@@ -139,7 +139,7 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
                    [t('desk.info.station'), extended.related_play?.title || '']]
   ).filter(([, value]) => value)
 
-  const pick = item ? { uri: held.uri, title: item.title, metadata: held.metadata || '' }
+  const pick = item ? { uri: held.uri, title: item.title || meta.title || '', metadata: held.metadata || '' }
     : (zone?.transport?.track_uri ? { uri: zone.transport.track_uri, title: zone.transport.title || '', metadata: '' } : null)
   const addToPlaylist = onAddToPlaylist && pick?.uri ? () => onAddToPlaylist(pick, item ? undefined : 'Q:0') : null
 

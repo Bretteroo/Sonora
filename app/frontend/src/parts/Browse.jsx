@@ -2286,7 +2286,7 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
   const addStation = async () => {
     const song = saveTrack.current
     const result = item
-      ? await actions.addFavoriteItem(favZone, { uri: favUri, metadata: held.metadata || held.favorite_metadata || '', title: item.title,
+      ? await actions.addFavoriteItem(favZone, { uri: favUri, metadata: held.metadata || held.favorite_metadata || '', title: item.title || meta.title || '',
                                                 art: held.art || '', description: item.favoriteDescription || '' })
       : song
         ? await actions.addFavoriteItem(favZone, song)
@@ -2499,7 +2499,7 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
   // it: a browsed row brings its own container, the playing track is read
   // back out of the queue (Q:0), which is where its DIDL lives.
   const pick = item
-    ? { uri: held.uri, title: item.title, metadata: held.metadata || '' }
+    ? { uri: held.uri, title: item.title || meta.title || '', metadata: held.metadata || '' }
     : (zone?.transport?.track_uri
         ? { uri: zone.transport.track_uri, title: zone.transport.title || '', metadata: '' }
         : null)
@@ -2539,7 +2539,7 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
   // the thing is, which is all the page they open has to go by.
   const openItem = (id, title, info, kind = '', art = '') => (onOpen && id
     ? () => onOpen(info
-        ? { id: `__info-${id}`, info: true, title, serviceName,
+        ? { id: `__info-${id}`, info: true, title: title || t('desk.now.infoOptions'), serviceName,
             item: { id, title, item_type: kind, service_id: extSid, account: extAccount, art: cachedArt(art) } }
         : { id, title, item: id, service: extSid, account: extAccount, serviceName })
     : null)

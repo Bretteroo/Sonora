@@ -504,6 +504,8 @@ class Listed:
                 raise SmapiError(service_name, "Server.VelocityExceeded", "")
             if way == "gone":
                 raise SmapiError(service_name, "Client.ItemNotFound", "")
+            if way == "limited":
+                raise SmapiError(service_name, "soap:Client.DeviceLimit", "SonosError 4", 4)
             if way == "lost":
                 raise TimeoutError
             return {"url": "x-spotify://no" if way == "nothing" else f"https://a.example/{at}.mp3", "headers": {}}
@@ -529,7 +531,7 @@ class Listed:
 
 
 @pytest.mark.parametrize("way, reason", [("refused", "service-refused"), ("nothing", "service-refused"), ("lost", "service-refused"),
-                                         ("gone", "gone"), ("protected", "protected")])
+                                         ("gone", "gone"), ("protected", "protected"), ("limited", "stream-limit")])
 def test_next_passes_over_a_song_it_cannot_play_and_names_it(monkeypatch, way, reason):
     """The room stopped at it without a word, though the song after it would have played."""
     held = Listed(monkeypatch, "ABA", {1: way})
@@ -557,11 +559,11 @@ def test_a_song_refused_by_a_service_that_serves_the_others_is_only_that_song(mo
     assert held.next()["index"] == 5
 
 
-@pytest.mark.parametrize("way, asked", [("refused", 2), ("nothing", 2), ("lost", 2), ("gone", 5), ("protected", 5)])
+@pytest.mark.parametrize("way, asked", [("refused", 2), ("nothing", 2), ("lost", 2), ("gone", 5), ("protected", 5), ("limited", 1)])
 def test_a_list_of_one_service_is_asked_only_so_often(monkeypatch, way, asked):
     held = Listed(monkeypatch, "A" * 40, {n: way for n in range(1, 40)})
     answer = held.next()
-    assert answer["url"] == "" and answer["reason"] in ("service-refused", way)
+    assert answer["url"] == "" and answer["reason"] in ("service-refused", "stream-limit", way)
     assert (answer["service"], answer["title"], len(held.asked)) == ("A", "Song 1", asked)
     # Nothing was found, so the list is where it was, and is asked anew the next time.
     assert held.session["pos"] == 0
@@ -697,3 +699,33 @@ def test_a_song_another_edit_has_moved_is_found_by_its_id():
     session["tracks"].insert(4, session["tracks"][2])                      # the same song twice
     assert _edit(session, action="remove", index=5, at=3, on=session["tracks"][2].id)["index"] == 2
     assert _edit(_session(5, pos=2), action="remove", index=4, at=1, on="track:gone")["index"] == 2
+
+
+def test_an_account_playing_elsewhere_is_said_to_be_and_not_that_its_service_refuses(monkeypatch):
+    """Amazon Music plays in one place at a time, and past that the room said it never plays outside Sonos."""
+    asked = []
+
+    async def media_uri(*, item_id, **_login):
+        asked.append(item_id)
+        raise SmapiError("Amazon Music", "soap:Client.DeviceLimit", "SonosError 4", 4)
+
+    async def metadata(**_login):
+        return SimpleNamespace(items=[SimpleNamespace(id=f"t{n}", is_container=False) for n in range(4)])
+
+    ctl = SimpleNamespace(smapi=SimpleNamespace(get_media_uri=media_uri, get_metadata=metadata), household_of=lambda _zone: "house")
+
+    async def service(*_a):
+        return SimpleNamespace(id=201, name="Amazon Music", auth="AppLink")
+
+    async def login(*_a):
+        return {}, ""
+
+    monkeypatch.setattr(main, "controller", lambda: ctl)
+    monkeypatch.setattr(main, "_cached_service", service)
+    monkeypatch.setattr(main, "_stream_login", login)
+    want = {"url": "", "reason": "stream-limit", "service": "Amazon Music"}
+    assert asyncio.run(main._service_stream("x-sonos-http:song.mp4?sid=201&flags=8224&sn=1", "Z")) == want
+    # A station asks for one song and stops there: it is the account, and not the song.
+    asked.clear()
+    station = {"station": "s", "queue": [], "index": 0, "smapi": {}, "service": "Amazon Music"}
+    assert asyncio.run(main._radio_track(station)) == want and asked == ["t0"]

@@ -104,6 +104,15 @@ class SmapiError(Exception):
         return "ItemNotFound" in self.code or "ItemNotFound" in self.detail
 
     @property
+    def limited(self) -> bool:
+        """The account is already playing in as many places as the provider allows.
+
+        Amazon Music, which allows one, answers ``Client.DeviceLimit`` to the
+        second (measured 2026-12-29).
+        """
+        return "DeviceLimit" in self.code
+
+    @property
     def refuses_caller(self) -> bool:
         """The provider's front door turned Sonora away before SMAPI was reached.
 

@@ -2050,6 +2050,9 @@ async def _radio_track(session: dict) -> dict | None:
             answer = await ctl.smapi.get_media_uri(item_id=item.id, **session["smapi"])
         except Exception as exc:
             log.info("no URL for %s: %s", item.id, exc)
+            if getattr(exc, "limited", False):
+                # Said of the account, so no other song of the station would play.
+                return {"url": "", "reason": "stream-limit", "service": session.get("service", "")}
             continue
         url = _page_playable(answer.get("url"))
         if not url:
@@ -2110,6 +2113,8 @@ async def _listed_track(session: dict, item, known: bool = False) -> dict:
         answer = await controller().smapi.get_media_uri(item_id=item.id, **_track_context(session, item))
     except SmapiError as exc:
         log.info("no URL for %s: %s", item.id, exc)
+        if exc.limited:
+            return {**refused, "reason": "stream-limit", "strikes": _ENOUGH}
         return {**refused, "reason": "gone", "strikes": _OF_THIS_ONE} if exc.missing else refused
     except Exception as exc:                          # noqa: BLE001 - a service that cannot be reached
         log.info("no URL for %s: %s", item.id, exc)
@@ -2399,6 +2404,8 @@ async def _service_stream(uri: str, zone: str | None, start: str = "") -> dict |
         # (Pandora: "reading 'isRadio'"; AccuRadio: a TypeError of its own),
         # because there is no single stream to hand over. Walk it instead.
         log.info("no stream URL from %s for %s: %s", service.name, item, exc)
+        if getattr(exc, "limited", False):
+            return {"url": "", "reason": "stream-limit", "service": service.name}
         answer = {"url": "", "headers": {}}
     url = _page_playable(answer.get("url"))
     if not url:

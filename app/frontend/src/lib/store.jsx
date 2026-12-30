@@ -228,6 +228,7 @@ const UNPLAYABLE = {
   'service-refused': 'local.cannotPlay.serviceRefused',
   protected: 'local.cannotPlay.protected',
   gone: 'notice.cannotPlay.missing',
+  'stream-limit': 'notice.cannotPlay.streamLimit',
   'no-sound': 'local.cannotPlay.noSound',
 }
 
@@ -626,7 +627,7 @@ export function SystemProvider({ children }) {
   // so for every song of its own, and is told of once for as long as the list goes on past them.
   const refusing = useRef(new Set())
   const sayUnplayed = useCallback((song, going) => {
-    if (going && song.reason === 'service-refused') {
+    if (going && (song.reason === 'service-refused' || song.reason === 'stream-limit')) {
       if (refusing.current.has(song.service)) return
       refusing.current.add(song.service)
     }

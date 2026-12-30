@@ -541,7 +541,7 @@ To play a service that needs an account, like Spotify or Apple Music, add it in 
 Services that need no login, like Audacy, work in Sonora right away.
 
 > [!NOTE]
-> Some services only answer Sonos' own apps. **YouTube Music**, for example, requires a private key that only Sonos has. Sonora tells you when a service refuses it. For those services, browse and start playback in a Sonos app, and Sonora will still give you the basic playback controls. Some services, like Tonada, can't be linked to an S1 system at all, even in Sonos' app.
+> Some services only answer Sonos' own apps. **YouTube Music**, for example, requires a private key that only Sonos has. Sonora tells you when a service refuses it. For those services, browse and start playback in a Sonos app, and Sonora will still give you the basic playback controls.
 
 ### Virtual Room
 

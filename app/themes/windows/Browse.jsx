@@ -2785,7 +2785,7 @@ function InfoPage({ zone: playing, serviceName, onMessage, item: given = null, h
   // item.
   // The service's own playlists, for a song: asked once (the answer is
   // remembered), and the row only drawn where the service keeps any.
-  const songKind = !station && !episode && !['album', 'artist', 'playlist', 'audiobook'].includes(kind)
+  const songKind = !station && !episode && !folder && !['album', 'artist', 'playlist', 'audiobook'].includes(kind)
   const [userPlaylists, setUserPlaylists] = useState(false)
   useEffect(() => {
     setUserPlaylists(false)

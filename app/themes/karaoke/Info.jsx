@@ -188,7 +188,7 @@ export default function InfoWindow({ zone: playing, item: given = null, hzone = 
   }
   // "Add Song to <service> Playlist": asked once whether the service keeps
   // playlists of the account's own, and the row drawn only where it does.
-  const songKind = !station && !episode && !['album', 'artist', 'playlist', 'audiobook'].includes(kind)
+  const songKind = !station && !episode && !folder && !['album', 'artist', 'playlist', 'audiobook'].includes(kind)
   const [userPlaylists, setUserPlaylists] = useState(false)
   const [pickingService, setPickingService] = useState(false)
   useEffect(() => {

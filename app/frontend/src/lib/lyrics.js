@@ -77,13 +77,25 @@ function shown(key, song, answer) {
   return { key, state: 'none' }
 }
 
+//: How long a song's length is waited for before the song is looked up without it.
+const LENGTH_WAIT_MS = 5000
+
 export function useLyrics(transport, open) {
   const song = lyricsSong(transport)
   const key = songKey(song)
   const [result, setResult] = useState({ key: '', state: 'off' })
   const [agreed, setAgreed] = useState(() => readStored(AGREED_KEY, '0') === '1')
+  // A song picks its timed lyrics by its length. Looked up before it had said it, it was looked
+  // up again a moment later, and showed its words with no timings in between.
+  const [overdue, setOverdue] = useState('')
+  const waiting = Boolean(song?.unmeasured) && overdue !== key
   useEffect(() => {
-    if (!open || !song || !agreed) return undefined
+    if (!open || !agreed || !waiting) return undefined
+    const timer = setTimeout(() => setOverdue(key), LENGTH_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [open, agreed, waiting, key])
+  useEffect(() => {
+    if (!open || !song || !agreed || waiting) return undefined
     let live = true
     demand.set(key, (demand.get(key) || 0) + 1)
     if (settled.has(key)) setResult(shown(key, song, settled.get(key)))
@@ -95,9 +107,10 @@ export function useLyrics(transport, open) {
       if (demand.get(key) > 1) demand.set(key, demand.get(key) - 1)
       else demand.delete(key)
     }
-  }, [open, key, agreed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, key, agreed, waiting]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!open || !song) return { state: 'off' }
   if (!agreed) return { state: 'notice', agree: () => { writeStored(AGREED_KEY, '1'); setAgreed(true) } }
+  if (waiting) return { state: 'loading' }
   if (result.key === key) return result
   return settled.has(key) ? shown(key, song, settled.get(key)) : { state: 'loading' }
 }

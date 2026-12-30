@@ -18,6 +18,8 @@ is(lyricsSong({ ...track, artist: '' }), null, 'no artist, nothing to look up')
 is(lyricsSong({ ...track, source: 'tv' }), null, 'a TV has no song')
 is(lyricsSong({ ...track, source: 'line_in' }), null, 'a line-in has no song')
 is(lyricsSong({ ...track, track_duration: '0:00:00' }).duration, 0, 'a stream has no length to time against')
+is(lyricsSong({ ...track, track_duration: '-:--:--' }), { title: 'Song', artist: 'Band', album: 'Album', duration: 0, unmeasured: true }, "a song that hasn't said its length yet is waited for")
+is([lyricsSong(track), lyricsSong({ ...track, track_duration: '0:00:00' })].map((s) => Boolean(s.unmeasured)), [false, false], 'one that has said it is not, and neither is a stream')
 is(lyricsSong({ ...track, media_uri: 'x-sonosapi-hls:station' }).duration, 0, 'a live broadcast has none either')
 
 const station = { source: 'radio', title: '80s80s Dinnerparty', artist: '', album: '', track_duration: '0:00:00', media_uri: 'x-rincon-mp3radio://x', stream_content: 'Simply Red - Holding Back the Years' }

@@ -20,7 +20,8 @@ async function saveQueue({ zone, actions, t }) {
     const pick = await menu({ save: { title: t('c1.saveQueue'), sub: t('c1.saveQueueSub'), name }, rows: [t('common.ok'), t('c1.saveOver'), t('c1.enterDifferent'), t('common.cancel')] })
     if (pick == null || pick === 3) return
     let existing = []
-    try { existing = (await api.playlists(zone.uuid)).items || [] } catch { existing = [] }
+    // This browser's list is saved to the household it was browsed in, and over a playlist of its.
+    try { existing = (await api.playlists(zone.transport?.queue_zone || zone.uuid)).items || [] } catch { existing = [] }
     if (pick === 1) {
       const chosen = await picker({ title: t('c1.choosePlaylist'), rows: existing.map((p) => p.title), empty: t('c1.noSelections') })
       if (!chosen || chosen.index == null || !existing[chosen.index]) continue

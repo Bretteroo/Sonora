@@ -1960,13 +1960,15 @@ export function SaveQueueDialog({ zone, onClose, onSave }) {
   const [title, setTitle] = useState(() => suggestedQueueName(t, zone))
   const [existing, setExisting] = useState(null)
   const [replace, setReplace] = useState(null)
+  // This browser's list is saved to the household it was browsed in, and over a playlist of its.
+  const home = zone?.transport?.queue_zone || zone?.uuid
   useEffect(() => {
     let canceled = false
-    api.browse('SQ:', { zone: zone?.uuid, count: 500 })
+    api.browse('SQ:', { zone: home, count: 500 })
       .then((r) => { if (!canceled) setExisting(r.items || []) })
       .catch(() => { if (!canceled) setExisting([]) })
     return () => { canceled = true }
-  }, [zone?.uuid])
+  }, [home])
   const ready = replace ? true : Boolean(title.trim())
   const done = () => { if (!ready) return; replace ? onSave(replace.title, replace.id) : onSave(title.trim()) }
   return (

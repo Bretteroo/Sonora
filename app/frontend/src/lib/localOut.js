@@ -8,7 +8,7 @@
 // virtual room can present a transport the way a real one does.
 
 import { api } from './api.js'
-import { rowItem, setBrowserQueue } from './browserQueue.js'
+import { listZone, rowItem, setBrowserQueue } from './browserQueue.js'
 import { setBrowserItem } from './browserItem.js'
 
 const listeners = new Set()
@@ -1160,10 +1160,11 @@ export const localOut = {
     return true
   },
 
-  /** Save Queue: the list as a new Sonos playlist, written through a speaker. */
-  async saveQueue(title) {
+  /** Save Queue: the list as a Sonos playlist, written through a speaker: a new one, or over
+   *  the one named by `objectId`. */
+  async saveQueue(title, objectId = '') {
     if (!current.session) throw new Error('nothing to save')
-    return api.streamSave(current.session, { title })
+    return api.streamSave(current.session, { title, zone: listZone(current.queue, current.fromZone), object_id: objectId })
   },
 
   /**

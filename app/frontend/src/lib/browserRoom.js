@@ -14,7 +14,7 @@
 //     mean nothing. The store refuses join and leave for it, and the grouping
 //     pickers leave it out.
 
-import { rowItem } from './browserQueue.js'
+import { listZone, rowItem } from './browserQueue.js'
 
 export const BROWSER_UUID = 'SONORA_BROWSER'
 export const BROWSER_GROUP_ID = 'SONORA_BROWSER:0'
@@ -249,6 +249,8 @@ export function browserTransport(out, system = '') {
     // Radio does not fill a queue, here or on a speaker; an album does, and
     // the list is still counted while radio plays beside it.
     queue_length: out.queue ? out.queue.length : 0,
+    // Where Save Queue looks for the playlists it may save over.
+    queue_zone: out.queue?.length ? listZone(out.queue, out.fromZone) : '',
     // A station or a book has a next track to ask the service for; a live
     // stream has nowhere to go, either way. Seeking works wherever there is a
     // duration.

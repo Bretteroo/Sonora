@@ -53,5 +53,17 @@ localOut.restore({ title: 'Echo Park', mediaUri: 'x-rincon-cpcontainer:album?sid
 assert.equal(browserQueue().items[0].id, row.uri)
 assert.equal(localOut.state.queue[0].id, 'BQ:3')
 assert.equal(localOut.state.fromZone, 'OFFICE')
+
+// Save Queue names the household the list is from, whose playlists it may be saved over, and that
+// one's room goes with the save: a station from the other system may be on beside the list.
+assert.equal(browserTransport(out({ queue: [row], queueIndex: -1, fromZone: 'KITCHEN' })).queue_zone, 'OFFICE')
+assert.equal(browserTransport(out({ queue: null })).queue_zone, '')
+let sent = null
+globalThis.fetch = async (url, init) => { sent = [url.replace(/^https?:\/\/[^/]*/, ''), JSON.parse(init.body)]; return new Response('{"id":"SQ:12","added":1}', { status: 200, headers: { 'Content-Type': 'application/json' } }) }
+localOut.adopt({ session: 'S', queue: [row], queueIndex: 0, playing: false })
+await localOut.saveQueue('Morning', 'SQ:12')
+assert.deepEqual(sent, ['/api/stream/S/save', { title: 'Morning', zone: 'OFFICE', object_id: 'SQ:12' }])
+await localOut.saveQueue('Evening')
+assert.deepEqual(sent[1], { title: 'Evening', zone: 'OFFICE', object_id: '' })
 console.log('browserItems: ok')
 process.exit(0)

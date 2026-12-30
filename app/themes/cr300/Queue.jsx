@@ -163,12 +163,14 @@ function SaveQueue({ zone, onClose, onMessage }) {
   const [step, setStep] = useState('choose')
   const [playlists, setPlaylists] = useState(null)
   const [over, setOver] = useState(null)
+  // This browser's list is saved to the household it was browsed in, and over a playlist of its.
+  const home = zone.transport?.queue_zone || zone.uuid
   useEffect(() => {
     if (step !== 'over') return undefined
     let live = true
-    api.playlists(zone.uuid).then((r) => { if (live) setPlaylists(r.items || []) }).catch(() => { if (live) setPlaylists([]) })
+    api.playlists(home).then((r) => { if (live) setPlaylists(r.items || []) }).catch(() => { if (live) setPlaylists([]) })
     return () => { live = false }
-  }, [step, zone.uuid])
+  }, [step, home])
   const save = async (title, id = '') => {
     onClose()
     const done = await actions.saveQueue(zone.uuid, title, id)

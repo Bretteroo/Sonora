@@ -14,10 +14,12 @@ export default function SaveQueue({ zone, onClose, onSave }) {
   const [title, setTitle] = useState(() => suggestedQueueName(t, zone))
   const [existing, setExisting] = useState([])
   const [replace, setReplace] = useState(null)
+  // This browser's list is saved to the household it was browsed in, and over a playlist of its.
+  const home = zone?.transport?.queue_zone || zone?.uuid
   useEffect(() => {
-    if (!zone) return
-    api.playlists(zone.uuid).then((r) => setExisting(r.items || [])).catch(() => setExisting([]))
-  }, [zone])
+    if (!home) return
+    api.playlists(home).then((r) => setExisting(r.items || [])).catch(() => setExisting([]))
+  }, [home])
   const pick = (item) => { setReplace(item); setTitle(item.title) }
   return (
     <Window title={t('desk.queue.saveTitle')} onClose={onClose} className="win-savequeue">

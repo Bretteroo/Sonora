@@ -271,6 +271,7 @@ def test_a_list_is_saved_with_each_songs_own_account(house, monkeypatch):
     playing = asyncio.run(main._speaker_list_stream(PLAYLIST, "RINCON_X"))
     household = SimpleNamespace(id=HH, cloud_id=HH, zones=["RINCON_X"])
     ctl.households, ctl.household_of, saved = {HH: household}, lambda _zone: household, []
+    ctl.zones = {"RINCON_X": SimpleNamespace(online=True)}
 
     async def serials(_zone):
         return {SID: "22"}

@@ -11,6 +11,9 @@ let read = () => ({ items: [], total: 0 })
 /** localOut names what it holds: an album or playlist's tracks, or nothing. */
 export function setBrowserQueue(next) { read = next }
 
+/** The speaker the room's list was browsed through, whose household keeps it when it is saved. */
+export function listZone(rows, zone = '') { return (Array.isArray(rows) && rows[0]?.from_zone) || zone || '' }
+
 /** What api.queue answers for the browser room. */
 export function browserQueue(start = 0, count = 200) { return read(start, count) }
 

@@ -7433,6 +7433,45 @@ class Commands:
              "UpdateID": existing.update_id,
              "TrackList": str(index - 1), "NewPositionList": ""})
 
+    async def replace_playlist(self, zone_uuid: str, object_id: str,
+                               entries: list[tuple[str, str]]) -> int:
+        """Put these tracks, each an address and its description, in the place
+        of what a Sonos playlist holds, as a speaker's SaveQueue does with its
+        own queue. How many went in.
+
+        They go in at the end, and what was there is taken out once they all
+        have. A speaker that stops answering, or refuses one, partway through
+        leaves the playlist as it was.
+        """
+        target = self._c.coordinator_of(zone_uuid)
+        held = (await self._c.content.browse(target.host, object_id, count=0)).total
+        added = 0
+        try:
+            for uri, metadata in entries:
+                added += await self.add_to_playlist(zone_uuid, object_id, uri, metadata)
+        except Exception:
+            try:
+                await self._cut_playlist(target.host, object_id, held, None)
+            except Exception as exc:                  # noqa: BLE001 - what stopped the save is the error to tell
+                log.warning("could not take back a save over %s cut short: %s", object_id, exc)
+            raise
+        await self._cut_playlist(target.host, object_id, 0, held)
+        return added
+
+    async def _cut_playlist(self, host: str, object_id: str, start: int, count: int | None) -> None:
+        """Take ``count`` tracks out of a Sonos playlist from ``start``, from
+        zero, or all from there on where it is None. The players' editor takes
+        a list of places, and a list of none to put them in deletes them."""
+        existing = await self._c.content.browse(host, object_id, count=0)
+        places = range(start, existing.total if count is None else start + count)
+        if not places:
+            return
+        await self.soap.call(
+            host, const.AV_TRANSPORT, "ReorderTracksInSavedQueue",
+            {"InstanceID": 0, "ObjectID": object_id,
+             "UpdateID": existing.update_id,
+             "TrackList": ",".join(str(n) for n in places), "NewPositionList": ""})
+
     async def move_in_playlist(self, zone_uuid: str, object_id: str,
                                index: int, to: int) -> None:
         """Move one track of a Sonos playlist to another place in it, as the

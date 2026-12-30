@@ -3013,6 +3013,9 @@ class BrowserQueueSave(BaseModel):
     #: A room of the household the album belongs to, through which the
     #: playlist is written.
     zone: str = ""
+    #: A playlist of that household to write over, by its id, as a speaker's
+    #: Save Queue may; empty for a new one.
+    object_id: str = ""
 
 
 @app.post("/api/stream/{session}/save")
@@ -3022,19 +3025,27 @@ async def stream_queue_save(session: str, body: BrowserQueueSave) -> dict:
     The room has no speaker of its own, so the playlist is written through a
     speaker of the household the album was browsed on: a new, empty playlist
     (CreateSavedQueue), then each track in the list's current order, with
-    the address and description a speaker plays that service track by.
+    the address and description a speaker plays that service track by. Saved
+    over a playlist, those tracks take the place of the ones it held.
     """
     title = body.title.strip()
     if not title:
         raise HTTPException(400, "a name is needed")
+    if body.object_id and not re.fullmatch(r"SQ:\d+", body.object_id):
+        raise HTTPException(400, "no such playlist")
     held = _RADIO_SESSIONS.get(session)
     if held is None or held.get("tracks") is None:
         raise HTTPException(404, "that album is no longer playing here")
     ctl = controller()
     household = ctl.households.get(held.get("household", ""))
-    zone = body.zone if body.zone and ctl.household_of(body.zone) is household else ""
-    if not zone and household is not None:
-        zone = next((u for u in household.zones if ctl.zones.get(u) and ctl.zones[u].online), "")
+    ours = bool(body.zone) and household is not None and ctl.household_of(body.zone) is household
+    # A playlist's id means one thing on each system, so one named for
+    # another's room is not looked for here.
+    if body.object_id and not ours:
+        raise HTTPException(409, "that playlist is on another system")
+    rooms = [body.zone] if ours else []
+    rooms += household.zones if household is not None else []
+    zone = next((u for u in rooms if ctl.zones.get(u) and ctl.zones[u].online), "")
     if not zone:
         raise HTTPException(409, "no speaker of that system is reachable to save on")
     # Each track by the service and account it came from: a list started by
@@ -3050,6 +3061,9 @@ async def stream_queue_save(session: str, body: BrowserQueueSave) -> dict:
             entries.append(built)
     if not entries:
         raise HTTPException(409, "the speakers cannot be told to play these tracks")
+    if body.object_id:
+        added = await commands().replace_playlist(zone, body.object_id, entries)
+        return {"id": body.object_id, "title": title, "added": added}
     new_id = await commands().create_playlist(zone, title)
     added = 0
     for uri, metadata in entries:

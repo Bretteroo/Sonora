@@ -827,7 +827,10 @@ export function SystemProvider({ children }) {
         { describe: 'notice.conflict.title' }),
       removeFromQueue: (index) => run(() => localOut.editQueue({ action: 'remove', index: Number(index) - 1 }),
         { describe: 'notice.conflict.title' }),
-      saveQueue: (title) => run(() => localOut.saveQueue(title), { describe: 'notice.error.title' }),
+      saveQueue: (title, objectId = '') => run(async () => {
+        await local.relist()
+        return localOut.saveQueue(title, objectId)
+      }, { describe: 'notice.error.title' }),
       // The station the room plays, kept for the household it was browsed in, as a speaker's is. A
       // song goes by what its service says of it: the address in hand is the list's.
       addFavorite: () => {

@@ -291,7 +291,8 @@ export function PlayerProgram({ zone: room, group, zones, queue, onMessage, onGr
   const { actions } = useSystem()
   const { t } = useI18n()
   // A song just chosen in the queue is shown at once: until the room says it is on that song
-  // (or has had long enough to), the page reads the room as already playing it from its start.
+  // (or has had long enough to), the page reads the room as already playing it from its start,
+  // under the song's own service, and says nothing of its audio until that is known.
   const ahead = picked && room?.transport && Number(room.transport.track_number) !== picked.n ? picked : null
   useEffect(() => {
     if (!picked) return undefined
@@ -303,10 +304,14 @@ export function PlayerProgram({ zone: room, group, zones, queue, onMessage, onGr
     title: ahead.item.title || '', artist: ahead.item.artist || '', album: ahead.item.album || '',
     album_art_uri: '', provider_art_uri: ahead.item.art || '', track_number: ahead.n, track_uri: ahead.item.uri || room.transport.track_uri,
     track_duration: ahead.item.duration || room.transport.track_duration, rel_time: '0:00:00', position_age: 0, position_exact: true, received_at: ahead.at,
-    explicit: null, rating: 0, item_id: '',
+    explicit: null, rating: 0, item_id: '', audio_pending: true, track_kind: '', narrator: '', book: null,
+    service_id: ahead.service_id, service_name: ahead.service_id === room.transport.service_id ? room.transport.service_name : ahead.service_name,
     next_title: '', next_artist: '' } } : room), [room, ahead])
   const tr = zone?.transport || {}
-  const { provider, refresh } = useProviderMetadata(zone)
+  // What the service says is asked of the room, which answers for the song it is on: asked while
+  // the chosen song was still on its way, it told of the song before, and that stood for the
+  // chosen one (a podcast under the show and date of another).
+  const { provider, refresh } = useProviderMetadata(ahead ? null : zone)
   const lines = nowLines(tr, provider, t)
   const loaded = isLoaded(tr)
   const playing = tr.state === 'PLAYING' || tr.state === 'TRANSITIONING'

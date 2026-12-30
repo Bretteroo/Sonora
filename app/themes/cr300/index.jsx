@@ -730,6 +730,14 @@ export function Shell() {
     return (services.byHousehold[activeHousehold.id] || []).find((s) => s.id === sid)?.name || ''
   }, [services.byHousehold, activeHousehold])
 
+  // A queue song's own service, by its address or by what the row says of it. This browser is in
+  // no household, so its songs go by the speaker they were browsed through.
+  const serviceOf = (item) => {
+    const sid = Number((/[?&]sid=(\d+)/.exec(item.uri || '') || [])[1]) || Number(item.service_id) || null
+    const house = householdOf(households, item.from_zone || activeZone?.uuid)
+    return { service_id: sid, service_name: (services.byHousehold[house?.id] || []).find((s) => s.id === sid)?.name || '' }
+  }
+
   // --- info, and the paths out of it -------------------------------------------
   const openInfoForNow = () => { if (activeZone && isLoaded(activeZone.transport || {})) setInfo({ now: true }) }
   const openInfoForItem = (item, ctx = {}) => setInfo({ item, hzone: ctx.hzone || activeZone?.uuid, serviceName: ctx.serviceName || serviceNameOf(item.uri, item.service_id), source: ctx.source || '' })
@@ -830,7 +838,7 @@ export function Shell() {
                    }} />
   ) : program === 'queue' ? (
     <QueueProgram zone={activeZone} serviceLogo={serviceLogo} queue={queue} onMessage={say} onEdited={() => setQueueEdited(true)} edit={queueEdit} ask={queueAsk} onAsk={setQueueAsk} onEdit={() => setQueueEdit((v) => !v)}
-                  onInfo={(item) => openInfoForItem(item, { hzone: activeZone?.uuid })} onPlayed={(n, item) => { setPicked(item && activeZone ? { uuid: activeZone.uuid, n, item, at: performance.now() } : null); setArriveStaged(true); go('player') }} />
+                  onInfo={(item) => openInfoForItem(item, { hzone: activeZone?.uuid })} onPlayed={(n, item) => { setPicked(item && activeZone ? { uuid: activeZone.uuid, n, item, at: performance.now(), ...serviceOf(item) } : null); setArriveStaged(true); go('player') }} />
   ) : program === 'library' ? (
     <Library {...common} roomChosen={Boolean(activeId)}
              servicesByHh={services.byHousehold} servicesRaw={services.raw} libraryByHh={libraryByHh} accountChoice={accountChoice} pickAccount={pickAccount}

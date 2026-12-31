@@ -481,17 +481,23 @@ export const api = {
 // ignores the index and answers its first page again cannot loop, and an
 // error ends it with that page. Each page carries `offset`, the place of its
 // first row in the whole list.
+//
+// A list may hold a song more than once, and every row of it stays: playing
+// from a song, moving it, and taking it out all go by its place, which one
+// row left out put off by one for all below it. `repeats` is for the
+// speakers' own lists, whose index can be relied on: a page of nothing but
+// songs met before is as good as any other there.
 const PAGE = 100
-function pages(fetchPage, size = PAGE) {
+function pages(fetchPage, size = PAGE, repeats = false) {
   const key = (row) => row.id ?? row.uri
   let seen = new Set()
   let top = 0
   let got = 0
   let done = false
-  const keep = (rows) => {
-    const fresh = rows.filter((row) => key(row) == null || !seen.has(key(row)))
+  const news = (rows) => {
+    const any = repeats ? rows.length > 0 : rows.some((row) => key(row) == null || !seen.has(key(row)))
     for (const row of rows) if (key(row) != null) seen.add(key(row))
-    return fresh
+    return any
   }
   return {
     get done() { return done },
@@ -502,21 +508,21 @@ function pages(fetchPage, size = PAGE) {
       const result = await fetchPage(got, size)
       const rows = result?.items || []
       const first = got === top && !seen.size
-      const fresh = keep(rows)
-      if (!first && !fresh.length) { done = true; return null }
+      if (!news(rows) && !first) { done = true; return null }
       const at = got
       got += rows.length
       if (result?.error || !rows.length || got >= (result.total ?? got)) done = true
-      return { ...result, items: first ? rows : fresh, offset: at }
+      return { ...result, items: rows, offset: at }
     },
     // The page just above the rows in hand, or null at the top.
     async previous() {
       if (top <= 0) return null
       const from = Math.max(0, top - size)
       const result = await fetchPage(from, top - from)
-      const fresh = keep(result?.items || [])
-      top = fresh.length ? from : 0
-      return { ...result, items: fresh, offset: from }
+      const rows = result?.items || []
+      const any = news(rows)
+      top = any ? from : 0
+      return { ...result, items: any ? rows : [], offset: from }
     },
     // Start again at row `at`, forgetting the rows read so far.
     restart(at) {
@@ -542,7 +548,7 @@ function pages(fetchPage, size = PAGE) {
 export const browseServicePages = (sid, { pageSize, ...options } = {}) =>
   pages((index, count) => api.browseService(sid, { ...options, index, count }), pageSize)
 export const browsePages = (objectId, { pageSize, ...options } = {}) =>
-  pages((start, count) => api.browse(objectId, { ...options, start, count }), pageSize)
+  pages((start, count) => api.browse(objectId, { ...options, start, count }), pageSize, true)
 
 // Follows a listing: its first page now, the next each time `more` is called
 // (a MoreRows at the foot of the list calls it), the one above it each time

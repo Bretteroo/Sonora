@@ -487,25 +487,32 @@ export const api = {
 // row left out put off by one for all below it. `repeats` is for the
 // speakers' own lists, whose index can be relied on: a page of nothing but
 // songs met before is as good as any other there.
+//
+// An answer still on its way when the pager is sent elsewhere counts for
+// nothing. `of` says whose list it is, for changes to it (changeList).
 const PAGE = 100
-function pages(fetchPage, size = PAGE, repeats = false) {
+function pages(fetchPage, size = PAGE, repeats = false, of = '') {
   const key = (row) => row.id ?? row.uri
   let seen = new Set()
   let top = 0
   let got = 0
   let done = false
+  let era = 0
   const news = (rows) => {
     const any = repeats ? rows.length > 0 : rows.some((row) => key(row) == null || !seen.has(key(row)))
     for (const row of rows) if (key(row) != null) seen.add(key(row))
     return any
   }
   return {
+    of,
     get done() { return done },
     get top() { return top },
     // The next page, or null when the listing has no more.
     async next() {
       if (done) return null
+      const mine = era
       const result = await fetchPage(got, size)
+      if (mine !== era) return null
       const rows = result?.items || []
       const first = got === top && !seen.size
       if (!news(rows) && !first) { done = true; return null }
@@ -517,8 +524,10 @@ function pages(fetchPage, size = PAGE, repeats = false) {
     // The page just above the rows in hand, or null at the top.
     async previous() {
       if (top <= 0) return null
+      const mine = era
       const from = Math.max(0, top - size)
       const result = await fetchPage(from, top - from)
+      if (mine !== era) return null
       const rows = result?.items || []
       const any = news(rows)
       top = any ? from : 0
@@ -526,6 +535,7 @@ function pages(fetchPage, size = PAGE, repeats = false) {
     },
     // Start again at row `at`, forgetting the rows read so far.
     restart(at) {
+      era += 1
       seen = new Set()
       top = Math.max(0, at)
       got = top
@@ -534,6 +544,7 @@ function pages(fetchPage, size = PAGE, repeats = false) {
     // Carry on from a run of rows read before, rows `from` to `from` +
     // rows.length, as though they had just been read.
     resume(from, rows, total, ended = null) {
+      era += 1
       seen = new Set(rows.map(key).filter((k) => k != null))
       top = from
       got = from + rows.length
@@ -542,13 +553,15 @@ function pages(fetchPage, size = PAGE, repeats = false) {
   }
 }
 
+const listOf = (zone, objectId) => `${zone}|${objectId}`
+
 // A service's container, or one of the speakers' own, a page at a time;
 // `pageSize` rows each, 100 unless the theme's reference client asks for
 // another number.
 export const browseServicePages = (sid, { pageSize, ...options } = {}) =>
   pages((index, count) => api.browseService(sid, { ...options, index, count }), pageSize)
 export const browsePages = (objectId, { pageSize, ...options } = {}) =>
-  pages((start, count) => api.browse(objectId, { ...options, start, count }), pageSize, true)
+  pages((start, count) => api.browse(objectId, { ...options, start, count }), pageSize, true, listOf(options.zone, objectId))
 
 // Follows a listing: its first page now, the next each time `more` is called
 // (a MoreRows at the foot of the list calls it), the one above it each time
@@ -571,6 +584,10 @@ export const browsePages = (objectId, { pageSize, ...options } = {}) =>
 // with the same stamp is handed over at once from what is in hand, with no
 // request, and goes on paging from where it stopped. Going back to a page
 // asked the service for it all over again.
+//
+// With another stamp the page is read again. If it is on show meanwhile, it is
+// read as far as it had been before any of it is handed over: its first page
+// alone cut the list short under a reader further down, who lost their place.
 const keptByNode = new WeakMap()
 const keptByName = new Map()
 const KEEP_NAMED = 40
@@ -585,9 +602,61 @@ function keepFor(remember, kept) {
   if (keptByName.size > KEEP_NAMED) keptByName.delete(keptByName.keys().next().value)
 }
 
+// The lists on show, and the changes on their way to the speakers, each by
+// the list it is of.
+const onShow = new Set()
+const changing = new Map()
+const changesMade = async (of) => { while (changing.has(of)) await changing.get(of).last }
+// What the follower stopped this moment was showing. The next one started, if
+// it is for the same page, reads over a page that is still on show.
+let leaving = null
+
+// A song of a Sonos playlist moved to place `to`, or taken out where `to` is
+// not given; `index` and `to` count from one. Every list of it on show has the
+// change at once, so the next press counts its places right, and `send` asks
+// the speaker for it. They are asked for one at a time, in the order made,
+// since each counts the ones before it as done. So when one fails, the ones
+// waiting behind it are let go of and answer null, as a failure does; the rows
+// go back to what they were without it, and the list is read again. Until it
+// has been, no change is taken from what is on show: a speaker that was only
+// slow to answer may have made the one that failed, and the places would be
+// wrong. A list left meanwhile is read afresh when it is come back to.
+const inDoubt = new Set()
+export function changeList(zone, id, { index, to = null }, send) {
+  const of = listOf(zone, id)
+  const shows = () => [...onShow].filter((list) => list.of === of)
+  if (inDoubt.has(of) && shows().length) return Promise.resolve(null)
+  const change = (rows, first) => {
+    const at = index - 1 - first
+    const next = [...rows]
+    const taken = at >= 0 ? next.splice(at, 1) : []
+    if (to != null) next.splice(Math.max(0, to - 1 - first), 0, ...taken)
+    return next
+  }
+  const line = changing.get(of) || { waiting: 0, made: [], were: new Map(), failed: false, last: Promise.resolve() }
+  changing.set(of, line)
+  line.waiting += 1
+  for (const list of shows()) list.edit(change, line.were)
+  const answer = line.last.then(() => (line.failed ? null : send()))
+  line.last = answer.then(Boolean, () => false).then((done) => {
+    if (done) line.made.push(change)
+    else line.failed = true
+    line.waiting -= 1
+    if (line.waiting) return
+    changing.delete(of)
+    if (!line.failed) return
+    inDoubt.add(of)
+    for (const list of shows()) list.putBack(line)
+  })
+  return answer
+}
+
 export function followPages(pager, onPage, onError, { remember = null, stamp = '' } = {}) {
   let stopped = false
   let busy = false
+  // Reading over what is on show, and whether the next page was wanted meanwhile.
+  let over = false
+  let owed = false
   let fresh = true
   let turn = 0
   let total = 0
@@ -631,32 +700,74 @@ export function followPages(pager, onPage, onError, { remember = null, stamp = '
       pager.resume(shown.from, shown.rows, total)
     }
     // A page that failed is read again next time, not remembered.
-    if (remember != null && !(replacing && page.error)) keepFor(remember, { stamp, runs, shown, about, total, done: pager.done })
+    if (!(replacing && page.error)) note()
+  }
+  const note = () => {
+    if (remember != null) keepFor(remember, { stamp, runs, shown, about, total, done: pager.done })
   }
   const run = (ask, where) => {
     busy = true
     const mine = ++turn
     const replacing = fresh
     fresh = false
-    ask().then((page) => {
+    const still = () => mine === turn && !stopped
+    // A page is asked for by its place, so not before the changes to the list are made.
+    changesMade(pager.of).then(() => (still() ? ask(still) : null)).then((page) => {
       if (mine !== turn) return
       busy = false
+      over = false
       if (stopped || !page) return
+      if (replacing) inDoubt.delete(pager.of)
       onPage(page, replacing, where)
       keep(page, replacing, where)
+      if (owed) { owed = false; more() }
     }, (exc) => {
       if (mine !== turn) return
       busy = false
+      over = false
+      if (replacing) inDoubt.delete(pager.of)
       if (!stopped) onError?.(exc, replacing)
     })
   }
   const more = () => {
-    if (stopped || busy || pager.done) return
-    run(() => pager.next(), 'after')
+    if (stopped) return
+    if (busy) { owed = over; return }
+    if (!pager.done) run(() => pager.next(), 'after')
   }
   const earlier = () => {
     if (stopped || busy || pager.top <= 0) return
     run(() => pager.previous(), 'before')
+  }
+  const again = () => {
+    const { from, rows } = shown
+    runs.length = 0
+    fresh = true
+    over = true
+    run(async (still) => {
+      pager.restart(from)
+      const page = await pager.next()
+      while (page?.items && !page.error && page.items.length < rows.length && !pager.done && still()) {
+        // One that fails is asked for again when the list is scrolled to its end.
+        const next = await pager.next().catch(() => null)
+        if (!next) break
+        page.items = [...page.items, ...next.items]
+      }
+      return page
+    }, 'after')
+  }
+  // The rows in hand changed where they stand. A page on its way was asked for
+  // by the places of before, and is let go of.
+  const change = (rows) => {
+    turn += 1
+    busy = false
+    over = false
+    fresh = false
+    total += rows.length - shown.rows.length
+    shown.rows = rows
+    runs.splice(0, runs.length, shown)
+    pager.resume(shown.from, rows, total)
+    note()
+    onPage({ ...about, items: [...rows], offset: shown.from, total }, true, 'after')
   }
   // A jump wins over a page on its way: that page's answer is dropped. A
   // jump into rows read before shows them straight away.
@@ -666,6 +777,7 @@ export function followPages(pager, onPage, onError, { remember = null, stamp = '
     if (known) {
       turn++
       busy = false
+      over = false
       fresh = false
       shown = known
       pager.resume(known.from, known.rows, total)
@@ -674,11 +786,26 @@ export function followPages(pager, onPage, onError, { remember = null, stamp = '
     }
     pager.restart(at)
     fresh = true
+    over = false
     run(() => pager.next(), 'after')
     return false
   }
+  const list = {
+    of: pager.of,
+    edit: (how, were) => {
+      if (!shown) return
+      if (!were.has(shown)) were.set(shown, shown.rows)
+      change(how(shown.rows, shown.from))
+    },
+    putBack: ({ made, were }) => {
+      if (!shown) return
+      if (were.has(shown)) change(made.reduce((rows, how) => how(rows, shown.from), were.get(shown)))
+      again()
+    },
+  }
+  if (list.of) onShow.add(list)
   const kept = keptFor(remember)
-  if (kept && kept.stamp === stamp && kept.shown) {
+  if (kept && kept.stamp === stamp && kept.shown && !inDoubt.has(pager.of)) {
     runs.push(...kept.runs)
     shown = kept.shown
     about = kept.about
@@ -686,11 +813,20 @@ export function followPages(pager, onPage, onError, { remember = null, stamp = '
     fresh = false
     pager.resume(shown.from, shown.rows, total, kept.done)
     onPage({ ...about, items: [...shown.rows], offset: shown.from, total }, true, 'after')
+  } else if (kept?.shown && remember === leaving) {
+    ({ shown, about, total } = kept)
+    again()
   } else {
     more()
   }
   return {
-    more, earlier, jumpTo, stop: () => { stopped = true },
+    more, earlier, jumpTo,
+    stop: () => {
+      stopped = true
+      onShow.delete(list)
+      leaving = remember
+      queueMicrotask(() => { if (leaving === remember) leaving = null })
+    },
     get done() { return pager.done }, get top() { return pager.top },
   }
 }

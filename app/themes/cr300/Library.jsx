@@ -61,7 +61,6 @@ export default function Library({ households, zones, systemFilter, activeZone, r
   const [addTo, setAddTo] = useState(null)
   const [replaceAsk, setReplaceAsk] = useState(null)
   const [refresh, setRefresh] = useState(0)
-  const changes = useRef({ waiting: 0, last: Promise.resolve() })
   const top = useRef(null)
   useEffect(() => { setMenu(null); setEditing(false); setEditPick(null) }, [node])
   // A page opened starts at its top; one gone back to opens where it was left.
@@ -335,9 +334,8 @@ export default function Library({ households, zones, systemFilter, activeZone, r
       return
     }
     if (how === 'removeFromPlaylist') {
-      const done = await changePlaylist((rows) => rows.filter((_, i) => i !== item.position - 1),
-                                        () => actions.removePlaylistTrack(hzone, item.inPlaylist, item.position))
-      if (done) onMessage?.(t('desk.playlists.removedSong', { title: item.title }))
+      const done = await actions.removePlaylistTrack(hzone, item.inPlaylist, item.position)
+      if (done) { setRefresh((v) => v + 1); onMessage?.(t('desk.playlists.removedSong', { title: item.title })) }
       return
     }
     if (how === 'addToPlaylist') {
@@ -444,22 +442,9 @@ export default function Library({ households, zones, systemFilter, activeZone, r
   // stations and shows that were kept.
   const inPlaylist = /^SQ:\d+$/.test(node.id || '')
   const editable = !searching && !searchOpen && !page.loading && items.length > 0 && (['FV:2', 'SQ:', 'R:0/0', 'R:0/1'].includes(node.id) || inPlaylist)
-  // A change to a playlist shows at once, and is made one at a time in the order pressed, since each
-  // names its song by its place among the rest. The list is read again once the last is made.
-  const changePlaylist = (rows, send) => {
-    const all = changes.current
-    page.edit(rows)
-    all.waiting += 1
-    all.last = all.last.then(send).catch(() => false).then((done) => {
-      all.waiting -= 1
-      if (!all.waiting) setRefresh((v) => v + 1)
-      return done
-    })
-    return all.last
-  }
   const movePlaylistRow = async (from, to) => {
-    const done = await changePlaylist((rows) => { const next = [...rows]; next.splice(to - 1, 0, ...next.splice(from - 1, 1)); return next },
-                                      () => actions.movePlaylistTrack(node.hzone, node.id, from, to))
+    const done = await actions.movePlaylistTrack(node.hzone, node.id, from, to)
+    setRefresh((v) => v + 1)
     if (!done) onMessage?.(t('notice.error.title'))
   }
   const rowExtras = (item, index) => ({

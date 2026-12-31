@@ -2,7 +2,7 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useReducer,
   useRef, useState,
 } from 'react'
-import { ApiError, api, refusalKey } from './api.js'
+import { ApiError, api, changeList, refusalKey } from './api.js'
 import { localOut, onForgotten, onUnplayed } from './localOut.js'
 import { followPlays } from './playReports.js'
 import { playbackSays } from './playbackSays.js'
@@ -550,8 +550,10 @@ export function SystemProvider({ children }) {
     separateStereoPair: (uuid) => run(() => api.separateStereoPair(uuid), { describe: 'notice.conflict.title', uuid }),
     createPlaylist: (uuid, title) => run(() => api.createPlaylist({ zone: uuid, title }), { describe: 'notice.conflict.title', uuid }),
     addToPlaylist: (uuid, id, item, sourceId = '') => run(() => api.addToPlaylist({ zone: uuid, id, uri: item.uri, metadata: item.metadata || '', title: item.title || '', source_id: sourceId }), { describe: 'notice.conflict.title', uuid }),
-    removePlaylistTrack: (uuid, id, index) => run(() => api.removePlaylistTrack({ zone: uuid, id, index }), { describe: 'notice.conflict.title', uuid }),
-    movePlaylistTrack: (uuid, id, index, to) => run(() => api.movePlaylistTrack({ zone: uuid, id, index, to }), { describe: 'notice.conflict.title', uuid }),
+    removePlaylistTrack: (uuid, id, index) => changeList(uuid, id, { index },
+      () => run(() => api.removePlaylistTrack({ zone: uuid, id, index }), { describe: 'notice.conflict.title', uuid })),
+    movePlaylistTrack: (uuid, id, index, to) => changeList(uuid, id, { index, to },
+      () => run(() => api.movePlaylistTrack({ zone: uuid, id, index, to }), { describe: 'notice.conflict.title', uuid })),
     renamePlaylist: (uuid, id, current, title) =>
       run(() => api.renamePlaylist({ zone: uuid, id, current, title }), { describe: 'notice.conflict.title', uuid }),
     removePlaylist: (uuid, id) => run(() => api.removePlaylist({ zone: uuid, id }), { describe: 'notice.conflict.title', uuid }),

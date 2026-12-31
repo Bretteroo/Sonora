@@ -409,13 +409,15 @@ function Preview() {
       }
       const from = row && (about || row)
       // Its own picture, or, for a row with none (a song of an album, shown by its number), the
-      // picture of the page it is on: an album's cover stays up while any of its songs is chosen.
-      const img = from?.querySelector('img') || (from?.querySelector('svg') ? null : from?.closest('.c3-lens')?.querySelector('[data-page-art] img')) || null
+      // picture of the page it is on: an album's cover stays up while any of its songs is chosen,
+      // and so does the record drawn for an album that has no cover.
+      const art = from && !from.querySelector('img, svg') ? from.closest('.c3-lens')?.querySelector('[data-page-art]') : from
+      const img = art?.querySelector('img') || null
       const src = img?.currentSrc || img?.getAttribute('src') || ''
       // A picture that would not load shows its stand-in over the row's tile: the stand-in is
       // what the row shows, so it is what is drawn here, not the tile under it.
-      const stand = !src ? from?.querySelector('.c3-row-art svg[data-fallback], .c3-art-row svg[data-fallback]') : null
-      const svg = !src ? stand || from?.querySelector('.c3-row-lead svg, .c3-mm-icon svg, .c3-li-lead svg, .c3-zone-icon svg, svg.c3-defart, .c3-row-art svg, .c3-art-row svg') : null
+      const stand = !src ? art?.querySelector('.c3-row-art svg[data-fallback], .c3-art-row svg[data-fallback]') : null
+      const svg = !src ? stand || art?.querySelector('.c3-row-lead svg, .c3-mm-icon svg, .c3-li-lead svg, .c3-zone-icon svg, svg.c3-defart, .c3-row-art svg, .c3-art-row svg') : null
       const sub = from?.querySelector('.c3-row-sub, .c3-li-sub, .c3-qrow-sub, .c3-mm-title small')?.textContent || about?.getAttribute('data-c3-by') || ''
       // The name alone: a row may hold its second line inside its name.
       const named = about ? null : row?.querySelector('.c3-row-title, .c3-li-title, .c3-mm-title, .c3-qrow-title, .c3-setrow-text, .c3-group-name')
@@ -468,7 +470,7 @@ function Preview() {
           big.onerror = () => {
             if (!big.isConnected) return
             const swap = () => {
-              const glyph = from.querySelector('svg[data-fallback]')
+              const glyph = art.querySelector('svg[data-fallback]')
               if (!glyph || !big.isConnected) return Boolean(glyph) || !big.isConnected
               const stand = glyph.cloneNode(true)
               stand.removeAttribute('width'); stand.removeAttribute('height')
@@ -482,7 +484,7 @@ function Preview() {
             if (swap()) return
             big.style.visibility = 'hidden'
             const watch = new MutationObserver(() => { if (swap()) watch.disconnect() })
-            watch.observe(from, { childList: true, subtree: true })
+            watch.observe(art, { childList: true, subtree: true })
           }
           pic.append(big)
         } else if (svg) {

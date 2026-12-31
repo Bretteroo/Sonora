@@ -534,6 +534,9 @@ class SmapiClient:
         #: provider rotates a login token, so the owner of the token store can
         #: persist the replacement. Without it a rotated token is used once.
         self.on_token_refresh = None
+        #: Called as (household_id, token) when a provider will neither take a
+        #: login that has run out nor renew it.
+        self.on_token_refused = None
         #: Called as (household_id) -> bool: whether that household filters
         #: explicit content. Set by the controller. Every call carries the
         #: answer in its context header, so the filtering is the service's
@@ -1112,27 +1115,31 @@ class SmapiClient:
                     except SmapiError as again:
                         if not self._expired(again):
                             raise
-                        del self._identity[(household_id, token)]
+                        if again.refresh is None:
+                            del self._identity[(household_id, token)]
+                        # Pandora knows the login under that id alone, and hands over
+                        # the new one only there (2026-12-30).
+                        exc.refresh = again.refresh
             # A rotated token: store the pair the provider sent and try once
             # more with it. Only once, so a provider that keeps rotating cannot
             # loop the request.
-            if _retried or not token:
-                raise
-            if exc.refresh is None:
+            if exc.refresh is None and token and not _retried and self._expired(exc) and action != "refreshAuthToken":
                 # Expired with no new pair in the fault: ask for one. SMAPI's
                 # refreshAuthToken takes the old pair in the header and
                 # answers with authToken and privateKey (or with the
                 # TokenRefreshRequired fault that carries them). A provider
                 # that will not refresh leaves the original error standing.
                 # The idea came from a SoCo fork's SMAPI transport (SoCo, MIT).
-                if not self._expired(exc) or action == "refreshAuthToken":
-                    raise
-                fresh = await self._ask_for_refresh(endpoint, service_name,
-                                                    household_id, token, key, device_id)
-                if fresh is None:
-                    raise
-                exc.refresh = fresh
+                exc.refresh = await self._ask_for_refresh(endpoint, service_name,
+                                                          household_id, token, key, device_id)
+            if exc.refresh is None or _retried or not token:
+                if self._expired(exc) and self.on_token_refused is not None:
+                    self.on_token_refused(household_id, token)
+                raise
             new_token, new_key = exc.refresh
+            # It is the same account's, and known as the old one was.
+            if (household_id, token) in self._identity:
+                self._identity[(household_id, new_token)] = self._identity[(household_id, token)]
             if self.on_token_refresh is not None:
                 self.on_token_refresh(household_id, token, new_token, new_key or key)
             return await self._call(endpoint, service_name, action, body,

@@ -372,8 +372,10 @@ def test_a_login_that_ran_out_is_renewed_and_shown_again(play, monkeypatch):
     play.begin(Service(_said(_item(1), _item(2))), token="OLD")
     play.sessions["fake"].households["Sonos_home"] = SimpleNamespace(id="Sonos_home")
     play.sessions["fake"].programs = ProgramRadio(Expired(*[_said(_item(1), _item(2))] * 9))
+    # The new login may be known only by its account's own form of the household's id.
+    play.sessions["fake"].smapi.household_for = lambda household, token: f"{household}_beef" if token == "NEW" else household
     assert play.then("item:1")["program"]["item"] == "item:2"
-    assert play.held()["program"].token == "NEW"
+    assert (play.held()["program"].token, play.held()["program"].household_id) == ("NEW", "Sonos_home_beef")
 
 
 def test_a_service_that_does_not_answer_is_for_the_page_to_try_again(play):

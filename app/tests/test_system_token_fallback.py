@@ -7,7 +7,10 @@ service browses and plays here. The fallback login is marked ``from_system``:
 usable, but not Sonora's own, so nothing offers to remove it.
 """
 
+from dataclasses import replace
 from types import SimpleNamespace
+
+import pytest
 
 from backend.sonos.accounts import Account
 from backend.sonos.controller import SonosController
@@ -22,9 +25,14 @@ class _Ctl:
     _own_login = SonosController._own_login
     tokens_for_service = SonosController.tokens_for_service
 
+    _refresh_service_token = SonosController._refresh_service_token
+    _account_identity = SonosController._account_identity
+    _drop_renewed_login = SonosController._drop_renewed_login
+
     def __init__(self, tokens, accounts):
         self.service_tokens = tokens
         self._accounts = accounts
+        self._renewed = {}
 
     def household_accounts(self, _household_id):
         return self._accounts
@@ -169,6 +177,86 @@ def test_a_login_accepted_bare_never_moves():
     client, sent, unnamed = _client_accepting("Sonos_x")
     asyncio.run(client._call("https://x", "Apple Music", "getMetadata", "", household_id="Sonos_x", token="t"))
     assert unnamed == [("getMetadata", "Sonos_x")] and not sent
+
+
+def _renews(logins, scoped="Sonos_x_0000beef"):
+    """A service that knows an account's logins only under its scoped id, and takes the last of
+    ``logins``, handing over the next for any before it (Pandora, 2026-12-30)."""
+    client = SmapiClient(session=None)
+    client.account_identity = lambda hh, token: scoped if token == logins[0] else None
+    asked, kept = [], []
+    client.on_token_refresh = lambda *login: kept.append(login)
+
+    async def once(endpoint, service_name, action, body, *, household_id="", token="", key="", device_id=""):
+        login = client._identity.get((household_id, token), household_id)
+        asked.append((token, login) if action == "getMetadata" else (action, login))
+        if login != scoped:
+            raise SmapiError("Pandora", "Client.AuthTokenExpired", "Failed to reauth device id")
+        if token != logins[-1]:
+            fresh = logins[logins.index(token) + 1]
+            raise SmapiError("Pandora", "Client.TokenRefreshRequired", "", refresh=(fresh, f"key of {fresh}"))
+        return "<ok/>"
+
+    client._call_once = once
+    ask = lambda token: asyncio.run(client._call("https://x", "Pandora", "getMetadata", "", household_id="Sonos_x", token=token, key="k"))
+    return ask, asked, kept
+
+
+def test_a_new_login_given_under_the_scoped_id_is_taken_and_used_under_it():
+    logins = ["the speakers'", "second"]
+    ask, asked, kept = _renews(logins)
+    assert ask("the speakers'") == "<ok/>"
+    assert kept == [("Sonos_x", "the speakers'", "second", "key of second")]
+    # It came with the refusal, so nothing more was asked for it. (The first is asked twice, the
+    # second time with the speaker's serial, which it may have been refused for want of.)
+    assert asked == [("the speakers'", "Sonos_x")] * 2 + [("the speakers'", "Sonos_x_0000beef"), ("second", "Sonos_x_0000beef")]
+    # It is known by that id from then on, and so is the one after it.
+    asked.clear()
+    assert ask("second") == "<ok/>" and asked == [("second", "Sonos_x_0000beef")]
+    logins.append("third"), asked.clear()
+    assert ask("second") == "<ok/>"
+    assert asked == [("second", "Sonos_x_0000beef"), ("third", "Sonos_x_0000beef")]
+
+
+def test_what_a_borrowed_login_was_renewed_as_is_used_in_its_place():
+    """It is Sonora's to use and nothing more: not written down, and not handed to the speakers, who
+    are given one of their own when they next need it."""
+    lent = lambda serial, token, key: replace(_apple(serial, token, key), username=f"X_#Svc{SID * 256 + 7}-{serial}-Token")
+    ctl = _Ctl({}, [lent("63", "t63", "k63"), lent("64", "t64", "k64")])
+    login = lambda serial: (lambda c: (c["token"], c["key"], c["from_system"]))(ctl.credentials_for(HH, SID, serial))
+    ctl._refresh_service_token(HH, "t64", "second", "k2")
+    assert login("64") == ("second", "k2", True) and login("63") == ("t63", "k63", True)
+    ctl._refresh_service_token(HH, "second", "third", "k3")
+    assert login("64") == ("third", "k3", True) and len(ctl._renewed) == 1
+    # It stands for the same account.
+    assert [ctl._account_identity(HH, token) for token in ("t63", "t64", "third")] == [
+        f"{HH}_00000063", f"{HH}_00000064", f"{HH}_00000064"]
+    # Refused for good, it gives way to the one it came of, which the service may renew again.
+    ctl._drop_renewed_login(HH, "t64")
+    assert login("64") == ("third", "k3", True)
+    ctl._drop_renewed_login(HH, "third")
+    assert login("64") == ("t64", "k64", True)
+    ctl._refresh_service_token(HH, "t64", "fourth", "k4")
+    assert login("64") == ("fourth", "k4", True)
+    # Another household may hold the very same login, and is no part of it.
+    assert ctl.credentials_for("Sonos_y", SID, "64")["token"] == "t64"
+    # Once the speakers have a newer one, that is used.
+    ctl._accounts = [lent("63", "t63", "k63"), lent("64", "theirs", "k9")]
+    assert login("64") == ("theirs", "k9", True)
+
+
+@pytest.mark.parametrize("fault, over", [("Client.AuthTokenExpired", True), ("Client.ItemNotFound", False), ("Transport", False)])
+def test_a_login_refused_for_good_is_reported_and_no_other_failure_is(fault, over):
+    client, told = SmapiClient(session=None), []
+    client.on_token_refused = lambda *login: told.append(login)
+
+    async def once(*_, **__):
+        raise SmapiError("Pandora", fault, "")
+
+    client._call_once = once
+    with pytest.raises(SmapiError, match=fault):
+        asyncio.run(client._call("https://x", "Pandora", "getMetadata", "", household_id="Sonos_x", token="t", key="k"))
+    assert told == ([("Sonos_x", "t")] if over else [])
 
 
 def test_a_login_refused_both_ways_still_fails_and_is_not_kept():

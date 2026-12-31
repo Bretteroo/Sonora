@@ -2236,6 +2236,7 @@ async def _program_login(session: dict) -> bool:
     context, _account = await _stream_login(ctl, household, service, smapi_account_serial(session["uri"]))
     if context and context["token"] and context["token"] != program.token:
         session["smapi"], program.token = context, context["token"]
+        program.household_id = ctl.smapi.household_for(household.id, program.token)
         return True
     own = ctl.smapi.account_identity(household.id, program.token)
     if own and own != program.household_id:

@@ -37,7 +37,7 @@ class House:
             return SmapiPage(items=[SmapiItem(id="track:1", title="Song 1", item_type="track", can_play=True)], total=1)
 
         ctl = self.ctl = SonosController.__new__(SonosController)
-        ctl._system_login_ok, ctl._turned_away = {}, set()
+        ctl._system_login_ok, ctl._renewed, ctl._turned_away = {}, {}, set()
         ctl.service_tokens = {(HH, SID, a): {"token": f"own{a}", "key": "", "standalone": False} for a in tokens}
         ctl.household_accounts = lambda hid: [
             SimpleNamespace(service_id=SID, serial=a, username=f"u{a}", service_type=(SID << 8) + 7,

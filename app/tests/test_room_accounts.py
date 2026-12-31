@@ -28,7 +28,7 @@ def _controller():
     """Two accounts of one service, both signed in on the speakers and neither in Sonora.
     ``asked`` collects the login of every question about an item."""
     ctl = module.SonosController.__new__(module.SonosController)
-    ctl.service_tokens, ctl._system_login_ok, ctl._audio_refused, ctl._art_faults = {}, {}, {}, {}
+    ctl.service_tokens, ctl._system_login_ok, ctl._audio_refused, ctl._art_faults, ctl._renewed = {}, {}, {}, {}, {}
     ctl.accounts = {"H": {serial: Account(udn=f"udn-{serial}", service_type=SID * 256 + 7, username=f"u{serial}",
                                           nickname="", serial=serial, token=f"speakers-{serial}")
                           for serial in ("22", "43")}}

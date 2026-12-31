@@ -45,7 +45,7 @@ class House:
 
     def __init__(self, held=None, own=(), dead=(), address="https://media.example/{}.mp3"):
         self.service_tokens = {(HH, SID, a): {"token": f"sonora-{a}", "key": "k"} for a in own}
-        self._system_login_ok = {}
+        self._system_login_ok, self._renewed = {}, {}
         self._held = {"22": "speakers-22", "43": "speakers-43"} if held is None else held
         self._dead, self._address, self.asked, self.rated = dead, address, [], []
         self.cloud = SimpleNamespace(last_registrations=lambda _cloud_id: [])

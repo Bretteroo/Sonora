@@ -655,6 +655,7 @@ class SonosController:
         self.registry.known_hosts = [f["host"] for f in self._known.values() if f.get("host")]
         self.contentsvc = ContentService(session)
         self.smapi.on_token_refresh = self._refresh_service_token
+        self.smapi.on_token_refused = self._drop_renewed_login
         self.smapi.account_identity = self._account_identity
         # Optional, and the only cloud-dependent part of the app.
         self.cloud = SonosCloud()
@@ -733,6 +734,10 @@ class SonosController:
         #: by (household, sid, token). Learned once per token, from a browse
         #: or from ``system_login_works``.
         self._system_login_ok: dict[tuple[str, int, str], bool] = {}
+        #: What a service gave for a login borrowed from the speakers that had
+        #: run out, as (token, key), by household and the token the speakers
+        #: hold. They keep theirs, and have it renewed when they next need it.
+        self._renewed: dict[tuple[str, str], tuple[str, str]] = {}
         #: The logins a service turns Sonora away with, keyed the same way: its
         #: door lets in only the Sonos apps, or it refuses the speakers' login
         #: and can't be linked here. It can be neither browsed nor searched.
@@ -5421,7 +5426,8 @@ class SonosController:
             match = None
         if match is None:
             return None
-        return {"token": match.token, "key": getattr(match, "key", ""),
+        token, key = self._renewed.get((household_id, match.token), (match.token, getattr(match, "key", "")))
+        return {"token": token, "key": key,
                 "from_system": True, "standalone": False,
                 "seen_accounts": [], "system_udn": ""}
 
@@ -5500,6 +5506,9 @@ class SonosController:
 
     def _account_identity(self, household_id: str, token: str) -> str | None:
         """The account-scoped household id of the speakers' account holding ``token``."""
+        # One renewed for Sonora is still the account's whose login ran out.
+        token = next((held for (hid, held), now in self._renewed.items()
+                      if hid == household_id and now[0] == token), token)
         account = next((a for a in self.household_accounts(household_id)
                         if getattr(a, "token", "") == token), None)
         return (account.scoped_household(household_id) or None) if account else None
@@ -5635,6 +5644,20 @@ class SonosController:
                     except RuntimeError:
                         pass
                 return
+        # Not one of Sonora's own, so one the speakers lent it, or what such a
+        # one was renewed as before.
+        held = next((held for (hid, held), now in self._renewed.items()
+                     if hid == household_id and now[0] == old_token), old_token)
+        self._renewed[(household_id, held)] = (token, key)
+        sid = next((a.service_id for a in self.household_accounts(household_id)
+                    if getattr(a, "token", "") == held), 0)
+        log.info("service %s on %s renewed the login borrowed from the speakers", sid, household_id[:22])
+
+    def _drop_renewed_login(self, household_id: str, token: str) -> None:
+        """Go back to the login the speakers hold, once what it was renewed as is refused."""
+        for held, now in list(self._renewed.items()):
+            if held[0] == household_id and now[0] == token:
+                del self._renewed[held]
 
     async def _share_rotated_login(self, household_id: str, udn: str,
                                    token: str, key: str) -> None:

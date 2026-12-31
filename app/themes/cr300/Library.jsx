@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { searchLibrary } from '../../frontend/src/lib/librarySearch.js'
 import { sameSearch, localCategories, localAnswer, serviceAnswer, libraryAnswer } from '../../frontend/src/lib/searchChips.js'
@@ -949,16 +949,24 @@ function ItemRow({ item, node, t, displayTypes = {}, place = false, number = 0, 
 }
 
 // A playlist being edited: each row has a key at its left that takes the song out and two at its
-// right that move it up or down a place. Pressed with the wheel's key, a row asks which.
+// right that move it up or down a place. Pressed with the wheel's key, a row asks which. A long
+// one is drawn in part, as every list here is: the wheel goes through all the rows there are at
+// each notch, and a thousand songs drawn whole left it crawling.
 function EditRows({ items, onRemove, onMove, t }) {
   const [pick, setPick] = useState(null)
+  const holder = useRef(null)
+  // Edit stands at the list's foot, and what it opens begins at the first song.
+  useLayoutEffect(() => { const pane = holder.current?.closest('.c3-lens'); if (pane) pane.scrollTop = 0 }, [])
+  const drawn = useRowWindow(holder, items.length, { rows: '.c3-editrow', first: 40 })
   // To the place before `insertBefore`, counted from one, as the queue is moved.
   const up = (n) => { if (n > 1) onMove(n, n - 1) }
   const down = (n) => { if (n < items.length) onMove(n, n + 1) }
   const picked = pick ? items[pick - 1] : null
   return (
-    <div className="c3-listing c3-editrows">
-      {items.map((item, index) => {
+    <div className="c3-listing c3-editrows" ref={holder}>
+      <RowGap lead height={drawn.lead} rows={drawn.from} />
+      {items.slice(drawn.from, drawn.to).map((item, at) => {
+        const index = drawn.from + at
         const n = index + 1
         return (
           <div key={`${item.id}-${index}`} className="c3-row c3-editrow" role="button" tabIndex={0} onClick={() => setPick(n)} onKeyDown={(event) => { if (event.key === 'Enter') setPick(n) }}>
@@ -974,6 +982,7 @@ function EditRows({ items, onRemove, onMove, t }) {
           </div>
         )
       })}
+      <RowGap height={drawn.tail} />
       {picked && (
         <ChoiceBox title={picked.title} value="" onClose={() => setPick(null)}
                    options={[

@@ -1859,8 +1859,15 @@ class SonosController:
     @staticmethod
     def _use_station_art(state: ZoneState) -> bool:
         """Give a station with no picture of its own track the one its own
-        DIDL names, if that description is this station's. Whether it did."""
+        DIDL names, if that description is this station's. Whether it did.
+
+        A station that sends each song as a file of its own (JazzGroove.org)
+        names the song's cover with it, by its web address, and then nothing
+        stands in for it: the station's logo was shown over the cover."""
         transport = state.transport
+        if transport.source == "http_stream" and transport.album_art_uri.startswith(("http://", "https://")):
+            transport.provider_art_uri = ""
+            return False
         if transport.source not in (*_RADIO_SOURCES, "http_stream") or transport.provider_art_uri:
             return bool(transport.provider_art_uri)
         if state.media_metadata_uri != transport.media_uri:
@@ -3106,6 +3113,9 @@ class SonosController:
             self._use_station_art(state)
             if not transport.container_title:
                 self._apply_media_metadata(transport, props["AVTransportURIMetaData"])
+        elif props.get("CurrentTrackMetaData") and transport.source == "http_stream":
+            # The song's cover may come after the station's own picture.
+            self._use_station_art(state)
         self._name_file(transport)
         # A sleep timer set or cleared anywhere shows up here first; clients
         # read the timers again when told.

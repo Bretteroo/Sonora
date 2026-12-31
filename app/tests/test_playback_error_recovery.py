@@ -411,12 +411,8 @@ def test_a_recording_wears_the_stations_picture():
     assert state.transport.provider_art_uri == "https://example.test/logo.png?a=1&b=2"
 
 
-def test_every_sonora_in_the_house_shows_the_station_for_its_recording():
-    """One hands the file over; the others only hear of it from the speaker,
-    whose message titles the track after the file and brings the station's
-    name and picture beside it."""
+def _room_that_hears_its_speaker():
     from backend.sonos.controller import ZoneState
-    url = "https://example.test/notice.mp3"
     ctl = SonosController.__new__(SonosController)
     room = ZoneState(uuid="RINCON_P", name="Terrace", host="10.0.0.9")
     ctl.zones, ctl._asking = {room.uuid: room}, {}
@@ -429,9 +425,34 @@ def test_every_sonora_in_the_house_shows_the_station_for_its_recording():
     for name in ("_track_changed", "_audio_changed", "_name_service", "prefetch_art"):
         setattr(ctl, name, lambda *a, **kw: None)
     ctl._ask_soon = lambda state, what, question: question.close()
+    return ctl, room
+
+
+def test_every_sonora_in_the_house_shows_the_station_for_its_recording():
+    """One hands the file over; the others only hear of it from the speaker,
+    whose message titles the track after the file and brings the station's
+    name and picture beside it."""
+    url = "https://example.test/notice.mp3"
+    ctl, room = _room_that_hears_its_speaker()
     described = _described("A Station", "https://example.test/logo.png")
     asyncio.run(ctl._on_transport(SimpleNamespace(host=room.host, seq=5, properties={
         "AVTransportURI": url, "AVTransportURIMetaData": described, "EnqueuedTransportURI": url,
         "EnqueuedTransportURIMetaData": described, "CurrentTrackURI": url, "CurrentTrackMetaData": TITLED_AFTER_ITS_FILE})))
     assert room.transport.title == "A Station"
     assert room.transport.provider_art_uri == "https://example.test/logo.png"
+
+
+@pytest.mark.parametrize("messages", [1, 2], ids=["in one message", "the cover a moment later"])
+def test_a_songs_own_cover_is_not_hidden_by_the_stations_picture(messages):
+    """JazzGroove.org sends each song as a file of its own, with its cover. A
+    Sonora just started showed the station's logo in its place, until the next
+    song began."""
+    ctl, room = _room_that_hears_its_speaker()
+    song, cover = "https://example.test/song.mp3", "https://example.test/cover.jpg"
+    station = {"AVTransportURI": "x-sonosapi-radio:dreams?sid=1&flags=8224&sn=1", "CurrentTrackURI": song,
+               "AVTransportURIMetaData": _described("Dreams", "https://example.test/logo.png")}
+    playing = {"CurrentTrackURI": song, "CurrentTrackMetaData": _described("Miss D.D.", cover)}
+    for seq, said in enumerate([{**station, **playing}] if messages == 1 else [station, playing]):
+        asyncio.run(ctl._on_transport(SimpleNamespace(host=room.host, seq=seq + 5, properties=said)))
+    assert room.transport.source == "http_stream"
+    assert (room.transport.album_art_uri, room.transport.provider_art_uri) == (cover, "")

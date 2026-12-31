@@ -131,8 +131,10 @@ export function IconBtn({ label, children, selected = null, badge = null, classN
 // A switch, drawn as a round box that is ticked or empty.
 // A choice takes the screen: what is being chosen at the left, and a row of the lens for each
 // answer, the one in force marked with a dot.
-// `say`: what the setting does, kept at the left whichever answer the wheel is on.
-export function ChoiceBox({ title, options, value, onPick, onClose, detail = null, say = '' }) {
+// `say`: what the setting does, kept at the left whichever answer the wheel is on. `fromRow`: the
+// choices are for the row whose press brought them up (a song's, a favorite's), and what that row
+// had at the left, its picture and who it is by, stays there (index.jsx's Preview).
+export function ChoiceBox({ title, options, value, onPick, onClose, detail = null, say = '', fromRow = false }) {
   // What the wheel is on, for a choice that has something to show for each answer (`detail`,
   // drawn at the left under what is being chosen: a theme's picture and what it says of itself).
   const { el } = useFocus()
@@ -141,7 +143,7 @@ export function ChoiceBox({ title, options, value, onPick, onClose, detail = nul
     <Window kind="dialog" title={title} onClose={onClose} className="c3-choice">
       <WindowBar title={title} onClose={onClose} />
       {detail && <div className="c3-choice-detail" aria-hidden="true">{detail(on)}</div>}
-      <div className="c3-choice-list c3-lens" role="menu">
+      <div className="c3-choice-list c3-lens" role="menu" data-c3-from={fromRow ? '' : undefined}>
         {options.map((o) => (
           <button key={o.value} type="button" role="menuitemradio" aria-checked={o.value === value} disabled={o.disabled} data-value={o.value} data-c3-say={say || undefined}
                   data-autofocus={o.value === value ? '' : undefined} onClick={() => onPick(o.value)}>
@@ -243,7 +245,8 @@ export function Field({ label, value, onChange, onEnter = null, type = 'text', p
 
 // A menu. The place worked out here (at a point, or against an anchor) is a fallback: the
 // stylesheet gives every menu the whole screen, its name at the left and its items on the lens.
-export function Menu({ x, y, anchor = null, align = 'left', onClose, children, title = '', width = 0, kind = '' }) {
+// `fromRow` as for a ChoiceBox.
+export function Menu({ x, y, anchor = null, align = 'left', onClose, children, title = '', width = 0, kind = '', fromRow = false }) {
   const ref = useRef(null)
   const [pos, setPos] = useState({ left: x || 0, top: y || 0, ready: false })
   const [instant] = useState(followsAnother)
@@ -290,7 +293,7 @@ export function Menu({ x, y, anchor = null, align = 'left', onClose, children, t
          style={{ left: pos.left, top: pos.top, minWidth: width || undefined }} onContextMenu={(event) => event.preventDefault()}>
       <button type="button" hidden data-c3-back tabIndex={-1} onClick={() => onClose?.()} />
       {title && <p className="c3-menu-title">{title}</p>}
-      <div className="c3-menu-list c3-lens">{children}</div>
+      <div className="c3-menu-list c3-lens" data-c3-from={fromRow ? '' : undefined}>{children}</div>
     </div>,
     onScreen(),
   )

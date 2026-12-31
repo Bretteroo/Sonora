@@ -45,7 +45,7 @@ import { loadFaces } from './fonts.js'
 import { useSize, setZoomAt, zoomPlace, setStand, setDockBox, scaleNow, DEVICE_W, DEVICE_H, ZOOM_EVENT } from './layout.js'
 import { CradleBox, CradleCanvas, DOCK_BOX, DOCK_DROP, LOWER_MS, onPhone, useCradleBattery, useCradleView, useWaitForCradle, cradleMotion, sceneHop } from './dock.jsx'
 import { DoomProgram, DOOM_TITLE } from './Doom.jsx'
-import { attachFocus, turn, roll, ok, letGo, useFocus, wheelCounter, onSlider, nudgeRow } from './focus.js'
+import { attachFocus, turn, roll, ok, letGo, useFocus, wheelCounter, onSlider, nudgeRow, openerRow } from './focus.js'
 import { watchGlare } from './glare.js'
 import { useSunDown } from '../../frontend/src/lib/sun.js'
 import { tokens } from './tokens.js'
@@ -374,8 +374,15 @@ function Preview() {
   useEffect(() => {
     const box = host.current
     if (!box) return undefined
+    // Choices for one thing (a song's Remove and Move, the ways to play an album): that thing
+    // stays up whichever of them the wheel is on, as the row they came from had it here. Its name
+    // is the page's own by then, and is not said again.
+    const about = el?.closest?.('[data-c3-from]') ? openerRow() : null
     const run = () => {
-      const row = el && el.isConnected ? el : null
+      // Its page has gone this moment, and the wheel is about to be on something else: what is up
+      // stays until then. Cleared here, a cover both pages show went and faded in again.
+      if (el && !el.isConnected) return
+      const row = el
       // A setting that says what it does (and may show it in a picture of its own): the words,
       // and the picture under them, only while its row is on the line, the row that is marked.
       const say = row?.getAttribute('data-c3-say') || ''
@@ -400,22 +407,23 @@ function Preview() {
         }
         return
       }
+      const from = row && (about || row)
       // Its own picture, or, for a row with none (a song of an album, shown by its number), the
       // picture of the page it is on: an album's cover stays up while any of its songs is chosen.
-      const img = row?.querySelector('img') || (row?.querySelector('svg') ? null : row?.closest('.c3-lens')?.querySelector('[data-page-art] img')) || null
+      const img = from?.querySelector('img') || (from?.querySelector('svg') ? null : from?.closest('.c3-lens')?.querySelector('[data-page-art] img')) || null
       const src = img?.currentSrc || img?.getAttribute('src') || ''
       // A picture that would not load shows its stand-in over the row's tile: the stand-in is
       // what the row shows, so it is what is drawn here, not the tile under it.
-      const stand = !src ? row?.querySelector('.c3-row-art svg[data-fallback], .c3-art-row svg[data-fallback]') : null
-      const svg = !src ? stand || row?.querySelector('.c3-row-lead svg, .c3-mm-icon svg, .c3-li-lead svg, .c3-zone-icon svg, svg.c3-defart, .c3-row-art svg, .c3-art-row svg') : null
-      const sub = row?.querySelector('.c3-row-sub, .c3-li-sub, .c3-qrow-sub, .c3-mm-title small')?.textContent || ''
+      const stand = !src ? from?.querySelector('.c3-row-art svg[data-fallback], .c3-art-row svg[data-fallback]') : null
+      const svg = !src ? stand || from?.querySelector('.c3-row-lead svg, .c3-mm-icon svg, .c3-li-lead svg, .c3-zone-icon svg, svg.c3-defart, .c3-row-art svg, .c3-art-row svg') : null
+      const sub = from?.querySelector('.c3-row-sub, .c3-li-sub, .c3-qrow-sub, .c3-mm-title small')?.textContent || about?.getAttribute('data-c3-by') || ''
       // The name alone: a row may hold its second line inside its name.
-      const named = row?.querySelector('.c3-row-title, .c3-li-title, .c3-mm-title, .c3-qrow-title, .c3-setrow-text, .c3-group-name')
+      const named = about ? null : row?.querySelector('.c3-row-title, .c3-li-title, .c3-mm-title, .c3-qrow-title, .c3-setrow-text, .c3-group-name')
       const title = named ? [...named.childNodes].filter((n) => !(n.nodeType === 1 && n.matches('small'))).map((n) => n.textContent).join('') : ''
       // A row may say what is under its name in parts (a scene's groups of rooms, each with
       // what it plays): each is then set down by itself, a line's space between it and the next.
       let parts = []
-      try { parts = JSON.parse(row?.getAttribute('data-c3-parts') || '[]') } catch { parts = [] }
+      try { parts = JSON.parse(from?.getAttribute('data-c3-parts') || '[]') } catch { parts = [] }
       const key = `${src}|${svg ? svg.outerHTML.length : 0}|${title}|${sub}|${parts.join('\n')}`
       if (box.dataset.key === key) return
       box.dataset.key = key
@@ -430,7 +438,7 @@ function Preview() {
       box.dataset.pic = ''
       // Only where the left half is free: a page that draws something of its own there keeps it.
       const page = row?.closest('.c3-layer, .c3-menu, .c3-kbpage, .c3-main')
-      if (!row || !row.matches('.c3-lens *') || !page || page.matches('.c3-layer-dialog')
+      if (!row || !row.matches('.c3-lens *') || !page || (page.matches('.c3-layer-dialog') && !about)
         || page.querySelector('.c3-info-head, .c3-picker, .c3-group-head, .c3-wiz-body:not([data-list]), .c3-np-stage, .c3-orbit, .c3-clock, .c3-theme-preview, .c3-library[data-kb], .c3-window-say, .c3-room-pic, .c3-updates-say, .c3-side-say')) { keep?.remove(); return }
       if (keep) box.dataset.pic = picKey
       else {
@@ -460,7 +468,7 @@ function Preview() {
           big.onerror = () => {
             if (!big.isConnected) return
             const swap = () => {
-              const glyph = row.querySelector('svg[data-fallback]')
+              const glyph = from.querySelector('svg[data-fallback]')
               if (!glyph || !big.isConnected) return Boolean(glyph) || !big.isConnected
               const stand = glyph.cloneNode(true)
               stand.removeAttribute('width'); stand.removeAttribute('height')
@@ -474,7 +482,7 @@ function Preview() {
             if (swap()) return
             big.style.visibility = 'hidden'
             const watch = new MutationObserver(() => { if (swap()) watch.disconnect() })
-            watch.observe(row, { childList: true, subtree: true })
+            watch.observe(from, { childList: true, subtree: true })
           }
           pic.append(big)
         } else if (svg) {
@@ -503,7 +511,9 @@ function Preview() {
     // The row changing under the wheel (a setting turned, and the picture it hands over with it)
     // is followed too.
     const watch = el?.isConnected ? new MutationObserver(run) : null
-    watch?.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-near', 'data-c3-say'] })
+    for (const at of [el, about]) {
+      if (at) watch?.observe(at, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-near', 'data-c3-say'] })
+    }
     if (opened) { run(); return () => watch?.disconnect() }
     const id = setTimeout(run, 110)
     return () => { clearTimeout(id); watch?.disconnect() }

@@ -607,7 +607,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
       </div>
 
       {editPick && (
-        <ChoiceBox title={nameOf(editPick)} value="" onClose={() => setEditPick(null)}
+        <ChoiceBox fromRow title={nameOf(editPick)} value="" onClose={() => setEditPick(null)}
                    options={[
                      node.id === 'FV:2' && { value: 'rename', label: t('c3.lib.renameFavorite') },
                      node.id === 'SQ:' && { value: 'rename', label: t('c3.lib.rename') },
@@ -749,7 +749,7 @@ function Directory({ sections, everySystem = false, onOpen, onAdd, onSearchAll, 
 function PageHead({ node, page, t, isCollection, onMenu, count }) {
   if (!isCollection || page.loading || count === 0) return null
   return (
-    <div className="c3-row" role="button" tabIndex={0} data-item data-page-art="" onClick={onMenu} onKeyDown={(event) => { if (event.key === 'Enter') onMenu(event) }}>
+    <div className="c3-row" role="button" tabIndex={0} data-item data-page-art="" data-c3-by={node.artist || undefined} onClick={onMenu} onKeyDown={(event) => { if (event.key === 'Enter') onMenu(event) }}>
       <span className="c3-row-art"><span className="c3-art"><Art src={node.art} size={67} fallback={node.kind === 'album' ? 'disc' : 'playlist'} /></span></span>
       <span className="c3-row-text">
         <span className="c3-row-title">{node.kind === 'album' ? `${t('c3.completeAlbum')} (${t.plural('c3.songs', count)})` : t('c3.allSongs')}</span>
@@ -927,8 +927,11 @@ function ItemRow({ item, node, t, displayTypes = {}, place = false, number = 0, 
   const sub = number ? '' : [kindLabel, subtitleOf(item, node, t, displayTypes)].filter(Boolean).join(' · ')
   const typed = number ? null : linesOf(item, displayTypes)
   const titleText = typed?.inline ? `${item.title} / ${typed.second}` : item.title
+  // An album's rows are numbered and leave out who a song is by; the choices one brings up say it
+  // (index.jsx's Preview), as the whole album's do.
+  const by = number ? item.artist : ''
   return (
-    <div className="c3-row" data-item role="button" tabIndex={0} data-selected={selected || undefined}
+    <div className="c3-row" data-item role="button" tabIndex={0} data-selected={selected || undefined} data-c3-by={by || undefined}
          data-restricted={restricted || undefined} data-dead={dead || undefined}
          aria-disabled={unavailable || dead || restricted || undefined}
          onClick={dead ? undefined : (event) => onOpen(event)}
@@ -992,7 +995,7 @@ function EditRows({ items, node, onRemove, onMove, t }) {
       })}
       <RowGap height={drawn.tail} />
       {picked && (
-        <ChoiceBox title={picked.title} value="" onClose={() => setPick(null)}
+        <ChoiceBox fromRow title={picked.title} value="" onClose={() => setPick(null)}
                    options={[
                      { value: 'remove', label: t('desk.playlists.removeSong') },
                      { value: 'up', label: t('c3.queue.moveUp'), disabled: pick === 1 },
@@ -1106,7 +1109,7 @@ function ActionMenu({ item, onClose, onAct, onStart = null, t }) {
   const info = !item.root && !item.lineIn && (playable || item.favorite_uri || (item.is_container && ['playlist', 'album', 'artist', 'show'].includes(item.item_type)))
   if (!canPlay) return null
   return (
-    <Menu onClose={onClose} title={item.title} kind={queueable ? 'play' : 'play-one'}>
+    <Menu fromRow onClose={onClose} title={item.title} kind={queueable ? 'play' : 'play-one'}>
       <MenuItem place="now" onSelect={() => onAct('now')}>{t('desk.actions.playNow')}</MenuItem>
       {onStart && <MenuItem place="from" onSelect={() => { onClose(); onStart() }}>{t('c3.playFromHere')}</MenuItem>}
       {queueable && <MenuItem place="next" onSelect={() => onAct('next')}>{t('desk.actions.playNext')}</MenuItem>}

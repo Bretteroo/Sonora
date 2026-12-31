@@ -252,9 +252,15 @@ function set(el, { scroll = true, now = false, byHand = false } = {}) {
   tell()
 }
 
+// The row a press brought choices up from, for the page of them to show what they are for
+// (index.jsx's Preview). One of the choices pressed is not such a row.
+let opener = null
+export const openerRow = () => opener
+
 // The row just pressed, wherever down its list it was: if the page is left for another now,
 // that row is the one it is come back to on.
 function pressed(row) {
+  if (isRow(row) && !row.closest('[data-c3-from]')) opener = row
   const where = scope()
   const trail = where && trails.get(where)
   if (!trail || !isRow(row)) return

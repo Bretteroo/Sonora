@@ -117,7 +117,7 @@ function QueueList({ zone, queue, onInfo, onEdited, edit, onEdit, onAsk, onPlaye
       {!edit && extra('save', <G.Playlist size={22} />, t('desk.queue.save'), () => onAsk('save'))}
       {!edit && extra('clear', <G.Close size={22} />, t('desk.queue.clear'), () => onAsk('clear'))}
       {picked && (
-        <ChoiceBox title={picked.title} value="" onClose={() => setPick(null)}
+        <ChoiceBox fromRow title={picked.title} value="" onClose={() => setPick(null)}
                    options={[
                      { value: 'remove', label: t(picked.kind === 'podcast' ? 'desk.queue.removeEpisode' : 'desk.queue.removeSong') },
                      { value: 'up', label: t('c3.queue.moveUp'), disabled: pick === 1 },

@@ -578,7 +578,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
                 come as the reader scrolls back up. */}
             {page.offset > 0 && <MoreRows onMore={page.earlier} count={page.items.length} />}
             {shelves.length > 0 && loose.length === 0 ? null : editing && inPlaylist ? (
-              <EditRows items={loose} t={t} onRemove={(item, index) => act({ ...item, ...rowExtras(item, index) }, 'removeFromPlaylist')} onMove={movePlaylistRow} />
+              <EditRows items={loose} node={node} t={t} onRemove={(item, index) => act({ ...item, ...rowExtras(item, index) }, 'removeFromPlaylist')} onMove={movePlaylistRow} />
             ) : (
               <div className="c3-listing" ref={rowsHolder}>
                 <RowGap lead height={drawn.lead} rows={drawn.from} />
@@ -948,11 +948,12 @@ function ItemRow({ item, node, t, displayTypes = {}, place = false, number = 0, 
   )
 }
 
-// A playlist being edited: each row has a key at its left that takes the song out and two at its
-// right that move it up or down a place. Pressed with the wheel's key, a row asks which. A long
-// one is drawn in part, as every list here is: the wheel goes through all the rows there are at
-// each notch, and a thousand songs drawn whole left it crawling.
-function EditRows({ items, onRemove, onMove, t }) {
+// A playlist being edited: each row keeps its picture, and has a key at its left that takes the
+// song out and two at its right that move it up or down a place, as the queue's rows have. Pressed
+// with the wheel's key, a row asks which. A long one is drawn in part, as every list here is: the
+// wheel goes through all the rows there are at each notch, and a thousand songs drawn whole left
+// it crawling.
+function EditRows({ items, node, onRemove, onMove, t }) {
   const [pick, setPick] = useState(null)
   const holder = useRef(null)
   // Edit stands at the list's foot, and what it opens begins at the first song.
@@ -977,6 +978,7 @@ function EditRows({ items, onRemove, onMove, t }) {
         return (
           <div key={names[index]} className="c3-row c3-editrow" role="button" tabIndex={0} onClick={() => setPick(n)} onKeyDown={(event) => { if (event.key === 'Enter') setPick(n) }}>
             <button type="button" className="c3-qrow-del" aria-label={t('desk.playlists.removeSong')} onClick={(event) => { event.stopPropagation(); onRemove(item, index) }}><G.Close size={16} /></button>
+            <span className="c3-row-art"><RowPicture item={item} node={node} /></span>
             <span className="c3-row-text">
               <span className="c3-row-title"><span>{item.title}</span></span>
               {item.artist && <span className="c3-row-sub">{item.artist}</span>}

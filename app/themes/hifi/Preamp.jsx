@@ -284,6 +284,18 @@ export function MainDisplay({ zone, group, zones, groups, onSelect, sleepRemaini
   // with everything else beside it. The remote's small display has no room.
   const formatText = useFormatParts(tr, Boolean(zone) && loaded && ['PLAYING', 'TRANSITIONING', 'PAUSED_PLAYBACK'].includes(tr.state), 'hifi').join(' · ')
   const art = zone && tr.source !== 'tv' ? nowPlayingArt(zone.host, tr) : ''
+  // The lines under the indicators, dim, in the display's own lettering.
+  const lines = compact || lyrics?.open ? [] : [
+    // The station this plays from, where it is one and the lines above do
+    // not already name it (a Pandora or AccuRadio station hands back a
+    // song at a time; a broadcast's title is the station itself).
+    [t('desk.info.station'), station],
+    ...details,
+    // What the audio is: its encoding and bitrate, as the room reports them.
+    [t('hifi.audio.format'), formatText],
+    // What the speaker reports as up next; a broadcast has no next.
+    [t('common.next'), tr.next_title ? [tr.next_title, tr.next_artist].filter(Boolean).join(' · ') : ''],
+  ].filter(([, value]) => value)
   // The title and what follows it: the display's usual reading.
   const reading = (
     <div className="hf-vfd-lines" data-back={lyrics?.open === false || undefined}>
@@ -311,35 +323,15 @@ export function MainDisplay({ zone, group, zones, groups, onSelect, sleepRemaini
       </div>
       {lyrics?.open ? <LyricsReading transport={tr} onCancel={lyrics.toggle} waiting={reading} /> : reading}
       <Annunciators zone={zone} sleepRemaining={sleepRemaining} />
-      {/* The station this plays from, where it is one and the lines above do
-          not already name it (a Pandora or AccuRadio station hands back a
-          song at a time; a broadcast's title is the station itself). */}
-      {!compact && !lyrics?.open && station && (
-        <p className="hf-vfd-next hf-vfd-station" title={station}>
-          <span className="hf-vfd-caption">{t('desk.info.station')}</span>
-          <span className="hf-vfd-next-text"><MarqueeText>{station}</MarqueeText></span>
-        </p>
-      )}
-      {!compact && !lyrics?.open && details.map(([caption, value]) => (
-        <p className="hf-vfd-next" key={caption} title={value}>
-          <span className="hf-vfd-caption">{caption}</span>
-          <span className="hf-vfd-next-text"><MarqueeText>{value}</MarqueeText></span>
-        </p>
-      ))}
-      {/* What the audio is: its encoding and bitrate, as the room reports them. */}
-      {!compact && !lyrics?.open && formatText && (
-        <p className="hf-vfd-next" title={formatText}>
-          <span className="hf-vfd-caption">{t('hifi.audio.format')}</span>
-          <span className="hf-vfd-next-text"><MarqueeText>{formatText}</MarqueeText></span>
-        </p>
-      )}
-      {/* What the speaker reports as up next, dim, in the display's own
-          lettering; nothing for a station, which has no next. */}
-      {!compact && !lyrics?.open && tr.next_title && (
-        <p className="hf-vfd-next" title={[tr.next_title, tr.next_artist].filter(Boolean).join(' · ')}>
-          <span className="hf-vfd-caption">{t('common.next')}</span>
-          <span className="hf-vfd-next-text"><MarqueeText>{[tr.next_title, tr.next_artist].filter(Boolean).join(' · ')}</MarqueeText></span>
-        </p>
+      {lines.length > 0 && (
+        <div className="hf-vfd-facts" style={{ '--rows': Math.min(lines.length, 3) }}>
+          {lines.map(([caption, value], i) => (
+            <p className="hf-vfd-next" key={`${i}-${caption}`} title={value}>
+              <span className="hf-vfd-caption">{caption}</span>
+              <span className="hf-vfd-next-text"><MarqueeText>{value}</MarqueeText></span>
+            </p>
+          ))}
+        </div>
       )}
       <PositionBar zone={zone} />
     </MarqueeProvider>

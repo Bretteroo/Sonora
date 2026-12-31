@@ -17,7 +17,7 @@ Bundled into the JavaScript every browser loads:
 | [scheduler](https://react.dev/) | 0.28.0 | MIT | React DOM's task scheduler, bundled with it. |
 | [hls.js](https://github.com/video-dev/hls.js) | 1.7.5 | Apache-2.0 | Plays HLS radio streams in the "This browser" room. |
 | [@material/material-color-utilities](https://github.com/material-foundation/material-color-utilities) | 0.4.0 | Apache-2.0 | Material Girl's dynamic color: picks the seed from the playing cover and builds the Material scheme from it. |
-| [three](https://threejs.org/) | 0.187.0 | MIT | Renders CR100's, CR200's, and CR300's cradles in 3D, lit and shaded, with its room environment, rounded box geometry, and creased-normals helper; loaded only when a cradle is shown. |
+| [three](https://threejs.org/) | 0.188.0 | MIT | Renders CR100's, CR200's, and CR300's cradles in 3D, lit and shaded, with its room environment, rounded box geometry, and creased-normals helper; loaded only when a cradle is shown. |
 | [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) | 0.0.19 | MIT | Cuts the hollows, the indents, and the thumb scoop out of the cradles' solid blocks when their models are built. |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.10.1 | MIT | three-bvh-csg's spatial index, bundled with it. |
 | [vite](https://vite.dev) | 8.4.4 | MIT | The build tool; only its small module-preload helper is in the page. |
@@ -76,7 +76,7 @@ inside the image, under `/venv/lib/python3.*/site-packages/<package>.dist-info/`
 | [attrs](https://github.com/python-attrs/attrs) | 26.1.0 | MIT |
 | [click](https://github.com/pallets/click/) | 8.5.1 | BSD-3-Clause |
 | [defusedxml](https://github.com/tiran/defusedxml) | 0.7.1 | Python Software Foundation License |
-| [fastapi](https://github.com/fastapi/fastapi) | 0.168.4 | MIT |
+| [fastapi](https://github.com/fastapi/fastapi) | 0.169.0 | MIT |
 | [frozenlist](https://github.com/aio-libs/frozenlist) | 1.8.0 | Apache-2.0 |
 | [h11](https://github.com/python-hyper/h11) | 0.16.0 | MIT License |
 | [httptools](https://github.com/MagicStack/httptools) | 0.9.0 | MIT |
@@ -255,7 +255,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### three 0.187.0
+### three 0.188.0
 
 ```
 The MIT License

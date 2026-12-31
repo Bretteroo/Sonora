@@ -509,10 +509,12 @@ function Preview() {
     const opened = page !== lastPage.current
     lastPage.current = page
     // The row changing under the wheel (a setting turned, and the picture it hands over with it)
-    // is followed too.
+    // is followed too, and so is a cover given its address only now: a list's covers wait their
+    // turn (frontend/src/lib/artTurns.js), and for one whose turn came after this had looked, the
+    // plain mark the row had until then stayed up here beside the cover.
     const watch = el?.isConnected ? new MutationObserver(run) : null
-    for (const at of [el, about]) {
-      if (at) watch?.observe(at, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-near', 'data-c3-say'] })
+    for (const at of [el, about, (about || el)?.closest?.('.c3-lens')?.querySelector('[data-page-art]')]) {
+      if (at) watch?.observe(at, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-near', 'data-c3-say', 'src'] })
     }
     if (opened) { run(); return () => watch?.disconnect() }
     const id = setTimeout(run, 110)

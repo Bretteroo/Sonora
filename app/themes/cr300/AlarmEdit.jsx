@@ -7,7 +7,7 @@ import { readLibraryPrefs, libraryRows } from '../../frontend/src/lib/libraryPre
 import Art from '../../frontend/src/components/Art.jsx'
 import MoreRows from '../../frontend/src/components/MoreRows.jsx'
 import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
-import { Window, Row, SetRow, Confirm, Busy, Tick, SvcImg, Toggle } from './kit.jsx'
+import { Window, Row, SetRow, Confirm, Busy, Tick, SvcImg, Toggle, cx } from './kit.jsx'
 import { Page, PickerPage, SliderPop } from './pages.jsx'
 import { useBack } from './back.js'
 import { showsClock } from './prefs.js'
@@ -194,7 +194,7 @@ function MusicPicker({ room, household, onClose, onPick }) {
             {rows.slice(drawn.from, drawn.to).map((row, at) => (
               <Row key={`${row.id}-${drawn.from + at}`} title={row.title} sub={row.sub || row.artist || ''}
                    lead={!node ? (row.icon ? <span className="c3-source-icon"><SvcImg src={row.icon} /></span> : null)
-                     : (row.art ? <span className="c3-art"><Art src={row.art} size={66} fallback={genericArt(row)} /></span> : null)}
+                     : (row.art ? <span className={cx('c3-row-art', row.item_type === 'artist' && 'c3-row-art-round')}><span className="c3-art"><Art src={row.art} size={66} fallback={genericArt(row)} /></span></span> : null)}
                    trail={isLeaf(row) ? null : <span className="c3-dirtag">›</span>} onClick={() => openRow(row)} />
             ))}
             <RowGap height={drawn.tail} />

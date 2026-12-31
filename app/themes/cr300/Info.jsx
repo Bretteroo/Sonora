@@ -343,7 +343,7 @@ function ServicePlaylistWindow({ title, sid, account, zone, song, onClose, onMes
             <Row lead={<G.Plus size={24} />} title={t('desk.playlists.new')} disabled={busy} onClick={() => setNaming(true)} />
             {rows.filter((row) => row.editable).map((row) => (
               <Row key={row.id} disabled={busy} onClick={() => add({ playlist: row.id }, row.title)}
-                   lead={<span className="c3-art"><Art src={row.art} size={36} fallback="container" /></span>}
+                   lead={<span className="c3-row-art"><span className="c3-art"><Art src={row.art} size={36} fallback="container" /></span></span>}
                    title={row.title} sub={row.owner || ''} />
             ))}
           </div>

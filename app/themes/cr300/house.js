@@ -495,6 +495,32 @@ export function useProviderMetadata(zone) {
   return { provider, known: read.key === key || remembered, refresh: () => setEpoch((v) => v + 1) }
 }
 
+// A list read again after something in it changed, as far as it had been read (`reach` rows) before
+// any of it is handed over. Given its first page alone, a list was cut short under a reader who was
+// far down it, and the wheel lost its place.
+function readAsFar(pager, reach, wanted) {
+  let first = true
+  return {
+    get done() { return pager.done },
+    get top() { return pager.top },
+    previous: () => pager.previous(),
+    restart: (at) => { first = false; pager.restart(at) },
+    resume: (...run) => pager.resume(...run),
+    async next() {
+      const page = await pager.next()
+      const again = first
+      first = false
+      while (again && page?.items && !page.error && !pager.done && page.items.length < reach && wanted()) {
+        // One that fails is asked for again when the list is scrolled to its end.
+        const more = await pager.next().catch(() => null)
+        if (!more) break
+        page.items = [...page.items, ...more.items]
+      }
+      return page
+    },
+  }
+}
+
 // A page of a source: the speakers' own containers (favorites, playlists,
 // the library, saved radio) or a service's, browsed through the household's
 // room. A service that needs an account comes back `needsLink`.
@@ -503,6 +529,8 @@ export function useBrowsePage(node, account, version = 0) {
   const [tick, setTick] = useState(0)
   const last = useRef(null)
   const following = useRef(null)
+  const held = useRef(0)
+  held.current = state.items.length
   useEffect(() => {
     if (!node || node.root || !node.hzone || node.virtual) { setState({ items: [], loading: false, error: '', needsLink: false }); return undefined }
     // A shelf opened from a service's home carries its rows with it: they came
@@ -515,9 +543,9 @@ export function useBrowsePage(node, account, version = 0) {
     if (fresh) setState({ items: [], loading: true, error: '', needsLink: false })
     // The first page shows at once; each next one is asked for when the list
     // is scrolled to its end (`more`, called by the list's MoreRows).
-    const pager = node.service
+    const pager = readAsFar(node.service
       ? browseServicePages(node.service, { zone: node.hzone, item: node.item ?? 'root', account: account || '' })
-      : browsePages(node.id, { zone: node.hzone })
+      : browsePages(node.id, { zone: node.hzone }), fresh ? 0 : held.current, () => !canceled)
     const follow = followPages(pager, (result, first, where) => {
       if (canceled) return
       if (where === 'before') { setState((prev) => ({ ...prev, items: [...(result.items || []), ...prev.items], offset: pager.top })); return }
@@ -537,7 +565,13 @@ export function useBrowsePage(node, account, version = 0) {
   const more = useCallback(() => following.current?.more(), [])
   const earlier = useCallback(() => following.current?.earlier(), [])
   const jumpTo = useCallback((at) => following.current?.jumpTo(at), [])
-  return { offset: 0, ...state, more, earlier, jumpTo, reload: () => setTick((v) => v + 1) }
+  // A change made here is shown at once. The list has to be read again after it, and whatever was
+  // on its way from before it is let go of.
+  const edit = useCallback((change) => {
+    following.current?.stop()
+    setState((prev) => ({ ...prev, items: change(prev.items) }))
+  }, [])
+  return { offset: 0, ...state, more, earlier, jumpTo, edit, reload: () => setTick((v) => v + 1) }
 }
 
 // --- playing -----------------------------------------------------------------

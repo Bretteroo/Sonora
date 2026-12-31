@@ -61,6 +61,7 @@ export default function Library({ households, zones, systemFilter, activeZone, r
   const [addTo, setAddTo] = useState(null)
   const [replaceAsk, setReplaceAsk] = useState(null)
   const [refresh, setRefresh] = useState(0)
+  const changes = useRef({ waiting: 0, last: Promise.resolve() })
   const top = useRef(null)
   useEffect(() => { setMenu(null); setEditing(false); setEditPick(null) }, [node])
   // A page opened starts at its top; one gone back to opens where it was left.
@@ -334,8 +335,9 @@ export default function Library({ households, zones, systemFilter, activeZone, r
       return
     }
     if (how === 'removeFromPlaylist') {
-      const done = await actions.removePlaylistTrack(hzone, item.inPlaylist, item.position)
-      if (done) { setRefresh((v) => v + 1); onMessage?.(t('desk.playlists.removedSong', { title: item.title })) }
+      const done = await changePlaylist((rows) => rows.filter((_, i) => i !== item.position - 1),
+                                        () => actions.removePlaylistTrack(hzone, item.inPlaylist, item.position))
+      if (done) onMessage?.(t('desk.playlists.removedSong', { title: item.title }))
       return
     }
     if (how === 'addToPlaylist') {
@@ -442,9 +444,22 @@ export default function Library({ households, zones, systemFilter, activeZone, r
   // stations and shows that were kept.
   const inPlaylist = /^SQ:\d+$/.test(node.id || '')
   const editable = !searching && !searchOpen && !page.loading && items.length > 0 && (['FV:2', 'SQ:', 'R:0/0', 'R:0/1'].includes(node.id) || inPlaylist)
+  // A change to a playlist shows at once, and is made one at a time in the order pressed, since each
+  // names its song by its place among the rest. The list is read again once the last is made.
+  const changePlaylist = (rows, send) => {
+    const all = changes.current
+    page.edit(rows)
+    all.waiting += 1
+    all.last = all.last.then(send).catch(() => false).then((done) => {
+      all.waiting -= 1
+      if (!all.waiting) setRefresh((v) => v + 1)
+      return done
+    })
+    return all.last
+  }
   const movePlaylistRow = async (from, to) => {
-    const done = await actions.movePlaylistTrack(node.hzone, node.id, from, to)
-    setRefresh((v) => v + 1)
+    const done = await changePlaylist((rows) => { const next = [...rows]; next.splice(to - 1, 0, ...next.splice(from - 1, 1)); return next },
+                                      () => actions.movePlaylistTrack(node.hzone, node.id, from, to))
     if (!done) onMessage?.(t('notice.error.title'))
   }
   const rowExtras = (item, index) => ({
@@ -958,6 +973,12 @@ function EditRows({ items, onRemove, onMove, t }) {
   // Edit stands at the list's foot, and what it opens begins at the first song.
   useLayoutEffect(() => { const pane = holder.current?.closest('.c3-lens'); if (pane) pane.scrollTop = 0 }, [])
   const drawn = useRowWindow(holder, items.length, { rows: '.c3-editrow', first: 40 })
+  // A row goes by its song and not by its place, so the wheel stays with a song that is moved. One
+  // that is in the list twice has the same id both times.
+  const names = useMemo(() => {
+    const seen = new Map()
+    return items.map(({ id }) => { const nth = (seen.get(id) || 0) + 1; seen.set(id, nth); return `${id}-${nth}` })
+  }, [items])
   // To the place before `insertBefore`, counted from one, as the queue is moved.
   const up = (n) => { if (n > 1) onMove(n, n - 1) }
   const down = (n) => { if (n < items.length) onMove(n, n + 1) }
@@ -969,7 +990,7 @@ function EditRows({ items, onRemove, onMove, t }) {
         const index = drawn.from + at
         const n = index + 1
         return (
-          <div key={`${item.id}-${index}`} className="c3-row c3-editrow" role="button" tabIndex={0} onClick={() => setPick(n)} onKeyDown={(event) => { if (event.key === 'Enter') setPick(n) }}>
+          <div key={names[index]} className="c3-row c3-editrow" role="button" tabIndex={0} onClick={() => setPick(n)} onKeyDown={(event) => { if (event.key === 'Enter') setPick(n) }}>
             <button type="button" className="c3-qrow-del" aria-label={t('desk.playlists.removeSong')} onClick={(event) => { event.stopPropagation(); onRemove(item, index) }}><G.Close size={16} /></button>
             <span className="c3-row-text">
               <span className="c3-row-title"><span>{item.title}</span></span>

@@ -15,9 +15,10 @@ https://docs.sonos.com/docs/add-programmed-radio, and the Cloud Queue API's
 context, itemWindow, and timePlayed under https://docs.sonos.com/reference.
 
 A speaker says who is asking with the account's token and two headers: the
-household's id, without which Amazon Music refuses, and an id for this one
-listening, without which Pandora does. A speaker makes that id of its own name
-and a number. Sonora's is random, and names neither a speaker nor itself.
+household's id, which only Amazon Music insists on and only a service that does
+is given (``unnamed.py``), and an id for this one listening, without which
+Pandora refuses. A speaker makes that id of its own name and a number. Sonora's
+is random, and names neither a speaker nor itself.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ import aiohttp
 from yarl import URL
 
 from .. import locale as locales
+from .unnamed import BUSY, Unnamed
 
 log = logging.getLogger(__name__)
 
@@ -244,6 +246,7 @@ class ProgramRadio:
         #: all, Sonos Radio turning a login down where it answers anybody
         #: without one (2026-12-30).
         self._shown: dict[tuple[str, str], str] = {}
+        self._unnamed = Unnamed()
 
     async def window(self, program: Program, reason: str, item: str = "", explicit: bool = False) -> Window:
         """The songs from ``item`` on, or from wherever the station is.
@@ -286,6 +289,13 @@ class ProgramRadio:
 
     async def _ask(self, program: Program, what: str, params: dict | None = None,
                    report: dict | None = None) -> tuple[int, dict]:
+        return await self._unnamed.ask(
+            program.base, what, lambda named: self._shown_to(program, what, params, report, named),
+            lambda exc: isinstance(exc, RadioError) and exc.status not in (0, *BUSY) and not exc.limited)
+
+    async def _shown_to(self, program: Program, what: str, params: dict | None,
+                        report: dict | None, named: bool) -> tuple[int, dict]:
+        """One request, with the login in whichever form the endpoint takes it."""
         # Percent-encoded once, here: a station's id has colons and slashes of its own.
         url = URL(f"{program.base}/{quote(program.station, safe='')}/{what}"
                   + (f"?{urlencode(params)}" if params else ""), encoded=True)
@@ -294,7 +304,9 @@ class ProgramRadio:
         waited = False
         while True:
             headers = {"Accept": "application/json", "Accept-Language": locales.current(),
-                       "X-Sonos-Playback-Id": program.listening, "X-Sonos-Device-Id": program.household_id}
+                       "X-Sonos-Playback-Id": program.listening}
+            if named:
+                headers["X-Sonos-Device-Id"] = program.household_id
             if forms[0]:
                 headers["Authorization"] = forms[0].format(program.token)
             status, said, answered = await self._send(url, headers, report)

@@ -120,9 +120,19 @@ function described(data) {
 let closed = false
 export function setPageClosed() { closed = true }
 
+// Whether this browser leaves an HLS stream to the page, which then fetches it by script, piece by
+// piece (hls.js, lib/localOut.js). Firefox on a computer does, and a browser tells whoever a script
+// asks for something where its page is open, so there Sonora fetches the pieces.
+let byPieces = null
+function inPieces() {
+  try { byPieces ??= !new Audio().canPlayType('application/vnd.apple.mpegurl') } catch { byPieces = false }
+  return byPieces
+}
+
 async function request(path, { method = 'GET', body } = {}) {
   const headers = {}
   if (closed) headers['X-Sonora-Closed'] = '1'
+  if (path.startsWith('/api/stream') && inPieces()) headers['X-Sonora-Pieces'] = '1'
   if (body) headers['Content-Type'] = 'application/json'
   if (locale) headers['Accept-Language'] = locale
   // The reader's default account per service (a service row's account

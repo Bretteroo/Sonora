@@ -217,6 +217,9 @@ class _PlainRoute(APIRoute):
 #: Whether the page asking runs a theme's own code, and so is closed to every
 #: server but Sonora (frontend/src/lib/themeCode.js). It says so in a header.
 _closed_page: ContextVar[bool] = ContextVar("closed_page", default=False)
+#: Whether the page asking puts an HLS stream together by script, which would
+#: tell the service with every piece where the page is open (frontend/src/lib/api.js).
+_by_pieces: ContextVar[bool] = ContextVar("by_pieces", default=False)
 _PICTURES_NAMED = re.compile(rb'"[a-z_]*(?:art|icon|image|picture|logo|cover)[a-z_]*":\s*"(https?://(?:[^"\\]|\\.)+)"')
 
 
@@ -247,8 +250,13 @@ PAGE_POLICY = ("script-src 'self'; worker-src 'self' blob:; object-src 'none'; "
 @app.middleware("http")
 async def inert_headers(request: Request, call_next):
     _closed_page.set(request.headers.get("x-sonora-closed") == "1")
+    _by_pieces.set(request.headers.get("x-sonora-pieces") == "1")
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    # The page fetches streams and pictures from their own hosts and opens
+    # services' sites. None of them is told the address Sonora is open at,
+    # which may well name it. A frame that has to say sets a policy of its own.
+    response.headers.setdefault("Referrer-Policy", "same-origin")
     if request.url.path.startswith(_PASSED_ON):
         response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
     elif response.headers.get("content-type", "").startswith("text/html"):
@@ -3511,8 +3519,10 @@ def _through_sonora_if_titled(answer: dict) -> dict:
     if answer.get("upstream") or not answer.get("url"):
         return answer
     # A page closed to other servers plays everything through here, HLS
-    # included, whose manifest is passed on naming its pieces here too.
-    if not answer.get("icy") and not headers and not keys and not _closed_page.get():
+    # included, whose manifest is passed on naming its pieces here too. So is
+    # HLS alone where the page would have fetched the pieces by script.
+    own_only = _closed_page.get() or (answer.get("hls") and _by_pieces.get())
+    if not answer.get("icy") and not headers and not keys and not own_only:
         for url in [answer["url"], *(answer.get("urls") or [])]:
             _HANDED[url] = None
         while len(_HANDED) > 256:
@@ -3632,6 +3642,8 @@ async def _hls_part(key: str, url: str, request: Request) -> Response:
         fetchguard.refuse(url, "part of a stream")
         raise HTTPException(404, "no such stream")
     ticket = _STREAM_TICKETS[key]
+    # A broadcast's list of pieces is asked for as long as it plays, all day maybe.
+    ticket["at"] = time.time()
     headers = _its_headers(url, ticket["url"], ticket["headers"])
     if request.headers.get("range"):
         headers["Range"] = request.headers["range"]

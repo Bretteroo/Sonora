@@ -119,9 +119,7 @@ def test_a_station_plays_from_its_services_own_endpoint(play):
     assert first["program"]["item"] == "item:1"
     assert (first["program"]["skip"], first["program"]["seek"], first["program"]["back"]) == (False, False, False)
     # The station's id is one part of the address, colons and all.
-    asked = service.asked[0]
-    assert str(asked.url).startswith("https://radio.example/v2.3/radio/mix%3A1/itemWindow?")
-    assert asked.headers["X-Sonos-Device-Id"] == "Sonos_home"
+    assert str(service.asked[0].url).startswith("https://radio.example/v2.3/radio/mix%3A1/itemWindow?")
     # The rules are asked for with the versions the songs came with, which Sonos Radio insists on.
     assert service.asked[1].what == "context" and service.asked[1].url.query["contextVersion"] == "CV:1"
 
@@ -139,7 +137,40 @@ def test_a_listening_has_an_id_that_names_nobody(play):
         assert len(mine) == 1
         ids.append(mine.pop())
         assert not any("sonora" in str(said).lower() for one in service.asked for said in one.headers.values())
+        # Nor is the household named to a service that answers without.
+        assert not any("X-Sonos-Device-Id" in one.headers for one in service.asked)
     assert ids[0] != ids[1] and all(str(uuid.UUID(one)) == one for one in ids)
+
+
+def test_the_household_is_named_to_a_service_that_insists(play):
+    """Amazon Music answers 401 in every form of the login until it is."""
+    class Insists(Service):
+        def request(self, method, url, headers=None, json=None, timeout=None):
+            reply = super().request(method, url, headers, json, timeout)
+            if headers.get("X-Sonos-Device-Id") == "Sonos_home":
+                return reply
+            if url.path.endswith("itemWindow"):
+                self.answers.insert(0, _said(_item(1), _item(2)))
+            return _Reply(401, {})
+
+    service = Insists(_said(_item(1), _item(2)))
+    assert play.begin(service)["url"]
+    told = lambda: [(one.what, one.headers.get("Authorization"), "X-Sonos-Device-Id" in one.headers) for one in service.asked]
+    assert told() == [("itemWindow", "T", False), ("itemWindow", "Bearer T", False), ("itemWindow", None, False),
+                      ("itemWindow", "T", True), ("context", "T", True)]
+    # It has shown what it wants, and is not made to refuse again.
+    service.answers = [_said(_item(1), _item(2))]
+    play.then("item:1")
+    assert told()[5:] == [("itemWindow", "T", True)]
+
+
+def test_a_refusal_after_an_answer_is_not_put_down_to_the_missing_id(play):
+    """A skip refused, or a login run out, is asked about once: the service has answered without the id."""
+    service = Service(_said(_item(1), _item(2)), _Reply(404, {}))
+    play.begin(service)
+    with pytest.raises(HTTPException):
+        play.then("item:1", "skip")
+    assert [one.what for one in service.asked] == ["itemWindow", "context", "itemWindow"]
 
 
 def test_the_login_goes_as_each_service_takes_it(play):

@@ -83,10 +83,7 @@ def test_a_shared_login_that_rotates_is_handed_to_the_speakers():
 
 
 def test_an_expired_login_with_no_new_one_attached_is_renewed():
-    client = SmapiClient.__new__(SmapiClient)
-    client.on_token_refresh = None
-    client.account_identity = None
-    client._identity = {}
+    client = SmapiClient(session=None)
     seen = []
 
     async def once(endpoint, service_name, action, body, *, household_id="", token="", key="", device_id=""):
@@ -106,15 +103,13 @@ def test_an_expired_login_with_no_new_one_attached_is_renewed():
     answer = asyncio.run(client._call("https://svc.example/", "Svc", "getMetadata", "",
                                       household_id=HOUSEHOLD, token="old", key="k"))
     assert answer == "ok"
-    assert [a for a, _t in seen] == ["getMetadata", "refreshAuthToken", "getMetadata"]
+    # The second is for the speaker's serial, which it may have been refused for want of.
+    assert [a for a, _t in seen] == ["getMetadata", "getMetadata", "refreshAuthToken", "getMetadata"]
     assert rotated == [(HOUSEHOLD, "old", "fresh", "fkey")]
 
 
 def test_a_provider_that_will_not_refresh_leaves_the_original_error():
-    client = SmapiClient.__new__(SmapiClient)
-    client.on_token_refresh = None
-    client.account_identity = None
-    client._identity = {}
+    client = SmapiClient(session=None)
 
     async def once(endpoint, service_name, action, body, *, household_id="", token="", key="", device_id=""):
         if action == "refreshAuthToken":

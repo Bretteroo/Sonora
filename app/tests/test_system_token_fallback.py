@@ -137,37 +137,42 @@ _EXPIRED = SmapiError("Apple Music", "SOAP-ENV:Client.AuthTokenExpired", "Invali
 def _client_accepting(household_ok):
     client = SmapiClient(session=None)
     client.account_identity = lambda hh, token: f"{hh}_0000beef"
-    sent = []
+    sent, unnamed = [], []
 
     async def once(endpoint, service_name, action, body, *, household_id="", token="", key="", device_id=""):
         login = client._identity.get((household_id, token), household_id)
-        sent.append((action, login))
+        # What is refused without a speaker's serial is asked again with it (test_unnamed.py).
+        if device_id is not None:
+            sent.append((action, login))
+        else:
+            unnamed.append((action, login))
         if action == "refreshAuthToken" or login != household_ok:
             raise _EXPIRED
         return "<ok/>"
 
     client._call_once = once
-    return client, sent
+    return client, sent, unnamed
 
 
 def test_an_expired_login_is_tried_under_its_accounts_scoped_id_and_kept():
-    client, sent = _client_accepting("Sonos_x_0000beef")
+    client, sent, unnamed = _client_accepting("Sonos_x_0000beef")
     call = lambda: client._call("https://x", "Apple Music", "getMetadata", "", household_id="Sonos_x", token="t")
     assert asyncio.run(call()) == "<ok/>"
-    assert sent == [("getMetadata", "Sonos_x"), ("getMetadata", "Sonos_x_0000beef")]
-    sent.clear()
+    assert unnamed == [("getMetadata", "Sonos_x"), ("getMetadata", "Sonos_x_0000beef")]
+    assert sent == [("getMetadata", "Sonos_x")]
+    sent.clear(), unnamed.clear()
     assert asyncio.run(call()) == "<ok/>"
-    assert sent == [("getMetadata", "Sonos_x_0000beef")]
+    assert unnamed == [("getMetadata", "Sonos_x_0000beef")] and not sent
 
 
 def test_a_login_accepted_bare_never_moves():
-    client, sent = _client_accepting("Sonos_x")
+    client, sent, unnamed = _client_accepting("Sonos_x")
     asyncio.run(client._call("https://x", "Apple Music", "getMetadata", "", household_id="Sonos_x", token="t"))
-    assert sent == [("getMetadata", "Sonos_x")]
+    assert unnamed == [("getMetadata", "Sonos_x")] and not sent
 
 
 def test_a_login_refused_both_ways_still_fails_and_is_not_kept():
-    client, sent = _client_accepting("nowhere")
+    client, sent, _unnamed = _client_accepting("nowhere")
     try:
         asyncio.run(client._call("https://x", "Apple Music", "getMetadata", "", household_id="Sonos_x", token="t"))
     except SmapiError:

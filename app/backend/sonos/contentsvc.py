@@ -24,9 +24,9 @@ SMAPI, so only the root goes through here. The nested ``items`` are the
 row's first entries, for the phone apps' carousels; the desktop apps show
 the row names alone, so they are ignored.
 
-Authentication is the household's own service token as a bearer, plus the
-device id SMAPI sends. Amazon rejects the request without the device id
-(401) and accepts it with no household id, but both are sent, as SMAPI does.
+Authentication is the household's own service token as a bearer. Amazon also
+wants the device id SMAPI sends (401 without it), so a service that refuses is
+asked again with that and the household's id (``unnamed.py``).
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ import re
 import aiohttp
 
 from .smapi import SmapiError, SmapiItem, SmapiPage
+from .unnamed import Unnamed
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ class ContentService:
     def __init__(self, session: aiohttp.ClientSession, *, timeout: float = 12.0):
         self._session = session
         self._timeout = aiohttp.ClientTimeout(total=timeout)
+        self._unnamed = Unnamed()
 
     async def home(self, *, endpoint: str, service_name: str, token: str,
                    device_id: str = "", household_id: str = "",
@@ -56,10 +58,6 @@ class ContentService:
         headers = {"Accept": "application/json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        if device_id:
-            headers["X-Sonos-Device-Id"] = device_id
-        if household_id:
-            headers["X-Sonos-Household-Id"] = household_id
         if filtering:
             # The household's content filtering, stated the way the desktop
             # core states it on this kind of request: an HTTP header beside
@@ -67,6 +65,15 @@ class ContentService:
             # ignores it, which is why this one is safe to send and the SOAP
             # equivalent was not (see SmapiClient.filters).
             headers["X-Sonos-Context-ContentFiltering"] = "true"
+        ids = {name: said for name, said in (("X-Sonos-Device-Id", device_id),
+                                             ("X-Sonos-Household-Id", household_id)) if said}
+        data = await self._unnamed.ask(
+            endpoint, "home",
+            lambda named: self._read(endpoint, service_name, {**headers, **(ids if named else {})}),
+            lambda exc: isinstance(exc, SmapiError) and not exc.unanswered)
+        return _page(data)
+
+    async def _read(self, endpoint: str, service_name: str, headers: dict) -> dict:
         try:
             async with self._session.get(
                     endpoint, headers=headers, timeout=self._timeout) as resp:
@@ -80,7 +87,7 @@ class ContentService:
             raise SmapiError(service_name, "Transport", str(exc)) from exc
         if not isinstance(data, dict):
             raise SmapiError(service_name, "Browse", "not a browse document")
-        return _page(data)
+        return data
 
 
 def _page(data: dict) -> SmapiPage:

@@ -32,6 +32,7 @@ import aiohttp
 from defusedxml import ElementTree as DET
 from .. import locale as locales
 from . import pictures
+from .unnamed import BUSY, Unnamed
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +41,11 @@ SMAPI_NS = "http://www.sonos.com/Services/1.1"
 #: A controller identifies itself to a service. Sonos' own controllers send a
 #: household id and a device id; anonymous services ignore both.
 DEVICE_PROVIDER = "Sonos"
+
+#: The requests that only read or play something, which go without a speaker's
+#: serial number where a service lets them (``unnamed.py``).
+_READING = frozenset({"getMetadata", "search", "getScrollIndices", "getMediaMetadata", "getMediaURI",
+                      "getExtendedMetadata", "getExtendedMetadataText", "getContentKey"})
 
 
 def prose(value: str) -> str:
@@ -103,6 +109,11 @@ class SmapiError(Exception):
         if self.sonos_error == 3:
             return True
         return "ItemNotFound" in self.code or "ItemNotFound" in self.detail
+
+    @property
+    def unanswered(self) -> bool:
+        """The provider could not be reached, or its server was busy or down."""
+        return self.code == "Transport" or self.code in {f"HTTP {status}" for status in BUSY}
 
     @property
     def limited(self) -> bool:
@@ -538,6 +549,7 @@ class SmapiClient:
         #: The household id each token is accepted under, where that is the
         #: account-scoped one (see ``_call``).
         self._identity: dict[tuple[str, str], str] = {}
+        self._unnamed = Unnamed()
         self._session = session
         self._timeout = aiohttp.ClientTimeout(total=timeout)
 
@@ -1074,9 +1086,9 @@ class SmapiClient:
                     key: str = "", device_id: str = "",
                     _retried: bool = False) -> str:
         try:
-            return await self._call_once(endpoint, service_name, action, body,
-                                         household_id=household_id, token=token,
-                                         key=key, device_id=device_id)
+            return await self._ask(endpoint, service_name, action, body,
+                                   household_id=household_id, token=token,
+                                   key=key, device_id=device_id)
         except SmapiError as exc:
             # A login made by an S2 app is accepted only under the household
             # id scoped to its account, ``<household>_<account uid>``, while
@@ -1094,9 +1106,9 @@ class SmapiClient:
                 if scoped and scoped != household_id:
                     self._identity[(household_id, token)] = scoped
                     try:
-                        return await self._call_once(endpoint, service_name, action, body,
-                                                     household_id=household_id, token=token,
-                                                     key=key, device_id=device_id)
+                        return await self._ask(endpoint, service_name, action, body,
+                                               household_id=household_id, token=token,
+                                               key=key, device_id=device_id)
                     except SmapiError as again:
                         if not self._expired(again):
                             raise
@@ -1128,9 +1140,45 @@ class SmapiClient:
                                     key=new_key or key, device_id=device_id,
                                     _retried=True)
 
+    async def _ask(self, endpoint: str, service_name: str, action: str,
+                   body: str, *, device_id: str = "", **login: str) -> str:
+        """One request, without a speaker's serial where it only reads and the service allows it."""
+        async def send(named: bool) -> str:
+            return await self._call_once(endpoint, service_name, action, body,
+                                         device_id=device_id if named else None, **login)
+
+        def lacking(exc: Exception) -> bool:
+            # Not where nothing was read, nor where a new login came with the refusal.
+            return (isinstance(exc, SmapiError) and exc.refresh is None
+                    and not exc.unanswered and not exc.refuses_caller)
+
+        if action not in _READING:
+            return await send(True)
+        if action in ("getMediaURI", "getContentKey"):
+            return await self._unnamed.ask(endpoint, "getMediaURI", send, lacking)
+        if action == "getMetadata":
+            return await self._unnamed.ask(endpoint, action, send, lacking)
+        # The rest goes by how the service opens, and a refusal of its own says
+        # little: some have no search, and Sonos Radio and Radio Paradise refuse
+        # a song's details whoever asks. One not opened yet is opened to see.
+        opens = self._unnamed.found(endpoint, "getMetadata")
+        try:
+            return await send(opens is False)
+        except SmapiError as exc:
+            if opens is not None or not lacking(exc) or exc.needs_auth:
+                raise
+            try:
+                await self._ask(endpoint, service_name, "getMetadata", "<id>root</id><index>0</index><count>1</count>",
+                                device_id=device_id, **login)
+            except SmapiError:
+                pass
+            if self._unnamed.found(endpoint, "getMetadata") is not False:
+                raise
+        return await send(True)
+
     async def _call_once(self, endpoint: str, service_name: str, action: str,
                          body: str, *, household_id: str = "", token: str = "",
-                         key: str = "", device_id: str = "") -> str:
+                         key: str = "", device_id: str | None = "") -> str:
         login = self._identity.get((household_id, token), household_id)
         header = self._credentials(login, token, key, device_id)
         envelope = (
@@ -1207,13 +1255,13 @@ class SmapiClient:
 
     @staticmethod
     def _credentials(household_id: str, token: str, key: str,
-                     device_id: str = "") -> str:
+                     device_id: str | None = "") -> str:
         # The credentials header identifies the controller by a device id. The
         # supported value is the household's R_TrialZPSerial (e.g.
         # "C4-38-75-00-00-A7:6"); the household id is only a fallback for the
-        # anonymous case where the field is ignored.
+        # anonymous case where the field is ignored. None leaves the field out.
         parts = [f'<deviceProvider>{DEVICE_PROVIDER}</deviceProvider>']
-        ident = device_id or household_id
+        ident = device_id if device_id is None else device_id or household_id
         if ident:
             parts.insert(0, f"<deviceId>{escape(ident)}</deviceId>")
         if token:

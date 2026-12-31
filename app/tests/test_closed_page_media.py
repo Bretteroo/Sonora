@@ -4,10 +4,11 @@ passes on the sound and the pictures such a page would have fetched itself."""
 from __future__ import annotations
 
 import asyncio
+import contextvars
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 
 from backend import main
 from backend.sonos import localplay
@@ -42,6 +43,45 @@ def test_a_closed_page_is_handed_sonoras_own_address(closed, hls):
         main._closed_page.reset(token)
     assert answer["url"].startswith("/api/stream/audio/") is closed
     assert answer["hls"] is hls
+
+
+@pytest.mark.parametrize("hls", [False, True])
+def test_a_page_that_puts_hls_together_by_script_has_the_pieces_fetched_here(hls):
+    """The browser would tell the service with each of them where the page is open. What it plays by itself still goes straight to it."""
+    async def ask(_request):
+        return Response(main._through_sonora_if_titled({"url": "https://radio.example/a", "reason": "", "hls": hls})["url"])
+
+    for says, through in (({"x-sonora-pieces": "1"}, hls), ({}, False)):
+        request = SimpleNamespace(headers=says, url=SimpleNamespace(path="/api/stream"))
+        async def answered():
+            return (await main.inert_headers(request, ask)).body.decode()
+        assert contextvars.copy_context().run(asyncio.run, answered()).startswith("/api/stream/audio/") is through
+
+
+def test_a_broadcast_left_on_does_not_run_out(monkeypatch):
+    """Its list of pieces is asked for every few seconds, at the address the page was given when it began."""
+    now = [1000.0]
+    monkeypatch.setattr(main.time, "time", lambda: now[0])
+    monkeypatch.setattr(main.fetchguard, "safe_to_fetch", lambda _url: True)
+    monkeypatch.setitem(main.state, "outward", SimpleNamespace(get=_gone))
+    monkeypatch.setattr(main, "_STREAM_TICKETS", {})
+    key = main._issue_stream_ticket("https://radio.example/live.m3u8", {})
+    main._STREAM_TICKETS[key]["hls"] = True
+    for _hours in range(12):
+        now[0] += 3600
+        with pytest.raises(HTTPException) as refused:
+            asyncio.run(main.stream_audio(key, SimpleNamespace(headers={})))
+        assert refused.value.status_code == 502              # the radio's answer, and not "no such stream"
+    main._issue_stream_ticket("https://radio.example/other", {})
+    assert key in main._STREAM_TICKETS
+    now[0] += main._STREAM_TICKET_LIFE + 1
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(main.stream_audio(key, SimpleNamespace(headers={})))
+    assert refused.value.status_code == 404
+
+
+async def _gone(_url, **_kw):
+    return SimpleNamespace(status=404, release=lambda: None)
 
 
 def test_only_an_address_sonora_signed_is_fetched():

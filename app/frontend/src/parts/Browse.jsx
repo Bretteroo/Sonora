@@ -3,9 +3,12 @@ import { SONOS_RADIO } from '../lib/sonosServices.js'
 import { useSystem } from '../lib/store.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import { useMyRadioStations } from '../lib/myRadio.js'
-import { api } from '../lib/api.js'
+import { api, browsePages, browseServicePages, followPages } from '../lib/api.js'
+import { useKeptScroll } from '../lib/keptScroll.js'
 import { orderedHouseholds } from '../lib/format.js'
 import * as Icon from '../components/Icons.jsx'
+import MoreRows from '../components/MoreRows.jsx'
+import { useRowWindow, RowGap } from '../components/RowWindow.jsx'
 import { homeZone, playTarget } from '../lib/browserRoom.js'
 import { albumPlayback } from '../lib/albumPlayback.js'
 import { CautionBadge, serviceCaution } from '../components/CautionBadge.jsx'
@@ -67,6 +70,8 @@ export default function Browse({
   // it here. Distinct from `error`, which stays a plain message.
   const [needsLink, setNeedsLink] = useState(false)
   const lastNode = useRef(null)
+  const following = useRef(null)
+  const more = React.useCallback(() => following.current?.more(), [])
   const [menu, setMenu] = useState(null)
   const [refresh, setRefresh] = useState(0)
   // Rows ticked through the hover checkbox; the menu's queue actions take
@@ -89,6 +94,8 @@ export default function Browse({
     // way back, as the app's lists do (TuneIn > iHeartRadio and back;
     // Local Radio after Pick a City, 2026-09-23). Local Radio is marked by
     // what it is, since its id is the location and changes with the city.
+    // The marked page is a copy, and `keptAs` names the page it copies, so
+    // what was kept for that page (its rows, its place) is found on Back.
     const deeper = nextStack.length > stack.length
       && stack.every((entry, index) => nextStack[index]?.id === entry.id)
     if (deeper) {
@@ -98,7 +105,7 @@ export default function Browse({
       // "featured:c100005513--<session>").
       const picked = into.localRadio ? '__local' : into.id
       nextStack = nextStack.map((entry, index) => (index === stack.length - 1
-        ? { ...entry, picked, pickedTitle: into.localRadio ? '' : into.title || '' } : entry))
+        ? { ...entry, picked, pickedTitle: into.localRadio ? '' : into.title || '', keptAs: entry.keptAs || entry } : entry))
     }
     setStack(nextStack)
   }
@@ -116,6 +123,8 @@ export default function Browse({
   const [libraryByHh, setLibraryByHh] = useState({})
   const scroller = useRef(null)
   const node = stack[stack.length - 1]
+  // A page opened starts at its top; one gone back to opens where it was left.
+  useKeptScroll(() => scroller.current, node.keptAs || node)
   // Whether a service keeps playlists of the account's own, per service and
   // account, asked when a song's menu first opens on it: the menu then
   // offers "Add to <service> (<account>) Playlist" as the app's does.
@@ -274,12 +283,12 @@ export default function Browse({
     const fresh = lastNode.current !== node
     lastNode.current = node
     if (fresh) { setItems([]); setLoading(true); setError(''); setNeedsLink(false) }
-    const fetcher = node.service
-      ? api.browseService(node.service, { zone: node.hzone, item: node.item ?? 'root', count: 200,
-                                          account: liveAccount })
-      : api.browse(node.id, { zone: node.hzone, count: 200 })
-    fetcher.then((result) => {
-      if (canceled) return
+    // The first page shows at once; each next one is asked for when the list
+    // is scrolled to its end (the MoreRows under the rows calls `more`).
+    const pager = node.service
+      ? browseServicePages(node.service, { zone: node.hzone, item: node.item ?? 'root', account: liveAccount })
+      : browsePages(node.id, { zone: node.hzone })
+    const first = (result) => {
       setItems(result.items || [])
       setDisplayTypes(result.display_types || {})
       setError(''); setNeedsLink(false); setFailed(false)
@@ -297,13 +306,19 @@ export default function Browse({
         setFailed(!result.error.needs_auth && !result.error.from_service)
       }
       setLoading(false)
-      if (scroller.current) scroller.current.scrollTop = 0
-    }).catch((exc) => {
+    }
+    const follow = followPages(pager, (result, isFirst) => {
       if (canceled) return
+      if (isFirst) first(result)
+      else setItems((prev) => [...prev, ...(result.items || [])])
+    }, (exc, isFirst) => {
+      // A later page that fails leaves the rows already shown.
+      if (canceled || !isFirst) return
       setItems([]); setLoading(false)
       setError(exc?.message || t('notice.error.title')); setFailed(true)
-    })
-    return () => { canceled = true }
+    }, { remember: node.keptAs || node, stamp: `${liveAccount}|${servicesVersion}|${refresh}` })
+    following.current = follow
+    return () => { canceled = true; follow.stop() }
   }, [node, servicesVersion, liveAccount, refresh, t])
 
   // Naming the page after the system it will add to, so "Add Music Services"
@@ -1025,6 +1040,10 @@ export default function Browse({
   const bareLibrary = Boolean(onLibrarySettings) && node.id === 'A:' && !q && libraryByHh[node.hh] === false
   const shownItems = bareLibrary ? [] : libraryRows(node.id, deepItems, libraryPrefs, t)
     .filter((item) => !(node.pickCity && peek[item.id] === 'empty'))
+  // A long list is drawn in part: the rows near the ones on screen. Their
+  // holder has no box of its own, so the rows lie in the pane as they did.
+  const rowsHolder = useRef(null)
+  const drawn = useRowWindow(rowsHolder, shownItems.length, { rows: '.dk-browse-row' })
   const initialOf = (item) => {
     const first = (item?.title || '').trim().charAt(0).toLocaleUpperCase()
     return /\p{L}/u.test(first) ? first : '#'
@@ -1398,7 +1417,9 @@ export default function Browse({
                 </div>
               </>
             )}
-            {shownItems.map((item, index) => (
+            <div ref={rowsHolder} style={{ display: 'contents' }}>
+            <RowGap lead height={drawn.lead} rows={drawn.from} />
+            {shownItems.slice(drawn.from, drawn.to).map((item, at) => { const index = drawn.from + at; return (
               <React.Fragment key={`${item.id}-${index}`}>
               {/* The Songs list is indexed by initial, as the app's is (A, C...
                   over its alphabetical run, 2026-09-14). */}
@@ -1428,7 +1449,10 @@ export default function Browse({
                      setMenu({ item: rowItem(item, index), ...menuSpot(event), context: event.type === 'contextmenu' })
                    }} />
               </React.Fragment>
-            ))}
+            ) })}
+            <RowGap height={drawn.tail} />
+            </div>
+            <MoreRows onMore={more} count={items.length} />
           </>
         )}
       </div>

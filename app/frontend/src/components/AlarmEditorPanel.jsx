@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import TimeField from './TimeField.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import { useSystem } from '../lib/store.jsx'
-import { api } from '../lib/api.js'
+import { api, browsePages, browseServicePages, followPages } from '../lib/api.js'
 import { isPlayableLeaf } from '../lib/items.js'
 import { ALARM_DAYS, alarmScenes, alarmToForm, formToDefinition } from '../lib/useAlarms.js'
 import * as Icon from './Icons.jsx'
+import MoreRows from './MoreRows.jsx'
+import { useRowWindow, RowGap } from './RowWindow.jsx'
 import './alarm.css'
 
 // The alarm editor every theme but Windows shares (Windows has the app's own
@@ -123,6 +125,8 @@ export function AlarmMusicPicker({ room, households, onCancel, onPick, actions =
   }, [household?.id])
   const node = stack[stack.length - 1] || null
   useEffect(() => { onChosen?.(chosen) }, [chosen])  // eslint-disable-line react-hooks/exhaustive-deps
+  const following = useRef(null)
+  const more = useCallback(() => following.current?.more(), [])
   useEffect(() => {
     setChosen(null)
     if (!node) { setItems([]); return undefined }
@@ -133,12 +137,17 @@ export function AlarmMusicPicker({ room, households, onCancel, onPick, actions =
         .catch(() => { if (!canceled) { setItems([]); setLoading(false) } })
       return () => { canceled = true }
     }
-    const fetcher = node.service
-      ? api.browseService(node.service, { zone, item: node.item ?? 'root', count: 200, account: node.account || '' })
-      : api.browse(node.id, { zone, count: 200 })
-    fetcher.then((r) => { if (!canceled) { setItems(r.items || []); setLoading(false) } })
-      .catch(() => { if (!canceled) { setItems([]); setLoading(false) } })
-    return () => { canceled = true }
+    // The first page at once, the next when the list is scrolled to its end.
+    const pager = node.service
+      ? browseServicePages(node.service, { zone, item: node.item ?? 'root', account: node.account || '' })
+      : browsePages(node.id, { zone })
+    const follow = followPages(pager, (r, first) => {
+      if (canceled) return
+      if (first) { setItems(r.items || []); setLoading(false) }
+      else setItems((prev) => [...prev, ...(r.items || [])])
+    }, (exc, first) => { if (!canceled && first) { setItems([]); setLoading(false) } })
+    following.current = follow
+    return () => { canceled = true; follow.stop() }
   }, [node, zone, household?.id])
   const roots = [
     { id: '__chime', title: t('win.alarm.chime'), leaf: true, uri: 'x-rincon-buzzer:0', metadata: '' },
@@ -150,6 +159,9 @@ export function AlarmMusicPicker({ room, households, onCancel, onPick, actions =
                               title: s.nickname && services.filter((other) => other.id === s.id).length > 1 ? `${s.name} (${s.nickname})` : s.name })),
   ]
   const rows = node ? items : roots
+  // A long list is drawn in part: the rows near the ones on screen.
+  const list = useRef(null)
+  const drawn = useRowWindow(list, loading ? 0 : rows.length, { rows: '.alarm-picker-row' })
   const isLeaf = (row) => Boolean(row.leaf) || (Boolean(node) && Boolean(row.uri) && (isPlayableLeaf(row) || row.is_container))
   const open = (row) => {
     if (isLeaf(row)) { setChosen(row); return }
@@ -166,14 +178,17 @@ export function AlarmMusicPicker({ room, households, onCancel, onPick, actions =
           {stack.length > 0 && <button type="button" className="alarm-picker-back" onClick={() => setStack(stack.slice(0, -1))}><Icon.ChevronLeft /></button>}
           <span>{node ? node.title : t('win.alarm.alarmMusic')}</span>
         </div>
-        <div className="alarm-picker-list" role="listbox">
+        <div className="alarm-picker-list" role="listbox" ref={list}>
           {loading && <p className="alarm-note">{t('desk.browse.loading')}</p>}
-          {!loading && rows.map((row, i) => (
-            <button key={`${row.id}-${i}`} type="button" role="option" aria-selected={chosen?.id === row.id}
+          <RowGap lead height={drawn.lead} rows={drawn.from} />
+          {!loading && rows.slice(drawn.from, drawn.to).map((row, at) => (
+            <button key={`${row.id}-${drawn.from + at}`} type="button" role="option" aria-selected={chosen?.id === row.id}
                     className="alarm-picker-row" onClick={() => open(row)} onDoubleClick={() => { if (isLeaf(row)) onPick(row) }}>
               <span>{row.title}</span>{!isLeaf(row) && <Icon.ChevronRight />}
             </button>
           ))}
+          <RowGap height={drawn.tail} />
+          {!loading && node && <MoreRows onMore={more} count={items.length} />}
         </div>
       </div>
       {actions && (

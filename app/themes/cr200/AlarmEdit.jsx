@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
-import { api } from '../../frontend/src/lib/api.js'
+import { api, browsePages, browseServicePages, followPages } from '../../frontend/src/lib/api.js'
 import { alarmToForm, formToDefinition, recurrenceOf, recurrenceKey } from '../../frontend/src/lib/useAlarms.js'
 import { isPlayableLeaf } from '../../frontend/src/lib/items.js'
 import { readLibraryPrefs, libraryRows } from '../../frontend/src/lib/libraryPrefs.js'
 import Art from '../../frontend/src/components/Art.jsx'
+import MoreRows from '../../frontend/src/components/MoreRows.jsx'
+import { useRowWindow, RowGap } from '../../frontend/src/components/RowWindow.jsx'
 import { Window, Row, SetRow, Confirm, Busy, Tick, SvcImg } from './kit.jsx'
 import { Page, PickerPage, SliderPop, SubBar } from './pages.jsx'
 import { useBack } from './back.js'
@@ -137,24 +139,35 @@ function MusicPicker({ room, household, onClose, onPick }) {
     if (!zone) return
     api.librarySettings(zone).then((r) => setHasLibrary((r.shares || []).length > 0)).catch(() => {})
   }, [zone])
+  const following = useRef(null)
+  const more = useCallback(() => following.current?.more(), [])
   useEffect(() => {
     if (!node) { setItems([]); return undefined }
     let canceled = false
     setLoading(true)
-    const ask = node.service
-      ? api.browseService(node.service, { zone, item: node.item ?? 'root', count: 200, account: node.account || '' })
-      : api.browse(node.id, { zone, count: 200 })
-    ask.then((r) => { if (!canceled) { setItems(node.service ? (r.items || []) : libraryRows(node.id, r.items || [], readLibraryPrefs(), t)); setLoading(false) } })
-      .catch(() => { if (!canceled) { setItems([]); setLoading(false) } })
-    return () => { canceled = true }
-  }, [node, zone]) // eslint-disable-line react-hooks/exhaustive-deps
+    // The first page at once, the next when the list is scrolled to its end.
+    const pager = node.service
+      ? browseServicePages(node.service, { zone, item: node.item ?? 'root', account: node.account || '' })
+      : browsePages(node.id, { zone })
+    const follow = followPages(pager, (r, first) => {
+      if (canceled) return
+      if (first) { setItems(r.items || []); setLoading(false) }
+      else setItems((prev) => [...prev, ...(r.items || [])])
+    }, (exc, first) => { if (!canceled && first) { setItems([]); setLoading(false) } })
+    following.current = follow
+    return () => { canceled = true; follow.stop() }
+  }, [node, zone])
   const roots = [
     { id: '__chime', title: t('win.alarm.chime'), leaf: true, uri: 'x-rincon-buzzer:0', metadata: '' },
     ...(hasLibrary !== false ? [{ id: 'A:', title: t('desk.prefs.musicLibraryShort') }] : []),
     ...services.map((s) => ({ id: `svc:${s.id}:${s.account_id ?? ''}`, title: s.id === 254 && household?.generation === 'S1' ? t('cr.radioTuneIn') : s.name, sub: s.nickname && s.nickname !== s.name ? s.nickname : '', icon: s.icon, service: s.id, account: s.account_id ?? '' })),
     { id: 'SQ:', title: t('desk.browse.playlists') },
   ]
-  const rows = node ? items : roots
+  const found = useMemo(() => (!node || node.service ? items : libraryRows(node.id, items, readLibraryPrefs(), t)), [node, items, t])
+  const rows = node ? found : roots
+  // A long list is drawn in part, as the Music Menu's are. Their holder has no box of its own.
+  const rowsHolder = useRef(null)
+  const drawn = useRowWindow(rowsHolder, rows.length, { rows: '.cr-li' })
   const isLeaf = (row) => Boolean(row.leaf) || (Boolean(row.uri) && (isPlayableLeaf(row) || !row.is_container))
   const openRow = (row) => {
     if (isLeaf(row)) { setAsking(row); return }
@@ -173,12 +186,17 @@ function MusicPicker({ room, household, onClose, onPick }) {
             {node?.uri && rows.length > 0 && (
               <Row title={t(node.kind === 'album' ? 'cr.completeAlbum' : 'cr.allSongs')} onClick={() => setAsking({ title: node.title, uri: node.uri, metadata: node.metadata })} />
             )}
-            {rows.map((row, i) => (
-              <Row key={`${row.id}-${i}`} title={row.title} sub={row.sub || row.artist || ''}
+            <div ref={rowsHolder} style={{ display: 'contents' }}>
+            <RowGap lead height={drawn.lead} rows={drawn.from} />
+            {rows.slice(drawn.from, drawn.to).map((row, at) => (
+              <Row key={`${row.id}-${drawn.from + at}`} title={row.title} sub={row.sub || row.artist || ''}
                    lead={!node ? (row.icon ? <span className="cr-source-icon"><SvcImg src={row.icon} /></span> : null)
                      : (row.art ? <span className="cr-art"><Art src={row.art} size={66} fallback={genericArt(row)} /></span> : null)}
                    trail={isLeaf(row) ? null : <span className="cr-dirtag">›</span>} onClick={() => openRow(row)} />
             ))}
+            <RowGap height={drawn.tail} />
+            </div>
+            {node && <MoreRows onMore={more} count={items.length} />}
             {node && !rows.length && <p className="cr-announce">{t('desk.browse.noSelections')}</p>}
           </div>
         )}

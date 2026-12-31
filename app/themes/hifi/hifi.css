@@ -1334,6 +1334,8 @@
 }
 :root[data-theme='hifi'] .hf-selection-bar > span:first-child, :root[data-theme='hifi'] .hf-selection > span:first-child { font-size: 12px; font-weight: 700; margin-right: auto; }
 :root[data-theme='hifi'] .hf-addsvc { display: flex; flex-direction: column; }
+/* In a column, the room it takes in a row would be its height. */
+:root[data-theme='hifi'] .hf-addsvc .hf-search { flex: none; }
 
 :root[data-theme='hifi'] .hf-sources-backdrop { display: none; }
 

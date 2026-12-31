@@ -1171,25 +1171,15 @@ export function AddServices({ households, zones, onClose, onLinked, preset = nul
               <div className="dk-add-loading"><span className="dk-spinner" />{t('desk.browse.loading')}</div>
             ) : (
               <div className="dk-add-list">
-                {catalog.map((service) => {
-                  const unpairable = service.pairable === false
-                  return (
-                    <button key={service.id} type="button"
-                            className={`dk-add-row${unpairable ? ' dk-add-row-off' : ''}`}
-                            disabled={unpairable} aria-disabled={unpairable || undefined}
-                            title={unpairable ? t('desk.add.unpairable', { service: service.name }) : ''}
-                            onClick={() => !unpairable && start(service)}>
-                      {service.icon
-                        ? <img className="dk-add-logo" src={service.icon} alt="" />
-                        : <span className="dk-add-mono">{service.initials}</span>}
-                      <span className="dk-add-name">{service.name}</span>
-                      <span className="dk-add-auth">
-                        {unpairable ? t('desk.add.appOnly')
-                          : service.in_use ? t('desk.add.another') : t(`desk.add.auth.${service.auth}`)}
-                      </span>
-                    </button>
-                  )
-                })}
+                {catalog.map((service) => (
+                  <button key={service.id} type="button" className="dk-add-row" onClick={() => start(service)}>
+                    {service.icon
+                      ? <img className="dk-add-logo" src={service.icon} alt="" />
+                      : <span className="dk-add-mono">{service.initials}</span>}
+                    <span className="dk-add-name">{service.name}</span>
+                    <span className="dk-add-auth">{service.in_use ? t('desk.add.another') : t(`desk.add.auth.${service.auth}`)}</span>
+                  </button>
+                ))}
               </div>
             )}
             {error && <p className="dk-add-error">{error}</p>}

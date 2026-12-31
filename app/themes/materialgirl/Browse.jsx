@@ -1150,18 +1150,14 @@ function AddServicesPage({ node, servicesRaw, t, onPick }) {
 export function ServiceGrid({ services, onPick, t }) {
   return (
     <div className="mg-sourcecards-grid">
-      {services.map((svc) => {
-        const unpairable = svc.pairable === false
-        return (
-          <button key={svc.id} type="button" className="mg-sourcecard" disabled={unpairable} title={unpairable ? t('desk.add.unpairable', { service: svc.name }) : ''}
-                  onClick={() => !unpairable && onPick(svc)}>
-            <span className="mg-state" aria-hidden="true" />
-            <span className="mg-sourcecard-icon" style={{ clipPath: KIND_SHAPES.service }}>{svc.icon ? <img src={svc.icon} alt="" /> : <span className="mg-initials">{svc.initials}</span>}</span>
-            <span className="mg-sourcecard-title">{svc.name}</span>
-            <span className="mg-sourcecard-sub">{unpairable ? t('desk.add.appOnly') : svc.in_use ? t('desk.add.another') : t(`desk.add.auth.${svc.auth}`)}</span>
-          </button>
-        )
-      })}
+      {services.map((svc) => (
+        <button key={svc.id} type="button" className="mg-sourcecard" onClick={() => onPick(svc)}>
+          <span className="mg-state" aria-hidden="true" />
+          <span className="mg-sourcecard-icon" style={{ clipPath: KIND_SHAPES.service }}>{svc.icon ? <img src={svc.icon} alt="" /> : <span className="mg-initials">{svc.initials}</span>}</span>
+          <span className="mg-sourcecard-title">{svc.name}</span>
+          <span className="mg-sourcecard-sub">{svc.in_use ? t('desk.add.another') : t(`desk.add.auth.${svc.auth}`)}</span>
+        </button>
+      ))}
     </div>
   )
 }

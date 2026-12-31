@@ -187,9 +187,7 @@ export function ServiceSettings({ household, sid, nav, version, onClose, onLink,
         {connected ? (
           <button type="button" className="wb-cs-pill" onClick={() => setDialog('remove')}>{t('web.cs.removeFromSonos')}</button>
         ) : (
-          <button type="button" className="wb-cs-pill" disabled={service.pairable === false}
-                  title={service.pairable === false ? t('desk.add.unpairable', { service: service.name }) : undefined}
-                  onClick={() => setDialog('add')}>{t('web.cs.addToSonos')}</button>
+          <button type="button" className="wb-cs-pill" onClick={() => setDialog('add')}>{t('web.cs.addToSonos')}</button>
         )}
         {service.site && (
           <a className="wb-cs-pill" href={service.site} target="_blank" rel="noopener noreferrer">

@@ -54,7 +54,7 @@ class House:
         ctl.household_of, ctl.any_host = lambda zone: household, lambda hh: "h"
         ctl.ordered_households = lambda: [household]
         ctl.service_directory, ctl.device_serial = lambda hh: get(directory), lambda hh: get("d")
-        ctl.unpairable_service_ids, ctl.recently_removed = lambda hh: get(set()), lambda hid: set()
+        ctl.recently_removed = lambda hid: set()
         ctl.account_udn = lambda *a: ""
         ctl.cloud = SimpleNamespace(signed_in=False)
         ctl.smapi = SimpleNamespace(get_metadata=get_metadata, filters=lambda hid: None)

@@ -1219,17 +1219,13 @@ function AddServicesPage({ node, servicesRaw, t, onPick }) {
 export function ServiceGrid({ services, onPick, t }) {
   return (
     <div className="sv-servicegrid">
-      {services.map((svc) => {
-        const unpairable = svc.pairable === false
-        return (
-          <button key={svc.id} type="button" className="sv-servicecard" disabled={unpairable} title={unpairable ? t('desk.add.unpairable', { service: svc.name }) : ''}
-                  onClick={() => !unpairable && onPick(svc)}>
-            <span className="sv-source-icon">{svc.icon ? <SvcImg src={svc.icon} /> : <span className="sv-initials">{svc.initials}</span>}</span>
-            <span className="sv-servicecard-title">{svc.name}</span>
-            <span className="sv-servicecard-sub">{unpairable ? t('desk.add.appOnly') : svc.in_use ? t('desk.add.another') : t(`desk.add.auth.${svc.auth}`)}</span>
-          </button>
-        )
-      })}
+      {services.map((svc) => (
+        <button key={svc.id} type="button" className="sv-servicecard" onClick={() => onPick(svc)}>
+          <span className="sv-source-icon">{svc.icon ? <SvcImg src={svc.icon} /> : <span className="sv-initials">{svc.initials}</span>}</span>
+          <span className="sv-servicecard-title">{svc.name}</span>
+          <span className="sv-servicecard-sub">{svc.in_use ? t('desk.add.another') : t(`desk.add.auth.${svc.auth}`)}</span>
+        </button>
+      ))}
     </div>
   )
 }

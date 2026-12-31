@@ -130,8 +130,8 @@ async def lifespan(app: FastAPI):
     controller.on_state(_watch_scenes)
     # Build the service list once, behind start-up, so the first window to
     # ask finds every part of it held -- the speakers' directory, the
-    # household's registrations and Sonos' catalog, the pairability audit --
-    # rather than waiting three seconds on their first fetches.
+    # household's registrations, and Sonos' catalog -- rather than waiting
+    # three seconds on their first fetches.
     async def warm_services() -> None:
         try:
             await services()
@@ -5229,10 +5229,9 @@ async def services(zone: str | None = None) -> dict:
             # that has any effect is from the Sonos system itself.
             entry["sonora_linked"] = held is not None and not held.get("from_system")
 
-        # Services a provider will not let Sonora link (SoundCloud and its kind)
-        # are flagged so the "add a service" list can dim them. One that has
-        # closed down is left out: there is nothing to add.
-        unpairable = await ctl.unpairable_service_ids(household)
+        # One that has closed down is left out: there is nothing to add. Whether
+        # one takes a sign-in from Sonora is learned when it is picked
+        # (``link_service``), and none is asked before that.
         available = []
         for service in directory.services:
             if service.ended:
@@ -5241,7 +5240,6 @@ async def services(zone: str | None = None) -> dict:
             entry["icon"] = catalog_icon(service.id)
             entry["site"] = catalog_site(service.id)
             entry.update(catalog_about(service.id))
-            entry["pairable"] = service.id not in unpairable
             available.append(entry)
 
         out.append({

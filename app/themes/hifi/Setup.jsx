@@ -270,18 +270,14 @@ export function LinkServiceSheet({ households, preset = null, initialTab = null,
             </div>
             {!link.loaded ? <Loading>{t('desk.browse.loading')}</Loading> : (
               <div className="hf-grid hf-grid-tight">
-                {shown.map((service) => {
-                  const unpairable = service.pairable === false
-                  return (
-                    <button key={service.id} type="button" className="hf-tile hf-tile-btn" disabled={unpairable}
-                            title={unpairable ? t('desk.add.unpairable', { service: service.name }) : ''}
-                            onClick={() => !unpairable && link.start(service, link.zoneForHousehold(link.activeTab)?.uuid)}>
-                      <span className="hf-tile-art hf-tile-logo">{service.icon ? <img src={service.icon} alt="" /> : <span className="hf-initials">{service.initials}</span>}</span>
-                      <span className="hf-tile-title">{service.name}</span>
-                      <span className="hf-tile-sub">{unpairable ? t('desk.add.appOnly') : service.in_use ? t('desk.add.another') : t(`desk.add.auth.${service.auth}`)}</span>
-                    </button>
-                  )
-                })}
+                {shown.map((service) => (
+                  <button key={service.id} type="button" className="hf-tile hf-tile-btn"
+                          onClick={() => link.start(service, link.zoneForHousehold(link.activeTab)?.uuid)}>
+                    <span className="hf-tile-art hf-tile-logo">{service.icon ? <img src={service.icon} alt="" /> : <span className="hf-initials">{service.initials}</span>}</span>
+                    <span className="hf-tile-title">{service.name}</span>
+                    <span className="hf-tile-sub">{service.in_use ? t('desk.add.another') : t(`desk.add.auth.${service.auth}`)}</span>
+                  </button>
+                ))}
               </div>
             )}
             {link.error && <p className="hf-error">{link.error}</p>}

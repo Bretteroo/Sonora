@@ -461,8 +461,7 @@
 /* Add Music Services */
 .co-root .dk-window .dk-add-row { color: var(--co-d-fg); }
 .co-root .dk-window .dk-add-row:hover { background: var(--t-glass-lit); color: #fff; }
-.co-root .dk-window .dk-add-row-off, .co-root .dk-window .dk-add-row-off:hover { background: transparent; color: var(--co-d-dim); }
-.co-root .dk-window .dk-add-auth, .co-root .dk-window .dk-add-row-off:hover .dk-add-auth { color: var(--co-d-quiet); }
+.co-root .dk-window .dk-add-auth { color: var(--co-d-quiet); }
 .co-root .dk-window .dk-add-row:hover .dk-add-auth { color: var(--t-mullion); }
 .co-root .dk-window .dk-add-mono { background: var(--t-glass); color: #fff; }
 /* the main window: the theme and system pickers, the menu bar's titles, glyph discs, chevrons */

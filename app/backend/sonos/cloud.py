@@ -890,15 +890,7 @@ class SonosCloud:
                             # The kinds of content it declares (often none);
                             # see ``service_categories``.
                             "resource_types": [str(t) for t in (entry.get("resource-types") or [])
-                                               if isinstance(t, (str, int))],
-                            # Sonos declares here that it attaches the device
-                            # certificate to this service's requests. Only such
-                            # a service can reject a certificate-less controller
-                            # the way SoundCloud does, so this narrows which
-                            # ones are worth probing. See
-                            # ``unpairable_service_ids``.
-                            "needs_cert": bool(
-                                entry.get("request-header-device-cert"))}
+                                               if isinstance(t, (str, int))]}
         if gen == self._gen.get(("catalog", household_id), 0):
             self._catalog[household_id] = _Cached(out)
         log.info("household %s catalog has %d services",

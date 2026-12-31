@@ -551,20 +551,6 @@
   color: #ffffff;
 }
 
-/* A service the provider will not sign in from Sonora: shown, but grayed and
-   not selectable. */
-:where(:root[data-theme='macos']) .dk-add-row-off {
-  opacity: 0.4;
-  cursor: default;
-}
-:where(:root[data-theme='macos']) .dk-add-row-off:hover {
-  background: transparent;
-  color: #262626;
-}
-:where(:root[data-theme='macos']) .dk-add-row-off:hover .dk-add-auth {
-  color: var(--t-fg-muted, #8a8a8a);
-}
-
 :where(:root[data-theme='macos']) .dk-add-row:hover .dk-add-auth {
   color: rgba(255, 255, 255, 0.8);
 }

@@ -1701,9 +1701,8 @@
       display: grid; justify-items: center; gap: 6px; padding: 14px 10px; background: none; border: 2px solid var(--sv-ph-line);
       color: inherit; font: inherit; text-shadow: inherit; cursor: pointer; text-align: center;
     }
-    & .sv-servicecard:hover:not(:disabled) { border-color: var(--sv-ph); background: var(--sv-ph-wash); }
+    & .sv-servicecard:hover { border-color: var(--sv-ph); background: var(--sv-ph-wash); }
     & .sv-servicecard:focus-visible { background: var(--sv-ph); color: var(--sv-scr); text-shadow: none; outline: none; }
-    & .sv-servicecard:disabled { opacity: 0.4; cursor: default; }
     & .sv-servicecard-title { font-size: 21px; }
     & .sv-servicecard-sub { font-size: 16px; color: var(--sv-ph-dim); }
 

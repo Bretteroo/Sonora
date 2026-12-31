@@ -1265,7 +1265,6 @@
 :root[data-theme='hifi'] .hf-tile:hover .hf-tile-play, :root[data-theme='hifi'] .hf-tile:hover .hf-tile-more,
 :root[data-theme='hifi'] .hf-tile:focus-within .hf-tile-play, :root[data-theme='hifi'] .hf-tile:focus-within .hf-tile-more { opacity: 1; }
 :root[data-theme='hifi'] .hf-tile-chev { position: absolute; right: 0; bottom: 2px; width: 12px; height: 12px; opacity: 0.45; }
-:root[data-theme='hifi'] .hf-tile-btn:disabled { opacity: 0.5; cursor: default; }
 :root[data-theme='hifi'] .hf-tile-logo { background: #fff; padding: 16%; }
 :root[data-theme='hifi'] .hf-tile-logo::before { display: none; }
 :root[data-theme='hifi'] .hf-tile-logo > img { object-fit: contain; }

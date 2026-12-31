@@ -203,8 +203,7 @@
 /* Add Music Services' rows and the Services table's names, in the palette. */
 .sz-root .dk-window .dk-add-row { color: var(--sz-fg); }
 .sz-root .dk-window .dk-add-row:hover { background: #268bd2; color: #fdf6e3; }
-.sz-root .dk-window .dk-add-row-off, .sz-root .dk-window .dk-add-row-off:hover { background: transparent; color: var(--sz-dim); }
-.sz-root .dk-window .dk-add-auth, .sz-root .dk-window .dk-add-row-off:hover .dk-add-auth { color: var(--sz-quiet); }
+.sz-root .dk-window .dk-add-auth { color: var(--sz-quiet); }
 .sz-root .dk-window .dk-add-row:hover .dk-add-auth { color: #eee8d5; }
 .sz-root .dk-window .dk-add-mono { background: var(--sz-panel); color: var(--sz-strong); }
 .sz-root.win-root .win-settings .win-svc-name { color: #268bd2; }

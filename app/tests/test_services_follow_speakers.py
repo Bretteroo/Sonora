@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from backend import main
 from backend.sonos.accounts import Account
 from backend.sonos.controller import SonosController
+from backend.sonos.smapi import SmapiError
 
 HH = "Sonos_test"
 SID = 6
@@ -37,7 +38,7 @@ def house(monkeypatch):
     """A household of made-up accounts, with the controller's own record keeping."""
     ctl = SonosController.__new__(SonosController)
     ctl.service_tokens, ctl.linked_services, ctl.removed_services = {}, {}, {}
-    ctl._unpairable, ctl._turned_away = {}, set()
+    ctl._turned_away = set()
     ctl._persist_tokens = ctl._persist_linked = lambda: None
     ctl.accounts = []
     ctl.household_accounts = lambda hid: list(ctl.accounts)
@@ -178,15 +179,12 @@ def listing(house, monkeypatch):
     async def given(*_, **__):
         return directory
 
-    async def nothing(*_, **__):
-        return set()
-
     async def works(*_):
         return True
 
     house.accounts = [_account("1", "Sam")]
     house.ordered_households = lambda: [household]
-    house.service_directory, house.unpairable_service_ids, house.system_login_works = given, nothing, works
+    house.service_directory, house.system_login_works = given, works
     house.recently_removed = lambda hid: set()
     monkeypatch.setattr(main, "controller", lambda: house)
 
@@ -206,6 +204,28 @@ def test_the_list_is_the_speakers_accounts_and_no_others(house, listing):
     assert listing() == [(SID, "Sam", True)]
     # What it leaves out is not thrown away.
     assert (HH, SID, "") in house.service_tokens and 77 in house.linked_services[HH]
+
+
+@pytest.mark.parametrize("auth", ["DeviceLink", "AppLink"])
+@pytest.mark.parametrize("refusal", [SmapiError("ServiceX", "HTTP 403", ""), {}])
+def test_a_service_is_asked_for_a_sign_in_only_once_it_is_picked(house, listing, auth, refusal):
+    """One that will not begin one (SoundCloud), or gives nowhere to sign in at (Apple Music), is
+    then said to need the Sonos app. The list itself asks no service anything."""
+    asked = []
+
+    async def begin(**kw):
+        asked.append(kw["service_name"])
+        if isinstance(refusal, Exception):
+            raise refusal
+        return refusal
+
+    house.service.auth = auth
+    house.smapi = SimpleNamespace(get_device_link_code=begin, get_app_link=begin, get_metadata=begin)
+    listing()
+    assert asked == []
+    answer = asyncio.run(main.link_service(SID, main.LinkBody(zone="Z")))
+    assert asked == ["ServiceX"]
+    assert (answer["linked"], answer["method"], answer["service"]) == (False, "app", "ServiceX")
 
 
 def test_a_service_added_a_moment_ago_shows_before_the_speakers_list_it(house, listing):

@@ -63,7 +63,6 @@ def test_a_shared_login_that_rotates_is_handed_to_the_speakers():
     ctl = SonosController.__new__(SonosController)
     ctl.service_tokens = {(HOUSEHOLD, 160, "3"): {"token": "old", "key": "k", "standalone": False,
                                                   "seen_accounts": [], "system_udn": "SA_RINCON40967_x"}}
-    ctl._unpairable = {}
     ctl._persist_tokens = lambda: None
     shared = []
 
@@ -134,7 +133,6 @@ def test_a_new_services_login_is_found_for_its_new_account_at_once():
     ctl = SonosController.__new__(SonosController)
     ctl.service_tokens = {(HOUSEHOLD, 333, ""): {"token": "t", "key": "k", "standalone": True,
                                                "seen_accounts": ["2"], "system_udn": ""}}
-    ctl._unpairable = {}
     ctl._persist_tokens = lambda: None
     accounts = [Account(udn="SA_RINCON85255_a", service_type=333 * 256 + 7, username="a", nickname="", serial="2"),
                 Account(udn="SA_RINCON85255_b", service_type=333 * 256 + 7, username="b", nickname="", serial="5")]
@@ -152,7 +150,6 @@ def test_a_new_login_is_not_guessed_onto_one_of_two_new_accounts():
     ctl = SonosController.__new__(SonosController)
     ctl.service_tokens = {(HOUSEHOLD, 333, ""): {"token": "t", "key": "k", "standalone": True,
                                                "seen_accounts": [], "system_udn": ""}}
-    ctl._unpairable = {}
     ctl._persist_tokens = lambda: None
     ctl.household_accounts = lambda hid: [
         Account(udn="x", service_type=333 * 256 + 7, username="a", nickname="", serial="4"),

@@ -5519,7 +5519,6 @@ button.wb-cs-chip { cursor: pointer; }
   font: inherit; font-size: 14px; color: var(--t-fg); background: var(--t-surface-input); text-decoration: none; cursor: pointer;
 }
 .wb-cs-pill:hover { background: var(--t-art-bg-active); }
-.wb-cs-pill:disabled { color: var(--t-fg-muted); cursor: default; }
 .wb-cs-about { margin: 0; font-size: 14px; line-height: 20px; color: var(--t-fg); white-space: pre-line; }
 .wb-cs-account .wb-cs-name { font-size: 14px; line-height: 20px; }
 .wb-cs-account .wb-cs-sub { font-size: 12px; line-height: 16px; }

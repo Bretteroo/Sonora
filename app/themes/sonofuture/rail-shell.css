@@ -705,7 +705,7 @@
 :where(:root[data-theme='sonofuture']) .sf-tile { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 14px; cursor: pointer; transition: background 140ms; color: var(--t-fg); }
 :where(:root[data-theme='sonofuture']) .sf-tile:focus-within { background: rgba(148, 163, 184, 0.08); }
 @media (hover: hover) { :where(:root[data-theme='sonofuture']) .sf-tile:hover { background: rgba(148, 163, 184, 0.08); } }
-:where(:root[data-theme='sonofuture']) .sf-tile[aria-disabled], :where(:root[data-theme='sonofuture']) .sf-tile:disabled { opacity: 0.5; cursor: default; }
+:where(:root[data-theme='sonofuture']) .sf-tile[aria-disabled] { opacity: 0.5; cursor: default; }
 :where(:root[data-theme='sonofuture']) .sf-tile-btn { border: 0; background: none; text-align: left; align-items: stretch; }
 :where(:root[data-theme='sonofuture']) .sf-tile-art { position: relative; aspect-ratio: 1; width: 100%; border-radius: 10px; overflow: hidden; background: var(--t-surface); display: grid; place-items: center; color: var(--t-fg-dim); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); }
 :where(:root[data-theme='sonofuture']) .sf-tile-art img { width: 100%; height: 100%; object-fit: cover; }

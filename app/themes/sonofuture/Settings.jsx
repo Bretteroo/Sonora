@@ -278,18 +278,14 @@ export function LinkServiceSheet({ households, preset = null, initialTab = null,
             </div>
             {!link.loaded ? <div className="sf-loading"><Spinner />{t('desk.browse.loading')}</div> : (
               <div className="sf-grid sf-grid-tight">
-                {shown.map((service) => {
-                  const unpairable = service.pairable === false
-                  return (
-                    <button key={service.id} type="button" className="sf-tile sf-tile-btn" disabled={unpairable}
-                            title={unpairable ? t('desk.add.unpairable', { service: service.name }) : ''}
-                            onClick={() => !unpairable && link.start(service, link.zoneForHousehold(link.activeTab)?.uuid)}>
-                      <span className="sf-tile-art sf-tile-logo">{service.icon ? <img src={service.icon} alt="" /> : <span className="sf-initials">{service.initials}</span>}</span>
-                      <span className="sf-tile-title">{service.name}</span>
-                      <span className="sf-tile-sub">{unpairable ? t('desk.add.appOnly') : service.in_use ? t('desk.add.another') : t(`desk.add.auth.${service.auth}`)}</span>
-                    </button>
-                  )
-                })}
+                {shown.map((service) => (
+                  <button key={service.id} type="button" className="sf-tile sf-tile-btn"
+                          onClick={() => link.start(service, link.zoneForHousehold(link.activeTab)?.uuid)}>
+                    <span className="sf-tile-art sf-tile-logo">{service.icon ? <img src={service.icon} alt="" /> : <span className="sf-initials">{service.initials}</span>}</span>
+                    <span className="sf-tile-title">{service.name}</span>
+                    <span className="sf-tile-sub">{service.in_use ? t('desk.add.another') : t(`desk.add.auth.${service.auth}`)}</span>
+                  </button>
+                ))}
               </div>
             )}
             {link.error && <p className="sf-error">{link.error}</p>}

@@ -768,10 +768,6 @@ class SonosController:
         #: sid -> service name, from the last catalog read; names the service
         #: behind whatever a room is playing.
         self._service_names: dict[int, str] = {}
-        #: Cached pairability audit per household id: (timestamp, set-of-sids
-        #: that reject a Sonora sign-in the way SoundCloud does).
-        self._unpairable: dict[str, tuple[float, set[int]]] = {}
-        self._unpairable_reads: dict[str, asyncio.Task] = {}
         #: Last ContentDirectory revision per host and container, so a
         #: change is told apart from the opening snapshot.
         self._container_ids: dict[tuple[str, str], str] = {}
@@ -5293,104 +5289,6 @@ class SonosController:
                              {"VariableName": name, "StringValue": value})
         return await self.advanced_settings(household)
 
-    #: How long a pairability audit is trusted before being re-run. The answer
-    #: is a property of the provider, so it changes rarely.
-    UNPAIRABLE_TTL = 6 * 3600.0
-
-    async def unpairable_service_ids(self, household: "Household") -> set[int]:
-        """Services that cannot be linked from Sonora, by browse sid.
-
-        A service is unpairable only when its provider refuses to even begin a
-        sign-in for a caller that is not Sonos itself, answering NOT_AUTHORIZED
-        the way SoundCloud does. This is asked directly, because the catalog's
-        flags do not settle it: a device-cert service such as Pocket Casts still
-        signs in fine, while SoundCloud does not. Only device-cert services are
-        probed (no other kind rejects this way), the probe starts a sign-in but
-        stores nothing, and a service already linked here is trusted as
-        pairable without asking again.
-        """
-        cached = self._unpairable.get(household.id)
-        if cached is not None:
-            # An old answer stands while the audit is run again behind it:
-            # it asks each provider in turn, and the first service list after
-            # a start or every six hours waited on all of them.
-            if monotonic() - cached[0] >= self.UNPAIRABLE_TTL:
-                self._pairability_audit(household)
-            return cached[1]
-        return await self._pairability_audit(household)
-
-    def _pairability_audit(self, household: "Household") -> asyncio.Task:
-        """The household's audit, started unless one is already under way."""
-        task = self._unpairable_reads.get(household.id)
-        if task is None or task.done():
-            task = asyncio.create_task(self._audit_pairability(household),
-                                       name=f"pairability audit for {household.id[:22]}")
-            task.add_done_callback(_note_unwaited_failure)
-            self._unpairable_reads[household.id] = task
-        return task
-
-    async def _audit_pairability(self, household: "Household") -> set[int]:
-        if not self.cloud.signed_in:
-            return set()
-        host = self.any_host(household)
-        if host is None:
-            return set()
-        try:
-            catalog = await self.cloud.service_catalog(household.cloud_id)
-        except Exception as exc:
-            log.info("pairability audit skipped, no catalog: %s", exc)
-            return set()
-        linked = set(self.service_tokens_for(household.id))
-        cert_sids = {sid for sid, info in catalog.items()
-                     if info.get("needs_cert") and sid not in linked}
-        if not cert_sids:
-            self._unpairable[household.id] = (monotonic(), set())
-            return set()
-        # A household-wide read aimed at one player, so a player that has
-        # gone quiet must not cost the caller its whole answer: an
-        # unreachable Play:1 once turned /api/services into a
-        # 504 and left the web theme's home page in its loading ghosts. The
-        # audit is an extra, so it gives up quietly.
-        try:
-            directory = await self.service_directory(household)
-            device_id = await self.device_serial(household)
-        except Exception as exc:
-            log.info("pairability audit skipped, no directory: %s", exc)
-            return set()
-
-        async def rejects(service) -> bool:
-            try:
-                if service.auth == "DeviceLink":
-                    await self.smapi.get_device_link_code(
-                        endpoint=service.endpoint, service_name=service.name,
-                        household_id=household.id, device_id=device_id)
-                elif service.auth == "AppLink":
-                    await self.smapi.get_app_link(
-                        endpoint=service.endpoint, service_name=service.name,
-                        household_id=household.id, device_id=device_id)
-                else:  # Anonymous: usable only if it browses without a token.
-                    await self.smapi.get_metadata(
-                        endpoint=service.endpoint, service_name=service.name,
-                        item_id="root", index=0, count=1,
-                        household_id=household.id, token="", key="",
-                        device_id=device_id)
-                return False
-            except SmapiError as exc:
-                blob = f"{exc.code} {exc.detail}".upper()
-                return "NOT_AUTHORIZED" in blob or "403" in blob
-            except Exception:
-                return False  # inconclusive: never block on a transient error
-
-        services = [svc for svc in (directory.by_id(s) for s in cert_sids)
-                    if svc is not None]
-        results = await asyncio.gather(*(rejects(s) for s in services)) \
-            if services else []
-        unpairable = {svc.id for svc, bad in zip(services, results) if bad}
-        self._unpairable[household.id] = (monotonic(), unpairable)
-        log.info("pairability audit: %d of %d probed services reject Sonora",
-                 len(unpairable), len(services))
-        return unpairable
-
     def tokens_for_service(self, household_id: str, sid: int) -> dict[str, dict]:
         """Logins held for one service on a household, by account id."""
         return {a: v for (h, s, a), v in self.service_tokens.items()
@@ -5563,10 +5461,6 @@ class SonosController:
             return legacy
         return None
 
-    def service_tokens_for(self, household_id: str) -> set[int]:
-        """The sids Sonora already holds a token for, in this household."""
-        return {sid for (hid, sid, _a) in self.service_tokens if hid == household_id}
-
     def _load_service_tokens(self) -> None:
         """Read persisted music-service tokens, if any, from the data dir."""
         try:
@@ -5616,9 +5510,6 @@ class SonosController:
         # the same service: it was this login, or one this person has replaced.
         if account_id:
             self.service_tokens.pop((household_id, sid, ""), None)
-        # A service just linked here is pairable by definition; drop the cached
-        # audit so it is not still shown as unpairable.
-        self._unpairable.pop(household_id, None)
         self._persist_tokens()
 
     def _refresh_service_token(self, household_id: str, old_token: str,

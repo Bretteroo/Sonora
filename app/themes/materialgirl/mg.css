@@ -1379,7 +1379,7 @@
   & .mg-sourcecard { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 12px 16px; border: 0; border-radius: 28px; cursor: pointer; text-align: center; background: var(--mg-surface-container-low); color: var(--mg-on-surface);
     transition: border-radius 500ms var(--mg-spring), background 200ms var(--mg-effects); }
   & .mg-sourcecard:hover { border-radius: 32px; background: var(--mg-surface-container); }
-  & .mg-sourcecard[aria-disabled='true'], & .mg-sourcecard:disabled { opacity: 0.5; cursor: default; }
+  & .mg-sourcecard[aria-disabled='true'] { opacity: 0.5; cursor: default; }
   & .mg-sourcecard-icon { display: grid; place-items: center; width: 72px; height: 72px; background: var(--mg-surface-container-lowest); color: var(--mg-primary); transition: transform 650ms var(--mg-spring-slow); }
   & .mg-sourcecard:hover .mg-sourcecard-icon { transform: rotate(18deg) scale(1.04); }
   & .mg-sourcecard:hover .mg-sourcecard-icon img { transform: rotate(-18deg); }

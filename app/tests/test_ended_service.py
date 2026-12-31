@@ -58,7 +58,7 @@ class House:
             credentials_for=lambda *a, **k: None, household_accounts=lambda hid: [],
             account_nickname=lambda *a: None, recently_removed=lambda hid: set(),
             turned_away=lambda *a: False, note_turned_away=lambda *a: False,
-            linked_services={}, service_tokens={}, unpairable_service_ids=lambda hh: get(set()),
+            linked_services={}, service_tokens={},
             presentation=SimpleNamespace(browse_endpoint=lambda uri: get(""), public_home=lambda uri: get(False),
                                          error_message=lambda *a, **k: get(said)),
             smapi=SimpleNamespace(get_metadata=get_metadata, filters=lambda hid: None))

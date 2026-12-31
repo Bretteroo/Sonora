@@ -346,8 +346,7 @@
 /* Add Music Services */
 .sd-root .dk-window .dk-add-row { color: var(--sd-fg); }
 .sd-root .dk-window .dk-add-row:hover { background: var(--t-rock-red); color: var(--t-sand-light); }
-.sd-root .dk-window .dk-add-row-off, .sd-root .dk-window .dk-add-row-off:hover { background: transparent; color: var(--sd-dim); }
-.sd-root .dk-window .dk-add-auth, .sd-root .dk-window .dk-add-row-off:hover .dk-add-auth { color: var(--sd-quiet); }
+.sd-root .dk-window .dk-add-auth { color: var(--sd-quiet); }
 .sd-root .dk-window .dk-add-row:hover .dk-add-auth { color: var(--t-sand); }
 .sd-root .dk-window .dk-add-mono { background: var(--t-dirt); color: var(--t-sand-light); }
 /* the Sleep Timer popover: dark earth in place of the Windows charcoal */

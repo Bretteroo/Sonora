@@ -362,14 +362,10 @@ function AvailableServices({ household, t, version, onLinkService, gen = '' }) {
 
 // The services that can be added: a logo, the name, and how it signs in.
 export function ServiceRows({ services, onPick, t }) {
-  return services.map((svc) => {
-    const unpairable = svc.pairable === false
-    return (
-      <Row key={svc.id} lead={serviceMark(svc)} title={svc.name} disabled={unpairable}
-           sub={unpairable ? t('desk.add.appOnly') : svc.in_use ? t('desk.add.another') : t(`desk.add.auth.${svc.auth}`)}
-           onClick={() => { if (!unpairable) onPick(svc) }} />
-    )
-  })
+  return services.map((svc) => (
+    <Row key={svc.id} lead={serviceMark(svc)} title={svc.name}
+         sub={svc.in_use ? t('desk.add.another') : t(`desk.add.auth.${svc.auth}`)} onClick={() => onPick(svc)} />
+  ))
 }
 
 // Adding a service, or signing one in again. The controller has no browser: the service's

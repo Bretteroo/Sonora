@@ -1350,17 +1350,14 @@ function AddServicesPage({ node, servicesRaw, t, onPick }) {
     <div className="hf-addsvc">
       <div className="hf-search hf-search-inline"><G.Search className="hf-search-glyph" /><input type="search" value={filter} placeholder={t('hifi.filterServices')} onChange={(e) => setFilter(e.target.value)} /></div>
       <div className="hf-grid">
-        {shown.map((svc) => {
-          const unpairable = svc.pairable === false
-          return (
-            <button key={svc.id} type="button" className="hf-tile hf-tile-btn" disabled={unpairable} title={unpairable ? t('desk.add.unpairable', { service: svc.name }) : ''}
-                    onClick={() => !unpairable && onPick?.({ sid: svc.id, name: svc.name, householdId: node.hh, auth: svc.auth })}>
-              <span className="hf-tile-art hf-tile-logo">{svc.icon ? <img src={svc.icon} alt="" /> : <span className="hf-initials">{svc.initials}</span>}</span>
-              <span className="hf-tile-title">{svc.name}</span>
-              <span className="hf-tile-sub">{unpairable ? t('desk.add.appOnly') : svc.in_use ? t('desk.add.another') : t(`desk.add.auth.${svc.auth}`)}</span>
-            </button>
-          )
-        })}
+        {shown.map((svc) => (
+          <button key={svc.id} type="button" className="hf-tile hf-tile-btn"
+                  onClick={() => onPick?.({ sid: svc.id, name: svc.name, householdId: node.hh, auth: svc.auth })}>
+            <span className="hf-tile-art hf-tile-logo">{svc.icon ? <img src={svc.icon} alt="" /> : <span className="hf-initials">{svc.initials}</span>}</span>
+            <span className="hf-tile-title">{svc.name}</span>
+            <span className="hf-tile-sub">{svc.in_use ? t('desk.add.another') : t(`desk.add.auth.${svc.auth}`)}</span>
+          </button>
+        ))}
       </div>
     </div>
   )

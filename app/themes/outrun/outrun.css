@@ -959,7 +959,6 @@
 .or-root .dk-add-auth { color: var(--t-fg-muted); }
 .or-root .dk-add-row:hover { background: rgba(255, 43, 214, 0.22); color: #ffffff; }
 .or-root .dk-add-row:hover .dk-add-auth { color: rgba(255, 255, 255, 0.8); }
-.or-root .dk-add-row-off, .or-root .dk-add-row-off:hover { color: rgba(233, 224, 255, 0.45); background: none; }
 .or-root .dk-add-loading, .or-root .dk-add-waiting { color: var(--t-fg-muted); }
 .or-root .dk-add-error { color: #ff6b9a; }
 .or-root .dk-add-actions { background: #120832; border-top-color: rgba(25, 230, 255, 0.35); }

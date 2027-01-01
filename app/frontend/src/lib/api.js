@@ -331,6 +331,14 @@ export const api = {
     if (!sid || !item) return Promise.resolve(null)
     return request(`/api/stream/item-metadata?sid=${sid}&item=${encodeURIComponent(item)}${zone ? `&zone=${encodeURIComponent(zone)}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`)
   },
+  // A station's own picture, from its service, for a station playing in the browser room that came
+  // with none (localOut.js, lapse).
+  stationPicture: (uri, zone = '', account = '') => {
+    const [, id, sid] = /^[\w-]+:([^?]+)\?(?:.*&)?sid=(\d+)/.exec(uri || '') || []
+    if (!sid) return Promise.resolve('')
+    return request(`/api/stream/item-metadata?sid=${sid}&item=${encodeURIComponent(decodeURIComponent(id))}${zone ? `&zone=${encodeURIComponent(zone)}` : ''}${account ? `&account=${encodeURIComponent(account)}` : ''}`)
+      .then((said) => said?.art || '')
+  },
   rateBrowserItem: (body) => request('/api/stream/rate', { method: 'POST', body }),
   radioLocation: (zone) => request(`/api/radio-location${zone ? `?zone=${zone}` : ''}`),
   setRadioLocation: (body) => request('/api/radio-location', { method: 'POST', body }),

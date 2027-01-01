@@ -415,6 +415,10 @@ let current = {
   // What a station says may be done while this song of its plays, and what it wants to be told of
   // the listening, for a service that says (backend, _program_rules). Null for anything else.
   program: null,
+  // The station's own picture, and whether its song was let go in a long pause (keepPlace): the
+  // station alone is then what the room shows (browserRoom.js).
+  stationArt: '',
+  lapsed: false,
   // How much of the song was in pieces before the one playing, in seconds.
   offset: 0,
   // An album or playlist playing here: its tracks, shaped like a speaker's
@@ -793,7 +797,7 @@ function make() {
   // A stream is live: never let the browser try to resume from a cached point.
   el.autoplay = false
   el.addEventListener('playing', mine(() => {
-    current = { ...current, state: 'PLAYING', error: '' }
+    current = { ...current, state: 'PLAYING', error: '', lapsed: false }
     pausedAt = 0
     passes = 0
     clock(true)
@@ -810,7 +814,7 @@ function make() {
     if (element.ended) { clock(false); return }
     // Pausing a live stream and pausing a track look the same to the element;
     // the room reports PAUSED and picks up from live on the next play.
-    if (current.state !== 'STOPPED') { clock(false); pausedAt = performance.now(); current = { ...current, state: 'PAUSED_PLAYBACK' }; emit() }
+    if (current.state !== 'STOPPED') { clock(false); keepPlace(); current = { ...current, state: 'PAUSED_PLAYBACK' }; emit() }
   }))
   el.addEventListener('waiting', mine(() => { current = { ...current, state: 'TRANSITIONING' }; emit() }))
   el.addEventListener('ended', mine(() => {
@@ -925,25 +929,47 @@ async function advance(fade = false, why = 'next') {
   // A track of a list says which service it is from; a station's need not.
   return localOut.load({ ...more, service: more.service || current.service, next: ask, turn: mine, came: why })
 }
-// A station keeps a listener's place through a pause for so long (`program.pause`), and says after
-// that where to go on from.
+// A station keeps a listener's place through a pause for so long (`program.pause`: five seconds for
+// one, an hour for another), and says after that where to go on from. A speaker lets go of the song
+// then, and shows the station alone; so does this room.
 let pausedAt = 0
+let keeping = null
 const expired = () => Boolean(current.program?.pause && pausedAt && nextTrack)
   && performance.now() - pausedAt > current.program.pause * 1000
+function keepPlace() {
+  pausedAt = performance.now()
+  clearTimeout(keeping)
+  if (!current.program?.pause) return
+  keeping = setTimeout(() => { if (current.state === 'PAUSED_PLAYBACK' && !coming && expired()) lapse() }, current.program.pause * 1000 + 100)
+}
+function lapse(state = current.state) {
+  current = { ...current, state, lapsed: Boolean(current.station) }
+  emit()
+  // Many a favorite says nothing of its station's picture: the service is asked for it.
+  const of = lastLoad
+  if (current.stationArt || !of?.picture) return
+  of.picture().catch(() => '').then((art) => {
+    if (!art || of !== lastLoad) return
+    lastLoad = { ...of, stationArt: art }
+    current = { ...current, stationArt: art }
+    emit()
+  })
+}
 async function goOnFrom() {
   const { item } = current.program
   const mine = want()
-  current = { ...current, state: 'TRANSITIONING' }
-  emit()
+  lapse('TRANSITIONING')
   const more = await nextTrack({ why: 'resume', at: item }).catch(() => null)
   if (mine.gone) return undefined
   if (more?.url && (!more.program?.same || more.at)) return localOut.load({ ...more, next: more.next || nextTrack, turn: mine })
   tell(more)
-  // The same song, and no word of where in it: it goes on from where it was left.
   const { held } = mine
   cameToNothing(mine)
+  // Refused, or paused again meanwhile, it is asked anew at the next press.
+  if (held || (more && !more.url && more.reason !== 'ended')) return undefined
+  // The same song, and no word of where in it: it goes on from where it was left.
   pausedAt = 0
-  return held || (more && !more.url && more.reason !== 'ended') ? undefined : localOut.play()
+  return localOut.play()
 }
 
 function detachHls() {
@@ -1076,7 +1102,7 @@ export const localOut = {
 
   /** Point the output at a URL and start it. */
   async load({ url, urls = null, title = '', sub = '', artist = '', album = '', art = '',
-               service = '', mediaUri = '', station = '', hls: isHls = false, next = null,
+               service = '', mediaUri = '', station = '', stationArt = '', picture = null, hls: isHls = false, next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
                serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0, turn = null,
                again = null, stale: aged = null, at = null, quiet = false, program = null, came = '', offset = null }) {
@@ -1143,20 +1169,20 @@ export const localOut = {
     hush(resumeAt > 0)
     // The list is not kept here: Play after Stop keeps whatever list the
     // room holds by then, which an edit may have changed.
-    lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, hls: isHls, next,
+    lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, stationArt, picture, hls: isHls, next,
                  serviceId, itemId, fromZone, account, duration: stated, audioMime, audioBitrate, again, program }
     stale = aged
     nextTrack = next
     replay = null
     quietly = quiet
-    current = { ...current, url, title, sub, artist, album, art, service, mediaUri, station, serviceId, itemId, fromZone,
+    current = { ...current, url, title, sub, artist, album, art, service, mediaUri, station, stationArt, lapsed: false, serviceId, itemId, fromZone,
                 account, audioMime, audioBitrate, audioPending: Boolean(url), audioCodec: '', audioVariable: null, audioSampleRate: 0, audioBitDepth: 0,
                 audioLossless: null, restored: false, readable: able,
                 program: program ? { ...program, came, unsaid: !stated } : null, offset: heard,
                 position: Math.floor(resumeAt), duration: stated, hasNext: Boolean(next), streamText: '',
                 queue: list || null, queueIndex: within ? queueIndex : -1, inList: within, session: kept,
                 error: '', state: held ? 'PAUSED_PLAYBACK' : 'TRANSITIONING' }
-    if (held) { clock(false); pausedAt = performance.now() }
+    if (held) { clock(false); keepPlace() }
     // The level displays hold the analyser they were given; the new element is
     // routed to it, as the one it follows was.
     if (reroute) { reroute = false; if (able) localOut.analyser() }
@@ -1352,7 +1378,7 @@ export const localOut = {
       // An element already playing says nothing new when asked to play, so a room that had
       // lost track of it is put right here.
       if (!el.paused && !el.ended && current.state !== 'PLAYING' && el.readyState > 2) {
-        current = { ...current, state: 'PLAYING', error: '' }
+        current = { ...current, state: 'PLAYING', error: '', lapsed: false }
         clock(true)
         emit()
       }
@@ -1562,7 +1588,7 @@ export const localOut = {
     // empty room starts nothing.
     replay = null
     forgetOrder()
-    current = { ...current, url: '', mediaUri: '', title: '', sub: '', artist: '', album: '', art: '', station: '',
+    current = { ...current, url: '', mediaUri: '', title: '', sub: '', artist: '', album: '', art: '', station: '', stationArt: '', lapsed: false,
                 service: '', serviceId: 0, itemId: '', fromZone: '', account: '', duration: 0, program: null, offset: 0,
                 streamText: '', hasNext: false, restored: false, queue: null, queueIndex: -1, inList: false, session: null }
     emit()

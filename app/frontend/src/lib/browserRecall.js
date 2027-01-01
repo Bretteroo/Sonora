@@ -19,22 +19,33 @@ function plain(body) {
   return rest
 }
 
+// A station whose song it no longer keeps a place in, as the station alone (localOut.js, keepPlace).
+const stationOnly = (shown) => ({ ...shown, title: shown.station, sub: '', artist: '', album: '', art: shown.stationArt, duration: 0 })
+
 export function saveLast(body, shown, listBody = null) {
   body = plain(body)
   listBody = plain(listBody)
   try {
-    const { title = '', sub = '', artist = '', album = '', art = '', service = '', serviceId = 0, mediaUri = '', station = '',
-            queue = null, queueIndex = -1, inList = false, duration = 0 } = shown || {}
+    const { title = '', sub = '', artist = '', album = '', art = '', service = '', serviceId = 0, mediaUri = '', station = '', stationArt = '',
+            queue = null, queueIndex = -1, inList = false, duration = 0 } = shown?.lapsed ? stationOnly(shown) : shown || {}
     // An album or playlist's list and the place in it come back too, so the
     // queue is there after a reload and Play resumes the track it was on
     // rather than the first.
     window.localStorage.setItem(KEY, JSON.stringify({ body, listBody, shown: {
-      title, sub, artist, album, art, service, serviceId, mediaUri, station,
+      title, sub, artist, album, art, service, serviceId, mediaUri, station, stationArt,
+      // For how long the station keeps a place in the song, and since when, at the least.
+      keeps: Number(shown?.program?.pause) || 0, at: Date.now(),
       // A track's length, so a station's song or an album track that comes
       // back stopped shows its time rather than "Live".
       duration: Number(duration) || 0,
       queue: Array.isArray(queue) ? queue : null, queueIndex, inList: Boolean(inList) } }))
   } catch { /* private mode, or a list too long to keep: the room starts without it */ }
+}
+
+/** What the room shows of it on coming back with nothing playing: the station alone, where its
+ *  song is no longer the one Play would bring. */
+export function shownAgain(shown) {
+  return shown?.keeps && shown.station && Date.now() - (Number(shown.at) || 0) > shown.keeps * 1000 ? stationOnly(shown) : shown || {}
 }
 
 /** Clear Queue: nothing is left to come back. */

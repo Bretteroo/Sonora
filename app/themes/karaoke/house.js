@@ -61,11 +61,11 @@ export function emptied(tr, total) {
   return !playing && tr?.source === 'queue' && (total ?? tr.queue_length ?? 0) === 0
 }
 /** Whether a room is the browser's own, stopped on the song it last played with no queue round
- *  it (after a reload, or once the song ended): Play starts that song again, as it does in the
- *  other themes, rather than the queue it does not have. */
+ *  it (after a reload, or once the song ended), or on the station a long pause has left it with:
+ *  Play starts that again, as it does in the other themes, rather than the queue it does not have. */
 export function replays(zone) {
   const tr = zone?.transport
-  return Boolean(zone?.local) && tr?.state === 'STOPPED' && tr.source !== 'queue' && Boolean(tr.track_uri)
+  return Boolean(zone?.local) && tr?.state === 'STOPPED' && tr.source !== 'queue' && Boolean(tr.track_uri || tr.media_uri)
 }
 /** Whether a stopped room is set on something other than its queue, which Play would start
  *  in the queue's place. */

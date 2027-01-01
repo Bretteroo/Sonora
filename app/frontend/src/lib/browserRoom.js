@@ -163,6 +163,17 @@ function songItem(out, viaList) {
                    album: out.album, art: out.art, kind: 'track', is_container: false }, 0, out.fromZone)
 }
 
+// A station whose song was let go in a long pause (localOut.js, `lapsed`), in the form a speaker
+// reports one: the station's name and picture, stopped, and no track.
+const stationAlone = (out) => ({
+  state: out.state === 'TRANSITIONING' ? out.state : 'STOPPED',
+  track_number: 0, track_uri: '', track_duration: '0:00:00', rel_time: '0:00:00', position: 0, position_exact: false,
+  title: out.station || '', artist: '', album: '', stream_show: '', stream_content: '', item_id: '', item: null,
+  album_art: out.stationArt || '', album_art_uri: out.stationArt || '', provider_art_uri: out.stationArt || '',
+  audio_mime: '', audio_bitrate: null, audio_pending: false, audio_codec: '', audio_variable: null, audio_sample_rate: null, audio_bit_depth: null, audio_lossless: null,
+  can_next: false, can_previous: false, can_skip: false, can_seek: false,
+})
+
 export function browserTransport(out, system = '') {
   // Whether the room is playing through its list. A station or a stream
   // playing beside the list leaves it held and out of use, which is the
@@ -274,6 +285,7 @@ export function browserTransport(out, system = '') {
     // length. Unset, the panes took it as pausable and drew pause bars over
     // 80s80s Reggae playing here.
     ...can,
+    ...(out.lapsed ? stationAlone(out) : {}),
   }
 }
 

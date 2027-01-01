@@ -133,6 +133,56 @@ to(50); localOut.pause(); clock += 6000; const plays = on().plays
 await localOut.play(); await settle()
 is([at(), on().currentTime, on().plays], ['Song 1 PLAYING', 50, plays + 1], 'or not, and the song goes on from where it was')
 
+// Once the station has given the song up, the room shows the station alone, as a speaker does: its
+// name and its picture, stopped, and no track.
+const shows = () => { const tr = browserTransport(localOut.state); return [tr.state, tr.title, tr.artist, tr.provider_art_uri, tr.track_uri, tr.can_next, tr.can_seek, tr.source, tr.container_title] }
+const pictured = (n, pause) => song(n, { artist: 'Band', art: `${n}.png`, stationArt: 'mix.png' }, { pause })
+const paused = (n) => ['PAUSED_PLAYBACK', `Song ${n}`, 'Band', `${n}.png`, `u${n}`, true, false, 'radio', 'Mix']
+await begin(pictured(1, 0.01))
+answers = { resume: pictured(9, 0.01) }
+localOut.pause()
+is(shows(), paused(1), 'a pause shows the song')
+clock += 20; await wait(140)
+is(shows(), ['STOPPED', 'Mix', '', 'mix.png', '', false, false, 'radio', 'Mix'], 'until its time is up, and then the station')
+const going = localOut.play()
+is(shows().slice(0, 4), ['TRANSITIONING', 'Mix', '', 'mix.png'], 'which it still shows while another song is fetched')
+await going; await settle()
+is(shows(), ['PLAYING', 'Song 9', 'Band', '9.png', 'u9', true, false, 'radio', 'Mix'], 'and then that song')
+// Played again in time, or stopped meanwhile, nothing is given up. The same song back is shown again.
+localOut.pause(); await localOut.play(); await settle(); clock += 20; await wait(140)
+is(shows()[1], 'Song 9', 'a song played again in time stays')
+answers = { resume: { ...pictured(9, 0.01), program: { ...rules, item: 'i9', pause: 0.01, same: true } } }
+localOut.pause(); clock += 20; await wait(140)
+is(shows()[1], 'Mix', 'given up once more')
+await localOut.play(); await settle()
+is(shows().slice(0, 2), ['PLAYING', 'Song 9'], 'and shown again where the station goes on with it')
+// Refused (the account plays elsewhere), the station stays up, and each press of Play asks again.
+told.length = 0; answers = { resume: { url: '', reason: 'stream-limit', service: 'X' } }
+localOut.pause(); clock += 20; await wait(140); asked = []
+for (const nth of [1, 2]) { await localOut.play(); await settle(); is([shows().slice(0, 2), asked.length, told.length, on().paused], [['STOPPED', 'Mix'], nth, nth, true], `refused, press ${nth}`) }
+answers = { resume: pictured(8, 0.01) }
+await localOut.play(); await settle()
+is(shows().slice(0, 2), ['PLAYING', 'Song 8'], 'until it may')
+// One that came with no picture of its own has it from its service, asked once; another song played meanwhile is not given it.
+let pictures = 0
+const plain = (n) => ({ ...pictured(n, 0.01), stationArt: '', picture: async () => { pictures += 1; await wait(20); return 'asked.png' } })
+await begin(plain(1)); answers = { resume: plain(2) }
+localOut.pause(); clock += 20; await wait(125)
+is(shows().slice(0, 4), ['STOPPED', 'Mix', '', ''], 'the name at once')
+await wait(40)
+is([shows().slice(0, 4), pictures], [['STOPPED', 'Mix', '', 'asked.png'], 1], 'and the picture as it comes')
+await begin(plain(1)); answers = { resume: plain(2) }; pictures = 0
+localOut.pause(); clock += 20; await wait(112); await localOut.play(); await settle(); await wait(40)
+is([shows()[1], shows()[3]], ['Song 2', '2.png'], 'a song begun meanwhile keeps its own')
+// A station with no name has nothing to show in the song's place.
+await begin({ ...pictured(1, 0.01), station: '' }); localOut.pause(); clock += 20; await wait(140)
+is(shows()[1], 'Song 1', 'with no name for the station, the song stays')
+// A station that keeps the place for an hour, or says nothing of it, keeps its song.
+for (const pause of [3600, 0]) {
+  await begin(pictured(2, pause)); localOut.pause(); clock += 20; await wait(140)
+  is(shows(), paused(2), `with a pause of ${pause} the song stays`)
+}
+
 // One the station holds back until somebody is there.
 await begin(song(1))
 answers = { early: song(2, { hold: true }) }

@@ -9,7 +9,7 @@ import { playbackSays } from './playbackSays.js'
 import { PAGE_ID, socketUrl } from './base.js'
 import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds } from './browserRoom.js'
 import { browserSleep } from './browserSleep.js'
-import { forgetLast, readLast, readResume, saveLast, saveResume } from './browserRecall.js'
+import { forgetLast, readLast, readResume, saveLast, saveResume, shownAgain } from './browserRecall.js'
 import { HOLD_MS, levelsReducer, withLevels } from './levels.js'
 
 // Read as the page loads, before the room's first report of itself (stopped) is kept over it.
@@ -686,6 +686,8 @@ export function SystemProvider({ children }) {
         artist,
         album,
         art: track?.art || body.art || artFrom(body),
+        stationArt: body.art || artFrom(body),
+        picture: answer.program ? () => api.stationPicture(body.uri, body.from_zone || '', answer.account || '') : null,
         // How long the service says the track is, in seconds. The room has a
         // length from this before the audio's own header arrives, and where
         // the browser never reports one; a station's answer has no track.
@@ -1051,7 +1053,7 @@ export function SystemProvider({ children }) {
     // Play resumes the track the album was on, or the station that was on
     // beside it; a double-click in the restored queue names its own track.
     const at = shown.queue?.[shown.queueIndex]?.uri || ''
-    localOut.restore({ ...shown, fromZone: saved.body.from_zone || list?.from_zone || '' },
+    localOut.restore({ ...(resume ? shown : shownAgain(shown)), fromZone: saved.body.from_zone || list?.from_zone || '' },
       async (start, index, turn) => {
         // The list is played from as the page shows it, rows added after its source included,
         // and a list built a song at a time, which has no source of its own, as much as an album's.
@@ -1174,7 +1176,7 @@ export function SystemProvider({ children }) {
       }
       idle = now.queue
       if (!recallBody.current) return
-      const key = `${now.url}|${now.queueIndex}`
+      const key = `${now.url}|${now.queueIndex}|${now.lapsed ? `station ${now.stationArt}` : ''}`
       const timed = now.duration > 0
       const same = seen && seen.key === key && seen.queue === now.queue
       // Saved once more when the track's length becomes known, which is after

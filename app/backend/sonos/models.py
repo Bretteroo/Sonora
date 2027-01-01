@@ -216,6 +216,11 @@ class TransportState:
     #: seconds while it buffers, reporting PLAYING all the while. A client
     #: holds its clock at the reading until this clears.
     position_waiting: bool = False
+    #: How much of the song went before this track, in seconds, for a song
+    #: whose service states no length: it can come as several tracks, one
+    #: after another, each of them counted from 0:00. None for any other
+    #: track, and where the song wasn't seen to begin.
+    song_before: float | None = None
     title: str = ""
     artist: str = ""
     album: str = ""

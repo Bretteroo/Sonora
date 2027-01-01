@@ -306,6 +306,15 @@ def carry_position(transport: TransportState | Press, said: str, now: float) -> 
         transport.position_waiting = False
 
 
+def _unmeasured_song(transport: TransportState) -> tuple[str, str, str] | None:
+    """The song of a service's track that has no stated length; None for any
+    other track."""
+    if (transport.source != "service_track" or not transport.title or not transport.artist
+            or _clock_seconds(transport.track_duration or "")):
+        return None
+    return transport.title, transport.artist, transport.album
+
+
 _SESSION_APP = re.compile(r"x-sonos-vli:[^:]*:\d+,([a-z]+)")
 
 
@@ -1446,6 +1455,7 @@ class SonosController:
         transport.track_uri = position.get("TrackURI", "")
         if transport.track_uri != prev_track:
             transport.audio_mime = ""
+            transport.song_before = None
         self._name_service(transport)
         transport.rel_time = position.get("RelTime", "")
         transport.position_read_at = read_at
@@ -2991,6 +3001,7 @@ class SonosController:
         props = event.properties
         transport = state.transport
         prev_track = transport.track_uri
+        prev_song = _unmeasured_song(transport)
 
         await self._note_playback_error(event, state)
 
@@ -3089,8 +3100,13 @@ class SonosController:
             # time for it. Asked for at the moment of a skip, a speaker busy
             # starting the track kept the page on the last cover for seconds.
             self.prefetch_art(self._speaker_url(state, head.art_uri if head else ""))
+        goes_on = False
         if transport.track_uri != prev_track:
-            if prev_track:
+            # A subscription's first event tells what plays by then, not what
+            # has just begun.
+            seen = event.seq != 0 and bool(props.get("CurrentTrackMetaData"))
+            goes_on = self._place_in_song(transport, prev_track, prev_song, seen) and not began
+            if prev_track and not goes_on:
                 # Counted from its start until its position is read.
                 transport.rel_time = "0:00:00"
                 transport.position_read_at = monotonic()
@@ -3203,13 +3219,51 @@ class SonosController:
         # desktop app. One small call per track, which is
         # what the app does too.
         starts = began or (track_changed and transport.state in MOVING)
-        if starts or halted or media_changed or (transport.track_uri and not transport.position_read_at):
+        if goes_on and not halted:
+            # The music never stopped, so there is no start to wait for.
+            self._ask_soon(state, "position", self._settle_position(state, transport.track_uri))
+        elif starts or halted or media_changed or (transport.track_uri and not transport.position_read_at):
             self._ask_soon(state, "position", self._ask_position(state, transport.track_uri, settle=starts))
         elif track_changed or transport.state != state_before:
             self._drop_question(state, "position")
         elif ("CurrentTrackURI" in props and transport.state == "PLAYING"
               and transport.position_read_at and not transport.position_waiting):
             self._ask_soon(state, "replay", self._ask_replay(state, transport.track_uri))
+
+    def _place_in_song(self, transport: TransportState, prev_track: str,
+                       prev_song: tuple[str, str, str] | None, seen: bool) -> bool:
+        """Say how much of its song went before a track that has just begun
+        (TransportState.song_before). ``seen`` is whether it was seen to begin.
+
+        Where it goes on with the song of the track before it, the room's
+        count is carried over to it and True comes back. The track before is
+        as long as its own file says: the event that tells of this one is up
+        to a few seconds late, and the count has run on past the end of the
+        other by as much, which is how far into this one the room is.
+        """
+        before, transport.song_before = transport.song_before, None
+        song = _unmeasured_song(transport)
+        if song is None or not seen:
+            return False
+        if song != prev_song:
+            # A room that leaves its group can be handed a song partway.
+            if not prev_track.startswith("x-rincon:"):
+                transport.song_before = 0.0
+            return False
+        read = self._audio_read.get(prev_track)
+        if before is None or read is None or not read.duration:
+            return False
+        transport.song_before = before + read.duration
+        counted = _clock_seconds(transport.rel_time)
+        if counted is None or transport.state != "PLAYING" or transport.position_waiting:
+            return False
+        now = monotonic()
+        over = counted + now - transport.position_read_at - read.duration
+        if over < -1:
+            return False
+        transport.rel_time = "0:00:00"
+        transport.position_read_at = now - max(0.0, over)
+        return True
 
     # -- presses ----------------------------------------------------------------
 

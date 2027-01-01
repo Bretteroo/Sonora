@@ -1142,7 +1142,7 @@ export function SystemProvider({ children }) {
       const playing = Boolean(now.url) && (now.state === 'PLAYING' || now.state === 'TRANSITIONING')
       if (resumePending && now.state !== 'PLAYING') return
       resumePending = false
-      const record = { playing, position: playing ? Math.max(0, (Number(now.position) || 0) - (now.offset || 0)) : 0, uri: now.mediaUri || '',
+      const record = { playing, position: playing ? Math.max(0, Number(now.position) || 0) : 0, uri: now.mediaUri || '',
                        ...(playing && now.program ? { program: { session: now.program.session, item: now.program.item } } : {}),
                        ...(playing && !now.inList && now.hasNext ? { url: now.url, title: now.title, sub: now.sub, artist: now.artist, album: now.album, art: now.art, duration: Number(now.duration) || 0 } : {}) }
       const key = JSON.stringify(record)

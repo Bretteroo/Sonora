@@ -518,9 +518,9 @@ export default function Stage({ zone, songNumber, sync, rate, words, lift = fals
       <Backdrop playing={!away && tr?.state === 'PLAYING'} stopped={stopped} song={song} room={zone?.uuid || ''} where={inSong} off={tr?.source === 'tv'} />
       <div className="km-stage-shade" aria-hidden="true" />
       {state === 'timed'
-        ? <Timed key={tr?.track_uri || ''} lines={lyrics.lines} transport={tr} card={card} stay={held || !loaded} interlude={t('km.interlude')} sync={sync} lift={lift && !line} />
+        ? <Timed key={lyrics.key} lines={lyrics.lines} transport={tr} card={card} stay={held || !loaded} interlude={t('km.interlude')} sync={sync} lift={lift && !line} />
         : state === 'plain'
-          ? <Sheet key={tr?.track_uri || ''} text={lyrics.text} transport={tr} note={t('lyrics.untimed')} rate={rate} />
+          ? <Sheet key={lyrics.key} text={lyrics.text} transport={tr} note={t('lyrics.untimed')} rate={rate} />
           : <Fade show={opening || held || !loaded}>{card}</Fade>}
       {state === 'notice' && (
         <div className="km-notice" role="group" aria-label={t('lyrics.show')}>

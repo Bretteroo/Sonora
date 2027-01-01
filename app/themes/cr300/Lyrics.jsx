@@ -94,7 +94,7 @@ export default function LyricsWindow({ zone, queue = null, serviceLogo = null, o
           <button type="button" className="c3-lens-row" data-autofocus="" onClick={lyrics.agree}><span className="c3-row-text"><span className="c3-row-title">{t('lyrics.agree')}</span></span></button>
           <button type="button" className="c3-lens-row" onClick={onClose}><span className="c3-row-text"><span className="c3-row-title">{t('common.cancel')}</span></span></button>
         </div>
-      ) : lyrics.state === 'timed' ? <Timed key={tr.track_uri || ''} transport={tr} lines={lyrics.lines} />
+      ) : lyrics.state === 'timed' ? <Timed key={lyrics.key} transport={tr} lines={lyrics.lines} />
         : lyrics.state === 'plain' ? (
           <Plain text={lyrics.text} />
         ) : (

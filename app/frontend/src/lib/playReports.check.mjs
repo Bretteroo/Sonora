@@ -47,7 +47,7 @@ is([over.playing === id(), brief()], [false, ['final i9 at 2000 heard 2000']], '
 
 now({ ...song(1), state: 'TRANSITIONING' }); t += 5000; now({ state: 'PLAYING' }); play(2); now({ state: 'TRANSITIONING' }); t += 3000; now({ state: 'PLAYING' }); play(2); now(song(2))
 is(brief(), ['final i1 at 4000 heard 4000 from 2000'], 'waiting for the sound is not hearing it')
-now({ ...song(3), offset: 20, position: 20 }); play(5); page.on.pagehide()
+now({ ...song(3), offset: 20 }); play(5); page.on.pagehide()
 is(brief(), ['final i3 at 5000 heard 5000'], 'a further piece of a song is told of from its own start, and a page that goes says so')
 now({ url: 'x', state: 'PLAYING', position: 0, program: null }); play(40); now(song(4)); stop()
 is(brief(), [], 'nothing else played here is told of to anybody')

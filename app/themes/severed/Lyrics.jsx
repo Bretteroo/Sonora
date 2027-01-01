@@ -33,7 +33,7 @@ export default function Lyrics({ transport, onClose }) {
           <p>{t('lyrics.notice')}</p>
           <button type="button" className="sv-btn sv-btn-solid sv-btn-m" onClick={lyrics.agree}><span className="sv-btn-label">{t('lyrics.agree')}</span></button>
         </div>
-      ) : lyrics.state === 'timed' ? <Timed key={transport.track_uri || ''} transport={transport} lines={lyrics.lines} />
+      ) : lyrics.state === 'timed' ? <Timed key={lyrics.key} transport={transport} lines={lyrics.lines} />
         : lyrics.state === 'plain' ? (
           <div className="sv-lyrics-scroll" tabIndex={0}>
             <p className="sv-lyrics-untimed">{t('lyrics.untimed')}</p>

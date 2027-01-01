@@ -14,8 +14,10 @@ export function lyricsSong(transport) {
   if (!title || !artist) return streamSong(tr)
   const live = isLiveStream(tr.track_duration, tr.media_uri)
   const duration = live ? 0 : parseDuration(tr.track_duration)
-  // A song that has a length and hasn't said it yet (browserRoom.js) is about to.
-  return { title, artist, album: (tr.album || '').trim(), duration, ...(!live && !duration ? { unmeasured: true } : {}) }
+  // A song that has a length and hasn't said it yet (browserRoom.js) is about to. One that has none
+  // can still be followed by its words where its place in the song is known (song_before).
+  return { title, artist, album: (tr.album || '').trim(), duration,
+           ...(!live && !duration ? { unmeasured: true } : {}), ...(live && tr.song_before != null ? { placed: true } : {}) }
 }
 
 // What most stations put on the Information line: "Simply Red - Holding Back

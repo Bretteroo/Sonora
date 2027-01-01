@@ -29,6 +29,7 @@ globalThis.clearInterval = (fn) => { looks.delete(fn); clearTimeout(fn) }
 const look = () => { for (const fn of [...looks]) fn() }
 const { localOut, onUnplayed } = await import('./localOut.js')
 const { browserTransport } = await import('./browserRoom.js')
+const { positionNow } = await import('./format.js')
 
 let failures = 0
 const is = (got, want, what) => {
@@ -116,10 +117,10 @@ answers = { early: piece(2, true) }
 to(12)
 is([localOut.state.position, localOut.state.duration, browserTransport(localOut.state).track_duration], [12, 0, '0:00:00'], 'a piece shows no length')
 await settle(); on().end(); await settle(); to(5)
-is([localOut.state.position, localOut.state.offset], [25, 20], 'the second piece counts on from the first')
+is([localOut.state.position, browserTransport(localOut.state).song_before, Math.round(positionNow(browserTransport(localOut.state)))], [5, 20, 25], 'the second piece counts on from the first')
 answers = { early: song(3) }
 to(125); await settle(); on().end(); await settle(); to(4)
-is([localOut.state.position, localOut.state.duration], [4, 200], 'and the next song counts from its own start')
+is([localOut.state.position, localOut.state.duration, browserTransport(localOut.state).song_before], [4, 200, null], 'and the next song counts from its own start')
 
 // A pause longer than the station allows: it says where to go on from.
 await begin(song(1, {}, { pause: 5 }))

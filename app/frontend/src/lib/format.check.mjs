@@ -36,4 +36,10 @@ is(positionNow({ state: 'PLAYING', rel_time: '0:00:00', received_at: tenAgo, pos
 is(positionNow({ state: 'PLAYING', rel_time: '0:00:00', received_at: tenAgo, position_waiting: true }), 0, 'a track whose count has not been seen to move stays at 0:00')
 is(positionNow({ state: 'TRANSITIONING', rel_time: '0:00:00', received_at: tenAgo, position_exact: true }, { buffering: true }), 10, 'a caller can still ask to count through buffering')
 
+// A song that comes as several tracks is counted through them, each from its own 0:00.
+const second = { state: 'PLAYING', rel_time: '0:00:00', received_at: tenAgo, position_exact: true, song_before: 29.7 }
+is(positionNow(second), 40, 'the second track of a song counts on from the first')
+is(Math.round(positionNow(second, { exact: true }) * 10), 397, 'to a part of a second')
+is(positionNow({ ...second, song_before: null }), 10, 'a track of its own counts from its own start')
+
 if (failed) { console.log(`${failed} failed`); process.exit(1) }

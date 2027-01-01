@@ -33,7 +33,7 @@ export function LyricsReading({ transport, onCancel, waiting = null }) {
   const [slow, setSlow] = useState(false)
   // The words with no timings, opened from the display's note into a panel.
   const [reading, setReading] = useState(false)
-  useEffect(() => { setReading(false) }, [transport?.track_uri, lyrics.state])
+  useEffect(() => { setReading(false) }, [lyrics.key, lyrics.state])
   const loading = lyrics.state === 'loading'
   useEffect(() => {
     setSlow(false)

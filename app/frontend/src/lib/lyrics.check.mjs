@@ -21,6 +21,9 @@ is(lyricsSong({ ...track, track_duration: '0:00:00' }).duration, 0, 'a stream ha
 is(lyricsSong({ ...track, track_duration: '-:--:--' }), { title: 'Song', artist: 'Band', album: 'Album', duration: 0, unmeasured: true }, "a song that hasn't said its length yet is waited for")
 is([lyricsSong(track), lyricsSong({ ...track, track_duration: '0:00:00' })].map((s) => Boolean(s.unmeasured)), [false, false], 'one that has said it is not, and neither is a stream')
 is(lyricsSong({ ...track, media_uri: 'x-sonosapi-hls:station' }).duration, 0, 'a live broadcast has none either')
+is([0, 29.7, null, undefined].map((song_before) => Boolean(lyricsSong({ ...track, track_duration: '0:00:00', song_before }).placed)), [true, true, false, false],
+  'a song with no length can be followed where its place in it is known')
+is(lyricsSong({ ...track, song_before: 0 }), lyricsSong(track), 'one that has a length goes by that')
 
 const station = { source: 'radio', title: '80s80s Dinnerparty', artist: '', album: '', track_duration: '0:00:00', media_uri: 'x-rincon-mp3radio://x', stream_content: 'Simply Red - Holding Back the Years' }
 is(lyricsSong(station), { title: 'Holding Back the Years', artist: 'Simply Red', album: '', duration: 0, turned: { title: 'Simply Red', artist: 'Holding Back the Years' } }, "a station's Artist - Title is looked up, with the other reading")
@@ -50,7 +53,9 @@ const entry = (duration, { synced = true, album = '', plain = 'words' } = {}) =>
   ({ duration, albumName: album, instrumental: false, plainLyrics: plain, syncedLyrics: synced ? '[00:01.00] words' : null })
 is(pick([entry(369), entry(249)], 248).synced, [[1, 'words']], 'timings come from a recording of the same length')
 is(pick([entry(369)], 248).synced, [], 'another length gives the words, untimed')
-is(pick([entry(200)], 0).synced, [], 'with no length to go by, the words come untimed')
+const takes = ['one', 'two', 'three', 'four'].map((plain, i) => entry([369, 249, 250, 184][i], { plain }))
+is([pick(takes, 0).plain, pick(takes, 0).synced.length, pick(takes.slice(0, 1), 0).synced.length], ['two', 1, 1], 'with no length to go by, they come from the length most entries have')
+is(pick([entry(200, { synced: false })], 0), { found: true, instrumental: false, synced: [], plain: 'words' }, 'and where none are timed, the words alone')
 is(pick([entry(248, { plain: 'other' }), entry(248, { album: 'Album', plain: 'this' })], 248, 'Album').plain, 'this', 'the same album wins a tie')
 
 const table = (answers) => {

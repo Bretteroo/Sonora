@@ -60,7 +60,9 @@ export function positionNow(transport, { exact = false, buffering = false } = {}
   // clock to run from. A paused one is exactly where the reading says, and so
   // is one the server read as the speaker's second ticked over.
   const part = playing && !transport?.position_exact ? 0.5 : 0
-  return exact ? Math.max(0, base + age + part) : Math.max(0, Math.round(base + age))
+  // A song that comes as several tracks is counted through them (song_before).
+  const reached = (Number(transport?.song_before) || 0) + base + age
+  return exact ? Math.max(0, reached + part) : Math.max(0, Math.round(reached))
 }
 
 export function isLiveStream(duration, uri = '') {

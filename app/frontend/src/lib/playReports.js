@@ -51,8 +51,7 @@ export function followPlays(room, { post = send, now = () => performance.now(), 
     if (it && it.key !== key) over(program?.came === 'skip')
     const sounds = out.state === 'PLAYING'
     if (!key || (!it && !sounds)) return
-    // The element's own place: a song in pieces is counted through them for the reader only.
-    const position = Math.max(0, (out.position - (out.offset || 0)) * 1000)
+    const position = Math.max(0, out.position * 1000)
     const at = out.positionAt ?? t
     if (!it) {
       it = { key, session: program.session, item: program.item, id: uuid(), began: t, mark: t, heard: 0, position, at, start: position,

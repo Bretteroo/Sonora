@@ -24,7 +24,9 @@
 //    "(feat. ...)") and the first of several artists. Timed lyrics are only
 //    taken from an entry whose length is within a few seconds of the playing
 //    track's: another edit of the song has other timings. An entry of
-//    another length still gives its words, untimed.
+//    another length still gives its words, untimed. With no length known,
+//    the timings are those of the recording most of the entries are of, for
+//    a room whose place in its song is known (song_before, lyricsSong.js).
 //
 // Asking politely, as LRCLIB's implementation requirements ask: every request
 // on the page waits its turn in one line, a moment after the last one ended,
@@ -38,6 +40,8 @@ export const APP_ID = 'kwkyib3jFSMHvLAakXCa-cpsz9DCpoE3HQ9YsERC7Hs'
 //: How far, in seconds, an entry's length may be from the track's for its
 //: timings to be trusted.
 const TIMING_SLACK = 3
+//: How far apart, in seconds, the lengths of two entries of one recording may be.
+const SAME_LENGTH = 1.5
 //: The pause, in milliseconds, between one request to LRCLIB and the next. Each request is two
 //: to LRCLIB, since the X-User-Agent header makes the browser ask leave first (a CORS
 //: preflight), and LRCLIB counts both against a limit of about one a second.
@@ -98,8 +102,9 @@ function answer(entry, timed) {
   return { found: true, instrumental: Boolean(entry.instrumental), synced, plain }
 }
 
-/** The best of a search's entries for a track `duration` seconds long (0
- * when unknown): timed lyrics of the right length first, then any words. */
+/** The best of a search's entries for a track `duration` seconds long: timed
+ * lyrics of the right length first, then any words. With a length of 0 (not
+ * known), timed lyrics of the length most entries have. */
 export function pick(results, duration, album = '') {
   if (!Array.isArray(results) || !results.length) return null
   const off = (entry) => {
@@ -109,11 +114,13 @@ export function pick(results, duration, album = '') {
   const sameAlbum = String(album || '').toLowerCase()
   const rank = (a, b) => ((duration ? off(a) - off(b) : 0)
     || (String(a.albumName || '').toLowerCase() !== sameAlbum) - (String(b.albumName || '').toLowerCase() !== sameAlbum))
-  // With no length to go by, no entry's timings can be trusted to fit, and
-  // the words are shown as they are.
+  const timed = results.filter((e) => e.syncedLyrics).sort(rank)
   if (duration) {
-    const fitting = results.filter((e) => e.syncedLyrics && off(e) <= TIMING_SLACK).sort(rank)
+    const fitting = timed.filter((e) => off(e) <= TIMING_SLACK)
     if (fitting.length) return answer(fitting[0], true)
+  } else if (timed.length) {
+    const alike = (a) => timed.filter((b) => Math.abs(a.duration - b.duration) <= SAME_LENGTH).length
+    return answer(timed.reduce((best, e) => (alike(e) > alike(best) ? e : best)), true)
   }
   const worded = results.filter((e) => e.plainLyrics || e.syncedLyrics || e.instrumental).sort(rank)
   return worded.length ? answer(worded[0], false) : null

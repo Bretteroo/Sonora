@@ -732,9 +732,8 @@ function snapshot() {
   const el = element
   const positionAt = el && Number.isFinite(el.currentTime)
     ? performance.now() - Math.max(0, el.currentTime - (current.position || 0)) * 1000 : null
-  // A song in pieces is counted through them, and has no length anybody has said.
-  const base = { ...current, positionAt, position: current.position + current.offset,
-                 duration: current.program?.unsaid ? 0 : current.duration }
+  // A song in pieces has no length anybody has said.
+  const base = { ...current, positionAt, duration: current.program?.unsaid ? 0 : current.duration }
   const place = standing()
   if (place < 0 || !(current.hasNext || headed()) || repeats() === 'all') return base
   const at = shuffles() ? playOrder().indexOf(place) : place

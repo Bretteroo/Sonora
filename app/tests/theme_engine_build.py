@@ -256,7 +256,7 @@ def _returns(source: str, at: int) -> str:
 
 #: What the page is sent of each room, by where it is written down, and what of
 #: it is Sonora's own bookkeeping and no promise to anyone.
-_KEPT_BACK = re.compile(r"^(enqueued_|queue_(emptied|mode_)|media_metadata|sleep_|ht_|last_play_state|crossfade_refused|position_read_at)")
+_KEPT_BACK = re.compile(r"^(enqueued_|queue_(emptied|mode_)|media_metadata|sleep_|ht_|last_play_state|crossfade_refused|position_read_at|song_before)")
 _WORKED_OUT = {
     "position_age": "How many seconds ago `rel_time` was read. `useElapsed` does this sum.",
     "source": "What kind of thing is playing: `queue`, `radio`, `service_stream`, `service_radio`, `service_hls`, `service_track`, `library_track`, `line_in`, `tv`, `external_session` (Spotify Connect or AirPlay, from another app), `http_stream`, `grouped` (this room follows another), `idle`, or `unknown`.",

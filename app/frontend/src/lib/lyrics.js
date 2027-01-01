@@ -72,7 +72,7 @@ function shown(key, song, answer) {
   if (answer?.unreachable) return { key, state: 'error' }
   if (!answer?.found) return { key, state: 'none' }
   if (answer.instrumental) return { key, state: 'instrumental' }
-  if (answer.synced?.length && song.duration) return { key, state: 'timed', lines: answer.synced }
+  if (answer.synced?.length && (song.duration || song.placed)) return { key, state: 'timed', lines: answer.synced }
   if (answer.plain) return { key, state: 'plain', text: answer.plain }
   return { key, state: 'none' }
 }
@@ -107,7 +107,7 @@ export function useLyrics(transport, open) {
       if (demand.get(key) > 1) demand.set(key, demand.get(key) - 1)
       else demand.delete(key)
     }
-  }, [open, key, agreed, waiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, key, agreed, waiting, song?.placed]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!open || !song) return { state: 'off' }
   if (!agreed) return { state: 'notice', agree: () => { writeStored(AGREED_KEY, '1'); setAgreed(true) } }
   if (waiting) return { state: 'loading' }

@@ -168,7 +168,7 @@ function songItem(out, viaList) {
 // reports one: the station's name and picture, stopped, and no track.
 const stationAlone = (out) => ({
   state: out.state === 'TRANSITIONING' ? out.state : 'STOPPED',
-  track_number: 0, track_uri: '', track_duration: '0:00:00', rel_time: '0:00:00', position: 0, position_exact: false,
+  track_number: 0, track_uri: '', track_duration: '0:00:00', rel_time: '0:00:00', position: 0, position_exact: false, song_before: null,
   title: out.station || '', artist: '', album: '', stream_show: '', stream_content: '', item_id: '', item: null,
   album_art: out.stationArt || '', album_art_uri: out.stationArt || '', provider_art_uri: out.stationArt || '',
   audio_mime: '', audio_bitrate: null, audio_pending: false, audio_codec: '', audio_variable: null, audio_sample_rate: null, audio_bit_depth: null, audio_lossless: null,
@@ -215,6 +215,8 @@ export function browserTransport(out, system = '') {
     // When that second began, as a speaker's report carries when it was read: the place in the
     // song is then exact between reports, not half a second either way.
     ...(out.positionAt != null ? { received_at: out.positionAt, position_age: 0, position_exact: true } : {}),
+    // How much of the song was in pieces before this one, where no length is stated for it.
+    song_before: out.url && out.program?.unsaid ? out.offset || 0 : null,
     title: out.title,
     // A live stream, presented the way a station is everywhere else: the name
     // on the station line, with the host it comes from as the stream's own

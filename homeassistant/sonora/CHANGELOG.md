@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.5.1
+
+This release helps "This browser" recover when a connection drops, shows Play and Pause as soon as you press them, and fixes a long list of smaller things.
+
+### This browser
+
+* TuneIn's stations on S2 now play, along with stations that come as a list of addresses, like SomaFM's Groove Salad.
+* When a song in the queue can't play here, Sonora goes on to the next one and tells you which it skipped. Before, it stopped without a word.
+* Playback picks up by itself after a lost connection or a Sonora restart, from the same spot in the song.
+* Info & Options works for its songs. You can open Album Info and Artist Info, and add songs to Sonos Favorites and Sonos Playlists.
+* Save Queue can save over a playlist you already have.
+* Quick presses of Next, Previous, Pause, and Stop all count, even while a song is still loading.
+* Crossfade stays on after a reload.
+
+### What's new
+
+* Play, Pause, and Stop show as soon as you press them, even when a speaker is slow to answer.
+* When a speaker can't play something, Sonora says so in the Sonos apps' own words, like "Unable to play 'Blue Monday' - unable to connect to Plex.", instead of showing a code. CR100 shows error messages now too, the way the real one did.
+* Whole albums and playlists can be added to a service's own playlists, such as the ones you keep on Spotify. Before, only songs could.
+* Album and artist pages opened from Info & Options now have the rows the Sonos apps have, including Browse the Artist, Related Artists, and Add Artist to Sonos Favorites.
+* A music service that has closed down, such as CBC Radio & Music, can be removed right in Sonora.
+* TuneIn is always on the list of music for an S1 alarm.
+* Sonora tells music services less about your system when you browse, search, and play. It also doesn't contact any of them about signing in until you pick one.
+* CR300 keeps song covers in view while you edit a playlist, shows them beside a song's choices, and describes each style where you choose it.
+
+### Fixes
+
+* In Sonofuture, Liquid Glass, Material Girl, and Hi-Fi, Command or Ctrl with a number switches browser tabs again (#57). The themes' own sections now use the number alone. Thanks to @kdorepos for reporting it.
+* Space, Ctrl+Y, and the other shortcuts keep working after you move a slider.
+* Moving or removing a song far down a long playlist leaves you where you were, instead of back around song 100.
+* When a long playlist has the same song twice, removing or playing a song further down no longer hits its neighbor.
+* Long lists in installed themes, and the music list for alarms in eight of Sonora's own themes, stopped at 200 rows. They now go all the way to the end.
+* When the computer running Sonora wakes from sleep, every room catches up right away. It could take up to half an hour.
+* A page that has lost its connection no longer holds up every other open page.
+* The volume slider goes back to the speaker's real level when the speaker doesn't take a change.
+* Sonora no longer looks up every speaker each time a room starts or stops, so there's less chatter on your network.
+* With two accounts for one music service, playback, covers, audio formats, and Info & Options links use the account the song came from.
+* JazzGroove.org, Art Radio, and RadioSparx open their sign-in page when you link them, not the page for creating an account. Nova, Smooth, FIVEAA, and Star 104.5 no longer refuse to start a sign-in.
+* Pandora and other services that borrow your speakers' login keep working after that login is renewed.
+* Services that can't be searched, such as YouTube Music, are no longer offered in search.
+* New Playlist works when you add a song to a Spotify playlist.
+* The song playing from a queue can be added to Sonos Favorites, and so can an album opened from Album Info.
+* A room keeps its AccuRadio station when one of the songs can't be read.
+* The recording some stations play outside their region (Virgin Radio UK, for one) goes by the station's name everywhere and stays out of Recently Played.
+* Some stations, such as 80s80s, showed part of their web address as the title. They now keep their name.
+* Music that was already playing when Sonora started now makes it into Recently Played, and a song's cover no longer turns into the station's logo after a restart.
+* SoundCloud's lists have their icons, and a picture with clear parts no longer shows the theme's own symbol through it.
+* The tails of letters like g and y are no longer cut off in the desktop themes, Sonos Web, and Hi-Fi.
+* Hi-Fi's transport bar stays on its LCD screen however much there is to show, and the filter field no longer pushes the list of services out of sight.
+* Everything on Severed's screen glows in the phosphor color you chose, errors included, and the scan lines cross its menus too.
+* CR300's wheel stays with the room you chose when another app regroups rooms. Its playlist editor is quick even at 1,000 songs, covers that load late now show in its left half, and the last square covers have rounded corners.
+* CR200's list symbols match the real controller's, and CR200 and CR300 show one on rows that come without a picture, like those on Spotify's home page.
+* Karaoke Machine counts every press of Next and Previous.
+* Sonora shuts down and restarts promptly while someone is listening in "This browser". It could hang for up to 90 seconds.
+
 ## 1.5.0
 
 The Style Release.

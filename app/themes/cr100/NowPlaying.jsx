@@ -20,12 +20,16 @@ const RADIO = ['radio', 'service_stream', 'service_hls']
 export function layoutOf(tr) {
   if (/^x-rincon-buzzer:/.test(tr.track_uri || '') || (tr.alarm_running && !tr.title)) return 'alarm'
   if (tr.source === 'line_in' || tr.source === 'tv') return 'source'
-  if (RADIO.includes(tr.source)) return 'radio'
   // Programmed radio (a Pandora station or any service's radio) keeps the track layout with the
   // station's name and the service's ratings, whatever Sonora calls the source.
-  if (tr.source === 'service_radio' || /^x-sonosapi-radio:/.test(tr.media_uri || '')) return 'direct'
-  return 'queue'
+  const programmed = tr.source === 'service_radio' || /^x-sonosapi-radio:/.test(tr.media_uri || '')
+  // In This browser everything played beside its list is called radio, such a station and a song
+  // by itself (`item`) among it.
+  if (RADIO.includes(tr.source) && !(tr.local && (programmed || tr.item))) return 'radio'
+  return programmed ? 'direct' : 'queue'
 }
+// A song played by itself in This browser: no list for it to be counted in, or to shuffle.
+const alone = (tr) => Boolean(tr.local && tr.item && tr.source !== 'queue')
 const artKind = (tr, layout) => (layout === 'alarm' ? 'alarm' : tr.source === 'tv' ? 'tv' : layout === 'source' ? 'linein' : layout === 'radio' ? 'radio' : hasMusic(tr) ? 'missing' : 'none')
 
 function Cover({ zone, tr, layout }) {
@@ -175,7 +179,7 @@ export default function NowPlaying({ coordinator, actions, t, active, motion = '
   // Programmed radio offers the service's own ratings on key 1, where the service declares any.
   const { provider } = useProviderItem(zone, tr, { enabled: layout === 'direct' })
   const ratings = layout === 'direct' ? (provider?.ratings || []).filter((r) => r.label) : []
-  let soft1 = layout === 'queue' ? { label: t('c1.playMode'), run: () => playModeMenu(actions, zone, t, 1) } : null
+  let soft1 = layout === 'queue' && !alone(tr) ? { label: t('c1.playMode'), run: () => playModeMenu(actions, zone, t, 1) } : null
   if (ratings.length) {
     soft1 = { label: t('c1.ratings'), run: () => menu({ rows: ratings.map((r) => r.label), softKey: 1 }).then(async (pick) => {
       if (pick == null) return
@@ -232,7 +236,7 @@ export default function NowPlaying({ coordinator, actions, t, active, motion = '
           <span className="c1-np-art"><Cover zone={zone} tr={tr} layout={layout} /></span>
           {(layout === 'queue' || layout === 'direct') && (
             <div className="c1-np-fields">
-              <span className="c1-cap">{layout === 'queue' && loaded && isConnectSession(tr) ? t('c1.track') : layout === 'queue' && loaded ? t('c1.trackCount', { n: tr.track_number || 0, total: tr.queue_length || 0 }) : layout === 'queue' ? t('c1.trackCount', { n: 0, total: 0 }) : t('c1.track')}</span>
+              <span className="c1-cap">{layout === 'queue' && loaded && (isConnectSession(tr) || alone(tr)) ? t('c1.track') : layout === 'queue' && loaded ? t('c1.trackCount', { n: tr.track_number || 0, total: tr.queue_length || 0 }) : layout === 'queue' ? t('c1.trackCount', { n: 0, total: 0 }) : t('c1.track')}</span>
               <Rolling className="c1-val" text={loaded ? (tr.title || t('c1.noInfo')) : t('c1.noMusic')} />
               <span className="c1-np-bar"><i style={{ width: `${share * 156}px` }} /></span>
               <span className="c1-np-time">{`${clock(shown)}/${clock(duration)}`}</span>

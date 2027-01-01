@@ -56,7 +56,7 @@ from .services import ServiceReader
 from .contentsvc import ContentService
 from .presentation import Presentation
 from .programradio import ProgramRadio
-from .smapi import SmapiClient, SmapiError, smapi_account_serial, smapi_item_id
+from .smapi import SmapiClient, SmapiError, SmapiItem, smapi_account_serial, smapi_item_id
 from .dropouts import DropoutLog, DropoutWatch
 from .artcache import ArtCache
 from .soundcloud_art import SoundCloudArt
@@ -84,6 +84,39 @@ _PODCAST_SHOWS_KEPT = 500
 BARE_TRACKS: dict[str, dict] = {}
 #: A queue of them can be long (main._describe_bare_rows).
 _BARE_TRACKS_KEPT = 5000
+#: Songs that stations gave themselves, by service and id, with all there is to
+#: say of each. Some services serve their stations' songs from an address of
+#: their own (programradio.py), to a speaker as to the browser room, and such a
+#: song need not be in the service's catalog: Sonos Radio and Radio Paradise
+#: fail on being asked about one of theirs (2027-01-01).
+GIVEN_SONGS: dict[tuple[int, str], SmapiItem] = {}
+_GIVEN_SONGS_KEPT = 300
+
+
+def keep_given_song(sid: int, song: SmapiItem) -> None:
+    """Note what a station said of a song of its own."""
+    GIVEN_SONGS.pop((sid, song.id), None)
+    GIVEN_SONGS[sid, song.id] = song
+    if len(GIVEN_SONGS) > _GIVEN_SONGS_KEPT:
+        del GIVEN_SONGS[next(iter(GIVEN_SONGS))]
+
+
+async def given_song(ctl: SonosController, service, item_id: str) -> tuple[SmapiItem | None, bool]:
+    """The song, where a station gave it itself, and whether its service is to
+    be asked about it. Any other item is asked about.
+
+    About a given song a service is asked only where it publishes something of
+    its own to show with one: rating buttons, or rows for Info & Options. Of
+    the 18 services that give their stations' songs, 14 publish neither. The
+    S1 app goes by the same for the buttons.
+    """
+    song = GIVEN_SONGS.get((service.id, item_id))
+    if song is None:
+        return None, True
+    shows = await ctl.presentation.info_view(service.manifest_uri)
+    return song, bool(shows.get("ratings_propname") or shows.get("menu"))
+
+
 #: Where a room plays a service's own track from.
 _SERVICE_TRACK_SOURCES = ("queue", "service_track", "service_container")
 
@@ -1472,7 +1505,8 @@ class SonosController:
             # The badge is the service's word on one track; the next track
             # has none until its own answer arrives, and a library file
             # never gets one.
-            transport.explicit = None
+            if not transport.handed_over:
+                transport.explicit = None
         if transport.track_uri != prev_track or not transport.provider_art_uri:
             self._track_changed(state)
         if transport.track_uri != prev_track:
@@ -1550,7 +1584,13 @@ class SonosController:
         # window to ask -- or the Mini Controller opening later -- gets it at
         # once rather than after the speaker's own slow fetch.
         self.prefetch_art(self.speaker_art_url(state), first=True)
-        if transport.service_id and smapi_item_id(transport.track_uri or ""):
+        item_id = smapi_item_id(transport.track_uri or "")
+        brought = transport.album_art_uri.startswith(("http://", "https://"))
+        if transport.service_id and item_id and transport.handed_over:
+            keep_given_song(transport.service_id, SmapiItem(
+                id=item_id, title=transport.title, item_type="track", artist=transport.artist,
+                album=transport.album, art=transport.album_art_uri if brought else "", explicit=transport.explicit))
+        if transport.service_id and item_id and not (transport.handed_over and brought):
             self._art_tasks[state.uuid] = asyncio.create_task(
                 self._resolve_provider_art(state, transport.track_uri))
         elif transport.source in _RADIO_SOURCES:
@@ -1912,11 +1952,10 @@ class SonosController:
         household = self.household_of(state.uuid)
         if not sid or not item_id or household is None:
             return
-        # A station's tracks carry one-off ids some services cannot look up:
-        # Sonos Radio faulted on every track of a station, one call to Sonos
-        # per track change. Once a service faults on a
-        # station it is not asked again for that station's tracks for a
-        # while; a queue's tracks are each their own question.
+        # A station's tracks can carry one-off ids their service cannot look
+        # up. Once it faults on a station it is not asked again for that
+        # station's tracks for a while; a queue's tracks are each their own
+        # question.
         # A fault on the station itself keeps its own window: AccuRadio
         # faults on its station ids yet answers for every track
         # (2026-11-11), and one window for both left a station's tracks
@@ -1937,7 +1976,7 @@ class SonosController:
         service, creds = None, {}
         try:
             service = await self._service_by_id(household, sid)
-            if service is None:
+            if service is None or not (asks_station or (await given_song(self, service, item_id))[1]):
                 return
             creds = await self.item_login(household, service, self._playing_account(transport, track_uri))
             if service.auth != "Anonymous" and not creds.get("token"):
@@ -2459,6 +2498,9 @@ class SonosController:
         transport.stream_show_id = item.stream_show_id
         transport.rating = {"THUMBSUP": 1, "THUMBSDOWN": 2}.get(item.rating.upper(), 0)
         transport.item_id = item.tiid
+        if transport.handed_over:
+            # Any other song's mark is its service's to say (_resolve_provider_art).
+            transport.explicit = item.explicit
         transport.track_kind = item.kind
         if not transport.artist:
             transport.artist = PODCAST_SHOWS.get(transport.track_uri, "")

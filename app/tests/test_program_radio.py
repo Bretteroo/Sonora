@@ -14,6 +14,7 @@ import pytest
 from fastapi import HTTPException
 
 from backend import main
+from backend.sonos import controller as kept
 from backend.sonos.programradio import Program, ProgramRadio, RadioError, parse_window
 from backend.sonos.smapi import SmapiError
 
@@ -122,6 +123,13 @@ def test_a_station_plays_from_its_services_own_endpoint(play):
     assert str(service.asked[0].url).startswith("https://radio.example/v2.3/radio/mix%3A1/itemWindow?")
     # The rules are asked for with the versions the songs came with, which Sonos Radio insists on.
     assert service.asked[1].what == "context" and service.asked[1].url.query["contextVersion"] == "CV:1"
+
+
+def test_what_a_station_says_of_its_song_is_kept(play, monkeypatch):
+    monkeypatch.setattr(kept, "GIVEN_SONGS", {})
+    first = play.begin(Service(_said(_item(1), _item(2))))
+    song = kept.GIVEN_SONGS[314, first["track"]["id"]]
+    assert (song.title, song.artist, song.album) == ("Song 1", "Stan Getz", "Sax Moods")
 
 
 def test_a_listening_has_an_id_that_names_nobody(play):

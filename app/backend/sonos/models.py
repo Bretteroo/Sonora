@@ -335,6 +335,13 @@ class TransportState:
         return "idle"
 
     @property
+    def handed_over(self) -> bool:
+        """Whether a station gave this song itself (programradio.py), with all
+        there is to say of it. The speaker then names the song's place in the
+        station's own list (r:tiid), which it does for no other song."""
+        return self.source == "service_track" and bool(self.item_id)
+
+    @property
     def is_home_theater(self) -> bool:
         """Whether a soundbar is playing its television input."""
         return self.track_uri.startswith("x-sonos-htastream:")

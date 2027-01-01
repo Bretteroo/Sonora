@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field
 from . import themes as theme_store
 from . import theme_updates
 from .config import settings
-from .sonos.controller import Commands, SonosController
+from .sonos.controller import Commands, SonosController, given_song, keep_given_song
 from .sonos.hhsettings import SettingsError, SettingsUnauthorized
 from .sonos.logos import LogoCache
 from .sonos.products import (ColorChoices, ProductPictures, color_name, colors_for,
@@ -1502,12 +1502,18 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
     """
     empty = {"item_type": "", "semantic_type": "", "title": "", "artist": "",
              "album": "", "podcast": "", "release_date": "", "summary": ""}
+    song, more = await given_song(ctl, service, item_id)
+    if not more:
+        return empty
     creds, borrowed = _reading_creds(ctl, household, sid, account)
     if service.auth != "Anonymous" and not creds.get("token"):
         log.info("item-metadata: no token for %s (auth %s)", service.name, service.auth)
         return empty
+    # Buttons that go by the speakers' own word for the song (below) need
+    # nothing of a given one from its service.
+    told = song is not None and bool((await ctl.presentation.ratings(service.manifest_uri)).get("kinds"))
     try:
-        item = await ctl.smapi.get_media_metadata(
+        item = song if told else await ctl.smapi.get_media_metadata(
             endpoint=service.endpoint, service_name=service.name,
             item_id=item_id, household_id=household.id,
             token=creds.get("token", ""), key=creds.get("key", ""),
@@ -1534,7 +1540,7 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
         prop = rating_map.get("propname") or ""
         value = (item.properties or {}).get(prop, "")
         asked = (household.id, sid, item_id)
-        if prop and value == "" and asked not in _RATING_NOT_EXTENDED:
+        if prop and value == "" and not told and asked not in _RATING_NOT_EXTENDED:
             # Spotify's isHearted comes only with getExtendedMetadata: its
             # getMediaMetadata answer has no <dynamic> block at all, and the
             # extended one carries isHearted 0 or 1 (measured 2026-09-23, the
@@ -1605,6 +1611,10 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
     if borrowed:
         out["ratings"] = []
     out["borrowed"] = borrowed
+    if told:
+        # Nothing is said here of the service's rows: the page asks for those
+        # by themselves when it is opened.
+        return {key: said for key, said in out.items() if key not in ("menu", "related", "text", "text_label")}
     # The service's own Info & Options rows, in the same answer so the pane
     # needs one call. Offered only when the provider actually returned
     # extended metadata for this item: Mixcloud returns a related list and a
@@ -2175,6 +2185,9 @@ async def _program_song(session: dict, why: str = "next", at: str = "") -> dict 
     song, found = chosen
     same = why in ("resume", "again", "back") and window.place(song.id) == window.around(at, before)
     session["window"], session["at"], session["here"] = window, time.time(), song.id
+    keep_given_song(session["sid"], SmapiItem(
+        id=song.object_id or song.id, title=song.title, item_type="track", artist=song.artist,
+        album=song.album, art=song.art, duration=song.duration, explicit=song.explicit))
     answer = {**found, "track": {**_track_facts(song), "id": song.object_id or song.id},
               "account": session["account"], "program": _program_rules(program, song)}
     if song.id == window.start and window.position and why not in ("again", "back"):
@@ -3971,7 +3984,7 @@ async def service_extended(sid: int, item: str, zone: str | None = None,
     if household is None or not item:
         return empty
     service = await _cached_service(ctl, household, sid)
-    if service is None:
+    if service is None or not (await given_song(ctl, service, item))[1]:
         return empty
     # The account the item was found under (a service URI's sn=), which
     # matters where the household holds two of the service: Spotify's pair
@@ -4133,7 +4146,7 @@ async def service_action(sid: int, body: ServiceActionBody) -> dict:
 async def _described_item(ctl, household, sid: int, item: str, account: str) -> SmapiItem | None:
     """A service's own answer for one item, or None where there is none to ask for."""
     service = await _cached_service(ctl, household, sid)
-    if service is None:
+    if service is None or not (await given_song(ctl, service, item))[1]:
         return None
     # The account the item was found under, as for its extended metadata.
     creds, _borrowed = _reading_creds(ctl, household, sid, account)

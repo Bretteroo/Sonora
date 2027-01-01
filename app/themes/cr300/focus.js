@@ -448,6 +448,16 @@ export function turn(n) {
   if (moves(n)) detentSound()
 }
 
+/** Turns the wheel to `el`, however many stops away that is, as a hand would. Returns whether it
+ *  turned: it does not where it is on `el` already. */
+export function turnTo(el) {
+  const stops = stopsOf(scope())
+  const to = stops.indexOf(el)
+  if (to < 0 || el === current) return false
+  turn(to - stops.indexOf(current))
+  return true
+}
+
 // What a turn of the wheel does, and whether it did anything.
 function moves(n) {
   if (veiled()) { veil.lift(); return true }

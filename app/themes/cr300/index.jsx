@@ -45,7 +45,7 @@ import { loadFaces } from './fonts.js'
 import { useSize, setZoomAt, zoomPlace, setStand, setDockBox, scaleNow, DEVICE_W, DEVICE_H, ZOOM_EVENT } from './layout.js'
 import { CradleBox, CradleCanvas, DOCK_BOX, DOCK_DROP, LOWER_MS, onPhone, useCradleBattery, useCradleView, useWaitForCradle, cradleMotion, sceneHop } from './dock.jsx'
 import { DoomProgram, DOOM_TITLE } from './Doom.jsx'
-import { attachFocus, turn, roll, ok, letGo, useFocus, wheelCounter, onSlider, nudgeRow, openerRow } from './focus.js'
+import { attachFocus, turn, turnTo, roll, ok, letGo, useFocus, wheelCounter, onSlider, nudgeRow, openerRow } from './focus.js'
 import { watchGlare } from './glare.js'
 import { useSunDown } from '../../frontend/src/lib/sun.js'
 import { tokens } from './tokens.js'
@@ -329,16 +329,18 @@ function useGrooves() {
 }
 
 // A key of the case: down while a finger or the mouse button is on it. `onDown` at the press,
-// `onUp` when it is let go on the key; one that `repeats` goes on while it is held.
-function HardKey({ className = '', label, onDown, onUp = null, repeats = false, disabled = false, pressed = null, act = null, children }) {
+// `onUp` when it is let go on the key, `onHeld` once, when it has been down for a moment; one that
+// `repeats` goes on while it is held.
+const HELD_MS = 650
+function HardKey({ className = '', label, onDown, onUp = null, onHeld = null, repeats = false, disabled = false, pressed = null, act = null, children }) {
   const timers = useRef(null)
   const [down, setDown] = useState(false)
   const fn = useRef({})
-  fn.current = { onDown, onUp }
+  fn.current = { onDown, onUp, onHeld }
   const stop = (send) => {
     setDown(false)
     if (!timers.current) return
-    clearTimeout(timers.current.first); clearInterval(timers.current.each)
+    clearTimeout(timers.current.first); clearInterval(timers.current.each); clearTimeout(timers.current.held)
     timers.current = null
     if (send && fn.current.onUp) { crossfade(); fn.current.onUp() }
   }
@@ -350,7 +352,7 @@ function HardKey({ className = '', label, onDown, onUp = null, repeats = false, 
     keySound('down', 1)
     crossfade()
     fn.current.onDown?.()
-    timers.current = { first: null, each: null }
+    timers.current = { first: null, each: null, held: onHeld ? setTimeout(() => fn.current.onHeld?.(), HELD_MS) : null }
     if (repeats) timers.current.first = setTimeout(() => { if (timers.current) timers.current.each = setInterval(() => fn.current.onDown?.(true), 140) }, 420)
   }
   useEffect(() => () => stop(false), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1060,26 +1062,44 @@ export function Shell() {
     setInfo(null); setProse(null); setGroupWindow(null); setAddTo(null); setLinking(null); setRemovingService(null); setQuickMix(false)
     if (document.getElementById('c3-oled-layer')?.childElementCount) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   }
+  // Whether Home is on the screen with nothing over it.
+  const bareHome = () => {
+    const layer = document.getElementById('c3-oled-layer')
+    const over = Boolean(info || prose || groupWindow || addTo || linking || removingService || quickMix)
+      || Boolean(layer && [...layer.children].some((el) => el.getClientRects().length))
+    return program === 'home' && !over
+  }
   const homeHold = useRef(null)
+  const homeHeld = useRef(false)
   const homeDown = () => {
     if (off) { setOff(false); return }
     if (asleep) setAsleep(false)
+    homeHeld.current = false
     clearTimeout(homeHold.current)
     homeHold.current = setTimeout(() => { homeHold.current = null; setLocked((v) => !v) }, 2000)
+  }
+  // Held for a moment at Home, the Home key turns the wheel to the first room or group of the list
+  // that plays, which is then the one in hand. Where none plays, or the wheel is on it already,
+  // nothing happens. Letting go does no more; held on, the key locks the controller.
+  const homeStay = () => {
+    if (!homeHold.current || locked || !bareHome()) return
+    homeHeld.current = true
+    const row = oledRef.current?.querySelector('.c3-home-row[data-playing]')
+    if (!turnTo(row)) return
+    select(row.getAttribute('data-group'))
+    // A volume still on the screen is that of the room before.
+    clearTimeout(hudTimer.current); setHud(false)
   }
   const homeUp = () => {
     if (!homeHold.current) return
     clearTimeout(homeHold.current)
     homeHold.current = null
-    if (locked) return
+    if (locked || homeHeld.current) return
     // In a game, Home asks first.
     if (doom.current) { if (doomName !== null) endDoomName(null); setDoomAsk(true); return }
     // At Home with nothing over it, Home is the Now Playing of the room the wheel is on (else the
     // room in hand), if that room is playing; if it is not, the key does nothing.
-    const layer = document.getElementById('c3-oled-layer')
-    const over = Boolean(info || prose || groupWindow || addTo || linking || removingService || quickMix)
-      || Boolean(layer && [...layer.children].some((el) => el.getClientRects().length))
-    if (program === 'home' && !over) {
+    if (bareHome()) {
       const group = visibleGroups.find((g) => g.coordinator === peek) || activeGroup
       if (!group || !playingNow(group.coordinator)) return
       if (group.coordinator !== activeGroup?.coordinator) select(group.coordinator)
@@ -1363,7 +1383,7 @@ export function Shell() {
           </div>
           <div className="c3-keys" role="group">
             <HardKey className="c3-key-back" label={t('common.back')} onDown={back}><G.Back size={22} /></HardKey>
-            <HardKey className="c3-key-home" label={t('c3.home')} onDown={homeDown} onUp={homeUp}><G.Home size={22} /></HardKey>
+            <HardKey className="c3-key-home" label={t('c3.home')} onDown={homeDown} onUp={homeUp} onHeld={homeStay}><G.Home size={22} /></HardKey>
             <HardKey className="c3-key-settings" label={t('common.settings')} onDown={settingsKey}><G.Gear size={22} /></HardKey>
             <span className="c3-keys-gap" aria-hidden="true" />
             <HardKey className="c3-key-prev" label={doomOn ? t('c3.doom.back') : t('common.previous')} {...(doomOn ? gameKey('back') : { onDown: skip(-1) })} disabled={!doomOn && (!activeZone || !canPrevious(tr))}><G.Previous size={22} /></HardKey>

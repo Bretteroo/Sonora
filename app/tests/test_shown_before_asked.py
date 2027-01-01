@@ -333,3 +333,102 @@ def test_a_track_held_at_its_start_is_not_let_go_by_the_next_watch_on_it(monkeyp
         await asyncio.wait(ctl._asking.values())
         assert not room.transport.position_waiting and ctl.shown[-1]["at"] == "0:00:01"
     asyncio.run(go())
+
+
+PORTRAIT = "x-sonosapi-radio:sonos%3A159547?sid=303&flags=8300&sn=16"
+SONG = "x-sonosapi-hls-static:song?sid=303&flags=8&sn=16"
+
+
+def paused_station(monkeypatch, picture):
+    """A Sonos Radio station as its speaker reports it once it is paused: no
+    track at all, and the station's own description, with a picture or none."""
+    described = didl("Portrait Mode")
+    if picture:
+        described = described.replace("<upnp:class>", f"<upnp:albumArtURI>{picture}</upnp:albumArtURI><upnp:class>")
+    speaker = Speaker(GetTransportInfo={"CurrentTransportState": "STOPPED"}, GetTransportSettings={},
+                      GetPositionInfo={"Track": "0", "TrackDuration": "0:00:00", "TrackMetaData": "", "TrackURI": "", "RelTime": "0:00:00"},
+                      GetMediaInfo={"CurrentURI": PORTRAIT, "CurrentURIMetaData": described},
+                      GetCurrentTransportActions={"Actions": "Set, Stop, Play"})
+    ctl, room, clock = house(monkeypatch, speaker, state="PLAYING", media_uri=PORTRAIT, track_uri=SONG, title="The Song",
+                             artist="The Singer", container_title="Portrait Mode", service_id=303, provider_art_uri="https://art.example/song.jpg")
+    room.media_metadata, room.media_metadata_uri = described, PORTRAIT
+    del ctl._track_changed, ctl._use_station_art
+    ctl._art_tasks, ctl.services_asked = {}, []
+    ctl.prefetch_art = lambda url, first=False: None
+
+    async def service(state, track_uri, item_id=""):
+        ctl.services_asked.append(item_id)
+        state.transport.provider_art_uri = "https://art.example/from-the-service.jpg"
+    ctl._resolve_provider_art = service
+    full = {"TransportState": "STOPPED", "CurrentTrackURI": "", "CurrentTrackMetaData": "", "AVTransportURI": PORTRAIT,
+            "AVTransportURIMetaData": described, "EnqueuedTransportURIMetaData": described}
+    looks = lambda: (room.transport.title, room.transport.artist, room.transport.provider_art_uri)
+    return ctl, room, full, looks
+
+
+def look_over_the_house(ctl, room):
+    """A room is built anew with each look over the house: what plays is
+    carried over, and the station's description is not."""
+    room.media_metadata = room.media_metadata_uri = ""
+    return ctl._refresh_transport(room)
+
+
+def test_a_paused_station_goes_by_its_name_however_it_is_read(monkeypatch):
+    """Office's Portrait Mode, paused: an event named it, each reading of the
+    room took the name away, and the next event brought it back."""
+    async def go():
+        picture = "https://art.example/portrait-mode.png"
+        ctl, room, full, looks = paused_station(monkeypatch, picture)
+        await ctl._on_transport(event(**full))
+        seen = [looks()]
+        for _ in range(2):
+            await look_over_the_house(ctl, room)
+            await asyncio.sleep(0)
+            seen.append(looks())
+            await ctl._on_transport(event(seq=0, **full))
+            await asyncio.sleep(0)
+            seen.append(looks())
+        assert set(seen) == {("Portrait Mode", "", picture)}
+        assert ctl.services_asked == []
+        assert {shown["title"] for shown in ctl.shown} == {"Portrait Mode"}
+    asyncio.run(go())
+
+
+def test_a_pause_that_names_no_station_shows_the_one_it_was(monkeypatch):
+    async def go():
+        ctl, room, full, looks = paused_station(monkeypatch, "")
+        await ctl._on_transport(event(TransportState="STOPPED", CurrentTrackURI="", CurrentTrackMetaData=""))
+        assert looks()[:2] == ("Portrait Mode", "")
+    asyncio.run(go())
+
+
+def test_a_paused_stations_picture_is_asked_for_once(monkeypatch):
+    """One whose description names no picture: its service is asked, and the
+    answer stands through the events and readings that follow."""
+    async def go():
+        ctl, room, full, looks = paused_station(monkeypatch, "")
+        await ctl._on_transport(event(**full))
+        await asyncio.sleep(0)
+        for _ in range(3):
+            await look_over_the_house(ctl, room)
+            await asyncio.sleep(0)
+            await ctl._on_transport(event(seq=0, **full))
+            await asyncio.sleep(0)
+            assert looks() == ("Portrait Mode", "", "https://art.example/from-the-service.jpg")
+        assert len(ctl.services_asked) == 1
+        # Another station, loaded and not playing, has its own.
+        other = {**full, "AVTransportURI": PORTRAIT.replace("159547", "1"), "AVTransportURIMetaData": didl("Nighttime"),
+                 "EnqueuedTransportURIMetaData": didl("Nighttime")}
+        await ctl._on_transport(event(**other))
+        assert looks()[0] == "Nighttime" and "from-the-service" not in looks()[2]
+    asyncio.run(go())
+
+
+def test_an_emptied_queue_is_called_nothing(monkeypatch):
+    async def go():
+        speaker = Speaker(GetTransportInfo={"CurrentTransportState": "STOPPED"}, GetTransportSettings={}, GetPositionInfo={"TrackURI": "", "TrackMetaData": ""},
+                          GetMediaInfo={"CurrentURI": "x-rincon-queue:RINCON_A01400#0", "CurrentURIMetaData": ""})
+        ctl, room, clock = house(monkeypatch, speaker, state="PLAYING", track_uri=ONE, title="The Song", container_title="Summer Playlist")
+        await ctl._refresh_transport(room)
+        assert (room.transport.title, room.transport.container_title) == ("", "")
+    asyncio.run(go())

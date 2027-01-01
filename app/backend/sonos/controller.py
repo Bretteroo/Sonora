@@ -1431,7 +1431,12 @@ class SonosController:
         if media.get("CurrentURI", "") != transport.media_uri:
             self._forget_source(transport)
         transport.media_uri = media.get("CurrentURI", "")
-        self._apply_media_metadata(transport, media.get("CurrentURIMetaData", ""))
+        described = media.get("CurrentURIMetaData", "")
+        self._apply_media_metadata(transport, described)
+        if described and described != "NOT_IMPLEMENTED":
+            # Kept as an event's is, so that a station's picture is its own
+            # here too, with no question to its service.
+            state.media_metadata, state.media_metadata_uri = described, transport.media_uri
         transport.state = info.get("CurrentTransportState", transport.state)
         transport.status = info.get("CurrentTransportStatus", transport.status)
         transport.play_mode = settings.get("PlayMode", transport.play_mode)
@@ -1451,7 +1456,8 @@ class SonosController:
         if position.get("TrackMetaData") or transport.track_uri:
             self._apply_track_metadata(transport, position.get("TrackMetaData", ""))
         else:
-            self._forget_track(transport)
+            self._forget_track(transport, again=not prev_track)
+            self._name_station(transport)
         if transport.track_uri != prev_track:
             # The badge is the service's word on one track; the next track
             # has none until its own answer arrives, and a library file
@@ -2338,8 +2344,21 @@ class SonosController:
         transport.next_artist = ""
 
     @staticmethod
-    def _forget_track(transport: TransportState) -> None:
-        """Everything the last track said about itself, gone."""
+    def _name_station(transport: TransportState) -> None:
+        """Call a station that holds no track by its own name.
+
+        Sonos Radio's hold none once they are paused. The name came with an
+        event and was gone with the next reading of the room, and Now Playing
+        went back and forth between "Portrait Mode" and "[No music selected]".
+        """
+        if transport.source in _RADIO_SOURCES and not transport.track_uri and transport.container_title:
+            transport.title = transport.container_title
+
+    @staticmethod
+    def _forget_track(transport: TransportState, again: bool = False) -> None:
+        """Everything the last track said about itself, gone. ``again``: there
+        was no track before this either, and the picture is the station's own,
+        which stays."""
         # The stream text too: a queue emptied while a stream was opening
         # kept ZPSTR_CONNECTING, and the room read "Connecting..." over an
         # empty queue with the speaker reporting no track at all. An empty
@@ -2352,7 +2371,8 @@ class SonosController:
         transport.artist = ""
         transport.album = ""
         transport.album_art_uri = ""
-        transport.provider_art_uri = ""
+        if not again:
+            transport.provider_art_uri = ""
         transport.explicit = None
         transport.audio_mime = ""
         transport.audio_pending = False
@@ -3059,7 +3079,7 @@ class SonosController:
             # The last song's words and art had stayed, and a room
             # read "Land Of The Blind - Information Society" over a queue of
             # 0 songs where the Windows app reads "[No music selected]".
-            self._forget_track(transport)
+            self._forget_track(transport, again=not prev_track and not media_changed)
         if "NextTrackMetaData" in props:
             following = parse_didl(props["NextTrackMetaData"] or "")
             head = following[0] if following else None
@@ -3116,6 +3136,7 @@ class SonosController:
         elif props.get("CurrentTrackMetaData") and transport.source == "http_stream":
             # The song's cover may come after the station's own picture.
             self._use_station_art(state)
+        self._name_station(transport)
         self._name_file(transport)
         # A sleep timer set or cleared anywhere shows up here first; clients
         # read the timers again when told.

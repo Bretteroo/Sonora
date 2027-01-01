@@ -133,7 +133,8 @@ function hms(seconds) {
 
 // A song's own address, as against a station's or a list's.
 const SONG = /^x-(?:sonos-http|sonosprog-http|sonosapi-hls-static|sonos-spotify):/i
-// The length of a song that hasn't said it yet. No length at all is a broadcast's, and reads "Live".
+// The length of a song that hasn't said it yet. No length at all is a broadcast's, and reads "Live";
+// so does a song whose station never says one, as it does on a speaker.
 const UNSAID = '-:--:--'
 
 function liveActions(out, song) {
@@ -208,7 +209,7 @@ export function browserTransport(out, system = '') {
     media_uri: out.mediaUri || '',
     // A live stream has no duration and the panes read that as "Live"; a
     // track from a station or a book has one, and can be moved within.
-    track_duration: out.duration ? hms(out.duration) : song ? UNSAID : '0:00:00',
+    track_duration: out.duration ? hms(out.duration) : song && !out.program?.unsaid ? UNSAID : '0:00:00',
     rel_time: hms(out.position),
     position: out.position,
     // When that second began, as a speaker's report carries when it was read: the place in the

@@ -107,13 +107,14 @@ is([keys.can_next, keys.can_previous, keys.can_seek], [true, true, true], 'one t
 localOut.seek(120)
 is(on().currentTime, 120, 'and is moved in')
 
-// A song in pieces, none with a length said: counted through them, and with no length shown.
+// A song in pieces, none with a length said: counted through them, and with no length shown, as on
+// a speaker, which reports 0:00:00 and is drawn as "Live".
 Object.assign(lengths, { p1: 20, p2: 130 })
 const piece = (n, part) => song(n, { url: `p${n}`, title: 'Bad Habits', duration: 0 }, part ? { part: true } : {})
 await begin(piece(1))
 answers = { early: piece(2, true) }
 to(12)
-is([localOut.state.position, localOut.state.duration, browserTransport(localOut.state).track_duration], [12, 0, '-:--:--'], 'a piece shows no length')
+is([localOut.state.position, localOut.state.duration, browserTransport(localOut.state).track_duration], [12, 0, '0:00:00'], 'a piece shows no length')
 await settle(); on().end(); await settle(); to(5)
 is([localOut.state.position, localOut.state.offset], [25, 20], 'the second piece counts on from the first')
 answers = { early: song(3) }

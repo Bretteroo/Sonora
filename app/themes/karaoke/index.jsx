@@ -435,7 +435,8 @@ function VfdTyped({ text }) {
 }
 
 // A key that does one thing pressed and another held: held, it calls onHold at once and then
-// every so often for as long as it stays down, and the press it ends with is swallowed.
+// every so often for as long as it stays down, and the press it ends with is swallowed. One that
+// was slid off ends with no press, so a press from the keyboard (its detail is 0) is always its own.
 function useHold(onHold, delay = 450, every = 140) {
   const state = useRef({ timer: 0, held: false })
   const hold = useRef(onHold)
@@ -456,7 +457,7 @@ function useHold(onHold, delay = 450, every = 140) {
       },
       onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop,
     },
-    swallowed: () => { const held = state.current.held; state.current.held = false; return held },
+    swallowed: (event) => { const held = state.current.held; state.current.held = false; return held && event?.detail !== 0 },
   }
 }
 
@@ -796,8 +797,8 @@ export function Shell() {
   const seekRef = useRef(null)
   const holdPrev = useHold(() => seekRef.current?.(-1))
   const holdNext = useHold(() => seekRef.current?.(1))
-  const prevKey = () => { if (!holdPrev.swallowed()) step(-1) }
-  const nextKey = () => { if (!holdNext.swallowed()) step(1) }
+  const prevKey = (event) => { if (!holdPrev.swallowed(event)) step(-1) }
+  const nextKey = (event) => { if (!holdNext.swallowed(event)) step(1) }
   // The two keys that step through the rooms, either side of the room's window on a phone and beside
   // Prev and Next on the desktop plate.
   const roomKeys = (className = '') => [

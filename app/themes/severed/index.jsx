@@ -1779,7 +1779,7 @@ function Trackball({ target, t, off = false }) {
            if (by) { event.preventDefault(); move(0, by / 3) }
            if (across) { event.preventDefault(); move(across / 3, 0) }
          }}
-         onPointerDown={(event) => { drag.current = { x: pt(event.clientX), y: pt(event.clientY) }; event.currentTarget.setPointerCapture(event.pointerId) }}
+         onPointerDown={(event) => { if (event.button !== 0) return; drag.current = { x: pt(event.clientX), y: pt(event.clientY) }; event.currentTarget.setPointerCapture(event.pointerId) }}
          onPointerMove={(event) => {
            if (!drag.current) return
            const dx = pt(event.clientX) - drag.current.x

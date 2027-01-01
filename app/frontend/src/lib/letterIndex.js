@@ -250,6 +250,7 @@ export function useLetterDrag(jump) {
   }
   return {
     onPointerDown: (event) => {
+      if (event.button !== 0) return
       dragging.current = true
       last.current = ''
       event.currentTarget.setPointerCapture?.(event.pointerId)

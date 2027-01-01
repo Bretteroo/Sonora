@@ -148,7 +148,7 @@ function Wheel({ onOk }) {
   useEffect(() => stop, []) // eslint-disable-line react-hooks/exhaustive-deps
   const up = stop
   return (
-    <div className="c1-wheel" ref={ring} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div className="c1-wheel" ref={ring} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(event) => event.preventDefault()}>
       <button type="button" className="c1-ok" aria-label="OK" data-down={okDown || undefined}
               onPointerDown={(e) => { e.preventDefault(); setOkDown(true); onOk() }} onPointerUp={() => setOkDown(false)} onPointerLeave={() => setOkDown(false)} onPointerCancel={() => setOkDown(false)} />
     </div>

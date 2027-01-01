@@ -289,7 +289,7 @@ function Wheel({ onTurn, onOk, onOkUp = null, level, muted, label, flash = '' })
   const arc = (from, to) => { const [x0, y0] = at(from); const [x1, y1] = at(to); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}` }
   const shown = Math.max(0, Math.min(100, level ?? 0))
   return (
-    <div className="c3-wheel" ref={ring} data-muted={muted || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div className="c3-wheel" ref={ring} data-muted={muted || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(event) => event.preventDefault()}>
       <svg className="c3-wheel-light" viewBox="0 0 320 320" aria-hidden="true">
         <path className="c3-wheel-light-track" d={arc(130, 410)} />
         {/* The whole track, dashed as far as the level: a dash eases smoothly where a new path swung free of the track. */}
@@ -329,20 +329,23 @@ function useGrooves() {
 }
 
 // A key of the case: down while a finger or the mouse button is on it. `onDown` at the press,
-// `onUp` when it is let go on the key, `onHeld` once, when it has been down for a moment; one that
-// `repeats` goes on while it is held.
+// `onUp` at its end, told whether it was a whole press: it was not where the pointer slid off the
+// key, and then only what the press began (a wait, a key held down in a game) is ended. `onHeld`
+// once, when it has been down for a moment; one that `repeats` goes on while it is held.
 const HELD_MS = 650
 function HardKey({ className = '', label, onDown, onUp = null, onHeld = null, repeats = false, disabled = false, pressed = null, act = null, children }) {
   const timers = useRef(null)
   const [down, setDown] = useState(false)
   const fn = useRef({})
   fn.current = { onDown, onUp, onHeld }
-  const stop = (send) => {
+  const stop = (whole) => {
     setDown(false)
     if (!timers.current) return
     clearTimeout(timers.current.first); clearInterval(timers.current.each); clearTimeout(timers.current.held)
     timers.current = null
-    if (send && fn.current.onUp) { crossfade(); fn.current.onUp() }
+    if (!fn.current.onUp) return
+    if (whole) crossfade()
+    fn.current.onUp(whole)
   }
   const start = (event) => {
     event.preventDefault()
@@ -360,7 +363,7 @@ function HardKey({ className = '', label, onDown, onUp = null, onHeld = null, re
     <button type="button" className={`c3-key ${className}`} aria-label={label} title={label} data-act={act || undefined} data-down={down || undefined} aria-disabled={disabled || undefined}
             aria-pressed={pressed === null ? undefined : Boolean(pressed)}
             onPointerDown={start} onPointerUp={() => stop(true)} onPointerLeave={() => stop(false)} onPointerCancel={() => stop(false)}
-            onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && !event.repeat && !disabled) { event.preventDefault(); crossfade(); onDown?.(); onUp?.() } }}
+            onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && !event.repeat && !disabled) { event.preventDefault(); crossfade(); onDown?.(); onUp?.(true) } }}
             onContextMenu={(event) => event.preventDefault()}>
       {children}
     </button>
@@ -1048,10 +1051,11 @@ export function Shell() {
       groups.forEach((g) => actions.setMute(g.coordinator, !all, true))
     }, 3000)
   }
-  const muteUp = () => {
+  const muteUp = (whole) => {
     if (!muteHold.current) return
     clearTimeout(muteHold.current)
     muteHold.current = null
+    if (!whole) return
     // On the page of every room's volume, Mute is the row's: that room alone, or the group.
     const row = mixRow()
     if (row) { row.querySelector('.c3-ibtn')?.click(); return }
@@ -1090,11 +1094,11 @@ export function Shell() {
     // A volume still on the screen is that of the room before.
     clearTimeout(hudTimer.current); setHud(false)
   }
-  const homeUp = () => {
+  const homeUp = (whole) => {
     if (!homeHold.current) return
     clearTimeout(homeHold.current)
     homeHold.current = null
-    if (locked || homeHeld.current) return
+    if (!whole || locked || homeHeld.current) return
     // In a game, Home asks first.
     if (doom.current) { if (doomName !== null) endDoomName(null); setDoomAsk(true); return }
     // At Home with nothing over it, Home is the Now Playing of the room the wheel is on (else the

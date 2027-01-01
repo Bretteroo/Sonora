@@ -66,9 +66,9 @@ function Stepper({ shown, small = false, onStep, side, label, value, min, max })
   const arrow = (up) => <svg viewBox="0 0 38 24" width="38" height="24" aria-hidden="true"><path d={up ? 'M19 0 38 24H0z' : 'M0 0h38L19 24z'} fill="currentColor" /></svg>
   return (
     <div className="c3-stepper" data-side={side} role="button" tabIndex={0} data-autofocus={side === 'l' ? '' : undefined} aria-label={label} aria-valuetext={String(shown)}>
-      <button type="button" className="c3-stepper-up" aria-label="+" tabIndex={-1} data-c3-skip onPointerDown={() => press(1)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>{arrow(true)}</button>
+      <button type="button" className="c3-stepper-up" aria-label="+" tabIndex={-1} data-c3-skip onPointerDown={(event) => { if (event.button === 0) press(1) }} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>{arrow(true)}</button>
       <output className="c3-stepper-shown" data-small={small || undefined}>{shown}</output>
-      <button type="button" className="c3-stepper-down" aria-label="-" tabIndex={-1} data-c3-skip onPointerDown={() => press(-1)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>{arrow(false)}</button>
+      <button type="button" className="c3-stepper-down" aria-label="-" tabIndex={-1} data-c3-skip onPointerDown={(event) => { if (event.button === 0) press(-1) }} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>{arrow(false)}</button>
       {/* What the wheel turns: a step a notch, up the column for more. It reaches one past each
           end, so a turn past the last goes round to the first, as the arrows do. */}
       <input type="range" className="c3-stepper-range" tabIndex={-1} data-c3-skip data-wheel-step="1" min={min - 1} max={max + 1} step="1" value={value} aria-hidden="true"

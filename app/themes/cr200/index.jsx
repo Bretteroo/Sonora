@@ -581,20 +581,26 @@ export function Shell() {
     volumeTimer.current = setTimeout(() => setVolumeOpen(false), 4000)
   }, [])
   useEffect(() => () => clearTimeout(volumeTimer.current), [])
-  // A key held goes on stepping the volume, as the rocker does.
+  // A key held goes on stepping the volume, as the rocker does, until it is let go or the pointer
+  // slides off it.
   const rocking = useRef(null)
+  const rockEnd = () => { clearTimeout(rocking.current?.wait); clearInterval(rocking.current?.run); rocking.current = null }
+  useEffect(() => rockEnd, [])
   const rock = (delta) => {
+    rockEnd()
     if (off) { setOff(false); return }
     if (locked) return
     if (!activeZone) return
     keySound('down', 1)
     volumeBy(delta)
     showVolume()
-    clearInterval(rocking.current)
-    let wait = setTimeout(() => { rocking.current = setInterval(() => { volumeByRef.current(delta); showVolume() }, 140) }, 420)
-    const stop = () => { clearTimeout(wait); clearInterval(rocking.current); document.removeEventListener('pointerup', stop); document.removeEventListener('pointercancel', stop) }
-    document.addEventListener('pointerup', stop)
-    document.addEventListener('pointercancel', stop)
+    const again = () => {
+      const now = wheelState.current
+      if (now.off || now.locked || !now.activeZone) { rockEnd(); return }
+      volumeByRef.current(delta)
+      showVolume()
+    }
+    rocking.current = { wait: setTimeout(() => { rocking.current.run = setInterval(again, 140) }, 420) }
   }
   const volumeByRef = useRef(volumeBy)
   volumeByRef.current = volumeBy
@@ -819,17 +825,19 @@ export function Shell() {
             )}
           </div>
         </div>
-        <div className="cr-keys" role="group" data-night={night || dark ? '' : undefined} data-preview={showKeys ? '' : undefined} style={{ '--cr-lit-level': prefs.buttonBrightness / 100 }}>
+        {/* A key pressed with the mouse's other button is a key pressed. The browser's own menu would
+            open there, and where it takes the release (Chromium, on Linux) the key stayed down. */}
+        <div className="cr-keys" role="group" onContextMenu={(event) => event.preventDefault()} data-night={night || dark ? '' : undefined} data-preview={showKeys ? '' : undefined} style={{ '--cr-lit-level': prefs.buttonBrightness / 100 }}>
           <button type="button" className="cr-hkey cr-hkey-mute" aria-pressed={Boolean(muted)} aria-label={muted ? t('common.unmute') : t('common.mute')} title={muted ? t('common.unmute') : t('common.mute')}
                   disabled={!activeZone} onPointerDown={muteDown} onPointerUp={muteUp} onPointerLeave={() => { clearTimeout(muteHold.current); muteHold.current = null }}
                   onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && !event.repeat && activeZone) actions.setMute(activeZone.uuid, !muted, grouped) }}>
             <MuteMark />
           </button>
           <span className="cr-hkey cr-hkey-rocker" ref={rockerRef}>
-            <button type="button" aria-label={t('desk.shortcuts.volDown')} title={t('desk.shortcuts.volDown')} disabled={!activeZone} onPointerDown={() => rock(-2)}
+            <button type="button" aria-label={t('desk.shortcuts.volDown')} title={t('desk.shortcuts.volDown')} disabled={!activeZone} onPointerDown={() => rock(-2)} onPointerUp={rockEnd} onPointerLeave={rockEnd} onPointerCancel={rockEnd}
                     onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { volumeBy(-2); showVolume() } }}><MinusMark /></button>
             <WedgeMark />
-            <button type="button" aria-label={t('desk.shortcuts.volUp')} title={t('desk.shortcuts.volUp')} disabled={!activeZone} onPointerDown={() => rock(2)}
+            <button type="button" aria-label={t('desk.shortcuts.volUp')} title={t('desk.shortcuts.volUp')} disabled={!activeZone} onPointerDown={() => rock(2)} onPointerUp={rockEnd} onPointerLeave={rockEnd} onPointerCancel={rockEnd}
                     onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { volumeBy(2); showVolume() } }}><PlusMark /></button>
           </span>
           <button type="button" className="cr-hkey cr-hkey-rooms" aria-label={t('cr.prog.rooms')} title={t('cr.prog.rooms')}

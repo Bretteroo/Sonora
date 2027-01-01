@@ -155,7 +155,7 @@ function Dial({ part, h, m, twelve, onHour, onMinute, onReleased, label }) {
   const angle = (selected / 12) * 360 - 90
   return (
     <div className="mg-tp-dial" ref={ref} role="group" aria-label={label}
-         onPointerDown={(event) => { dragging.current = true; event.currentTarget.setPointerCapture?.(event.pointerId); pick(event) }}
+         onPointerDown={(event) => { if (event.button !== 0) return; dragging.current = true; event.currentTarget.setPointerCapture?.(event.pointerId); pick(event) }}
          onPointerMove={(event) => { if (dragging.current) pick(event) }}
          onPointerUp={() => { if (dragging.current) { dragging.current = false; onReleased() } }}
          onPointerCancel={() => { dragging.current = false }}>

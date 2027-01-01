@@ -70,9 +70,9 @@ function Stepper({ shown, small = false, onStep, side, label }) {
   const arrow = (up) => <svg viewBox="0 0 38 24" width="38" height="24" aria-hidden="true"><path d={up ? 'M19 0 38 24H0z' : 'M0 0h38L19 24z'} fill="currentColor" /></svg>
   return (
     <div className="cr-stepper" data-side={side} role="spinbutton" aria-label={label} aria-valuetext={String(shown)}>
-      <button type="button" className="cr-stepper-up" aria-label="+" onPointerDown={() => press(1)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>{arrow(true)}</button>
+      <button type="button" className="cr-stepper-up" aria-label="+" onPointerDown={(event) => { if (event.button === 0) press(1) }} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>{arrow(true)}</button>
       <output className="cr-stepper-shown" data-small={small || undefined}>{shown}</output>
-      <button type="button" className="cr-stepper-down" aria-label="-" onPointerDown={() => press(-1)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>{arrow(false)}</button>
+      <button type="button" className="cr-stepper-down" aria-label="-" onPointerDown={(event) => { if (event.button === 0) press(-1) }} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>{arrow(false)}</button>
     </div>
   )
 }

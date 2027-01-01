@@ -1,6 +1,7 @@
 // Fiber Optic: a lamp of glass threads set behind the cover of what plays: hundreds of them springing
 // out of its foot and arching over by their own weight, dark along their length and bright at their
-// very ends. The lamp turns slowly, and the color under them goes round.
+// very ends. The lamp turns slowly, and the color under them goes round. Now and then a thread is
+// nudged, each at times of its own, and bobs until it has settled.
 export default { fine: true, source: `
 vec3 fiberHue(float h) {
   h = fract(h) * 4.0;
@@ -51,13 +52,21 @@ vec3 picture(vec2 p, float t, out vec3 spark) {
       vec2 h = hash22(vec2(k, 3.0 + 11.0 * f + floor(u_seed)));
       float at = (k + 0.7 * (h.x - 0.5)) / many * 3.14159265;
       if (at < -0.9 || at > 4.04) continue;
-      vec2 way = vec2(cos(at), sin(at));
+      // A nudge swings a thread to either side, the more the farther along it, and a long one bobs
+      // slower than a short one. Most nudges are light.
+      float wait = 3.0 + 3.6 * h.x;
+      float count = t / wait + 7.0 * h.y;
+      float since = fract(count) * wait;
+      float hard = 2.0 * hash2(vec2(floor(count), k + 13.0 * f)) - 1.0;
+      float swing = 0.034 * hard * abs(hard) * exp(-1.3 * since) * sin(since * (7.6 - 3.4 * h.y));
+      vec2 way = vec2(cos(at + swing), sin(at + swing));
       // (None goes on past the top of its fan, where it would come down again behind the others.)
       float long_ = min(0.3 + 0.62 * h.y, 0.49 / (sag * max(way.y, 0.3)));
       // How far the point is from its end, and how far beside it, as the turned fan shows them.
       vec2 end_ = size * (q - vec2(way.x * flat_ * long_, (sag * long_ - way.y) * long_));
       float d2 = dot(end_, end_);
-      float off = (a - at) * s * size * flat_ * (1.0 - 2.0 * sag * s * way.y) / max(length(vec2(way.x * flat_, way.y - 2.0 * sag * s)), 0.01);
+      float off = (a - at - swing * s / long_) * s * size * flat_ * (1.0 - 2.0 * sag * s * way.y) / max(length(vec2(way.x * flat_, way.y - 2.0 * sag * s)), 0.01);
+      if (d2 > 100.0 && abs(off) > 3.0) continue;
       float left = (long_ - s) * size;
       // The threads on the far side are dimmer than the near ones.
       float near = shown * (0.72 + 0.28 * clamp(way.x * sin(turned) * s * 1.6, -1.0, 1.0));

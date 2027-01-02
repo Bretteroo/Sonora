@@ -25,7 +25,7 @@ which is plain HTTP: no browser is needed.
 
 Handling of credentials: an email and password are used once to obtain a
 session and are never stored, logged, or written to disk. The resulting session
-cookies are held in memory and also written to the data dir (mode 0600) so the
+cookies are held in memory and also kept, encrypted, in the data dir (sealed.py) so the
 sign-in survives a restart instead of dropping every time the process stops;
 they are validated on startup and discarded if the web app no longer accepts
 them. The access token inside the session cookie lasts a day, and only asking
@@ -44,13 +44,15 @@ import json
 import logging
 import urllib.parse
 from dataclasses import dataclass, field
-from pathlib import Path
+from http.cookies import Morsel
 from time import monotonic, time
 from typing import NoReturn
 
 import aiohttp
+from yarl import URL
 
 from ..config import settings
+from .sealed import Sealed
 
 log = logging.getLogger(__name__)
 
@@ -136,6 +138,29 @@ class CloudError(Exception):
 class NotSignedIn(CloudError):
     def __init__(self) -> None:
         super().__init__("not signed in to Sonos")
+
+
+#: What is kept of a cookie beside its name and its value.
+_ABOUT_A_COOKIE = ("domain", "path", "expires", "secure", "httponly", "samesite")
+
+
+def _cookies_of(jar: aiohttp.CookieJar) -> list[dict]:
+    """A jar's cookies, to be set again as they were."""
+    return [{"name": cookie.key, "value": cookie.value, "coded": cookie.coded_value,
+             **{said: cookie[said] for said in _ABOUT_A_COOKIE if cookie[said]}} for cookie in jar]
+
+
+def _jar_of(cookies: list[dict]) -> aiohttp.CookieJar:
+    jar = aiohttp.CookieJar()
+    for kept in cookies:
+        cookie: Morsel = Morsel()
+        cookie.set(kept["name"], kept["value"], kept["coded"])
+        for said in _ABOUT_A_COOKIE:
+            if kept.get(said):
+                cookie[said] = kept[said]
+        jar.update_cookies({cookie.key: cookie}, URL.build(
+            scheme="https", host=kept.get("domain") or URL(APP).host, path=kept.get("path") or "/"))
+    return jar
 
 
 @dataclass(slots=True)
@@ -238,11 +263,11 @@ class SonosCloud:
         #: before the drop does not store what it found.
         self._inflight: dict[tuple, asyncio.Task] = {}
         self._gen: dict[tuple, int] = {}
-        #: The session survives a restart through these two files: the cookie
-        #: jar (aiohttp's own pickle format) and a little sidecar naming who is
-        #: signed in. Both are written mode 0600 and live only in the data dir.
-        self._cookie_file = settings.data_dir / "cloud_session.cookies"
-        self._meta_file = settings.data_dir / "cloud_session.json"
+        #: The session survives a restart through this file: its cookies, and
+        #: who is signed in. ``_plain`` is where Sonora 1.5.1 and before kept
+        #: the two, unencrypted.
+        self._kept = Sealed.of(settings, "cloud_session")
+        self._plain = (settings.data_dir / "cloud_session.cookies", settings.data_dir / "cloud_session.json")
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -326,19 +351,15 @@ class SonosCloud:
         async with self._lock:
             if self.signed_in:
                 return True
-            if not self._cookie_file.exists():
-                return False
             try:
-                meta = json.loads(self._meta_file.read_text())
-            except (OSError, ValueError):
-                meta = {}
-            jar = aiohttp.CookieJar()
-            try:
-                jar.load(self._cookie_file)
-            except (OSError, ValueError, EOFError) as exc:
+                found = self._stored()
+            except Exception as exc:  # noqa: BLE001 - whatever is wrong with it, it is no session
                 log.info("could not read stored Sonos session: %s", exc)
                 self._forget()
                 return False
+            if found is None:
+                return False
+            jar, meta = found
             session = aiohttp.ClientSession(
                 cookie_jar=jar,
                 headers={"User-Agent": USER_AGENT},
@@ -376,24 +397,41 @@ class SonosCloud:
             return True
 
     def _persist(self) -> None:
-        """Write the current session's cookies and owner to the data dir."""
-        if self._session is None:
-            return
+        """Keep the current session's cookies and owner in the data dir."""
+        if self._session is not None:
+            self._write(self._session.cookie_jar, {"email": self._email, "user_id": self._user_id})
+
+    def _write(self, jar: aiohttp.CookieJar, whose: dict) -> None:
         try:
-            self._cookie_file.parent.mkdir(parents=True, exist_ok=True)
-            self._session.cookie_jar.save(self._cookie_file)
-            self._cookie_file.chmod(0o600)
-            self._meta_file.write_text(json.dumps(
-                {"email": self._email, "user_id": self._user_id}))
-            self._meta_file.chmod(0o600)
+            self._kept.write(json.dumps({**whose, "cookies": _cookies_of(jar)}).encode())
+            for path in self._plain:
+                path.unlink(missing_ok=True)
         except OSError as exc:
             log.warning("could not persist Sonos session: %s", exc)
 
-    def _forget(self) -> None:
-        """Remove the persisted session files."""
-        for path in (self._cookie_file, self._meta_file):
+    def _stored(self) -> tuple[aiohttp.CookieJar, dict] | None:
+        """The session an earlier run kept, and whose it is. Raises where it makes no sense."""
+        cookies, owner = self._plain
+        if cookies.exists():
+            jar = aiohttp.CookieJar()
+            jar.load(cookies)
             try:
-                path.unlink()
+                whose = json.loads(owner.read_text())
+            except (OSError, ValueError):
+                whose = {}
+            self._write(jar, whose)
+            return jar, whose
+        kept = self._kept.read()
+        if kept is None:
+            return None
+        whose = json.loads(kept)
+        return _jar_of(whose.pop("cookies")), whose
+
+    def _forget(self) -> None:
+        """Remove the persisted session."""
+        for remove in (self._kept.forget, *(path.unlink for path in self._plain)):
+            try:
+                remove()
             except OSError:
                 pass
 

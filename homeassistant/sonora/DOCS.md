@@ -42,12 +42,14 @@ sidebar doesn't use either port, so it keeps working whatever you choose.
 
 ## Your data
 
-Sonora keeps its sign-ins to Sonos and to music services, and any themes you
-upload, in the app's data folder. Home Assistant backups include it.
+Sonora keeps its sign-ins to Sonos, to music services, and to your music
+folders, and any themes you upload, in the app's data folder. Home Assistant
+backups include it, so you shouldn't have to sign in again after you restore
+one.
 
-The logins of your music folders are kept there too, encrypted. A backup
-leaves out the key that opens them, so after you restore one, Sonora asks for
-those logins again.
+The sign-ins are encrypted, and a backup also holds the key that opens them.
+Home Assistant encrypts its backups by default. If you turn that off, or
+download a backup unencrypted, keep the file somewhere safe.
 
 ## Support
 

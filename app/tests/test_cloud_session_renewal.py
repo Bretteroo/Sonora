@@ -33,8 +33,8 @@ class _Response:
 
 
 class _Jar:
-    def save(self, path):
-        path.write_bytes(b"jar")
+    def __iter__(self):
+        return iter(())
 
 
 class _Session:
@@ -121,7 +121,7 @@ def test_a_session_sonos_has_ended_signs_out_and_is_forgotten(cloud):
         return cloud.signed_in
 
     assert asyncio.run(go()) is False
-    assert not cloud._cookie_file.exists()
+    assert not cloud._kept.file.exists()
 
 
 def test_callers_arriving_together_share_one_renewal(cloud):

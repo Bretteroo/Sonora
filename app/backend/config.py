@@ -62,13 +62,13 @@ class Settings:
     #: Where runtime state that must survive a restart is kept, outside the
     #: repository. Music-service login tokens live here (see the controller).
     data_dir: Path = field(default_factory=lambda: _data_dir())
-    #: Where the key to the encrypted logins is kept (sonos/sealed.py), if
+    #: Where the key to the encrypted sign-ins is kept (sonos/sealed.py), if
     #: anywhere but beside them.
     key_given: str = os.environ.get("SONORA_KEY_FILE", "")
 
     @property
     def key_file(self) -> Path:
-        return Path(self.key_given) if self.key_given else self.data_dir / "library_logins.key"
+        return Path(self.key_given) if self.key_given else self.data_dir / "sign_ins.key"
 
 
 settings = Settings()

@@ -28,12 +28,12 @@ panel_admin: false
 environment:
   # Lets Sonora trust the headers Home Assistant's proxy sends (backend/ingress.py).
   SONORA_HA_INGRESS: "1"
-# What Sonora can fetch again; a backup needn't carry it. And the key to the
-# encrypted logins of music folders, which a backup must not have beside them.
+# What Sonora can fetch again; a backup needn't carry it. It does carry the key
+# to the encrypted sign-ins: Home Assistant encrypts its backups by default, and
+# without the key a restored Sonora would have to be signed in again.
 backup_exclude:
   - logocache
   - products
-  - library_logins.key
 # The ports Sonora listens on, on the Configuration tab. The app uses the
 # host's network, so both have to be free on the Home Assistant machine.
 options:

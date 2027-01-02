@@ -1,4 +1,4 @@
-"""A file that only this copy of Sonora can read.
+"""A file that only this copy of Sonora can read: the sign-ins it keeps.
 
 What is in it is encrypted, with a key that is kept in a file of its own. It
 opens without anyone there, as it has to after a restart, so it is no secret
@@ -23,6 +23,8 @@ import logging
 import os
 import sys
 import time
+from contextlib import suppress
+from functools import lru_cache
 from pathlib import Path
 
 from .credentials import _pad, aes128_cbc, aes128_cbc_decrypt
@@ -66,19 +68,32 @@ def this_computer() -> bytes:
         return b""
 
 
+@lru_cache(maxsize=2)
+def _stretched(words: bytes) -> bytes:
+    """A key out of somebody's own words, slow to guess at and worked out once."""
+    return hashlib.pbkdf2_hmac("sha256", words, b"Sonora", 200_000)
+
+
 class Sealed:
     """One such file. ``given`` says the key's file was named by whoever runs
     Sonora: it may hold words of their own, and goes wherever they take it."""
 
+    @classmethod
+    def of(cls, settings, name: str) -> "Sealed":
+        """The file ``name`` in Sonora's data folder. They all have one key."""
+        return cls(settings.data_dir / name, settings.key_file, bool(settings.key_given))
+
     def __init__(self, file: Path, key_file: Path, given: bool = False):
         self.file, self.key_file, self.given = file, key_file, given
 
-    def _key(self, make: bool = False) -> bytes | None:
+    def _keys(self, make: bool = False) -> list[bytes]:
+        """The key, and after it the one from before this computer had an id,
+        if it has one now: a system update can bring it."""
         try:
             held = self.key_file.read_bytes().strip()
         except FileNotFoundError:
             if not make:
-                return None
+                return []
             held = base64.urlsafe_b64encode(os.urandom(32))
             self.key_file.parent.mkdir(parents=True, exist_ok=True)
             with open(os.open(self.key_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
@@ -86,15 +101,25 @@ class Sealed:
         if not held:
             raise OSError(f"{self.key_file} is empty")
         if self.given:
-            return hashlib.pbkdf2_hmac("sha256", held, b"Sonora", 200_000)
-        return hmac.new(held, this_computer(), hashlib.sha256).digest()
+            return [_stretched(held)]
+        return [hmac.new(held, bound, hashlib.sha256).digest() for bound in dict.fromkeys((this_computer(), b""))]
 
     def read(self) -> bytes | None:
         """What was written, or None where nothing was, or not by this copy."""
         try:
             token = self.file.read_bytes()
-            key = self._key()
-            return unseal(token, key) if key else None
+            keys = self._keys()
+            if not keys:
+                raise OSError("its key is not there")
+            try:
+                return unseal(token, keys[0])
+            except ValueError:
+                if len(keys) < 2:
+                    raise
+            data = unseal(token, keys[1])
+            with suppress(OSError):
+                self.write(data)            # bound to this computer from now on
+            return data
         except FileNotFoundError:
             return None
         except (OSError, ValueError) as exc:
@@ -103,9 +128,12 @@ class Sealed:
 
     def write(self, data: bytes) -> None:
         """Written whole or not at all, and never without its seal. Raises OSError."""
-        token = seal(data, self._key(make=True))
+        token = seal(data, self._keys(make=True)[0])
         self.file.parent.mkdir(parents=True, exist_ok=True)
         part = self.file.with_name(self.file.name + ".new")
         with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as out:
             out.write(token + b"\n")
         os.replace(part, self.file)
+
+    def forget(self) -> None:
+        self.file.unlink(missing_ok=True)

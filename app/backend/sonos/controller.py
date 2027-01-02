@@ -22,6 +22,7 @@ import json
 import logging
 from collections import Counter
 from collections.abc import Coroutine
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from time import monotonic, time
@@ -762,10 +763,10 @@ class SonosController:
         self._picture_hunts: dict[str, float] = {}
         self.zones: dict[str, ZoneState] = {}
         #: Music-service credentials Sonora obtained itself by linking an
-        #: account, keyed by (household id, service id). Held in memory only;
-        #: they also live on the speakers, but the firmware will not read them
-        #: back, so a service linked through Sonora is browsable only while
-        #: this process keeps the token it received at link time.
+        #: account. They also live on the speakers, but the firmware will not
+        #: read them back, so a service linked through Sonora is browsable
+        #: only with the token received at link time, which is kept across
+        #: restarts, encrypted (sealed.py).
         #: Keyed by (household id, service id, household account id). A
         #: service several people use (Spotify Family on Sonos is one account
         #: per member) is linked once per account, so each row browses and
@@ -773,7 +774,7 @@ class SonosController:
         #: before accounts were tracked, or for a service the household does
         #: not have; see credentials_for.
         self.service_tokens: dict[tuple[str, int, str], dict[str, str]] = {}
-        self._token_file = settings.data_dir / "service_tokens.json"
+        self._token_file = Sealed.of(settings, "service_tokens")
         #: Each household's AlarmListVersion count, by household id, to
         #: ignore the repeats every subscription renewal brings.
         self._alarm_version: dict[str, str] = {}
@@ -787,8 +788,7 @@ class SonosController:
         self._linked_file = settings.data_dir / "linked_services.json"
         #: The music library's songs, for the room that plays in the page, and
         #: the folders each system lists, with when that was read.
-        self.folder_logins = FolderLogins(Sealed(
-            settings.data_dir / "library_logins", settings.key_file, bool(settings.key_given)))
+        self.folder_logins = FolderLogins(Sealed.of(settings, "library_logins"))
         self.library_files = LibraryFiles(FileServers(self._file_server), self.folder_logins)
         self._music_folders: dict[str, tuple[float, list[str]]] = {}
         self._shares_at: dict[str, str] = {}
@@ -1175,6 +1175,8 @@ class SonosController:
             self._services_refresh.cancel()
         for task in self._asking.values():
             task.cancel()
+        if self._token_writer is not None:
+            await self._token_writer
         await self.events.stop()
         await self.cloud.close()
         await self.library_files.servers.close()
@@ -5767,11 +5769,17 @@ class SonosController:
 
     def _load_service_tokens(self) -> None:
         """Read persisted music-service tokens, if any, from the data dir."""
-        try:
-            raw = json.loads(self._token_file.read_text())
-        except (OSError, ValueError):
-            return
-        for entry in raw:
+        # Sonora 1.5.1 and before kept them in a plain file. Where that is there beside the
+        # encrypted one, someone went back to such a Sonora for a while, and the login of a
+        # service in it is the newer.
+        plain, kept = self._token_file.file.with_suffix(".json"), [self._token_file.read()]
+        with suppress(OSError):
+            kept.append(plain.read_bytes())
+        rows = []
+        for data in kept:
+            with suppress(ValueError, TypeError):
+                rows += json.loads(data or b"[]")
+        for entry in rows:
             try:
                 key = (entry["household"], int(entry["sid"]),
                        str(entry.get("account", "") or ""))
@@ -5782,6 +5790,8 @@ class SonosController:
                     "system_udn": str(entry.get("system_udn", "") or "")}
             except (KeyError, TypeError, ValueError):
                 continue
+        if len(kept) > 1 and self._seal_tokens(self._token_rows()):
+            plain.unlink(missing_ok=True)
 
     def remember_service_token(self, household_id: str, sid: int,
                                token: str, key: str, account_id: str = "",
@@ -5879,21 +5889,45 @@ class SonosController:
         if dropped:
             self._persist_tokens()
 
+    #: The task that writes the services' logins down, and whether they have changed since it began.
+    _token_writer: asyncio.Task | None = None
+    _tokens_changed = False
+
     def _persist_tokens(self) -> None:
-        payload = [
+        """Keep the services' logins, encrypted. That takes a small computer a
+        moment, so it is done beside everything else, and once for all that
+        changed meanwhile."""
+        self._tokens_changed = True
+        if self._token_writer is not None and not self._token_writer.done():
+            return
+        try:
+            self._token_writer = asyncio.get_running_loop().create_task(self._write_tokens(), name="services' logins")
+        except RuntimeError:            # nothing else is running
+            self._tokens_changed = False
+            self._seal_tokens(self._token_rows())
+
+    async def _write_tokens(self) -> None:
+        while self._tokens_changed:
+            self._tokens_changed = False
+            await asyncio.to_thread(self._seal_tokens, self._token_rows())
+
+    def _token_rows(self) -> bytes:
+        return json.dumps([
             {"household": hid, "sid": s, "account": a,
              "token": v["token"], "key": v["key"],
              "standalone": bool(v.get("standalone", False)),
              "seen_accounts": list(v.get("seen_accounts") or []),
              "system_udn": v.get("system_udn", "")}
             for (hid, s, a), v in self.service_tokens.items()
-        ]
+        ]).encode()
+
+    def _seal_tokens(self, rows: bytes) -> bool:
         try:
-            self._token_file.parent.mkdir(parents=True, exist_ok=True)
-            self._token_file.write_text(json.dumps(payload))
-            self._token_file.chmod(0o600)
+            self._token_file.write(rows)
         except OSError as exc:
             log.warning("could not persist service tokens: %s", exc)
+            return False
+        return True
 
     def _load_linked_services(self) -> None:
         """Read persisted Sonora-linked service entries, if any."""

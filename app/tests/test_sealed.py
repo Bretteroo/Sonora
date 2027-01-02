@@ -1,4 +1,4 @@
-"""The logins of music folders are saved encrypted, and without the passwords."""
+"""What Sonora signs in with is saved encrypted, and a music folder's login without the password."""
 
 import base64
 import json
@@ -17,7 +17,7 @@ TOKEN = b"gAAAAAAdwJ6wAAECAwQFBgcICQoLDA0ODy021cpGVWKZ_eEwCGM4BLLF_5CV9dOPmrhuVU
 
 @pytest.fixture
 def place(tmp_path):
-    return tmp_path / "data" / "library_logins", tmp_path / "data" / "library_logins.key"
+    return tmp_path / "data" / "library_logins", tmp_path / "data" / "sign_ins.key"
 
 
 def test_the_form_is_the_published_one():

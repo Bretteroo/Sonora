@@ -48,7 +48,9 @@ log = logging.getLogger(__name__)
 #: any minor of the right major is read.
 #: 1.1 added the ``bestArt`` prop on ``nowPlaying``.
 #: 1.2 added ``theme.js``: a theme that brings a shell of its own.
-ENGINE = "1.2"
+#: 1.3 added ``useSystem().libraryLogin``, by which such a shell asks for a
+#: music folder's login.
+ENGINE = "1.3"
 ENGINE_MAJOR = 1
 #: The first minor that ran a theme's own code.
 ENGINE_CODE_MINOR = 2

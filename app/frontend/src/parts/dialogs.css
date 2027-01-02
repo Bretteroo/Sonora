@@ -797,6 +797,12 @@
 :where(:root[data-layout]) .dk-addradio-field input { width: 100%; box-sizing: border-box; }
 :where(:root[data-layout]) .dk-addradio-mark { position: absolute; right: -14px; bottom: 4px; color: #4a90d9; font-style: normal; font-weight: 700; }
 :where(:root[data-layout]) .dk-addradio-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; }
+/* A music folder's login, asked for in the same dialog. */
+:where(:root[data-layout]) .dk-window.dk-folderlogin { width: 395px; min-height: 0; height: auto; }
+:where(:root[data-layout]) .dk-folderlogin .dk-window-body { display: block; min-height: 0; }
+:where(:root[data-layout]) .dk-folderlogin .dk-addradio-body p { margin: 0; }
+:where(:root[data-layout]) .dk-folderlogin .dk-addradio-field + p { margin-top: 12px; }
+:where(:root[data-layout]) .dk-folderlogin-error { font-weight: 700; }
 
 /* My Radio Stations: the app's antenna mark for stations without art, and
    the "Add New Radio Station" row pinned above the footer. */

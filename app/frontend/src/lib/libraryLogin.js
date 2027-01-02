@@ -82,11 +82,14 @@ const ERRORS = { 'library-login-refused': 'local.login.refused', 'library-away':
 
 /** The question as a theme shows it, in the reader's language: `title`, `body`, what becomes of the
  * login (`keeps`), and what was wrong with the last one (`error`), if anything was. `submit` comes to
- * the same, or to '' once the folder opened. */
+ * the same, or to '' once the folder opened. Themes of other people's rely on every name here
+ * (tests/theme_engine_build.py). */
 export function worded(asked, t) {
   if (!asked) return null
-  const named = { folder: asked.folder, server: asked.server }
+  const { folder, server, username, busy, shown, cancel } = asked
+  const named = { folder, server }
   const wrong = (reason) => (reason ? t(ERRORS[reason] || 'local.login.failed', named) : '')
-  return { ...asked, title: t('local.login.title'), body: t(asked.refused ? 'local.login.again' : 'local.login.body', named),
-           keeps: t('local.login.keeps'), error: wrong(asked.error), submit: (user, password) => asked.submit(user, password).then(wrong) }
+  return { folder, server, username, busy, shown, cancel, title: t('local.login.title'),
+           body: t(asked.refused ? 'local.login.again' : 'local.login.body', named), keeps: t('local.login.keeps'),
+           error: wrong(asked.error), submit: (user, password) => asked.submit(user, password).then(wrong) }
 }

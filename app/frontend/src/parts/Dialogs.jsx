@@ -1769,6 +1769,45 @@ export function AddRadioStation({ zone, onClose, onAdded }) {
   )
 }
 
+// A song from a music folder is to play in This browser, and Sonora has no login for the
+// folder (lib/libraryLogin.js). Cancel leaves its songs out.
+export function LibraryLoginAsk() {
+  const { libraryLogin } = useSystem()
+  return libraryLogin ? <LibraryLogin key={libraryLogin.folder} asked={libraryLogin} /> : null
+}
+
+function LibraryLogin({ asked }) {
+  const { t } = useI18n()
+  const [user, setUser] = useState(asked.username)
+  const [pass, setPass] = useState('')
+  useEffect(() => { asked.shown() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = user.trim().length > 0 && !asked.busy
+  const give = () => { if (ready) asked.submit(user.trim(), pass) }
+  const onKey = (e) => { if (e.key === 'Enter') give() }
+  return (
+    <Window title={asked.title} onClose={asked.cancel} className="dk-addradio dk-folderlogin">
+      <div className="dk-addradio-body">
+        <p>{asked.body}</p>
+        <label className="dk-addradio-field">
+          <span>{t('desk.library.username')}</span>
+          <input type="text" value={user} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus={!asked.username}
+                 onChange={(e) => setUser(e.target.value)} onKeyDown={onKey} />
+        </label>
+        <label className="dk-addradio-field">
+          <span>{t('desk.library.password')}</span>
+          <input type="password" value={pass} autoComplete="off" autoFocus={Boolean(asked.username)}
+                 onChange={(e) => setPass(e.target.value)} onKeyDown={onKey} />
+        </label>
+        {asked.error ? <p className="dk-folderlogin-error" role="alert">{asked.error}</p> : <p>{asked.keeps}</p>}
+      </div>
+      <div className="win-dialog-foot dk-addradio-foot">
+        <button type="button" className="dk-win-btn" data-default="true" disabled={!ready} onClick={give}>{t('common.ok')}</button>
+        <button type="button" className="dk-win-btn" onClick={asked.cancel}>{t('common.cancel')}</button>
+      </div>
+    </Window>
+  )
+}
+
 // A question, or a name to type. The width and the button strip used to be
 // inline styles, which no theme could reach; they are classes now so the
 // Windows theme can wear the app's own frames -- MessageWindow for a

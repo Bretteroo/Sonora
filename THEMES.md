@@ -94,13 +94,13 @@ Choose the rest yourself: an `id`, a name, a version of `1`.
 
 Sonora's own version number is not the one that matters to a theme. The part of
 Sonora that runs themes has a version of its own, the **theme engine**. This
-Sonora has engine **1.2**. `GET /api/themes` gives the engine of any running
+Sonora has engine **1.3**. `GET /api/themes` gives the engine of any running
 Sonora, as `themeEngine`.
 
 Every theme says which engine it was made for, in `theme.json`:
 
 ```json
-"themeEngine": "1.2"
+"themeEngine": "1.3"
 ```
 
 That number is a promise in both directions, and the only one there is. A theme
@@ -110,8 +110,8 @@ next release without notice.
 
 ### What the numbers mean
 
-- **The minor number** (the 2 in 1.2) goes up when something is added. Nothing is
-  taken away, so a theme for 1.0 works on 1.2 and on 1.9.
+- **The minor number** (the 3 in 1.3) goes up when something is added. Nothing is
+  taken away, so a theme for 1.0 works on 1.3 and on 1.9.
 - **The major number** (the 1) goes up only when themes made for the last one
   would stop working. Sonora refuses a theme with a different major number and
   says why, instead of drawing it wrong.
@@ -121,12 +121,13 @@ next release without notice.
 | 1.0 | everything in this guide not listed below |
 | 1.1 | the `bestArt` prop on `nowPlaying` |
 | 1.2 | `theme.js`: a theme with its own code |
+| 1.3 | `libraryLogin`: such a theme can ask for a music folder's login |
 
 ### Which number to write
 
 Write the lowest one that has everything you use, so that the theme installs on
 as many Sonoras as it can: `1.0` for most themes made of data, `1.1` if you set
-`bestArt`, and `1.2` if you bring code.
+`bestArt`, `1.2` if you bring code, and `1.3` if that code uses `libraryLogin`.
 
 A theme made of data can name a minor number newer than the Sonora it is
 installed on. It is accepted as long as it uses nothing that Sonora does not
@@ -142,7 +143,7 @@ than the Sonora it is installed on, because code cannot be checked part by part.
 | For a theme made of | the engine promises |
 | --- | --- |
 | data | the parts, regions, conditions, and props below; the tokens in `tokens.read`; the fields of `theme.json`; `.pt-` classes and `data-path` |
-| code | everything in [docs/THEME-ENGINE.md](docs/THEME-ENGINE.md): modules and what they export, `api`, `actions`, the fields of a room, and translated wording |
+| code | everything in [docs/THEME-ENGINE.md](docs/THEME-ENGINE.md): modules and what they export, `api`, `actions`, the fields of a room, `libraryLogin`, and translated wording |
 
 Class names starting with `dk-` are listed by `GET /api/themes/reference` for the
 Sonora you ask. They change rarely, but they are not part of the promise. Prefer
@@ -802,7 +803,7 @@ examples there are:
 
 ```json
 {
-  "themeEngine": "1.2",
+  "themeEngine": "1.3",
   "id": "midnight",
   "name": "Midnight",
   "version": "1",
@@ -829,7 +830,7 @@ examples there are:
 This works as it stands, and shows how the pieces fit together:
 
 ```jsx
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useSystem } from '../frontend/src/lib/store.jsx'
 import { useI18n } from '../frontend/src/i18n/index.jsx'
 import { useShellSelection } from '../frontend/src/lib/shellSelection.js'
@@ -885,9 +886,40 @@ function Shell() {
           </p>
         ))}
       </div>
+      <FolderLogin />
       {about && <AboutSonora onClose={() => setAbout(false)} />}
       <UpdateNotice />
     </div>
+  )
+}
+
+// A song of the music library is to play in "This browser", and Sonora has no login for its
+// folder. The texts are in the reader's language already.
+function FolderLogin() {
+  const { libraryLogin } = useSystem()
+  return libraryLogin ? <LoginForm key={libraryLogin.folder} asked={libraryLogin} /> : null
+}
+
+function LoginForm({ asked }) {
+  const { t } = useI18n()
+  const [user, setUser] = useState(asked.username)
+  const [password, setPassword] = useState('')
+  useEffect(() => { asked.shown() }, [])
+  return (
+    <form className="mn-login" role="dialog" aria-label={asked.title}
+          onSubmit={(event) => { event.preventDefault(); asked.submit(user, password) }}>
+      <h2>{asked.title}</h2>
+      <p>{asked.body}</p>
+      <label>{t('desk.library.username')}
+        <input value={user} autoFocus autoCapitalize="none" onChange={(event) => setUser(event.target.value)} />
+      </label>
+      <label>{t('desk.library.password')}
+        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+      </label>
+      <p role="status">{asked.error || asked.keeps}</p>
+      <button type="submit" disabled={asked.busy || !user}>{t('common.ok')}</button>
+      <button type="button" onClick={asked.cancel}>{t('common.cancel')}</button>
+    </form>
   )
 }
 
@@ -993,6 +1025,9 @@ export default {
 .mn-queue li[aria-current] button { background: var(--t-surface); }
 .mn-queue img, .mn-queue svg { width: 40px; height: 40px; flex: none; object-fit: cover; }
 .mn-queue small { display: block; color: var(--t-fg-muted); }
+.mn-login { position: fixed; inset: 0; margin: auto; width: min(360px, calc(100vw - 32px)); height: fit-content; display: grid; gap: 12px; padding: 20px; background: var(--t-surface); border: 1px solid var(--t-border-strong); border-radius: 12px; }
+.mn-login h2, .mn-login p { margin: 0; }
+.mn-login input { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: var(--t-bg); border: 1px solid var(--t-border-strong); border-radius: 8px; padding: 8px 12px; }
 .mn-notices { position: fixed; right: 16px; bottom: 16px; max-width: 360px; }
 .mn-notices p { padding: 12px; background: var(--t-surface); border: 1px solid var(--t-border-strong); border-radius: 8px; }
 @media (max-width: 700px) {
@@ -1009,8 +1044,8 @@ Import React as usual. Any other package is built into your theme.
 
 ### What every theme owes the person using it
 
-Sonora draws none of these for a theme with code. Each is one or two lines in the
-example:
+Sonora draws none of these for a theme with code. Most are one or two lines in
+the example:
 
 - **A way out.** A `ThemeChooser` somewhere people can find it. Without one, the
   only way out is the Ctrl+Y switcher (Command+Y on a Mac).
@@ -1020,6 +1055,11 @@ example:
   Show each one, with a way to call `dismiss(id)`. Without this, a refused press
   looks like a broken button.
 - **`connected`.** When it is false, what is on screen may be out of date. Say so.
+- **`libraryLogin`.** The first song from a music folder may need that folder's
+  username and password before it can play in "This browser". Until it has them,
+  `useSystem().libraryLogin` holds the question. Show it, as `FolderLogin` does in
+  the example. Without this, those songs don't play in your theme, and Sonora
+  tells people so. A theme with `localOutput: false` doesn't need it.
 - **`AboutSonora`**, opened by `useAboutRequest` and from somewhere of your own.
 - **`UpdateNotice`**, which says when there is a new Sonora.
 
@@ -1059,14 +1099,15 @@ source:
 
 That gives you a .zip to install like any other. It has to stay under 2 MB. The
 kit builds for the engine of the copy it comes from, and stops with the name of
-anything the engine does not offer.
+anything the engine does not offer. To build for engine 1.2, which works on older
+Sonoras too, use the kit of version 1.5.1: `git checkout v1.5.1`.
 
 To see your changes, build, install the .zip, and reload the page. Sonora asks
 before it runs each new build.
 
 ### What you can rely on
 
-The theme engine's number, and nothing else. What engine 1.2 offers is listed in
+The theme engine's number, and nothing else. What engine 1.3 offers is listed in
 [`app/backend/theme_engine.json`](app/backend/theme_engine.json): Sonora's
 modules and what each one exports, the calls on `api`, the speaker `actions`, and
 the wording Sonora has already translated. All of it stays, under the same
@@ -1107,8 +1148,8 @@ install again.
 | --- | --- |
 | `themeEngine must look like "1.2"` | Write it as text with two numbers: `"1.0"`. |
 | `a theme declares themeEngine, not format` | Rename the field. |
-| `this theme is written for theme engine 2.0; this Sonora has 1.2` | The major number has to match. |
-| `a theme with code needs theme engine 1.2 or later` | Set `themeEngine` to `1.2`. |
+| `this theme is written for theme engine 2.0; this Sonora has 1.3` | The major number has to match. |
+| `a theme with code needs theme engine 1.2 or later` | Set `themeEngine` to `1.2` or `1.3`. |
 | `...which needs a newer Sonora` | Update Sonora, or build with an older kit. |
 | `id must be 3-32 characters...` | Lowercase letters, digits, and hyphens, starting and ending with a letter or digit. |
 | `version must look like 1, 1.2 or 1.2.3` | Numbers and dots only. No `v`, no `-beta`. |
@@ -1125,7 +1166,7 @@ install again.
 | `theme_installed` (409) | Only with `?ask=1`: that `id` is already installed. |
 
 The build kit has two of its own: `theme.json says themeEngine 1.1; this kit
-builds for 1.2`, and `theme engine 1.2 does not offer: ...`, which lists what to
+builds for 1.3`, and `theme engine 1.3 does not offer: ...`, which lists what to
 do without or copy into your theme.
 
 If it installs and then looks wrong, open the browser's console and read the

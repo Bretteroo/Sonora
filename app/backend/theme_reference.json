@@ -292,6 +292,8 @@
   "dk-eq-row",
   "dk-errorlog",
   "dk-field",
+  "dk-folderlogin",
+  "dk-folderlogin-error",
   "dk-footer",
   "dk-group-volume",
   "dk-group-volume-ctl",

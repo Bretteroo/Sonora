@@ -1,4 +1,4 @@
-# Theme engine 1.2: what a theme's code can use
+# Theme engine 1.3: what a theme's code can use
 
 Everything here stays, under the same name, in every 1.x engine. Anything in Sonora that is not here can change at any time, and `theme-kit/build.mjs` refuses it. [THEMES.md](../THEMES.md) explains how to use this. The same list, for a program to read, is [app/backend/theme_engine.json](../app/backend/theme_engine.json).
 
@@ -6,7 +6,7 @@ This page is written from the source by `app/tests/theme_engine_build.py`. Do no
 
 - [Speaker actions](#speaker-actions): `useSystem().actions`
 - [Calls to Sonora](#calls-to-sonora): `api`
-- [What a room holds](#what-a-room-holds): the fields of a zone and its transport
+- [What a room holds](#what-a-room-holds): the fields of a zone and its transport, and what else `useSystem()` gives
 - [Modules](#modules): everything to import
 - [Words](#words): text already translated, for `t()`
 
@@ -183,6 +183,7 @@ This page is written from the source by `app/tests/theme_engine_build.py`. Do no
 - `songbookTabs(zone)  ->  GET /api/songbook/tabs`<br>The songbook: the sources that list their artists, an artist's songs, and the number Sonora keeps against each song.
 - `startSoftwareUpdate(household, player = '')  ->  POST /api/households/`<br>`player`, a uuid, updates that player alone; without it every player that is behind.
 - `state()  ->  GET /api/state`
+- `stationPicture(uri, zone = '', account = '')  ->  GET /api/stream/item-metadata`<br>A station's own picture, from its service, for a station playing in the browser room that came with none (localOut.js, lapse).
 - `streamFormat(url, duration = 0)  ->  GET /api/stream/format`<br>What a radio stream says is on now (its ICY StreamTitle), read by Sonora.
 - `streamJump(session, index, after = null)  ->  POST /api/stream/`<br>One track of the album or playlist the browser room is playing, by its place (from 0) in the list the session answered with. With the places that have their turns after it, one that cannot play here is passed over for them.
 - `streamNext(session, { why = '', at = '' } = {})  ->  GET /api/stream/next`<br>The next track of a station the browser room is listening to. A station that says what may be done with its songs is told which of them the room is `at` and `why` another is wanted.
@@ -331,6 +332,22 @@ One Sonos system. A house can have an S1 system and an S2 system, and rooms in d
 - `zone_uuids`: its rooms.
 - `players`: every speaker in it, the hidden ones in pairs and home theaters included.
 - `vanished`: speakers it remembers and cannot find.
+
+### `libraryLogin`
+
+`const { libraryLogin } = useSystem()`, from engine 1.3 on. Null, except while a song of the music library waits for the login of its folder before it can play in "This browser". `FolderLogin` in the guide's example shows it. The texts are in the reader's language already.
+
+- `title`: What to call the question.
+- `body`: The question itself, which names the folder.
+- `keeps`: What Sonora does with the login. Show it where the login is typed.
+- `error`: What was wrong with the last login given, and empty until then. Show it in place of `keeps`.
+- `username`: What to start the field with: the name Sonora had before, or nothing.
+- `busy`: A login is being tried.
+- `folder`: The folder, as `//server/share`.
+- `server`: The name of its file server.
+- `shown`: Call `shown()` as soon as the question is on the screen. A theme that doesn't, within a second and a half, is taken to have none, and the reader is told that it cannot ask.
+- `submit`: `submit(username, password)` tries a login. If it opens the folder, `libraryLogin` is null again and the song plays. Returns a promise of `error`.
+- `cancel`: `cancel()` leaves the folder's songs out.
 
 ## Modules
 
@@ -1146,6 +1163,7 @@ Import each by a path ending in `frontend/src/` and the name here.
 - `desk.library.indexError`: Sonos could not finish updating the music index: {error}
 - `desk.library.indexTitle`: Library Updates
 - `desk.library.indexing`: Updating Music Library… Please wait.
+- `desk.library.keepsLogin`: Sonora also keeps the username and password, encrypted, to play songs from this folder in a browser.
 - `desk.library.mine`: My music folders on Sonos
 - `desk.library.noFolders`: You haven\'t added any music folders to your Sonos system yet.
 - `desk.library.none`: No music folders have been added to this Sonos system.

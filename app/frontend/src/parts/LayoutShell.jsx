@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react'
 import Arrangement from './Arrangement.jsx'
 import { useShellContext, shellFacts } from '../lib/useShellContext.js'
 import { useCloudAccount } from '../lib/useCloudAccount.js'
-import { Confirm, GroupRooms, RemoveServiceDialog, TrackInfo } from './Dialogs.jsx'
+import { Confirm, GroupRooms, LibraryLoginAsk, RemoveServiceDialog, TrackInfo } from './Dialogs.jsx'
 import TransientMessage from '../components/TransientMessage.jsx'
 import './desktop.css'
 import './window-chrome.css'
@@ -34,6 +34,7 @@ export default function LayoutShell({ layout, theme }) {
     <div className="dk-root pt-root">
       <Arrangement arrangement={layout} theme={theme} context={context} facts={facts} />
       <TransientMessage text={transient} onDone={() => setTransient('')} />
+      <LibraryLoginAsk />
       {dialog?.kind === 'group' && (
         <GroupRooms group={dialog.payload} zones={context.zones}
                     households={context.households} onClose={() => setDialog(null)} />

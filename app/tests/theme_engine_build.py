@@ -286,12 +286,28 @@ _PLAINLY = {
     "title": "The song.", "artist": "The artist.", "album": "The album.", "album_art_uri": "Often a path on the speaker. Use `nowPlayingArt`.",
     "stream_content": "What a broadcast says is on. `streamText` words it.", "stream_show": "The show on air.",
 }
-STATE = {"room": ("backend/sonos/controller.py", "ZoneState"), "transport": ("backend/sonos/models.py", "TransportState")}
+#: The question for a music folder's login, as `useSystem()` hands it to a theme (lib/libraryLogin.js).
+_ASKED = {
+    "title": "What to call the question.", "body": "The question itself, which names the folder.",
+    "keeps": "What Sonora does with the login. Show it where the login is typed.",
+    "error": "What was wrong with the last login given, and empty until then. Show it in place of `keeps`.",
+    "username": "What to start the field with: the name Sonora had before, or nothing.",
+    "busy": "A login is being tried.", "folder": "The folder, as `//server/share`.", "server": "The name of its file server.",
+    "shown": "Call `shown()` as soon as the question is on the screen. A theme that doesn't, within a second and a half, is taken to have none, and the reader is told that it cannot ask.",
+    "submit": "`submit(username, password)` tries a login. If it opens the folder, `libraryLogin` is null again and the song plays. Returns a promise of `error`.",
+    "cancel": "`cancel()` leaves the folder's songs out.",
+}
+STATE = {"room": ("backend/sonos/controller.py", "ZoneState"), "transport": ("backend/sonos/models.py", "TransportState"),
+         "libraryLogin": ("frontend/src/lib/libraryLogin.js", "worded")}
 
 
 def fields(name: str) -> dict[str, tuple[str, str]]:
-    """What a room, or its transport, holds: the type of each and what is said of it."""
+    """What a room, its transport, or the question for a login holds: the type of each and what is said of it."""
     path, holder = STATE[name]
+    if path.endswith(".js"):
+        source = (APP / path).read_text(encoding="utf-8")
+        given = _returns(source, source.index(f"export function {holder}(")).split(", ")
+        return {key: ("", _ASKED.get(key, "")) for key in sorted(given, key=[*_ASKED].index)}
     source = (APP / path).read_text(encoding="utf-8")
     body = source[source.index(f"class {holder}:"):]
     body = body[:re.search(r"^    (?:@|def )", body, re.M).start()]
@@ -331,7 +347,7 @@ This page is written from the source by `app/tests/theme_engine_build.py`. Do no
 
 - [Speaker actions](#speaker-actions): `useSystem().actions`
 - [Calls to Sonora](#calls-to-sonora): `api`
-- [What a room holds](#what-a-room-holds): the fields of a zone and its transport
+- [What a room holds](#what-a-room-holds): the fields of a zone and its transport, and what else `useSystem()` gives
 - [Modules](#modules): everything to import
 - [Words](#words): text already translated, for `t()`
 
@@ -365,7 +381,13 @@ One Sonos system. A house can have an S1 system and an S2 system, and rooms in d
 - `generation`: `S1` or `S2`.
 - `zone_uuids`: its rooms.
 - `players`: every speaker in it, the hidden ones in pairs and home theaters included.
-- `vanished`: speakers it remembers and cannot find."""]
+- `vanished`: speakers it remembers and cannot find.
+
+### `libraryLogin`
+
+`const { libraryLogin } = useSystem()`, from engine 1.3 on. Null, except while a song of the music library waits for the login of its folder before it can play in "This browser". `FolderLogin` in the guide's example shows it. The texts are in the reader's language already.
+"""]
+    out += [f"- `{key}`: {said}" for key, (_kind, said) in fields("libraryLogin").items()]
     out += ["\n## Modules\n", "Import each by a path ending in `frontend/src/` and the name here."]
     for module, names in held["modules"].items():
         out += [f"\n### {module}\n", *_lines(described(SOURCE / module), names)]

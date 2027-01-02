@@ -1,5 +1,5 @@
 {
- "engine": "1.2",
+ "engine": "1.3",
  "modules": {
   "components/AboutSonora.jsx": [
    "default",
@@ -635,6 +635,7 @@
    "songbookTabs",
    "startSoftwareUpdate",
    "state",
+   "stationPicture",
    "streamFormat",
    "streamJump",
    "streamNext",
@@ -809,6 +810,19 @@
    "tv_signal",
    "tv_signal_text",
    "valid_play_modes"
+  ],
+  "libraryLogin": [
+   "body",
+   "busy",
+   "cancel",
+   "error",
+   "folder",
+   "keeps",
+   "server",
+   "shown",
+   "submit",
+   "title",
+   "username"
   ]
  },
  "words": [
@@ -1014,6 +1028,7 @@
   "desk.library.indexError",
   "desk.library.indexTitle",
   "desk.library.indexing",
+  "desk.library.keepsLogin",
   "desk.library.mine",
   "desk.library.noFolders",
   "desk.library.none",

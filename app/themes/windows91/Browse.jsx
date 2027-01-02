@@ -288,13 +288,11 @@ export default function Browse({
       const map = {}
       for (const hh of result.households || []) {
         const list = [...(hh.in_use || [])]
-        // TuneIn is built into an S1 household and needs no account, so the
-        // app lists it among the services whether or not anything from it
-        // has been saved; it browses anonymously over SMAPI. On S2 it is not
-        // built in at all -- Sonos Radio and "TuneIn (New)" replaced it, and
-        // the S2 app's own source list has no TuneIn row (measured against
-        // this household 2026-09-11), so nothing is added there.
-        const tunein = hh.generation === 'S1' ? (hh.available || []).find((svc) => svc.id === 254) : null
+        // TuneIn comes with the system and needs no account, so the apps list
+        // it among the services whether or not anything from it has been
+        // saved, unless a setting of the system's hides it (`tunein`); it
+        // browses anonymously over SMAPI.
+        const tunein = (hh.tunein ?? hh.generation === 'S1') ? (hh.available || []).find((svc) => svc.id === 254) : null
         if (tunein && !list.some((svc) => svc.id === 254)) list.push({ ...tunein, in_use: true })
         map[hh.household] = list
       }

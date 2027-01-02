@@ -239,11 +239,10 @@ export function useServices(version = 0) {
       const map = {}
       for (const hh of result.households || []) {
         const list = [...(hh.in_use || [])]
-        // Built into an S1 household and needing no account, so it is listed
-        // whether or not anything from it has been saved. Not on S2, where
-        // Sonos Radio and "TuneIn (New)" replaced it and the app's own source
-        // list has no TuneIn row (2026-09-11).
-        const tunein = hh.generation === 'S1' ? (hh.available || []).find((svc) => svc.id === 254) : null
+        // It comes with the system and needs no account, so it is listed
+        // whether or not anything from it has been saved, unless a setting
+        // of the system's hides it (`tunein`).
+        const tunein = (hh.tunein ?? hh.generation === 'S1') ? (hh.available || []).find((svc) => svc.id === 254) : null
         if (tunein && !list.some((svc) => svc.id === 254)) list.push({ ...tunein, in_use: true })
         map[hh.household] = list
       }

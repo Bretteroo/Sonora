@@ -227,7 +227,7 @@ export default function Browse({ activeUuid, query, nav, systemFilter,
         .then((result) => ({
           household,
           // In this browser's order, as the product keeps it (serviceOrder.js).
-          items: orderServices(household.id, result.households?.[0]?.in_use ?? []),
+          items: orderServices(household.id, sourcesOf(result.households?.[0])),
         }))
         .catch(() => ({ household, items: [], failed: true }))
     })).then((groups) => {
@@ -807,6 +807,15 @@ function Services({ group, multiple, onOpen, onViewAll, onAdd }) {
       </div>
     </section>
   )
+}
+
+// A household's services, and the TuneIn its system comes with, which is on no
+// account list and needs no sign-in. A setting of the system's can hide it
+// (`tunein`); Content Services, where accounts are managed, leaves it out.
+function sourcesOf(hh) {
+  const list = hh?.in_use ?? []
+  const tunein = hh?.tunein ? (hh.available ?? []).find((s) => s.id === 254) : null
+  return tunein && !list.some((s) => (s.service_id ?? s.id) === 254) ? [...list, tunein] : list
 }
 
 // Services configured more than once, keyed by catalog id. A household with

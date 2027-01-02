@@ -185,7 +185,7 @@ def listing(house, monkeypatch):
     house.accounts = [_account("1", "Sam")]
     house.ordered_households = lambda: [household]
     house.service_directory, house.system_login_works = given, works
-    house.recently_removed = lambda hid: set()
+    house.recently_removed, house.tunein_listed = lambda hid: set(), works
     monkeypatch.setattr(main, "controller", lambda: house)
 
     def rows():

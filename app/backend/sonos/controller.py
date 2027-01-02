@@ -194,6 +194,7 @@ LINE_IN_SERVICES = (const.AUDIO_IN,)
 HOUSEHOLD_SERVICES = (
     const.ALARM_CLOCK,
     const.MUSIC_SERVICES,
+    const.SYSTEM_PROPERTIES,
 )
 
 StateCallback = Callable[[dict], Awaitable[None] | None]
@@ -690,6 +691,10 @@ class SonosController:
         #: and the households whose copy here is older than that.
         self._catalog_version: dict[str, str] = {}
         self._catalog_old: set[str] = set()
+        #: Whether each household hides its built-in TuneIn, None where that
+        #: was never set; and the stamps on its settings, last announced.
+        self._tunein_hidden: dict[str, bool | None] = {}
+        self._settings_told: dict[str, dict[str, str]] = {}
         #: The player that last answered a household's directory, asked first
         #: next time: the same one keeps its anonymous probe cached, and a
         #: player known to answer is not queued behind one that may not.
@@ -915,6 +920,7 @@ class SonosController:
         self.events.on("AlarmClock", self._on_alarm_clock)
         self.events.on("ContentDirectory", self._on_content_directory)
         self.events.on("MusicServices", self._on_music_services)
+        self.events.on("SystemProperties", self._on_system_properties)
         try:
             await self.refresh()
         finally:
@@ -2408,6 +2414,60 @@ class SonosController:
     async def _read_new_catalog(self, household: Household) -> None:
         await self._directory_read(household)
         await self._broadcast({"type": "services"})
+
+    async def tunein_listed(self, household: Household) -> bool:
+        """Whether the TuneIn a system comes with is among its music sources.
+
+        The apps go by the household's ``R_HideTuneIn``. Nobody can set it in
+        them: they set it themselves, to "true", on registering a system (read
+        out of the S1 app and watched in it, 2027-01-01). Where it was never
+        set TuneIn is listed on S1 and not on S2.
+
+        "TuneIn (New)", which S2 systems can add, is another service: one with
+        an account, listed wherever it was added, and the setting doesn't
+        touch it (nothing in the S2 apps ties the two together).
+        """
+        if household.id not in self._tunein_hidden:
+            try:
+                self._tunein_hidden[household.id] = await self._read_tunein_hidden(household)
+            except Exception as exc:
+                log.info("whether %s lists TuneIn could not be read: %s", household.id[:22], exc)
+        hidden = self._tunein_hidden.get(household.id)
+        return household.generation == "S1" if hidden is None else not hidden
+
+    async def _read_tunein_hidden(self, household: Household) -> bool | None:
+        host = self.any_host(household)
+        if host is None:
+            raise ConnectionError("no speaker available")
+        try:
+            result = await self.soap.call(host, const.SYSTEM_PROPERTIES, "GetString",
+                                          {"VariableName": "R_HideTuneIn"}, quiet_codes=frozenset({"800"}))
+        except SoapFault as exc:
+            if exc.code == "800":       # never set here
+                return None
+            raise
+        return str(result.get("StringValue", "") or "").strip().lower() == "true"
+
+    async def _on_system_properties(self, event: Event) -> None:
+        """A setting the household's speakers share has changed. The only one
+        that is kept here is whether TuneIn is listed."""
+        household = self.household_of(self._host_to_zone.get(event.host, ""))
+        told = {k: event.properties[k] for k in ("UpdateID", "UpdateIDX") if k in event.properties}
+        if household is None or not told:
+            return
+        known = self._settings_told.setdefault(household.id, {})
+        changed = bool(known) and any(known.get(k) != v for k, v in told.items())
+        known.update(told)
+        if changed and household.id in self._tunein_hidden:
+            task = asyncio.create_task(self._reread_tunein(household),
+                                       name=f"TuneIn setting of {household.id[:22]}")
+            task.add_done_callback(_note_unwaited_failure)
+
+    async def _reread_tunein(self, household: Household) -> None:
+        before = self._tunein_hidden.pop(household.id, None)
+        await self.tunein_listed(household)
+        if self._tunein_hidden.get(household.id) != before:
+            await self._broadcast({"type": "services"})
 
     def forget_service_directories(self) -> None:
         """Drop the cached catalogs, after the household's accounts changed."""

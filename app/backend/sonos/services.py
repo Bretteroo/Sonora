@@ -46,6 +46,11 @@ _SID = re.compile(r"[?&]sid=(\d+)")
 #: can complete the flow itself.
 AUTH_LOCAL = {"Anonymous", "DeviceLink"}
 
+#: The TuneIn a system comes with, which needs no account and is on no account
+#: list. Whether it is shown is a setting of the system's
+#: (``SonosController.tunein_listed``).
+TUNEIN = 254
+
 #: Where the speakers are sent for a service that has closed down. Sonos points
 #: the service's address here and leaves its account on the speakers; whatever
 #: is asked, the answer is that the service is no longer available.

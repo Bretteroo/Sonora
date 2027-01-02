@@ -116,9 +116,9 @@ export function AlarmMusicPicker({ room, households, onCancel, onPick, actions =
     api.services().then((r) => {
       const hh = (r.households || []).find((h) => h.household === household?.id)
       const list = [...(hh?.in_use || [])]
-      // Built into an S1 household and needing no account, so it is offered whether or not
-      // anything from it has been saved, as the Music menus have it.
-      const tunein = hh?.generation === 'S1' ? (hh.available || []).find((svc) => svc.id === 254) : null
+      // It comes with the system and needs no account, so it is offered whether or not anything
+      // from it has been saved, as the Music menus have it.
+      const tunein = (hh?.tunein ?? hh?.generation === 'S1') ? (hh.available || []).find((svc) => svc.id === 254) : null
       if (tunein && !list.some((svc) => svc.id === 254)) list.push(tunein)
       setServices(list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || (a.nickname || '').localeCompare(b.nickname || '')))
     }).catch(() => setServices([]))

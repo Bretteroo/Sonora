@@ -44,7 +44,7 @@ from .sonos.products import (ColorChoices, ProductPictures, color_name, colors_f
                              picture_for, sole_color)
 from .sonos.network import RadioFacts
 from .sonos.accounts import account_udn
-from .sonos.services import CAN_SEARCH
+from .sonos.services import CAN_SEARCH, TUNEIN
 from .sonos.soundcloud_art import soundcloud_ref
 from .sonos.artcache import longer_side, looks_alike, upsized
 from .sonos import audiofacts
@@ -5467,9 +5467,10 @@ async def services(zone: str | None = None) -> dict:
         # One that has closed down is left out: there is nothing to add. Whether
         # one takes a sign-in from Sonora is learned when it is picked
         # (``link_service``), and none is asked before that.
+        tunein = await ctl.tunein_listed(household)
         available = []
         for service in directory.services:
-            if service.ended:
+            if service.ended or (service.id == TUNEIN and not tunein):
                 continue
             entry = service.as_dict()
             entry["icon"] = catalog_icon(service.id)
@@ -5484,6 +5485,8 @@ async def services(zone: str | None = None) -> dict:
             "source": source,
             "in_use": in_use,
             "available": available,
+            # Whether the TuneIn the system comes with is listed beside them.
+            "tunein": tunein,
         })
     return {"households": out}
 

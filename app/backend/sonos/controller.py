@@ -2376,13 +2376,12 @@ class SonosController:
                 self._catalog_old.add(household.id)
         return directory
 
-    #: How long after the word of a new catalog it is read, as in the S1 app.
-    CATALOG_WAIT = 2.0
-
     async def _on_music_services(self, event: Event) -> None:
         """The speakers announce each new version of the services on offer. The
-        catalog is read again then, and only then, as the S1 app has it: it
-        was read every ten minutes for as long as a page was open."""
+        catalog is read again then, and only then, as the S1 app has it (66 ms
+        after the word of one, 2027-01-01): it was read every ten minutes for
+        as long as a page was open. The speaker that told is asked first, since
+        it is sure to have the new one."""
         version = event.properties.get("ServiceListVersion")
         household = self.household_of(self._host_to_zone.get(event.host, ""))
         if not version or household is None:
@@ -2393,16 +2392,14 @@ class SonosController:
             return
         log.info("new service catalog announced by %s", event.host)
         self._catalog_old.add(household.id)
-        task = asyncio.create_task(self._read_new_catalog(household.id),
+        self._directory_host[household.id] = event.host
+        task = asyncio.create_task(self._read_new_catalog(household),
                                    name=f"new service catalog for {household.id[:22]}")
         task.add_done_callback(_note_unwaited_failure)
 
-    async def _read_new_catalog(self, household_id: str) -> None:
-        await asyncio.sleep(self.CATALOG_WAIT)
-        household = self.households.get(household_id)
-        if household is not None and household_id in self._catalog_old:
-            await self._directory_read(household)
-            await self._broadcast({"type": "services"})
+    async def _read_new_catalog(self, household: Household) -> None:
+        await self._directory_read(household)
+        await self._broadcast({"type": "services"})
 
     def forget_service_directories(self) -> None:
         """Drop the cached catalogs, after the household's accounts changed."""

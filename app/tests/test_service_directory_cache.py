@@ -411,8 +411,6 @@ def _announcing(versions):
     async def tell(message):
         told.append(message["type"])
     ctl = _controller(read)
-    ctl.CATALOG_WAIT = 0.0
-    ctl.registry = SimpleNamespace(households={"HH": HOUSEHOLD})
     ctl._host_to_zone = {"10.0.0.1": "RINCON_A"}
     ctl.household_of = lambda zone: HOUSEHOLD
     ctl._broadcast = tell
@@ -439,6 +437,7 @@ def test_the_catalog_is_read_again_when_the_speakers_announce_a_new_one():
             await asyncio.sleep(0)
         assert built == ["A:1"] and told == []
         await announce("A:2")
+        assert ctl._directory_host["HH"] == "10.0.0.1"      # asked first: it has the new one
         assert (await ctl.service_directory(HOUSEHOLD)).version == "A:2"
     asyncio.run(go())
     assert built == ["A:1", "A:2"] and told == ["services"]

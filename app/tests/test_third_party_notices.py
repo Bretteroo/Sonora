@@ -88,7 +88,7 @@ def test_the_about_windows_link_is_served():
 def test_no_picture_is_in_the_repository_that_is_not_accounted_for():
     tracked = subprocess.run(["git", "ls-files"], cwd=ROOT.parent, capture_output=True, text=True).stdout.split()
     pictures = {f for f in tracked
-                if re.search(r"\.(png|jpe?g|gif|webp|svg|ico|tiff?|bmp|woff2?|ttf|otf|ogg|opus|wav|mp3|flac|m4a)$", f, re.I)}
+                if re.search(r"\.(png|jpe?g|gif|webp|svg|ico|tiff?|bmp|woff2?|ttf|otf|ogg|opus|wav|mp3|flac|m4a|wma)$", f, re.I)}
     thumbnails = {f for f in pictures if re.fullmatch(r"app/themes/[a-z0-9]+/thumbnail(-[a-z]+)?\.webp", f)}
     # The README's screenshots of Sonora itself: each theme in light, in dark,
     # and on a phone.
@@ -104,7 +104,9 @@ def test_no_picture_is_in_the_repository_that_is_not_accounted_for():
     # generator for the themes. Its Afterglow screen is drawn by a script.
     renders |= {f for f in pictures if re.fullmatch(r"app/themes/cr[123]00/backdrops/[a-z]+\.webp", f)}
     renders |= {f for f in pictures if re.fullmatch(r"app/themes/cr300/screens/(afterglow|linen|rain-garden|dune(-[a-z]+)?)\.webp", f)}
-    assert pictures - thumbnails - screenshots - renders - set(THIRD_PARTY_FILES) == OWN_PICTURES
+    # Short tones made for the tests of the formats the page decodes (tests/sounds/README.md).
+    tones = {f for f in pictures if re.fullmatch(r"app/tests/sounds/(lossless|media)\d+\.(m4a|wma)", f)}
+    assert pictures - thumbnails - screenshots - renders - tones - set(THIRD_PARTY_FILES) == OWN_PICTURES
 
 
 #: Files that are someone else's work, each with the name it is credited

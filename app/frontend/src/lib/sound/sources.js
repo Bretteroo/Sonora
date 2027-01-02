@@ -59,6 +59,8 @@ async function fromAsf({ read, size }) {
       const wanted = Math.round(time * rate)
       // A frame needs the one before it to be whole.
       const start = wanted > 0 ? await packetAt(wanted - 2 * frame) : 0
+      let opening = start === 0 // whether nothing was read yet, and the reading is from the start
+      let half = false          // whether the next frame to come out has only half of what belongs in it
       let at = null             // where what comes out of the decoder next belongs
       let heard = start ? null : 0  // how far the song has been given out
       // Each stretch in its place: what is before the song or was given already is left out, and
@@ -73,17 +75,21 @@ async function fromAsf({ read, size }) {
       for await (const { when, data } of objects(asf, start)) {
         for (let part = 0; part + asf.align <= data.length; part += asf.align) {
           let samples
-          const begins = at === null
-          if (begins) at = heard === 0 && !part ? -early : place(when, (part * 8) / asf.bitRate)
+          if (at === null) {
+            at = opening ? -early : place(when, (part * 8) / asf.bitRate)
+            // The first after a start in the middle, as the one before it is missing.
+            half = !opening
+            opening = false
+          }
           try { samples = decoder.decode(data.subarray(part, part + asf.align)) } catch {
             // A damaged stretch. The song goes on after it at its own time.
             decoder.reset()
             at = null
             continue
           }
-          if (!samples[0].length) continue
-          // The first frame after a start in the middle has only half of what belongs in it.
-          if (begins && at > -early) {
+          if (!samples[0].length) { if (!decoder.begun) at = null; continue }
+          if (half) {
+            half = false
             if (heard === null) heard = at + frame
             samples = samples.map((channel) => channel.subarray(frame))
             at += frame

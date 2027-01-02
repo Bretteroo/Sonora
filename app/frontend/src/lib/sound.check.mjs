@@ -7,6 +7,7 @@ import { pieces } from './sound/flac.js'
 import { readMp4 } from './sound/mp4.js'
 import { reader } from './sound/reader.js'
 import { open } from './sound/sources.js'
+import { wma } from './sound/wma.js'
 
 let failures = 0
 const ok = (fine, what) => { if (!fine) { failures += 1; console.log(`FAIL ${what}`) } }
@@ -87,6 +88,30 @@ for (const [name, version] of [['media1.wma', 1], ['media2.wma', 2]]) {
   let least = Infinity
   for (let shift = -50; shift <= 50; shift += 1) least = Math.min(least, Math.max(...late.out[0].slice(100, 5000).map((v, i) => Math.abs(v - out[0][late.first + 100 + i + shift]))))
   ok(apart.length && least <= 2, `and sounds as it did in passing, ${least} apart`)
+}
+
+{
+  // The frames of media2.wma after its first, laid out as Microsoft's encoders lay them: most begin
+  // in one superframe and end in the next, some of which hold no whole one. In one none begins, and
+  // the last frame has no superframe after it.
+  const whole = (await all(await open.wma(sound('media2.wma')), 0)).out[0].slice(2048)
+  const source = await open.wma(sound('media3.wma'))
+  const { first, joined, out } = await all(source, 0)
+  is([first, joined, out[0].length], [0, true, whole.length], 'frames that run on come out whole, the last one too')
+  ok(out[0].every((v, i) => v === whole[i]), 'and sound as they do each in a superframe of its own')
+  for (let time = 0.01; time < 0.5; time += 0.04) {
+    const late = await all(source, time)
+    const like = (shift) => late.out[0].every((v, i) => v === (whole[late.first + shift + i] ?? v))
+    ok(late.joined && late.first <= time * 44100 && late.out[0].length < whole.length - late.first + 250, `a seek to ${time.toFixed(2)} begins before it: at ${late.first}`)
+    ok(Array.from({ length: 501 }, (_, i) => i - 250).some(like), `and sounds as it did in passing, from ${time.toFixed(2)} on`)
+  }
+}
+{
+  // Four short blocks, written by hand. The right channel comes in with the second of them, and is
+  // told to go by its last curve, which was before the reading began.
+  const frame = Uint8Array.from('a93b80000825e9bb121e04bd0800'.match(/../g), (byte) => parseInt(byte, 16))
+  const [left, right] = wma({ version: 2, channels: 2, rate: 44100, bitRate: 128000, align: frame.length, extra: [0, 0, 0, 0, 5, 0] }).decode(frame)
+  ok(left.some(Boolean) && !right.some(Boolean), 'a channel without a curve yet is silent, and the other is heard')
 }
 
 // --- as FLAC in an MP4 --------------------------------------------------------------------------

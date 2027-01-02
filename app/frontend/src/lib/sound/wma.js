@@ -383,12 +383,15 @@ export function wma({ version, channels, rate, bitRate, align, extra }) {
       if (now === 0 || bits.one()) {
         for (const part of sounding) { curveOf(part, shape); part.curveSize = now; part.known = true }
       }
-      if (sounding.some((part) => !part.known)) throw new Error('nothing to go by yet')
       parts.forEach((part, n) => {
         if (part.here) numbersOf(part, codes[n === 1 && joined ? 1 : 0], part.count, shape.length, wide)
         if (version === 1 && channels === 2) bits.at = (bits.at + 7) & ~7
       })
-      for (const part of sounding) pitchesOf(part, shape, now, loud)
+      for (const part of sounding) {
+        // One that goes by its last curve is silent if that was before the reading started.
+        if (part.known) pitchesOf(part, shape, now, loud)
+        else part.pitches.fill(0, 0, shape.length)
+      }
       if (joined && parts[1].here) {
         const [one, two] = parts
         if (!one.here) { one.pitches.fill(0, 0, shape.length); one.here = true }
@@ -428,23 +431,20 @@ export function wma({ version, channels, rate, bitRate, align, extra }) {
     /** How long after the time a superframe is given the first whole frame of it belongs, where
      * it is where the reading starts: one may begin with the end of a frame from before. */
     late: reservoir ? frame * 2 : 0,
+    /** Whether a frame has begun that the next superframe ends. */
+    get begun() { return kept.length > 0 },
     /** One superframe's samples: an Int32Array for each channel, which may be empty. */
     decode(packet) {
       bits = new Bits(packet, Math.min(packet.length, align) * 8)
       if (!reservoir) { const out = blank(1); frameInto(out, 0); return out }
+      // It says how many frames begin in it, and how many of its bits are the end of one that began
+      // before. The last to begin is only whole with the next superframe. Where none begins, what
+      // comes after that end is nothing.
       bits.at += 4
-      let count = bits.take(4) - (kept.length ? 0 : 1)
-      if (count <= 0) {
-        // All of it belongs to a frame that began before.
-        if (count < 0 || bits.left <= 8) throw new Error('no frame in it')
-        const whole = new Uint8Array(kept.length + align - 1)
-        whole.set(kept)
-        whole.set(packet.subarray(1, align), kept.length)
-        kept = whole
-        return blank(0)
-      }
-      const out = blank(count)
+      const begins = bits.take(4)
       const rest = bits.take(offsetBits + 3)
+      if (rest > bits.left) throw new Error('more than it holds')
+      const out = blank((kept.length ? 1 : 0) + Math.max(0, begins - 1))
       const start = bits.at
       let from = 0
       if (kept.length) {
@@ -458,18 +458,31 @@ export function wma({ version, channels, rate, bitRate, align, extra }) {
         frameInto(out, from)
         bits = spare
         from += frame
-        count -= 1
       }
       bits.at = start + rest
       fresh = true
-      for (let n = 0; n < count; n += 1) { frameInto(out, from); from += frame }
+      for (let n = 1; n < begins; n += 1) { frameInto(out, from); from += frame }
       keptSkip = bits.at & 7
-      kept = packet.slice(bits.at >> 3, align)
+      kept = begins ? packet.slice(bits.at >> 3, align) : new Uint8Array(0)
       return out
     },
     /** What is still to sound after the last of it. */
     end() {
-      return parts.map((part) => Int32Array.from(part.out.subarray(0, frame), (v) => Math.max(-32768, Math.min(32767, Math.round(v)))))
+      const out = blank(kept.length ? 2 : 1)
+      let from = 0
+      if (kept.length) {
+        // The last frame to begin has no superframe after it. It is whole already, or never will be.
+        const before = parts.map((part) => part.out.slice())
+        bits = new Bits(kept)
+        bits.at = keptSkip
+        try { frameInto(out, 0) } catch { bits.at = Infinity }
+        if (bits.left < 0) parts.forEach((part, n) => part.out.set(before[n]))
+        else from = frame
+      }
+      return parts.map((part, n) => {
+        for (let i = 0; i < frame; i += 1) out[n][from + i] = Math.max(-32768, Math.min(32767, Math.round(part.out[i])))
+        return out[n].subarray(0, from + frame)
+      })
     },
     /** Forget what came before, to go on from somewhere else. */
     reset() {

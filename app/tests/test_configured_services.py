@@ -5,11 +5,17 @@ saved stations. A service linked in the Sonos app but never saved from carries
 no such sid, so it went unlisted for anyone not signed in to Sonos. The
 speakers name every configured account themselves, in ThirdPartyMediaServersX,
 and that is the direct answer.
+
+It is for services that need no account as well. Those were asked about one by
+one, and a speaker goes to the service's own server before it says that one has
+been added: with ten of them on a system, ten services were called at for
+nothing each time the catalog was read.
 """
 
 import asyncio
 
 from backend.sonos.services import ServiceReader
+from backend.sonos.soap import SoapFault
 
 LIST = (
     '&lt;Services&gt;'
@@ -97,3 +103,58 @@ def test_only_account_types_name_a_service():
             "c": Account("u3", 894, "", "Sonos", "")}
     ctl._accounts_for = lambda household_id: held
     assert ctl.configured_sids("h") == {12}
+
+
+RADIO = (
+    '&lt;Services&gt;'
+    '&lt;Service Id="516" Name="SomaFM Radio" Version="1.1" Uri="https://a.invalid/s"&gt;'
+    '&lt;Policy Auth="Anonymous" PollInterval="300"/&gt;&lt;/Service&gt;'
+    '&lt;Service Id="230" Name="NTS Radio" Version="1.1" Uri="https://b.invalid/s"&gt;'
+    '&lt;Policy Auth="Anonymous" PollInterval="300"/&gt;&lt;/Service&gt;'
+    '&lt;Service Id="44" Name="Hype Machine" Version="1.1" Uri="https://c.invalid/s"&gt;'
+    '&lt;Policy Auth="Anonymous" PollInterval="300"/&gt;&lt;/Service&gt;'
+    '&lt;Service Id="12" Name="Spotify" Version="1.1" Uri="https://d.invalid/s"&gt;'
+    '&lt;Policy Auth="AppLink" PollInterval="30"/&gt;&lt;/Service&gt;'
+    '&lt;/Services&gt;'
+)
+
+
+class _House:
+    """A system with SomaFM and NTS added, and a Spotify playlist saved."""
+
+    def __init__(self):
+        self.asked, self.browsed = [], []
+
+    async def call(self, host, service, action, args=None, **kw):
+        if action == "ListAvailableServices":
+            return {"AvailableServiceDescriptorList": RADIO}
+        if action == "Browse":
+            self.browsed.append(args["ObjectID"])
+            return {"Result": "x-rincon-cpcontainer:1?sid=12&amp;flags=8300"}
+        self.asked.append(args["ServiceId"])
+        raise SoapFault("1000" if args["ServiceId"] in (516, 230) else "806", "", "MusicServices", action)
+
+
+def test_a_service_on_the_account_list_is_not_asked_about():
+    house = _House()
+    directory = asyncio.run(ServiceReader(house).read("10.0.0.1", configured={12, 516, 230}))
+    assert sorted(s.name for s in directory.in_use) == ["NTS Radio", "SomaFM Radio", "Spotify"]
+    # Only about what is left, which a speaker answers by itself; and what
+    # the system has saved is no news with the list in hand.
+    assert house.asked == [44]
+    assert house.browsed == []
+
+
+def test_one_the_list_leaves_out_is_still_found():
+    house = _House()
+    directory = asyncio.run(ServiceReader(house).read("10.0.0.1", configured={12, 516}))
+    assert sorted(s.name for s in directory.in_use) == ["NTS Radio", "SomaFM Radio", "Spotify"]
+    assert sorted(house.asked) == [44, 230]
+
+
+def test_without_the_account_list_all_of_them_are_asked_about():
+    house = _House()
+    directory = asyncio.run(ServiceReader(house).read("10.0.0.1"))
+    assert sorted(s.name for s in directory.in_use) == ["NTS Radio", "SomaFM Radio", "Spotify"]
+    assert sorted(house.asked) == [44, 230, 516]
+    assert house.browsed

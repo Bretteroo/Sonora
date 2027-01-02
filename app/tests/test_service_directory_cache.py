@@ -18,6 +18,7 @@ import asyncio
 from time import monotonic
 from types import SimpleNamespace
 
+from backend.sonos.accounts import Account
 from backend.sonos.controller import SonosController
 
 
@@ -29,6 +30,7 @@ def _controller(read):
     ctl._directory_gen = {}
     ctl._directory_host = {}
     ctl._directory_basis = {}
+    ctl._accounts_for = lambda household_id: {"an account": None}   # the list is in
     ctl.configured_sids = lambda household_id: set()
     ctl.read_service_directory = read
     return ctl
@@ -316,3 +318,79 @@ def test_a_held_catalog_is_answered_now_and_a_cold_one_starts_a_read():
         assert directory is not None and read is None
     asyncio.run(go())
     assert built == ["HH"]
+
+
+def _starting(reads, wait=5.0):
+    """A controller just started: its speakers' account list has not come."""
+    async def read(household):
+        reads.append(set(ctl.configured_sids(household.id)))
+        return f"read {len(reads)}"
+
+    ctl = _controller(read)
+    ctl.ACCOUNT_LIST_WAIT = wait
+    ctl.accounts, ctl._accounts_awaited = {}, {}
+    ctl._service_blob, ctl._service_list_said = {}, {}
+    ctl._host_to_zone = {"10.0.0.1": "RINCON_A", "10.0.0.2": "RINCON_B"}
+    ctl.registry = SimpleNamespace(households={})
+    ctl.household_of = lambda zone: HOUSEHOLD
+    del ctl._accounts_for, ctl.configured_sids
+    return ctl
+
+
+def _list_comes(ctl, monkeypatch, host="10.0.0.1"):
+    monkeypatch.setattr("backend.sonos.controller.accounts.parse", lambda blob, household_id: [
+        Account(udn="SA_RINCON3079_x", service_type=3079, username="x", nickname="Mine", serial="1"),
+        Account(udn="SA_RINCON132103_", service_type=132103, username="", nickname="", serial="2")])
+    return ctl._note_service_change(SimpleNamespace(
+        host=host, properties={"ThirdPartyMediaServersX": f"sealed for {host}"}))
+
+
+def test_the_first_read_waits_for_the_account_list(monkeypatch):
+    """Every start read the catalog before the speakers had sent the list,
+    counted too few services in use, and read it again a few seconds later."""
+    reads = []
+
+    async def main():
+        ctl = _starting(reads)
+        asking = asyncio.ensure_future(ctl.service_directory(HOUSEHOLD))
+        await asyncio.sleep(0.02)
+        assert reads == []
+        await _list_comes(ctl, monkeypatch)
+        # The rest of the household sends the same list after it.
+        await _list_comes(ctl, monkeypatch, host="10.0.0.2")
+        first = await asking
+        return first, await ctl.service_directory(HOUSEHOLD)
+
+    assert asyncio.run(main()) == ("read 1", "read 1")
+    assert reads == [{12, 516}]
+
+
+def test_a_list_that_does_not_come_is_not_waited_for_twice(monkeypatch):
+    reads = []
+
+    async def main():
+        ctl = _starting(reads, wait=0.01)
+        first = await ctl.service_directory(HOUSEHOLD)
+        ctl.ACCOUNT_LIST_WAIT = 60.0
+        ctl.forget_service_directories()
+        second = await asyncio.wait_for(ctl.service_directory(HOUSEHOLD), 1.0)
+        # One that comes after all still has the catalog read with it.
+        await _list_comes(ctl, monkeypatch)
+        return first, second, await asyncio.wait_for(ctl.service_directory(HOUSEHOLD), 1.0)
+
+    assert asyncio.run(main()) == ("read 1", "read 2", "read 3")
+    assert reads == [set(), set(), {12, 516}]
+
+
+def test_start_up_reads_only_what_is_not_held():
+    """What a room plays is asked about before start-up gets this far, and
+    had the catalog read already; it was read again on top of that."""
+    ctl, built = _counting()
+    ctl.registry = SimpleNamespace(households={h: SimpleNamespace(id=h) for h in ("H1", "H2")})
+
+    async def go():
+        await ctl.service_directory(SimpleNamespace(id="H1"))
+        ctl._read_directories()
+        await asyncio.gather(*ctl._directory_reads.values())
+    asyncio.run(go())
+    assert built == ["H1", "H2"]

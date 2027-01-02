@@ -833,6 +833,8 @@ class SonosController:
         #: id -> account UDN -> Account. The speakers' answer to what an
         #: account is called, which the cloud list gives late.
         self.accounts: dict[str, dict[str, accounts.Account]] = {}
+        #: Set when a household's account list comes; see _account_list_in.
+        self._accounts_awaited: dict[str, asyncio.Event] = {}
         self._host_to_zone: dict[str, str] = {}
         self._callbacks: list[StateCallback] = []
         #: Last payload sent per zone, so unchanged state is not rebroadcast.
@@ -948,8 +950,10 @@ class SonosController:
         # Each household's service directory is read now, behind start-up,
         # so the first page to ask for the service list finds it waiting
         # rather than paying a first read of its own (about five seconds).
+        # What the rooms play may have had one read already.
         for household in self.households.values():
-            self._directory_read(household)
+            if household.id not in self._directories:
+                self._directory_read(household)
 
     async def _watch_tv_formats(self, every: float = 5.0) -> None:
         """Keep the format a soundbar's TV input carries current.
@@ -2323,7 +2327,28 @@ class SonosController:
             self._directory_reads[household.id] = task
         return task
 
+    #: How long the first read of a household's catalog waits for its account
+    #: list, which the speakers send a few seconds after start-up.
+    ACCOUNT_LIST_WAIT = 10.0
+
+    async def _account_list_in(self, household: Household) -> None:
+        """Wait for a household's account list, where it has not come yet.
+
+        A catalog read without it, as at every start, counted 16 services in
+        use against 23 and was read over when the list came.
+        """
+        if self._accounts_for(household.id):
+            return
+        came = self._accounts_awaited.setdefault(household.id, asyncio.Event())
+        try:
+            async with asyncio.timeout(self.ACCOUNT_LIST_WAIT):
+                await came.wait()
+        except TimeoutError:
+            log.info("no account list from %s; reading its services without", household.id[:22])
+
     async def _read_and_keep_directory(self, household: Household):
+        if household.id not in self._directory_basis:
+            await self._account_list_in(household)
         gen = self._directory_gen.get(household.id, 0)
         self._directory_basis[household.id] = frozenset(self.configured_sids(household.id))
         directory = await self.read_service_directory(household)
@@ -3993,19 +4018,18 @@ class SonosController:
         self._service_list_said[event.host] = says
         if previous is None:
             # The first account list from a player is a baseline, not news --
-            # but a directory read before any had arrived knows none of the
-            # household's accounts, and one is kept now, so that household's
-            # is dropped to be read again with them (an S1 read
-            # at start-up counted 11 services in use against 17). Only when
-            # it was read with different accounts, though: every player of a
-            # household sends the same list, a dozen of them at start-up, and
-            # each was dropping the directory the one before had fixed.
+            # but a directory read before any had arrived (_account_list_in
+            # gave up on it) knows none of the household's accounts, and one
+            # is kept now, so that household's is dropped to be read again
+            # with them. Only when it was read with different accounts,
+            # though: every player of a household sends the same list, a dozen
+            # of them at start-up, and each was dropping the directory the one
+            # before had fixed. A read still waiting for the list has no basis
+            # yet, and will have this one.
             household = self.household_of(self._host_to_zone.get(event.host, ""))
-            if household is not None and (household.id in self._directories
-                                          or household.id in self._directory_reads):
-                now = frozenset(self.configured_sids(household.id))
-                if now != self._directory_basis.get(household.id):
-                    self.forget_service_directory(household.id)
+            basis = self._directory_basis.get(household.id) if household is not None else None
+            if basis is not None and basis != frozenset(self.configured_sids(household.id)):
+                self.forget_service_directory(household.id)
             return
         # New text is not a new list. A player seals the list afresh for every
         # event it sends, so the same accounts never arrive as the same text
@@ -4042,8 +4066,15 @@ class SonosController:
         found = accounts.parse(blob, household.id)
         if not found:
             return None
-        self.accounts[household.id] = {a.udn: a for a in found}
+        self._keep_accounts(household.id, found)
         return tuple(sorted((a.udn, a.nickname, a.serial) for a in found))
+
+    def _keep_accounts(self, household_id: str, found: list[accounts.Account]) -> dict[str, accounts.Account]:
+        self.accounts[household_id] = held = {a.udn: a for a in found}
+        came = self._accounts_awaited.pop(household_id, None)
+        if came is not None:
+            came.set()
+        return held
 
     def _accounts_for(self, household_id: str) -> dict[str, accounts.Account]:
         """The household's accounts, opening a stored blob if none are held.
@@ -4063,8 +4094,7 @@ class SonosController:
             found = accounts.parse(self._service_blob.get(player.host or "", ""),
                                    household_id)
             if found:
-                self.accounts[household_id] = {a.udn: a for a in found}
-                return self.accounts[household_id]
+                return self._keep_accounts(household_id, found)
         return {}
 
     def configured_sids(self, household_id: str) -> set[int]:

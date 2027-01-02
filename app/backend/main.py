@@ -4935,9 +4935,8 @@ async def services(zone: str | None = None) -> dict:
     """Music service catalogs, per household.
 
     The catalog comes from the speakers: ``MusicServices#ListAvailableServices``
-    from any one player, with usage inferred from the ``sid`` carried by every
-    favorite, playlist and saved station and a probe of the services that
-    need no account. It is the controller's kept copy
+    from any one player, and the household's own account list for what it uses
+    (services.py). It is the controller's kept copy
     (``service_directory``), answered at once and refreshed behind the
     answer. Signed in to Sonos, the household's own registration list and
     Sonos' catalog order come from the cloud, both cached, and replace the

@@ -81,14 +81,15 @@ def test_what_a_list_says_leaves_the_logins_out():
         return accounts.Account(udn="SA_RINCON3079_a", service_type=3079, username="a",
                                 nickname="Home", serial="1", token=token, key="k")
 
-    ctl = SimpleNamespace(_host_to_zone={"10.0.0.1": "RINCON_A"}, accounts={},
-                          household_of=lambda zone: HOUSEHOLD)
+    ctl = SonosController.__new__(SonosController)
+    ctl._host_to_zone, ctl.accounts, ctl._accounts_awaited = {"10.0.0.1": "RINCON_A"}, {}, {}
+    ctl.household_of = lambda zone: HOUSEHOLD
     held = {"before": [account("one")], "after": [account("two")]}
     real = module.accounts.parse
     module.accounts.parse = lambda blob, household_id: held[blob]
     try:
-        before = SonosController._note_accounts(ctl, "10.0.0.1", "before")
-        after = SonosController._note_accounts(ctl, "10.0.0.1", "after")
+        before = ctl._note_accounts("10.0.0.1", "before")
+        after = ctl._note_accounts("10.0.0.1", "after")
     finally:
         module.accounts.parse = real
     assert before == after == ONE

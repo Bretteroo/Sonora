@@ -1632,24 +1632,9 @@ async def _provider_item(ctl, household, service, sid: int, item_id: str, accoun
     return out
 
 
-#: One service's endpoint and auth per household, so asking the provider about
-#: the playing item does not re-read the whole catalog every time the track
-#: changes. ListAvailableServices plus its in-use probes is an expensive call
-#: against a speaker, and doing it per track pushed a player into timing out
-#: (2026-09-06).
-_SERVICE_CACHE: dict[tuple[str, int], tuple[float, object]] = {}
-_SERVICE_TTL = 600.0
-
-
 async def _cached_service(ctl, household, sid: int):
-    key = (household.id, sid)
-    hit = _SERVICE_CACHE.get(key)
-    if hit is not None and (time.monotonic() - hit[0]) < _SERVICE_TTL:
-        return hit[1]
-    directory = await ctl.service_directory(household)
-    for svc in directory.services:
-        _SERVICE_CACHE[(household.id, svc.id)] = (time.monotonic(), svc)
-    return directory.by_id(sid)
+    """A service's endpoint and auth, from the household's kept catalog."""
+    return (await ctl.service_directory(household)).by_id(sid)
 
 
 class ServiceFavoriteBody(BaseModel):

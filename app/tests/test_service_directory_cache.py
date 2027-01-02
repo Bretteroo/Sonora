@@ -30,6 +30,8 @@ def _controller(read):
     ctl._directory_gen = {}
     ctl._directory_host = {}
     ctl._directory_basis = {}
+    ctl._catalog_version = {}
+    ctl._catalog_old = set()
     ctl._accounts_for = lambda household_id: {"an account": None}   # the list is in
     ctl.configured_sids = lambda household_id: set()
     ctl.read_service_directory = read
@@ -41,7 +43,7 @@ def _counting():
 
     async def read(household):
         built.append(household.id)
-        return SimpleNamespace(services=[], by_id=lambda sid: None)
+        return SimpleNamespace(services=[], by_id=lambda sid: None, version="A:1")
 
     return _controller(read), built
 
@@ -78,7 +80,8 @@ def test_an_account_change_drops_it():
     assert built == ["HH", "HH"]
 
 
-def test_after_ten_minutes_it_is_read_again_behind_the_answer():
+def test_unannounced_it_is_read_again_behind_the_answer_after_ten_minutes():
+    """Only where the speakers' announcements do not reach Sonora."""
     from backend.sonos import controller as module
     ctl, built = _counting()
     clock = [1000.0]
@@ -394,3 +397,90 @@ def test_start_up_reads_only_what_is_not_held():
         await asyncio.gather(*ctl._directory_reads.values())
     asyncio.run(go())
     assert built == ["H1", "H2"]
+
+
+def _announcing(versions):
+    """A controller whose speakers announce the catalog, and read it at the
+    version they have by then."""
+    built, told = [], []
+
+    async def read(household):
+        built.append(versions[-1])
+        return SimpleNamespace(services=[], by_id=lambda sid: None, version=versions[-1])
+
+    async def tell(message):
+        told.append(message["type"])
+    ctl = _controller(read)
+    ctl.CATALOG_WAIT = 0.0
+    ctl.registry = SimpleNamespace(households={"HH": HOUSEHOLD})
+    ctl._host_to_zone = {"10.0.0.1": "RINCON_A"}
+    ctl.household_of = lambda zone: HOUSEHOLD
+    ctl._broadcast = tell
+
+    async def announce(version):
+        versions.append(version)
+        await ctl._on_music_services(SimpleNamespace(
+            host="10.0.0.1", properties={"ServiceListVersion": version}))
+        await asyncio.sleep(0.01)
+    return ctl, built, told, announce
+
+
+def test_the_catalog_is_read_again_when_the_speakers_announce_a_new_one():
+    """As the S1 app reads it, and never by the clock: it was read every ten
+    minutes for as long as a page was open."""
+    ctl, built, told, announce = _announcing(["A:1"])
+    ctl.DIRECTORY_FRESH = -1.0                              # any copy is old by the clock
+
+    async def go():
+        await ctl.service_directory(HOUSEHOLD)
+        await announce("A:1")                               # a subscription's first word
+        for _ in range(3):
+            await ctl.service_directory(HOUSEHOLD)
+            await asyncio.sleep(0)
+        assert built == ["A:1"] and told == []
+        await announce("A:2")
+        assert (await ctl.service_directory(HOUSEHOLD)).version == "A:2"
+    asyncio.run(go())
+    assert built == ["A:1", "A:2"] and told == ["services"]
+
+
+def test_a_new_catalog_that_could_not_be_read_is_read_at_the_next_ask():
+    ctl, built, told, announce = _announcing(["A:1"])
+    good = ctl.read_service_directory
+
+    async def unreachable(household):
+        raise ConnectionError("no answer")
+
+    async def go():
+        await ctl.service_directory(HOUSEHOLD)
+        ctl.read_service_directory = unreachable
+        await announce("A:2")
+        ctl.read_service_directory = good
+        assert (await ctl.service_directory(HOUSEHOLD)).version == "A:1"
+        await asyncio.gather(*ctl._directory_reads.values())
+        assert (await ctl.service_directory(HOUSEHOLD)).version == "A:2"
+    asyncio.run(go())
+    assert built == ["A:1", "A:2"] and told == []
+
+
+def test_one_announced_during_a_read_is_read_too():
+    ctl, built, told, announce = _announcing(["A:1"])
+    good, gate = ctl.read_service_directory, asyncio.Event()
+
+    async def slow(household):
+        directory = await good(household)
+        await gate.wait()
+        return directory
+
+    async def go():
+        ctl.read_service_directory = slow
+        asking = asyncio.ensure_future(ctl.service_directory(HOUSEHOLD))
+        await asyncio.sleep(0.01)
+        await announce("A:2")
+        gate.set()
+        assert (await asking).version == "A:1"
+        await ctl.service_directory(HOUSEHOLD)
+        await asyncio.gather(*ctl._directory_reads.values())
+        assert (await ctl.service_directory(HOUSEHOLD)).version == "A:2"
+    asyncio.run(go())
+    assert built == ["A:1", "A:2"]

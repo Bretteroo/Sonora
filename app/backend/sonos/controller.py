@@ -190,6 +190,7 @@ LINE_IN_SERVICES = (const.AUDIO_IN,)
 #: Subscribed on one member per household only, since it answers for all.
 HOUSEHOLD_SERVICES = (
     const.ALARM_CLOCK,
+    const.MUSIC_SERVICES,
 )
 
 StateCallback = Callable[[dict], Awaitable[None] | None]
@@ -682,6 +683,10 @@ class SonosController:
         #: The accounts each household's directory was read with, so that a
         #: player's first account list only drops a directory that lacked it.
         self._directory_basis: dict[str, frozenset] = {}
+        #: The version of the catalog each household's speakers last announced,
+        #: and the households whose copy here is older than that.
+        self._catalog_version: dict[str, str] = {}
+        self._catalog_old: set[str] = set()
         #: The player that last answered a household's directory, asked first
         #: next time: the same one keeps its anonymous probe cached, and a
         #: player known to answer is not queued behind one that may not.
@@ -899,6 +904,7 @@ class SonosController:
         self.events.on("ZoneGroupTopology", self._on_topology_event)
         self.events.on("AlarmClock", self._on_alarm_clock)
         self.events.on("ContentDirectory", self._on_content_directory)
+        self.events.on("MusicServices", self._on_music_services)
         try:
             await self.refresh()
         finally:
@@ -2267,9 +2273,16 @@ class SonosController:
                 if isinstance(u, str) and u.startswith(("http://", "https://"))}
 
     #: How long a household's directory is served before it is read again
-    #: behind the answer. The catalog itself hardly changes, and an account
-    #: added or removed drops it at once (``forget_service_directories``).
+    #: behind the answer, where its speakers' announcements of a new one do not
+    #: reach Sonora (_on_music_services). An account added or removed drops it
+    #: at once (``forget_service_directories``).
     DIRECTORY_FRESH = 600.0
+
+    def _directory_due(self, household_id: str, read_at: float) -> bool:
+        """Whether a directory held since ``read_at`` is to be read again."""
+        if household_id in self._catalog_version:
+            return household_id in self._catalog_old
+        return monotonic() - read_at > self.DIRECTORY_FRESH
 
     async def service_directory(self, household: Household, *, stale_ok: bool = False):
         """The household's catalog, answered at once whenever one is held.
@@ -2284,14 +2297,14 @@ class SonosController:
         the speakers afresh for every page that asked, each open window asking
         on its own, and one S1 Play:1 slow to answer made that 4 to 56 seconds.
 
-        A copy older than ``DIRECTORY_FRESH`` is still answered with, and a
-        fresh read starts behind it. With no copy (the first ask, or after an
-        account change) the caller waits, and so does everyone else who asks
-        meanwhile, on the one read.
+        A copy older than what the speakers last announced is still answered
+        with, and a fresh read starts behind it. With no copy (the
+        first ask, or after an account change) the caller waits, and so does
+        everyone else who asks meanwhile, on the one read.
         """
         hit = self._directories.get(household.id)
         if hit is not None:
-            if monotonic() - hit[0] > self.DIRECTORY_FRESH:
+            if self._directory_due(household.id, hit[0]):
                 self._directory_read(household)
             return hit[1]
         if stale_ok and household.id in self._stale_directories:
@@ -2351,10 +2364,45 @@ class SonosController:
             await self._account_list_in(household)
         gen = self._directory_gen.get(household.id, 0)
         self._directory_basis[household.id] = frozenset(self.configured_sids(household.id))
+        told = self._catalog_version.get(household.id)
         directory = await self.read_service_directory(household)
         if gen == self._directory_gen.get(household.id, 0):
             self._directories[household.id] = (monotonic(), directory)
+            # One announced while this was being read is still to be read.
+            now = self._catalog_version.get(household.id)
+            if now == told or now == directory.version:
+                self._catalog_old.discard(household.id)
+            else:
+                self._catalog_old.add(household.id)
         return directory
+
+    #: How long after the word of a new catalog it is read, as in the S1 app.
+    CATALOG_WAIT = 2.0
+
+    async def _on_music_services(self, event: Event) -> None:
+        """The speakers announce each new version of the services on offer. The
+        catalog is read again then, and only then, as the S1 app has it: it
+        was read every ten minutes for as long as a page was open."""
+        version = event.properties.get("ServiceListVersion")
+        household = self.household_of(self._host_to_zone.get(event.host, ""))
+        if not version or household is None:
+            return
+        self._catalog_version[household.id] = version
+        hit = self._directories.get(household.id)
+        if hit is None or hit[1].version == version:
+            return
+        log.info("new service catalog announced by %s", event.host)
+        self._catalog_old.add(household.id)
+        task = asyncio.create_task(self._read_new_catalog(household.id),
+                                   name=f"new service catalog for {household.id[:22]}")
+        task.add_done_callback(_note_unwaited_failure)
+
+    async def _read_new_catalog(self, household_id: str) -> None:
+        await asyncio.sleep(self.CATALOG_WAIT)
+        household = self.households.get(household_id)
+        if household is not None and household_id in self._catalog_old:
+            await self._directory_read(household)
+            await self._broadcast({"type": "services"})
 
     def forget_service_directories(self) -> None:
         """Drop the cached catalogs, after the household's accounts changed."""

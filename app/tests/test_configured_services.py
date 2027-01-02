@@ -6,10 +6,10 @@ no such sid, so it went unlisted for anyone not signed in to Sonos. The
 speakers name every configured account themselves, in ThirdPartyMediaServersX,
 and that is the direct answer.
 
-It is for services that need no account as well. Those were asked about one by
-one, and a speaker goes to the service's own server before it says that one has
-been added: with ten of them on a system, ten services were called at for
-nothing each time the catalog was read.
+It is for services that need no account as well, and the S1 app goes by it
+alone. Those were asked about one by one, and a speaker goes to the service's
+own server before it says that one has been added: with ten of them on a
+system, ten services were called at for nothing each time the catalog was read.
 """
 
 import asyncio
@@ -135,21 +135,11 @@ class _House:
         raise SoapFault("1000" if args["ServiceId"] in (516, 230) else "806", "", "MusicServices", action)
 
 
-def test_a_service_on_the_account_list_is_not_asked_about():
+def test_with_the_account_list_nothing_more_is_asked():
     house = _House()
     directory = asyncio.run(ServiceReader(house).read("10.0.0.1", configured={12, 516, 230}))
     assert sorted(s.name for s in directory.in_use) == ["NTS Radio", "SomaFM Radio", "Spotify"]
-    # Only about what is left, which a speaker answers by itself; and what
-    # the system has saved is no news with the list in hand.
-    assert house.asked == [44]
-    assert house.browsed == []
-
-
-def test_one_the_list_leaves_out_is_still_found():
-    house = _House()
-    directory = asyncio.run(ServiceReader(house).read("10.0.0.1", configured={12, 516}))
-    assert sorted(s.name for s in directory.in_use) == ["NTS Radio", "SomaFM Radio", "Spotify"]
-    assert sorted(house.asked) == [44, 230]
+    assert house.asked == [] and house.browsed == []
 
 
 def test_without_the_account_list_all_of_them_are_asked_about():

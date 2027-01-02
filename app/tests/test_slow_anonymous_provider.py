@@ -1,5 +1,7 @@
 """One slow provider must not empty the household's service catalog.
 
+The probes are for a household whose account list cannot be had.
+
 An S1 player asks an anonymous service's own server before it answers the
 GetSessionId probe, so a provider that takes 12s (CBC did) times out on every
 player alike. The read used to treat that as the player failing, try the next
@@ -60,12 +62,11 @@ def test_a_slow_provider_leaves_the_catalog_standing():
     reader = _reader(_Soap())
 
     async def run():
-        directory = await reader.read("10.0.0.1", configured={12}, timeout=4.0,
-                                      retries=0, strict=True)
+        directory = await reader.read("10.0.0.1", timeout=4.0, retries=0, strict=True)
         await asyncio.gather(*reader._settling)
         return directory
     directory = asyncio.run(run())
-    assert sorted(s.name for s in directory.in_use) == ["Spotify", "TuneIn"]
+    assert [s.name for s in directory.in_use] == ["TuneIn"]
     # The patient second ask found CBC, and the next read has it.
     assert 256 in reader._anonymous["10.0.0.1"][1]
 

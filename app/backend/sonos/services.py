@@ -8,21 +8,18 @@ costs nothing beyond a single local SOAP call.
 Which services a household actually *uses* is the household's own account
 list to say (accounts.py), which the speakers send with their events. It names
 each service that was added, those that need no account among them (all ten of
-one S1 household's and all seven of one S2's, 2027-01-01). ``/status/accounts``
-returns an empty document on 57.x, and ``AvailableServiceTypeList`` is the
-whole catalog again.
+one S1 household's and all seven of one S2's, 2027-01-01), and the S1 app goes
+by it alone. ``/status/accounts`` returns an empty document on 57.x, and
+``AvailableServiceTypeList`` is the whole catalog again.
 
-What the list does not say is asked of a speaker:
+Where that list cannot be had, two other answers are put together:
 
-* A service that needs no account and is not on the list, with
+* The content the household holds. Every favorite, playlist, and saved station
+  carries a ``sid`` query parameter naming the service that produced it.
+* For services that need no account, so that no content need exist,
   ``MusicServices#GetSessionId``. A speaker answers UPnP error 806 for one
   that has not been added, by itself and at once. For one that has, it goes to
-  the service for a session first, and answers 1000 when that is refused. So a
-  service the list names is not asked about: with ten of them added, each read
-  of the catalog had a speaker call at ten services' servers for nothing.
-* Where the list cannot be had, the content the household holds says which
-  other services it uses. Every favorite, playlist, and saved station carries
-  a ``sid`` query parameter naming the service that produced it.
+  the service for a session first, and answers 1000 when that is refused.
 """
 
 from __future__ import annotations
@@ -129,6 +126,8 @@ CAN_SEARCH = 1
 @dataclass(slots=True)
 class ServiceDirectory:
     services: list[MusicService] = field(default_factory=list)
+    #: The catalog's version, which the speakers announce when it changes.
+    version: str = ""
 
     @property
     def in_use(self) -> list[MusicService]:
@@ -199,9 +198,8 @@ class ServiceReader:
                    strict: bool = False) -> ServiceDirectory:
         """The household's catalog, with the services it uses marked.
 
-        ``configured`` is the set of sids on the household's own account list.
-        With one, only the services that need no account and are not on it are
-        left to ask about.
+        ``configured`` is the set of sids on the household's own account list,
+        and with one there is nothing more to ask.
 
         ``timeout`` and ``retries`` go to every call this makes. ``strict``
         fails the whole read when any of them goes unanswered, rather than
@@ -215,23 +213,20 @@ class ServiceReader:
             result.get("AvailableServiceDescriptorList", ""))
         pictures.know(services)
 
-        # Content only proves a service was used at some point, so it is looked
-        # at where there is no account list: a favorite saved from a service
-        # whose account has since gone listed it as in use, and every search
-        # then asked it and failed (Deezer). For a service that needs no
-        # account the probe says whether it is on the household now.
-        listed = configured or set()
-        anonymous = [s for s in services if s.auth == "Anonymous"]
-        used = set() if listed else await self._service_ids_in_use(host, opts, strict)
-        used -= {s.id for s in anonymous}
-        used |= await self._anonymous_in_use(host, [s for s in anonymous if s.id not in listed], opts, strict)
-        # Being on the list is proof on its own: a service linked but never
-        # saved from has no content to infer it from, and used to go unlisted
-        # for anyone not signed in to Sonos. Only for services the catalog
-        # actually offers, though -- a household's account list also names
-        # Sonos' own internal ids, which are not browsable services and
-        # invented a "Service 1" row when taken at face value.
-        used |= listed & {s.id for s in services}
+        if configured:
+            # Only the services the catalog actually offers: a household's
+            # account list also names Sonos' own internal ids, which are not
+            # browsable services and invented a "Service 1" row when taken at
+            # face value.
+            used = configured & {s.id for s in services}
+        else:
+            # Content only proves a service was used at some point. For one
+            # that needs no account the probe says whether it is on the
+            # household now, so a saved station from one since removed does
+            # not keep it listed.
+            used = (await self._service_ids_in_use(host, opts, strict)
+                    - {s.id for s in services if s.auth == "Anonymous"}
+                    | await self._anonymous_in_use(host, services, opts, strict))
         for service in services:
             service.in_use = service.id in used
 
@@ -249,7 +244,7 @@ class ServiceReader:
         services.sort(key=lambda s: (not s.in_use, s.name.casefold()))
         log.info("service directory: %d services, %d in use",
                  len(services), len(used))
-        return ServiceDirectory(services=services)
+        return ServiceDirectory(services=services, version=result.get("AvailableServiceListVersion", ""))
 
     async def _service_ids_in_use(self, host: str, opts: dict | None = None,
                                   strict: bool = False) -> set[int]:
@@ -277,11 +272,10 @@ class ServiceReader:
             found.update(int(m) for m in _SID.findall(payload))
         return found
 
-    async def _anonymous_in_use(self, host: str, asked: list[MusicService],
+    async def _anonymous_in_use(self, host: str, services: list[MusicService],
                                 opts: dict | None = None,
                                 strict: bool = False) -> set[int]:
-        """Which of ``asked``, none of them needing an account, the household
-        has added, by probe."""
+        """Anonymous catalog entries the household has added, by probe."""
         cached = self._anonymous.get(host)
         if cached is not None and monotonic() - cached[0] < self.ANONYMOUS_TTL:
             return cached[1]
@@ -308,7 +302,7 @@ class ServiceReader:
                     answered += 1
                     found.add(service.id)
 
-        await asyncio.gather(*(probe(service) for service in asked))
+        await asyncio.gather(*(probe(s) for s in services if s.auth == "Anonymous"))
         # A probe the player never answered says nothing either way, so an
         # answer with one missing is not kept for fifteen minutes as if it
         # were whole, and a strict caller is told to ask someone else.
@@ -327,7 +321,7 @@ class ServiceReader:
             prior = [entry[1] for entry in self._anonymous.values()]
             found |= {svc.id for svc in slow if any(svc.id in ids for ids in prior)}
             self._anonymous[host] = (monotonic(), found)
-            log.info("services off the account list on %s: %s (%s unanswered)", host,
+            log.info("anonymous services on %s: %s (%s unanswered)", host,
                      sorted(found), ", ".join(svc.name for svc in slow))
             task = asyncio.create_task(self._settle_slow(host, slow),
                                        name=f"slow anonymous probes on {host}")
@@ -335,7 +329,7 @@ class ServiceReader:
             task.add_done_callback(self._settling.discard)
             return found
         self._anonymous[host] = (monotonic(), found)
-        log.info("services off the account list on %s: %s", host, sorted(found))
+        log.info("anonymous services on %s: %s", host, sorted(found))
         return found
 
     async def _settle_slow(self, host: str, services: list[MusicService]) -> None:

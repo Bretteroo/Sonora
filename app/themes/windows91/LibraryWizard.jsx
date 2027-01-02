@@ -77,6 +77,7 @@ export default function LibraryWizard({ zone, onClose, onAdded }) {
               <input type="text" value={user} autoFocus onChange={(e) => setUser(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') next() }} /></label>
             <label className="win-wizard-cred"><span>{t('win.setup.lib.password')}</span>
               <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') next() }} /></label>
+            <p className="win-wizard-kept">{t('desk.library.keepsLogin')}</p>
           </>
         )}
         {page === 'adding' && (

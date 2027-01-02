@@ -54,10 +54,7 @@ export default {
     'Seskupení udržuje reproduktory na společných hodinách přes jejich '
     + 'vlastní síť. Prohlížeč se toho neúčastní, takže hraje samostatně.',
   'local.cannotPlay.title': 'Tento prohlížeč toto nemůže přehrát',
-  'local.cannotPlay.needsSpeaker':
-    'Tohle může přehrát jen reproduktor, stejně jako cokoli z hudební '
-    + 'knihovny, linkového vstupu nebo televize. Internetové rádio a mnoho '
-    + 'hudebních služeb se zde přehraje.',
+  'local.cannotPlay.needsSpeaker': 'Tohle může přehrát jen reproduktor, stejně jako zvuk z linkového vstupu nebo televize. Internetové rádio, hudební knihovnu a mnoho hudebních služeb si přehrajete zde.',
   'local.cannotPlay.unknown':
     'Sonora neví, jak tento zdroj přehrát v prohlížeči. Internetové rádio '
     + 'se zde přehraje.',
@@ -76,6 +73,17 @@ export default {
   'local.cannotPlay.protected':
     '{service} nedovoluje Sonoře streamovat toto mimo ekosystém Sonos. '
     + 'Zkuste to streamovat přímo do přehrávače Sonos.',
+  'local.cannotPlay.libraryLogin': 'Hudební složka, ve které je, vyžaduje uživatelské jméno a heslo.',
+  'local.cannotPlay.libraryLoginTheme': 'Hudební složka, ve které je, vyžaduje uživatelské jméno a heslo a tento motiv se na ně neumí zeptat. Aktualizujte motiv nebo zvolte jiný.',
+  'local.cannotPlay.libraryAway': 'Server {server} neodpověděl. Zkontrolujte, zda je počítač nebo disk s vaší hudbou zapnutý.',
+  'local.cannotPlay.libraryClosed': 'Server {server} sdílí soubory pouze šifrovaně a ty Sonora neumí číst.',
+  'local.login.title': 'Tato hudební složka vyžaduje přihlášení',
+  'local.login.body': 'Chcete-li v tomto prohlížeči přehrávat skladby ze složky {folder}, zadejte uživatelské jméno a heslo, kterými se složka otevírá.',
+  'local.login.again': 'Server {server} už nepřijímá uživatelské jméno a heslo, které má Sonora pro složku {folder}. Zadejte ty, kterými se otevírá nyní.',
+  'local.login.keeps': 'Sonora si je ponechá v zašifrované podobě, dokud bude tato složka ve vaší hudební knihovně.',
+  'local.login.refused': 'Server {server} toto uživatelské jméno a heslo nepřijal.',
+  'local.login.gone': 'Server {server} už tuto složku nemá.',
+  'local.login.failed': 'Sonora nedostala odpověď. Zkuste to znovu.',
   'local.cannotDo.title': 'To umí jen reproduktor',
   'local.cannotDo.detail':
     'Tento prohlížeč je výstup, ne přehrávač: nemá ekvalizér, stavovou '
@@ -836,6 +844,7 @@ export default {
   'desk.library.credHint':
     'Obě pole nechte prázdná, jen pokud sdílení povoluje hosty. Mnoho '
     + 'serverů to již nedovoluje.',
+  'desk.library.keepsLogin': 'Uživatelské jméno a heslo si v zašifrované podobě ponechá i Sonora, aby mohla skladby z této složky přehrávat v prohlížeči.',
   'desk.library.removeTitle': 'Odebrat hudební složku',
   'desk.library.removeBody':
     'Odebrat {folder} z hudební knihovny vašeho systému Sonos? Hudba v ní '

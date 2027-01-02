@@ -5539,6 +5539,7 @@ button.wb-cs-chip { cursor: pointer; }
 }
 .wb-panel[data-variant='sheet'] h2 { margin: 0 48px 0 0; font-size: 40px; font-weight: 500; line-height: 48px; }
 .wb-panel[data-variant='sheet'] p { margin: 24px 0 0; font-size: 14px; line-height: 20px; color: var(--t-fg); }
+.wb-panel[data-variant='sheet'] p.wb-add-error { color: #ff7b7b; }
 .wb-cs-sheet-close {
   position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; display: grid; place-items: center;
   border: 0; border-radius: 9999px; color: var(--t-fg); background: var(--t-surface-input); cursor: pointer;

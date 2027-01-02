@@ -51,10 +51,7 @@ export default {
     + 'netwerk. Een browser heeft daar geen deel aan en speelt dus op '
     + 'zichzelf.',
   'local.cannotPlay.title': 'Deze browser kan dat niet afspelen',
-  'local.cannotPlay.needsSpeaker':
-    'Alleen een speaker kan dit afspelen, net als alles uit je '
-    + 'muziekbibliotheek, van de lijningang of van de tv. Internetradio en '
-    + 'veel muziekdiensten spelen hier wel.',
+  'local.cannotPlay.needsSpeaker': 'Alleen een speaker kan dit afspelen, net als de lijningang of de tv. Internetradio, je muziekbibliotheek en veel muziekdiensten spelen hier wel.',
   'local.cannotPlay.unknown':
     'Sonora weet niet hoe het die bron in een browser moet afspelen. '
     + 'Internetradio speelt hier wel.',
@@ -73,6 +70,17 @@ export default {
   'local.cannotPlay.protected':
     '{service} staat Sonora niet toe dit buiten het Sonos-ecosysteem te '
     + 'streamen. Probeer het rechtstreeks naar een Sonos-speler te streamen.',
+  'local.cannotPlay.libraryLogin': 'De muziekmap waarin het staat vraagt om een gebruikersnaam en wachtwoord.',
+  'local.cannotPlay.libraryLoginTheme': 'De muziekmap waarin het staat vraagt om een gebruikersnaam en wachtwoord, en die kan dit thema niet vragen. Werk het thema bij of kies een ander.',
+  'local.cannotPlay.libraryAway': '{server} antwoordde niet. Controleer of de computer of schijf met je muziek aanstaat.',
+  'local.cannotPlay.libraryClosed': '{server} deelt zijn bestanden alleen versleuteld, en die kan Sonora niet lezen.',
+  'local.login.title': 'Deze muziekmap vraagt om een login',
+  'local.login.body': 'Om nummers uit {folder} in deze browser af te spelen, voer je de gebruikersnaam en het wachtwoord in waarmee de map opengaat.',
+  'local.login.again': '{server} accepteert de gebruikersnaam en het wachtwoord die Sonora voor {folder} heeft niet meer. Voer in waarmee de map nu opengaat.',
+  'local.login.keeps': 'Sonora bewaart ze versleuteld zolang deze map in je muziekbibliotheek staat.',
+  'local.login.refused': '{server} accepteerde deze gebruikersnaam en dit wachtwoord niet.',
+  'local.login.gone': '{server} heeft deze map niet meer.',
+  'local.login.failed': 'Sonora kreeg geen antwoord. Probeer het opnieuw.',
   'local.cannotDo.title': 'Alleen een speaker kan dat',
   'local.cannotDo.detail':
     'Deze browser is een uitgang, geen speler: geen equalizer, geen '
@@ -832,6 +840,7 @@ export default {
   'desk.library.credHint':
     'Laat beide velden alleen leeg als de share gasten toestaat. Veel '
     + 'servers doen dat niet meer.',
+  'desk.library.keepsLogin': 'Sonora bewaart de gebruikersnaam en het wachtwoord ook, versleuteld, om nummers uit deze map in een browser af te spelen.',
   'desk.library.removeTitle': 'Muziekmap verwijderen',
   'desk.library.removeBody':
     '{folder} uit de muziekbibliotheek van je Sonos-systeem verwijderen? De '

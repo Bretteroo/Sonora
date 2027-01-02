@@ -51,10 +51,7 @@ export default {
     + 'loro rete. Un browser non ne fa parte, quindi riproduce per conto '
     + 'proprio.',
   'local.cannotPlay.title': 'Questo browser non può riprodurlo',
-  'local.cannotPlay.needsSpeaker':
-    'Solo uno speaker può riprodurlo, come tutto ciò che viene dalla tua '
-    + 'libreria musicale, dall’ingresso linea o dalla TV. La radio Internet '
-    + 'e molti servizi musicali si ascoltano qui.',
+  'local.cannotPlay.needsSpeaker': 'Solo uno speaker può riprodurlo, come l’ingresso linea o la TV. La radio Internet, la tua libreria musicale e molti servizi musicali si ascoltano qui.',
   'local.cannotPlay.unknown':
     'Sonora non sa come riprodurre questa sorgente in un browser. La radio '
     + 'Internet, invece, si ascolta qui.',
@@ -75,6 +72,17 @@ export default {
     '{service} non consente a Sonora di trasmetterlo al di fuori '
     + 'dell’ecosistema Sonos. Prova a trasmetterlo direttamente a un lettore '
     + 'Sonos.',
+  'local.cannotPlay.libraryLogin': 'La sua cartella musicale richiede nome utente e password.',
+  'local.cannotPlay.libraryLoginTheme': 'La sua cartella musicale richiede nome utente e password, e questo tema non può chiederli. Aggiorna il tema o scegline un altro.',
+  'local.cannotPlay.libraryAway': '{server} non ha risposto. Controlla che il computer o il disco con la tua musica sia acceso.',
+  'local.cannotPlay.libraryClosed': '{server} condivide i suoi file solo crittografati, e Sonora non può leggerli.',
+  'local.login.title': 'Questa cartella musicale richiede l’accesso',
+  'local.login.body': 'Per ascoltare i brani di {folder} in questo browser, inserisci il nome utente e la password che aprono la cartella.',
+  'local.login.again': '{server} non accetta più il nome utente e la password che Sonora ha per {folder}. Inserisci quelli che la aprono ora.',
+  'local.login.keeps': 'Sonora li conserva crittografati finché questa cartella resta nella tua libreria musicale.',
+  'local.login.refused': '{server} non ha accettato questo nome utente e questa password.',
+  'local.login.gone': '{server} non ha più questa cartella.',
+  'local.login.failed': 'Sonora non ha ricevuto risposta. Riprova.',
   'local.cannotDo.title': 'Solo uno speaker può farlo',
   'local.cannotDo.detail':
     'Questo browser è un’uscita, non un lettore: niente equalizzatore, '
@@ -833,6 +841,7 @@ export default {
   'desk.library.credHint':
     'Lascia entrambi i campi vuoti solo se la condivisione consente gli '
     + 'ospiti. Molti server non lo fanno più.',
+  'desk.library.keepsLogin': 'Anche Sonora conserva nome utente e password, crittografati, per riprodurre i brani di questa cartella in un browser.',
   'desk.library.removeTitle': 'Rimuovi la cartella musicale',
   'desk.library.removeBody':
     'Rimuovere {folder} dalla libreria musicale del tuo sistema Sonos? La '

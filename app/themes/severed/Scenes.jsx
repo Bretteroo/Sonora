@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
@@ -6,7 +6,7 @@ import { useScenes, applyScene, trySceneBody, reportText, sceneKey, sceneName, s
 import SceneEditorPanel from '../../frontend/src/components/SceneEditorPanel.jsx'
 import SceneTimeLeft from '../../frontend/src/components/SceneTimeLeft.jsx'
 import * as G from './glyphs.jsx'
-import { Window, WindowBar, Btn, Confirm, Empty, Busy, Menu, MenuItem, Select, Bar } from './kit.jsx'
+import { Window, WindowBar, Btn, Confirm, Field, Empty, Busy, Menu, MenuItem, Select, Bar } from './kit.jsx'
 import { MarqueeProvider, MarqueeText } from '../../frontend/src/lib/marquee.jsx'
 import { pt } from './layout.js'
 
@@ -171,6 +171,29 @@ export default function ScenesProgram({ zones, onMessage }) {
                  action={t('scenes.delete')} danger icon={<G.Clapper size={48} />} onConfirm={() => remove(confirm)} onClose={() => setConfirm(null)} />
       )}
     </div>
+  )
+}
+
+// A song from a music folder is to play in This browser, and Sonora has no login for the
+// folder (lib/libraryLogin.js). Cancel leaves its songs out.
+export function LibraryLoginAsk() {
+  const { libraryLogin } = useSystem()
+  return libraryLogin ? <LibraryLogin key={libraryLogin.folder} asked={libraryLogin} /> : null
+}
+
+function LibraryLogin({ asked }) {
+  const { t } = useI18n()
+  const [user, setUser] = useState(asked.username)
+  const [pass, setPass] = useState('')
+  useEffect(() => { asked.shown() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = user.trim().length > 0 && !asked.busy
+  const give = () => { if (ready) asked.submit(user.trim(), pass) }
+  return (
+    <Confirm title={asked.title} body={asked.body} action={t('common.ok')} disabled={!ready} onConfirm={give} onClose={asked.cancel}>
+      <Field label={t('desk.library.username')} value={user} onChange={setUser} onEnter={give} autoFocus={!asked.username} />
+      <Field label={t('desk.library.password')} type="password" value={pass} onChange={setPass} onEnter={give} autoFocus={Boolean(asked.username)} />
+      {asked.error ? <p className="sv-error" role="alert">{asked.error}</p> : <p className="sv-dim">{asked.keeps}</p>}
+    </Confirm>
   )
 }
 

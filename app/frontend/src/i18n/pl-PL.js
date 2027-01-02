@@ -54,10 +54,7 @@ export default {
     'Grupowanie utrzymuje wspólny zegar głośników w ich własnej sieci. '
     + 'Przeglądarka w tym nie uczestniczy, więc odtwarza samodzielnie.',
   'local.cannotPlay.title': 'Ta przeglądarka nie może tego odtworzyć',
-  'local.cannotPlay.needsSpeaker':
-    'To może odtworzyć tylko głośnik, tak jak wszystko z biblioteki '
-    + 'muzycznej, wejścia liniowego czy telewizora. Radio internetowe i '
-    + 'wiele serwisów muzycznych można odtwarzać tutaj.',
+  'local.cannotPlay.needsSpeaker': 'To może odtworzyć tylko głośnik, tak jak wejście liniowe czy telewizor. Radio internetowe, bibliotekę muzyczną i wiele serwisów muzycznych można odtwarzać tutaj.',
   'local.cannotPlay.unknown':
     'Sonora nie wie, jak odtworzyć to źródło w przeglądarce. Radio '
     + 'internetowe można odtwarzać tutaj.',
@@ -78,6 +75,17 @@ export default {
     'Serwis {service} nie pozwala aplikacji Sonora przesyłać tego '
     + 'strumieniowo poza ekosystem Sonos. Spróbuj odtworzyć to bezpośrednio '
     + 'na odtwarzaczu Sonos.',
+  'local.cannotPlay.libraryLogin': 'Folder z muzyką, w którym się znajduje, wymaga nazwy użytkownika i hasła.',
+  'local.cannotPlay.libraryLoginTheme': 'Folder z muzyką, w którym się znajduje, wymaga nazwy użytkownika i hasła, a ten motyw nie potrafi o nie zapytać. Zaktualizuj motyw albo wybierz inny.',
+  'local.cannotPlay.libraryAway': '{server} nie odpowiada. Sprawdź, czy komputer lub dysk z Twoją muzyką jest włączony.',
+  'local.cannotPlay.libraryClosed': '{server} udostępnia pliki tylko w postaci zaszyfrowanej, a takich Sonora nie odczyta.',
+  'local.login.title': 'Ten folder z muzyką wymaga logowania',
+  'local.login.body': 'Aby odtwarzać w tej przeglądarce utwory z {folder}, wpisz nazwę użytkownika i hasło, które otwierają ten folder.',
+  'local.login.again': '{server} nie przyjmuje już nazwy użytkownika i hasła, które Sonora ma dla {folder}. Wpisz te, które otwierają go teraz.',
+  'local.login.keeps': 'Sonora przechowuje je w postaci zaszyfrowanej tak długo, jak ten folder jest w Twojej bibliotece muzycznej.',
+  'local.login.refused': '{server} nie przyjął tej nazwy użytkownika i hasła.',
+  'local.login.gone': '{server} nie ma już tego folderu.',
+  'local.login.failed': 'Sonora nie otrzymała odpowiedzi. Spróbuj ponownie.',
   'local.cannotDo.title': 'To potrafi tylko głośnik',
   'local.cannotDo.detail':
     'Ta przeglądarka jest wyjściem, a nie odtwarzaczem: nie ma korektora, '
@@ -843,6 +851,7 @@ export default {
   'desk.library.credHint':
     'Pozostaw oba pola puste tylko wtedy, gdy udział zezwala na dostęp '
     + 'gościa. Wiele serwerów już na to nie pozwala.',
+  'desk.library.keepsLogin': 'Sonora również przechowa nazwę użytkownika i hasło w postaci zaszyfrowanej, aby odtwarzać utwory z tego folderu w przeglądarce.',
   'desk.library.removeTitle': 'Usuń folder muzyczny',
   'desk.library.removeBody':
     'Usunąć {folder} z biblioteki muzycznej systemu Sonos? Znajdująca się w '

@@ -76,6 +76,13 @@ def quality_of(metadata: dict, track_uri: str) -> dict | None:
     return facts
 
 
+def as_dict(facts) -> dict:
+    """What an audio file's own header said (``audioheader.AudioFacts``), as a transport carries it."""
+    return {"codec": facts.codec, "bitrate": facts.bitrate or None, "variable": facts.variable,
+            "sample_rate": facts.sample_rate or None, "bit_depth": facts.bit_depth or None,
+            "lossless": facts.lossless}
+
+
 def _same_item(object_id: str, track_uri: str) -> bool:
     """Whether a player's item id and a transport's track URI name one item.
 

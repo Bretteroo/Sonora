@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { api } from '../../frontend/src/lib/api.js'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
+import { useSystem } from '../../frontend/src/lib/store.jsx'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
 import { ServiceBadge } from './Browse.jsx'
 import Overlay from './Overlay.jsx'
@@ -356,6 +357,40 @@ export function AccountSettings({ household, sid, accountId, nav, version, onClo
         </Sheet>
       )}
     </Panel>
+  )
+}
+
+// A song from a music folder is to play in This browser, and Sonora has no login for the
+// folder (lib/libraryLogin.js). Cancel leaves its songs out.
+export function LibraryLoginAsk() {
+  const { libraryLogin } = useSystem()
+  return libraryLogin ? <LibraryLogin key={libraryLogin.folder} asked={libraryLogin} /> : null
+}
+
+function LibraryLogin({ asked }) {
+  const { t } = useI18n()
+  const [user, setUser] = useState(asked.username)
+  const [pass, setPass] = useState('')
+  useEffect(() => { asked.shown() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = user.trim().length > 0 && !asked.busy
+  const give = () => { if (ready) asked.submit(user.trim(), pass) }
+  const onKey = (event) => { if (event.key === 'Enter') give() }
+  return (
+    <Sheet onClose={asked.cancel} title={asked.title} body={asked.body}
+           field={(
+             <>
+               <input className="wb-cs-field" type="text" value={user} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus={!asked.username}
+                      placeholder={t('desk.library.username')} aria-label={t('desk.library.username')}
+                      onChange={(event) => setUser(event.target.value)} onKeyDown={onKey} />
+               <input className="wb-cs-field wb-cs-field-next" type="password" value={pass} autoComplete="off" autoFocus={Boolean(asked.username)}
+                      placeholder={t('desk.library.password')} aria-label={t('desk.library.password')}
+                      onChange={(event) => setPass(event.target.value)} onKeyDown={onKey} />
+             </>
+           )}
+           primary={{ label: t('common.ok'), onClick: give, disabled: !ready }}
+           secondary={{ label: t('common.cancel'), onClick: asked.cancel }}>
+      {asked.error ? <p className="wb-add-error" role="alert">{asked.error}</p> : <p>{asked.keeps}</p>}
+    </Sheet>
   )
 }
 

@@ -49,9 +49,7 @@ export default {
   'local.cannotGroup.detail':
     '그룹 재생은 스피커들이 자기들 네트워크에서 같은 시계를 공유하는 방식입니다. 브라우저는 여기에 낄 수 없어 혼자 재생합니다.',
   'local.cannotPlay.title': '이 브라우저에서는 재생할 수 없습니다',
-  'local.cannotPlay.needsSpeaker':
-    '이것은 스피커에서만 재생할 수 있습니다. 음악 라이브러리, 라인 입력, TV 소리도 마찬가지입니다. 인터넷 라디오와 여러 '
-    + '음악 서비스는 여기서도 재생됩니다.',
+  'local.cannotPlay.needsSpeaker': '이것은 스피커에서만 재생할 수 있습니다. 라인 입력과 TV 소리도 마찬가지입니다. 인터넷 라디오, 음악 라이브러리, 여러 음악 서비스는 여기서도 재생됩니다.',
   'local.cannotPlay.unknown':
     'Sonora는 이 소스를 브라우저에서 재생하는 방법을 모릅니다. 인터넷 라디오는 여기서도 재생됩니다.',
   'local.cannotPlay.needsQueue':
@@ -66,6 +64,17 @@ export default {
   'local.cannotPlay.protected':
     '{service}는 Sonos 생태계 밖에서의 스트리밍을 Sonora에 허용하지 않습니다. Sonos 플레이어로 바로 '
     + '스트리밍해 보세요.',
+  'local.cannotPlay.libraryLogin': '이 곡이 있는 음악 폴더에는 사용자 이름과 비밀번호가 필요합니다.',
+  'local.cannotPlay.libraryLoginTheme': '이 곡이 있는 음악 폴더에는 사용자 이름과 비밀번호가 필요한데, 이 테마에서는 입력할 수 없습니다. 테마를 업데이트하거나 다른 테마를 선택하세요.',
+  'local.cannotPlay.libraryAway': '{server}에서 응답이 없습니다. 음악이 있는 컴퓨터나 드라이브가 켜져 있는지 확인하세요.',
+  'local.cannotPlay.libraryClosed': '{server}에서는 파일을 암호화해서만 공유하므로 Sonora가 읽을 수 없습니다.',
+  'local.login.title': '이 음악 폴더에는 로그인이 필요합니다',
+  'local.login.body': '이 브라우저에서 {folder}의 곡을 재생하려면 폴더를 여는 사용자 이름과 비밀번호를 입력하세요.',
+  'local.login.again': '{server}에서 Sonora에 저장된 {folder}의 사용자 이름과 비밀번호를 더 이상 받아들이지 않습니다. 지금 폴더를 여는 것을 입력하세요.',
+  'local.login.keeps': '이 폴더가 음악 라이브러리에 있는 동안 Sonora가 암호화하여 보관합니다.',
+  'local.login.refused': '{server}에서 이 사용자 이름과 비밀번호를 받아들이지 않았습니다.',
+  'local.login.gone': '{server}에 이 폴더가 더 이상 없습니다.',
+  'local.login.failed': 'Sonora가 응답을 받지 못했습니다. 다시 시도하세요.',
   'local.cannotDo.title': '그건 스피커만 할 수 있습니다',
   'local.cannotDo.detail':
     '이 브라우저는 출력 장치이지 플레이어가 아닙니다. 이퀄라이저도, 상태 표시등도, 스테레오 페어도 없습니다. 볼륨, 대기열, '
@@ -792,6 +801,7 @@ export default {
   'desk.library.password': '비밀번호',
   'desk.library.credHint':
     '공유가 게스트를 허용할 때만 두 칸을 모두 비워 두세요. 요즘은 허용하지 않는 서버가 많습니다.',
+  'desk.library.keepsLogin': '브라우저에서 이 폴더의 곡을 재생할 수 있도록 Sonora도 사용자 이름과 비밀번호를 암호화하여 보관합니다.',
   'desk.library.removeTitle': '음악 폴더 제거',
   'desk.library.removeBody':
     '{folder}을(를) Sonos 시스템의 음악 라이브러리에서 제거할까요? 그 안의 음악은 더 이상 Sonos에 나타나지 '

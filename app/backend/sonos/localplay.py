@@ -15,7 +15,8 @@ plain URL behind a scheme prefix.
 Everything else says so rather than half-working: a service track
 (``x-sonos-http:``), a service station (``x-sonosapi-stream:``), a queue
 (``x-rincon-queue:``) and a library file (``x-file-cifs:``) all need either a
-service token or an SMB client, and neither belongs in the page.
+service token or an SMB client, and neither belongs in the page. The server
+has both, and answers for what it can fetch before this does (main.py).
 """
 
 from __future__ import annotations

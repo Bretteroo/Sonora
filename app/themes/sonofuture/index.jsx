@@ -24,7 +24,7 @@ import { isTyping, isCommand, keyOf, shuffleToggled, repeatCycled } from '../../
 import InfoPanel, { ProsePanel } from './Info.jsx'
 import RoomsSection, { RoomSettings, GroupSheet } from './Rooms.jsx'
 import AlarmsSection, { SleepSheet } from './Alarms.jsx'
-import ScenesSection, { SceneQuietAsk } from './Scenes.jsx'
+import ScenesSection, { SceneQuietAsk, LibraryLoginAsk } from './Scenes.jsx'
 import SettingsSection, { LinkServiceSheet, RemoveServiceSheet, ShortcutsSheet } from './Settings.jsx'
 import Palette from './Palette.jsx'
 import Mini, { isMiniWindow, openMiniPip, openMiniWindow } from './Mini.jsx'
@@ -427,6 +427,7 @@ export function Shell() {
       {about && <AboutSonora onClose={() => setAbout(false)} />}
       <UpdateNotice />
       <SceneQuietAsk onMessage={toast} />
+      <LibraryLoginAsk />
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
       {confirm && <Confirm title={confirm.title} body={confirm.body} action={confirm.action} onConfirm={() => { setConfirm(null); confirm.onConfirm() }} onClose={() => setConfirm(null)} />}
       {quickMenu && (

@@ -396,7 +396,7 @@ function LibraryPage({ households }) {
                 <Button primary small disabled={!path.trim() || lib.busy} onClick={addShare}>{t('desk.library.add')}</Button>
                 <Button quiet small onClick={() => { setAdding(false); setPath(''); setUser(''); setPass('') }}>{t('common.cancel')}</Button>
               </div>
-              <p className="sf-muted">{t('desk.library.credHint')}</p>
+              <p className="sf-muted">{t('desk.library.credHint')} {t('desk.library.keepsLogin')}</p>
             </div>
           ) : (
             <Button quiet icon={<I.Plus />} disabled={lib.busy} onClick={() => setAdding(true)}>{t('desk.library.addFolder')}</Button>

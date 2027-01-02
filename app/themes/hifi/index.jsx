@@ -20,7 +20,7 @@ import ZonesUnit, { ToneControl, SpeakerSelector } from './Zones.jsx'
 import TunerUnit, { AddToPlaylistSheet, AddRadioSheet } from './Tuner.jsx'
 import TapeUnit from './Tape.jsx'
 import TimerUnit, { SleepPanel } from './Timer.jsx'
-import ScenesUnit, { SceneQuietAsk } from './Scenes.jsx'
+import ScenesUnit, { SceneQuietAsk, LibraryLoginAsk } from './Scenes.jsx'
 import SetupUnit, { LinkServiceSheet, RemoveServiceSheet, ShortcutsSheet } from './Setup.jsx'
 import InfoPanel, { ProsePanel } from './Info.jsx'
 import { tokens, lightTokens } from './tokens.js'
@@ -336,6 +336,7 @@ export function Shell() {
       {about && <AboutSonora onClose={() => setAbout(false)} />}
       <UpdateNotice />
       <SceneQuietAsk onMessage={toast} />
+      <LibraryLoginAsk />
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
       {confirm && <Confirm title={confirm.title} body={confirm.body} action={confirm.action} onConfirm={() => { setConfirm(null); confirm.onConfirm() }} onClose={() => setConfirm(null)} />}
       {quickMenu && (

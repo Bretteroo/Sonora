@@ -45,6 +45,10 @@ sidebar doesn't use either port, so it keeps working whatever you choose.
 Sonora keeps its sign-ins to Sonos and to music services, and any themes you
 upload, in the app's data folder. Home Assistant backups include it.
 
+The logins of your music folders are kept there too, encrypted. A backup
+leaves out the key that opens them, so after you restore one, Sonora asks for
+those logins again.
+
 ## Support
 
 Please report any issues you find with Sonora on [GitHub](https://github.com/Bretteroo/Sonora/issues).

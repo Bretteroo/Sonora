@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
@@ -6,7 +6,7 @@ import { useScenes, applyScene, trySceneBody, reportText, sceneKey, sceneName, s
 import SceneEditorPanel from '../../frontend/src/components/SceneEditorPanel.jsx'
 import SceneTimeLeft from '../../frontend/src/components/SceneTimeLeft.jsx'
 import * as G from './glyphs.jsx'
-import { Unit, Display, Key, IconKey, Panel, PanelHead, Confirm, Empty, Loading, Select, Fader } from './controls.jsx'
+import { Unit, Display, Key, IconKey, Panel, PanelHead, Confirm, Field, Empty, Loading, Select, Fader } from './controls.jsx'
 
 // The scene memory: groups of rooms, each on its own system, their levels
 // and what each plays, recalled in one go. Each scene is a preset line
@@ -139,6 +139,36 @@ export default function ScenesUnit({ zones, onMessage }) {
                  action={t('scenes.delete')} danger onConfirm={() => remove(confirm)} onClose={() => setConfirm(null)} />
       )}
     </Unit>
+  )
+}
+
+// A song from a music folder is to play in This browser, and Sonora has no login for the
+// folder (lib/libraryLogin.js). Cancel leaves its songs out.
+export function LibraryLoginAsk() {
+  const { libraryLogin } = useSystem()
+  return libraryLogin ? <LibraryLogin key={libraryLogin.folder} asked={libraryLogin} /> : null
+}
+
+function LibraryLogin({ asked }) {
+  const { t } = useI18n()
+  const [user, setUser] = useState(asked.username)
+  const [pass, setPass] = useState('')
+  useEffect(() => { asked.shown() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = user.trim().length > 0 && !asked.busy
+  const give = () => { if (ready) asked.submit(user.trim(), pass) }
+  const onKey = (event) => { if (event.key === 'Enter') give() }
+  return (
+    <Confirm title={asked.title} body={asked.body} action={t('common.ok')} disabled={!ready} onConfirm={give} onClose={asked.cancel}>
+      <Field label={t('desk.library.username')}>
+        <input className="hf-input" type="text" value={user} autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('desk.library.username')}
+               data-autofocus={asked.username ? undefined : ''} onChange={(event) => setUser(event.target.value)} onKeyDown={onKey} />
+      </Field>
+      <Field label={t('desk.library.password')}>
+        <input className="hf-input" type="password" value={pass} autoComplete="off" aria-label={t('desk.library.password')}
+               data-autofocus={asked.username ? '' : undefined} onChange={(event) => setPass(event.target.value)} onKeyDown={onKey} />
+      </Field>
+      {asked.error ? <p className="hf-error" role="alert">{asked.error}</p> : <p className="hf-muted">{asked.keeps}</p>}
+    </Confirm>
   )
 }
 

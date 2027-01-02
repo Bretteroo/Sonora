@@ -13,6 +13,7 @@ Nothing is decoded. Each format states these in its header:
 - MP4: the sample entry in ``moov`` ("mp4a" is AAC, "alac" Apple Lossless),
   and for AAC the average and peak rates its encoder wrote beside it;
 - WAV and AIFF: the format chunk; Ogg: the Vorbis or Opus header;
+- Windows Media: the stream's properties, in the header every ASF opens with;
 - an HLS master playlist: the first variant's BANDWIDTH and CODECS.
 
 A file's average bitrate is its size over its length, where both are known;
@@ -33,7 +34,7 @@ HEAD_BYTES = 64 * 1024
 
 @dataclass
 class AudioFacts:
-    codec: str = ""              # "flac", "mp3", "aac", "alac", "vorbis", "opus", "wav", "aiff"
+    codec: str = ""              # "flac", "mp3", "aac", "alac", "vorbis", "opus", "wav", "aiff", "wma"
     sample_rate: int = 0         # Hz
     bit_depth: int = 0           # of a lossless file; a lossy one has none
     bitrate: int = 0             # kbps
@@ -44,12 +45,14 @@ class AudioFacts:
     #: lossless file always varies, so it is not said of one.
     variable: bool | None = None
     duration: float = 0.0        # seconds, where the header states it
+    #: Copy-protected, so that only the player it was sold to can play it.
+    locked: bool = False
 
     def __bool__(self) -> bool:
         return bool(self.codec or self.bitrate or self.sample_rate)
 
 
-_LOSSLESS = {"flac", "alac", "wav", "aiff"}
+_LOSSLESS = {"flac", "alac", "wav", "aiff", "wmalossless"}
 
 
 def read(head: bytes, total: int = 0, duration: float = 0.0) -> AudioFacts:
@@ -83,6 +86,8 @@ def _read(head: bytes) -> AudioFacts:
         return _aiff(head)
     if head[:4] == b"OggS":
         return _ogg(head)
+    if head[:16] == ASF:
+        return _asf(head)
     if head.lstrip()[:7] == b"#EXTM3U":
         return _hls(head)
     if _is_ts(head):
@@ -303,6 +308,7 @@ def _mp4(head: bytes) -> AudioFacts:
         if not stsd:
             continue
         for entry, e_begin, e_stop in _boxes(head, stsd[0] + 8, stsd[1]):
+            facts.locked = facts.locked or entry == b"drms"
             if entry not in (b"mp4a", b"alac", b"fLaC", b"Opus", b"ac-3", b"ec-3") or e_stop - e_begin < 28:
                 continue
             facts.sample_rate = int.from_bytes(head[e_begin + 24:e_begin + 26], "big")
@@ -401,6 +407,43 @@ def _ogg(head: bytes) -> AudioFacts:
     if 0 <= at and b"fLaC" in head[at:at + 16]:
         return _flac(head[head.index(b"fLaC", at):])
     return AudioFacts()
+
+
+#: What an ASF file, which Windows Media is kept in, and the parts of its header open with.
+ASF = bytes.fromhex("3026b2758e66cf11a6d900aa0062ce6c")
+_ASF_FILE = bytes.fromhex("a1dcab8c47a9cf118ee400c00c205365")
+_ASF_STREAM = bytes.fromhex("9107dcb7b7a9cf118ee600c00c205365")
+_ASF_AUDIO = bytes.fromhex("409e69f84d5bcf11a8fd00805f5c442b")
+_ASF_LOCKS = (bytes.fromhex("fbb3112223bdd211b4b700a0c955fc6e"), bytes.fromhex("14e68a292226174cb935dae07ee9289c"))
+#: Windows Media Audio's first two versions are one family and the rest another each.
+_WMA_CODECS = {0x0160: "wma", 0x0161: "wma", 0x0162: "wmapro", 0x0163: "wmalossless", 0x000A: "wmavoice"}
+
+
+def asf_header_length(head: bytes) -> int:
+    """How long an ASF's header is, which any picture is in; 0 for anything else."""
+    return int.from_bytes(head[16:24], "little") if head[:16] == ASF and len(head) >= 24 else 0
+
+
+def _asf(head: bytes) -> AudioFacts:
+    facts, at = AudioFacts(), 30
+    while at + 24 <= len(head):
+        kind, size = head[at:at + 16], int.from_bytes(head[at + 16:at + 24], "little")
+        body = head[at + 24:at + size]
+        if kind in _ASF_LOCKS:
+            facts.locked = True
+        elif kind == _ASF_FILE and len(body) >= 64:
+            long, lead = int.from_bytes(body[40:48], "little"), int.from_bytes(body[56:64], "little")
+            facts.duration = max(0.0, long / 1e7 - lead / 1000)
+        elif kind == _ASF_STREAM and body[:16] == _ASF_AUDIO and len(body) >= 70 and not facts.codec:
+            said = body[54:]
+            facts.codec = _WMA_CODECS.get(int.from_bytes(said[:2], "little"), "")
+            facts.sample_rate = int.from_bytes(said[4:8], "little")
+            facts.bitrate = _nominal(int.from_bytes(said[8:12], "little") * 8 / 1000)
+            facts.bit_depth = int.from_bytes(said[14:16], "little")
+        if size < 24:
+            break
+        at += size
+    return facts
 
 
 _HLS_CODECS = (("mp4a", "aac"), ("flac", "flac"), ("alac", "alac"), ("ec-3", "eac3"), ("ac-3", "ac3"),

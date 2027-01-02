@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { api } from '../../frontend/src/lib/api.js'
@@ -6,7 +6,7 @@ import { useScenes, applyScene, trySceneBody, reportText, sceneKey, sceneName, s
 import SceneEditorPanel from '../../frontend/src/components/SceneEditorPanel.jsx'
 import SceneTimeLeft from '../../frontend/src/components/SceneTimeLeft.jsx'
 import * as I from './icons.jsx'
-import { Sheet, SheetBar, Button, Confirm, Empty, IconButton, Loading, Menu, MenuItem, Select, Skeleton, PageTitle } from './m3.jsx'
+import { Sheet, SheetBar, Button, Confirm, TextField, Empty, IconButton, Loading, Menu, MenuItem, Select, Skeleton, PageTitle } from './m3.jsx'
 
 // Scenes: groups of rooms, each on its own system, their levels and what
 // each plays, set in one go. Every scene as a card in a grid, a tap on one
@@ -132,6 +132,29 @@ export default function ScenesPage({ zones, onMessage }) {
                  action={t('scenes.delete')} danger icon={<I.Clapper />} onConfirm={() => remove(confirm)} onClose={() => setConfirm(null)} />
       )}
     </div>
+  )
+}
+
+// A song from a music folder is to play in This browser, and Sonora has no login for the
+// folder (lib/libraryLogin.js). Cancel leaves its songs out.
+export function LibraryLoginAsk() {
+  const { libraryLogin } = useSystem()
+  return libraryLogin ? <LibraryLogin key={libraryLogin.folder} asked={libraryLogin} /> : null
+}
+
+function LibraryLogin({ asked }) {
+  const { t } = useI18n()
+  const [user, setUser] = useState(asked.username)
+  const [pass, setPass] = useState('')
+  useEffect(() => { asked.shown() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = user.trim().length > 0 && !asked.busy
+  const give = () => { if (ready) asked.submit(user.trim(), pass) }
+  return (
+    <Confirm title={asked.title} body={asked.body} action={t('common.ok')} disabled={!ready} onConfirm={give} onClose={asked.cancel}>
+      <TextField label={t('desk.library.username')} value={user} onChange={setUser} onEnter={give} autoFocus={!asked.username} />
+      <TextField label={t('desk.library.password')} type="password" value={pass} onChange={setPass} onEnter={give} autoFocus={Boolean(asked.username)} />
+      {asked.error ? <p className="mg-error" role="alert">{asked.error}</p> : <p className="mg-muted">{asked.keeps}</p>}
+    </Confirm>
   )
 }
 

@@ -194,7 +194,7 @@ def test_a_room_playing_nothing_starts_a_list_that_waits_for_play(monkeypatch):
 
 def _row(uri, title, art="/getaa?s=1&u=x", duration="0:03:23"):
     return SimpleNamespace(id=f"SQ:17/{uri}:A{title}", uri=uri, title=title, artist="TWRP", creator="", album="Guardians of the Zone",
-                           art_uri=art, duration=duration)
+                           art_uri=art, duration=duration, is_container=False)
 
 
 def _playlist_household(monkeypatch, rows, token="t"):
@@ -234,11 +234,11 @@ def _playlist_household(monkeypatch, rows, token="t"):
 
 def test_a_sonos_playlist_plays_here_from_its_service_tracks(monkeypatch):
     rows = [_row("x-sonos-http:track%3a1.flac?sid=212", "Song 1"),
-            _row("x-file-cifs://nas/music/a.flac", "On the share"),
+            _row("x-rincon-stream:RINCON_A", "The turntable"),
             _row("x-sonos-http:track%3a2.flac?sid=212", "Song 2", art="https://art.example/2.jpg")]
     served = _playlist_household(monkeypatch, rows)
     answer = asyncio.run(main._speaker_list_stream("file:///jffs/settings/savedqueues.rsq#17", "RINCON_X"))
-    # The library file only a speaker can fetch is left out; the rest is the list.
+    # The Line-In, which only a speaker can play, is left out; the rest is the list.
     assert [t["title"] for t in answer["queue"]] == ["Song 1", "Song 2"]
     assert answer["url"] == "https://media.example/track:1.mp3" and answer["index"] == 0
     assert answer["queue"][0]["duration"] == "0:03:23"
@@ -260,8 +260,8 @@ def test_a_sonos_playlist_can_start_at_a_named_track(monkeypatch):
 
 
 def test_a_sonos_playlist_can_start_at_a_row_picked_on_its_page(monkeypatch):
-    # The library file ahead of it is left out of the list, so a row's place on the page is not its place here.
-    rows = [_row("x-file-cifs://nas/music/a.flac", "On the share"),
+    # The Line-In ahead of it is left out of the list, so a row's place on the page is not its place here.
+    rows = [_row("x-rincon-stream:RINCON_A", "The turntable"),
             *(_row(f"x-sonos-http:track%3a{n}.flac?sid=212", f"Song {n}") for n in range(1, 4))]
     _playlist_household(monkeypatch, rows)
     source = "file:///jffs/settings/savedqueues.rsq#17"
@@ -274,7 +274,7 @@ def test_a_sonos_playlist_can_start_at_a_row_picked_on_its_page(monkeypatch):
 def test_a_row_picked_that_this_room_cannot_fetch_says_why(monkeypatch):
     """It is no place in the list to start at, and the playlist's first song played in its stead."""
     rows = [_row("x-sonos-http:track%3a1.flac?sid=212", "Song 1"),
-            _row("x-file-cifs://nas/music/a.flac", "On the share"),
+            _row("x-rincon-stream:RINCON_A", "The turntable"),
             _row("x-sonos-spotify:spotify%3atrack%3aabc?sid=212&sn=1", "In the service's own scheme")]
     served = _playlist_household(monkeypatch, rows)
     source, held = "file:///jffs/settings/savedqueues.rsq#17", len(main._RADIO_SESSIONS)
@@ -287,8 +287,8 @@ def test_a_row_picked_that_this_room_cannot_fetch_says_why(monkeypatch):
     assert picked(rows[0]) == {"url": "", "reason": "needs-link", "service": "Plex"}
 
 
-def test_a_sonos_playlist_of_library_files_or_an_unlinked_service_says_why(monkeypatch):
-    _playlist_household(monkeypatch, [_row("x-file-cifs://nas/music/a.flac", "On the share")])
+def test_a_sonos_playlist_of_line_in_or_an_unlinked_service_says_why(monkeypatch):
+    _playlist_household(monkeypatch, [_row("x-rincon-stream:RINCON_A", "The turntable")])
     answer = asyncio.run(main._speaker_list_stream("file:///jffs/settings/savedqueues.rsq#17", "RINCON_X"))
     assert answer == {"url": "", "reason": "needs-speaker"}
     _playlist_household(monkeypatch, [_row("x-sonos-http:track%3a1.flac?sid=212", "Song 1")], token="")
@@ -315,7 +315,7 @@ def test_a_sonos_playlist_added_to_the_list_adds_each_of_its_tracks(monkeypatch)
 
 
 def test_a_sonos_playlist_with_nothing_this_room_can_fetch_says_why(monkeypatch):
-    _playlist_household(monkeypatch, [_row("x-file-cifs://nas/music/a.flac", "On the share")])
+    _playlist_household(monkeypatch, [_row("x-rincon-stream:RINCON_A", "The turntable")])
     listing = _edit(_session(2, pos=0), action="add", uri="file:///jffs/settings/savedqueues.rsq#17", zone="RINCON_X")
     assert listing["reason"] == "needs-speaker" and len(listing["queue"]) == 2
 

@@ -34,7 +34,7 @@ import ClockProgram from './Clock.jsx'
 import ClockFace from './ClockFace.jsx'
 import SetupProgram, { LinkServiceWindow, RemoveService, forgetSettingsRow } from './Setup.jsx'
 import InfoWindow, { ProseWindow } from './Info.jsx'
-import ScenesProgram, { SceneQuietAsk } from './Scenes.jsx'
+import ScenesProgram, { SceneQuietAsk, LibraryLoginAsk } from './Scenes.jsx'
 import { keySound, seatSound, dropSound, wakeSound, bootSound } from './sound.js'
 import { usePrefs, readPrefs, showsClock, writePref, useTriedStyle } from './prefs.js'
 import { styleFor, styleOf, paintOf } from './styles.js'
@@ -1446,6 +1446,7 @@ export function Shell() {
                        onDone={() => { setServicesVersion((v) => v + 1); say(t('c3.serviceRemoved', { service: removingService.service.name })) }} />
       )}
       <SceneQuietAsk onMessage={say} />
+      <LibraryLoginAsk />
       {doomName !== null && doomOn && !doomAsk && (
         <KeyboardPage fields={[{ prompt: t('c3.doom.saveName'), initial: doomName }]} doneText={t('common.ok')} backLabel={t('common.back')} spaceLabel={t('c3.space')}
                       onBack={() => endDoomName(null)} onDone={([typed]) => endDoomName(typed)} />

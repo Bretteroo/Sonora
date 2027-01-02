@@ -216,7 +216,7 @@ def test_one_account_is_asked_as_it_always_was(house):
 def _playlist(ctl, *serials):
     """A Sonos playlist holding a song of each account."""
     rows = [SimpleNamespace(id=f"SQ:17/{n}", uri=f"x-sonos-http:track%3a{n}.mp3?sid=212&sn={serial}", title=f"Song {n}",
-                            artist="TWRP", creator="", album="", art_uri="", duration="0:03:23")
+                            artist="TWRP", creator="", album="", art_uri="", duration="0:03:23", is_container=False)
             for n, serial in enumerate(serials, 1)]
 
     async def browse_all(_host, _object_id, limit=0):

@@ -25,7 +25,7 @@ import Library, { AddToPlaylistWindow } from './Library.jsx'
 import RoomsProgram, { GroupWindow } from './Rooms.jsx'
 import ClockProgram from './Clock.jsx'
 import ClockFace from './ClockFace.jsx'
-import SetupProgram, { LinkServiceWindow } from './Setup.jsx'
+import SetupProgram, { LibraryLoginAsk, LinkServiceWindow } from './Setup.jsx'
 import InfoWindow, { ProseWindow } from './Info.jsx'
 import { keySound, seatSound, dropSound, wakeSound } from './sound.js'
 import { usePrefs, showsClock, writePref } from './prefs.js'
@@ -877,6 +877,7 @@ export function Shell() {
       {prose && <ProseWindow node={prose} onClose={() => { setProse(null); setInfo(null) }} onBack={() => setProse(null)} />}
       {addTo && <AddToPlaylistWindow picks={addTo.picks} source={addTo.source} hzone={addTo.hzone} onClose={() => setAddTo(null)} onMessage={say} />}
       {linking && <LinkServiceWindow households={households} preset={linking} onClose={() => setLinking(null)} onLinked={() => setServicesVersion((v) => v + 1)} />}
+      <LibraryLoginAsk />
       {pauseAsk && (
         <Confirm title={t('cr.pauseAllAsk')} action={t('desk.grouping.noneYes')} cancelLabel={t('scenes.quiet.no')} onClose={() => setPauseAsk(false)}
                  onConfirm={() => { setPauseAsk(false); pauseEverything(actions, shownGroups, zones) }} />

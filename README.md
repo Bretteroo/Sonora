@@ -234,6 +234,7 @@ You shouldn't have to set any of these, ever, unless you've got some really uniq
 | `SONORA_EVENT_PORT` | `50206` | The port the speakers connect to with live updates. `0` picks any free port. |
 | `SONORA_DATA_DIR` | `~/.config/sonora` | Where sign-ins, installed themes and caches are kept. `/data` in Docker. |
 | `SONORA_ALLOWED_HOSTS` | | Extra names Sonora answers to, comma-separated, such as a reverse proxy's or a tunnel's (`sonora.example.net`, or `.example.net` for every name under it). Addresses, `localhost`, `.local` names and the machine's own name already work. |
+| `SONORA_KEY_FILE` | `library_logins.key` in the data folder | The key that encrypts the logins of your music folders. Keep it somewhere else, such as a Docker secret, if other people can read or back up your data folder. |
 | `SONORA_LOG_LEVEL` | `INFO` | How much goes in the log. |
 
 If the machine running Sonora has a firewall, it needs to let in:
@@ -548,6 +549,8 @@ Services that need no login, like Audacy, work in Sonora right away.
 You'll see a room called "This browser".  That's just what it sounds like - a virtual speaker for streaming audio to your browser.
 
 This is experimental; many services will only permit streaming to a Sonos device.
+
+It plays songs from your music library, too. Sonora reads them straight from the computer or drive they're on, so the first time, it may ask for the username and password that open that folder. They're saved encrypted, and only for as long as the folder is in your Sonos music library.
 
 ### Scenes
 

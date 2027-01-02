@@ -33,7 +33,7 @@ function mp4Name(transport) {
 // leaves open.
 const READ = {
   flac: 'FLAC', mp3: 'MP3', aac: 'AAC', alac: 'ALAC', vorbis: 'OGG', opus: 'OPUS',
-  wav: 'WAV', aiff: 'AIFF', ac3: 'AC-3', eac3: 'E-AC-3',
+  wav: 'WAV', aiff: 'AIFF', wma: 'WMA', ac3: 'AC-3', eac3: 'E-AC-3',
 }
 
 /** The encoding's short name, or '' where the type is unknown or unnamed. */

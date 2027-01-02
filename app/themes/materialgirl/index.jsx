@@ -24,7 +24,7 @@ import Listen from './Listen.jsx'
 import Browse, { AddToPlaylistSheet, AddRadioSheet } from './Browse.jsx'
 import RoomsPage, { RoomSettings, GroupDialog } from './Rooms.jsx'
 import ClockPage, { SleepSheet } from './Clock.jsx'
-import ScenesPage, { SceneQuietAsk } from './Scenes.jsx'
+import ScenesPage, { SceneQuietAsk, LibraryLoginAsk } from './Scenes.jsx'
 import SettingsPage, { LinkServiceSheet, RemoveServiceDialog, ShortcutsSheet } from './Settings.jsx'
 import { NowToolbar, PlayerView } from './Player.jsx'
 import { QueueSheet, QueuePane } from './Queue.jsx'
@@ -500,6 +500,7 @@ export function Shell() {
       {about && <AboutSonora onClose={() => setAbout(false)} />}
       <UpdateNotice />
       <SceneQuietAsk onMessage={toast} />
+      <LibraryLoginAsk />
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
       {confirm && <Confirm title={confirm.title} body={confirm.body} action={confirm.action} onConfirm={() => { setConfirm(null); confirm.onConfirm() }} onClose={() => setConfirm(null)} />}
       {quickMenu && (

@@ -172,7 +172,7 @@ function SharesPage({ lib, onClose }) {
   const name = (s) => s.path || s.title || ''
   if (step === 'how') {
     return (
-      <Page title={t('cr.set.addShare')} text={t('cr.set.addShareHow')} onClose={() => setStep('')} nav={[{ pos: 'l', back: true, onPress: () => setStep('') }]}
+      <Page title={t('cr.set.addShare')} text={`${t('cr.set.addShareHow')}\n\n${t('desk.library.keepsLogin')}`} onClose={() => setStep('')} nav={[{ pos: 'l', back: true, onPress: () => setStep('') }]}
             options={[{ label: t('cr.set.enterShare'), onPick: () => setStep('type') }]} />
     )
   }
@@ -814,5 +814,30 @@ function UpdatesPage({ households, updates, appUpdate, onClose, onMessage }) {
                onClose={() => setAsking(false)} onConfirm={start} />
     )}
     </>
+  )
+}
+
+// A song from a music folder is to play in This browser, and Sonora has no login for the
+// folder (lib/libraryLogin.js). Cancel leaves its songs out.
+export function LibraryLoginAsk() {
+  const { libraryLogin } = useSystem()
+  return libraryLogin ? <LibraryLogin key={libraryLogin.folder} asked={libraryLogin} /> : null
+}
+
+function LibraryLogin({ asked }) {
+  const { t } = useI18n()
+  const [user, setUser] = useState(asked.username)
+  const [typing, setTyping] = useState(false)
+  useEffect(() => { asked.shown() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  if (typing) {
+    return (
+      <KeyboardPage fields={[{ prompt: t('desk.library.username'), initial: user }, { prompt: t('desk.library.password'), secret: true }]}
+                    doneText={t('common.ok')} backLabel={t('common.back')} spaceLabel={t('cr.space')} onBack={() => setTyping(false)}
+                    onDone={([name, pass]) => { setUser(name); setTyping(false); asked.submit(name, pass) }} />
+    )
+  }
+  return (
+    <Confirm title={asked.title} body={asked.error || `${asked.body} ${asked.keeps}`} action={t('common.ok')} disabled={asked.busy}
+             onConfirm={() => setTyping(true)} onClose={asked.cancel} />
   )
 }

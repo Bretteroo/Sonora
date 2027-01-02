@@ -22,6 +22,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Literal
 from xml.sax.saxutils import escape
 
@@ -63,7 +64,7 @@ from . import video_deal
 from . import locale as locales
 from .errorlog import ErrorLog
 from .pages import Page
-from .sonos import fetchguard, localplay
+from .sonos import fetchguard, library, localplay, smbfile
 from .sonos.network import room_health
 from .sonos.programradio import Program, RadioError, Song, Window
 from .sonos import icy
@@ -75,7 +76,8 @@ from .sonos.smapi import (smapi_account_serial, smapi_container_ref,
                           smapi_media_ref, smapi_sid)
 from .sonos.playback import playable, station_didl
 from .sonos.soap import SoapFault
-from .sonos.didl import parse_didl, proxied
+from .sonos.ntlm import Login
+from .sonos.didl import DidlItem, parse_didl, proxied, saved_queue_didl
 
 log = logging.getLogger(__name__)
 
@@ -2340,6 +2342,12 @@ async def _listed_track(session: dict, item, known: bool = False) -> dict:
     which is ``known`` to serve others of the list.
     """
     whose = _track_service(session, item)
+    if _of_library(item):
+        found = await _library_song(item.id, session.get("zone"), _track_context(session, item).get("library", ""))
+        if not found["url"]:
+            # What is wrong with the folder or its server is wrong with every song from there.
+            return {**whose, **found, "strikes": _ENOUGH if found["reason"].startswith("library-") else _OF_THIS_ONE}
+        return {"track": _track_facts(item), "account": "", **whose, **found}
     refused = {"url": "", "reason": "service-refused", **whose, "strikes": _OF_THIS_ONE if known else _OF_THEM_ALL}
     try:
         answer = await controller().smapi.get_media_uri(item_id=item.id, **_track_context(session, item))
@@ -2376,7 +2384,7 @@ async def _walk(session: dict, turns: list) -> dict:
     passed: list[dict] = []
     served = session.setdefault("served", set())
     for item in turns:
-        whose = (session.get("sids", {}).get(item.id) or session.get("sid", 0), _track_account(session, item))
+        whose = (_shelf_of(item) if _of_library(item) else _track_sid(session, item), _track_account(session, item))
         if strikes.get(whose, 0) >= _ENOUGH:
             continue
         got = await _listed_track(session, item, known=whose in served)
@@ -2390,7 +2398,7 @@ async def _walk(session: dict, turns: list) -> dict:
             return {**got, "index": place, **({"passed": passed} if passed else {})}
         if place is not None:
             strikes[whose] = strikes.get(whose, 0) + got["strikes"]
-            passed.append({"title": item.title, "reason": got["reason"], "service": got["service"]})
+            passed.append({"title": item.title, **{k: got[k] for k in ("reason", "service", "folder", "server", "username") if k in got}})
     return {"url": "", **(passed[0] if passed else {"reason": "ended"})}
 
 
@@ -2473,6 +2481,24 @@ def _sweep_radio_sessions() -> None:
 _SAVED_QUEUE = re.compile(r"^file:///jffs/settings/savedqueues\.rsq#(\d+)$", re.IGNORECASE)
 
 
+def _speakers_list(uri: str) -> str:
+    """The content directory's id of a list the speakers keep themselves, or "":
+    a Sonos playlist; an artist, an album, or any other shelf or folder of the
+    music library; or a playlist file found in one of its folders."""
+    found = _SAVED_QUEUE.match(uri or "")
+    if found:
+        return f"SQ:{found.group(1)}"
+    if (uri or "").startswith("x-rincon-playlist:"):
+        return uri.partition("#")[2]
+    path = library.path_of(uri)
+    return f"S:{uri[len(library.SCHEME):]}" if library.kind_of(path) in (".m3u", ".m3u8", ".pls", ".wpl", ".asx") else ""
+
+
+def _of_library(item) -> bool:
+    """Whether a track of a list is a file of the music library and no service's."""
+    return item.id.lower().startswith(library.SCHEME)
+
+
 def _didl_seconds(duration: str) -> int:
     """``0:03:23``, as a speaker writes a length, in seconds."""
     try:
@@ -2483,15 +2509,15 @@ def _didl_seconds(duration: str) -> int:
 
 
 async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> dict | None:
-    """A Sonos playlist, read off the speakers and played here a track at a time.
+    """A list the speakers keep, read off them and played here a track at a time:
+    a Sonos playlist, or an album, an artist, or a folder of the music library.
 
-    To the speakers a Sonos playlist is one thing: a list of URIs they keep
-    themselves. To the browser room it is what a service's album is, a list
-    whose tracks are each fetched from their own service with the household's
-    login, so it is opened the same way (``tracks``, ``pos``, a ``queue`` in
-    the answer). A track only a speaker can fetch, a music library file say,
-    is left out of the list; a playlist of nothing else says so, and so does
-    one asked to start at such a track.
+    To the speakers such a list is one thing. To the browser room it is what
+    a service's album is, a list whose tracks are each fetched from their own
+    service or their own folder, with its login, so it is opened the same way
+    (``tracks``, ``pos``, a ``queue`` in the answer). A track only a speaker
+    can fetch is left out of the list; a list of nothing else says so, and so
+    does one asked to start at such a track.
     """
     read = await _saved_queue_tracks(uri, zone)
     if read is None:
@@ -2506,7 +2532,8 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
             return {"url": "", "reason": "needs-link", "service": read["unlinked"]}
         return {"url": "", "reason": "needs-speaker"} if read["rows"] else None
     _sweep_radio_sessions()
-    name = read["services"][sids[tracks[0].id]].name
+    first = tracks[0]
+    name = "" if _of_library(first) else read["services"][sids[first.id]].name
     session = {"station": read["object_id"], "smapi": {}, "queue": [], "index": 0,
                "service": name, "household": read["household"].id, "zone": zone or "", "uri": uri,
                "at": time.time(), "tracks": tracks, "pos": -1, "contexts": contexts, "sids": sids,
@@ -2524,26 +2551,26 @@ async def _speaker_list_stream(uri: str, zone: str | None, start: str = "") -> d
 
 
 async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
-    """The tracks of a Sonos playlist the browser room can fetch, read off the speakers.
+    """The tracks of a list the speakers keep that the browser room can fetch, read off them.
 
-    Each comes with the SMAPI context, sid, and account it is fetched by, and ``row_ids`` holds
+    Each comes with the SMAPI context, sid, and account it is fetched by (sid 0 for a file of the
+    music library, which is fetched by where it is), and ``row_ids`` holds
     the speakers' own id for each track's row, in the same order. ``left_out`` has the rows it
     cannot fetch, by the same id, and for each the ``reason`` the track would be given alone.
     ``rows`` is how many the playlist holds in all and ``unlinked`` names a service Sonora has
     no login for, which together say why a playlist gave no tracks. None when the speakers
     could not be asked.
     """
-    found = _SAVED_QUEUE.match(uri or "")
-    if not found or not zone:
+    object_id = _speakers_list(uri)
+    if not object_id or not zone:
         return None
     ctl = controller()
     household = ctl.household_of(zone)
     if household is None:
         return None
     host = _host_for(zone)
-    object_id = f"SQ:{found.group(1)}"
     try:
-        rows = await ctl.content.browse_all(host, object_id, limit=_ALBUM_LIMIT)
+        rows = await _list_rows(host, object_id)
     except Exception as exc:                          # noqa: BLE001 - a quiet speaker
         log.info("could not read %s from %s: %s", object_id, host, exc)
         return None
@@ -2553,6 +2580,12 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
     unlinked = ""
     left_out: dict[str, dict] = {}
     for row in rows:
+        if library.is_song(row.uri):
+            item = _library_item(row, host)
+            tracks.append(item)
+            row_ids.append(row.id)
+            contexts[item.id], sids[item.id], accounts[item.id] = {"library": household.id}, 0, ""
+            continue
         sid, item_id = smapi_media_ref(row.uri)
         named = sid or smapi_sid(row.uri)
         if named and named not in services:
@@ -2584,6 +2617,90 @@ async def _saved_queue_tracks(uri: str, zone: str | None) -> dict | None:
     return {"tracks": tracks, "row_ids": row_ids, "contexts": contexts, "sids": sids, "accounts": accounts,
             "services": services, "unlinked": unlinked, "left_out": left_out, "rows": len(rows),
             "household": household, "object_id": object_id}
+
+
+async def _list_rows(host: str, object_id: str, depth: int = 4, room: int = _ALBUM_LIMIT) -> list:
+    """Every song of a list the speakers keep, as a speaker's queue takes them:
+    an artist's by way of the artist's "All", a folder's with those of the
+    folders in it."""
+    songs, inner = [], []
+    for row in await controller().content.browse_all(host, object_id, limit=room):
+        if not row.is_container:
+            songs.append(row)
+        elif not library.path_of(row.uri):
+            inner.append(row)
+    everything = next((row for row in inner if row.id == object_id + "/"), None)
+    for row in [everything] if everything else inner:
+        if depth and len(songs) < room:
+            songs += await _list_rows(host, row.id, depth - 1, room - len(songs))
+    return songs[:room]
+
+
+def _library_item(row, host: str) -> SmapiItem:
+    """A song of the music library as a list of this room holds one, which goes by where the file is."""
+    art = pictures.of_item(row.art_uri, 0)
+    if art and not art.startswith(("http://", "https://")):
+        art = f"http://{host}:{const.SONOS_PORT}{art}"
+    return SmapiItem(id=row.uri, title=row.title, item_type="track", art=art, can_play=True,
+                     artist=row.artist or row.creator, album=row.album, duration=_didl_seconds(row.duration))
+
+
+async def _library_row(uri: str, household) -> SmapiItem:
+    """What the speakers say of one song of the library."""
+    ctl = controller()
+    host = ctl.any_host(household)
+    try:
+        found = (await ctl.content.browse(host, f"S:{uri[len(library.SCHEME):]}", metadata=True)).items
+    except Exception as exc:                          # noqa: BLE001 - it plays without a name as well
+        log.info("nothing is said of %s: %s", uri, exc)
+        found = []
+    return _library_item(found[0], host) if found else SmapiItem(
+        id=uri, title=library.path_of(uri).rpartition("/")[2].rpartition(".")[0], item_type="track")
+
+
+async def _library_folder(path: str, zone: str | None, system: str = ""):
+    """The system that has a file in its music library, and the folder of it the
+    file is in: the room's own system if it is there, or any. (None, "") where
+    none lists it, or none answers."""
+    ctl = controller()
+    own = ctl.households.get(system) or (ctl.household_of(zone) if zone else None)
+    for household in [*([own] if own else []), *(each for each in ctl.ordered_households() if each is not own)]:
+        try:
+            folder = library.inside(path, await ctl.music_folders(household))
+        except Exception as exc:                      # noqa: BLE001 - another system may have it
+            log.info("the music folders of %s could not be read: %s", household.id[:22], exc)
+            continue
+        if folder:
+            return household, folder
+    return None, ""
+
+
+async def _library_song(uri: str, zone: str | None, system: str = "") -> dict:
+    """A song of the music library as the page plays it, or ``url`` empty and why
+    (``library.LibraryError``). It is opened and looked into first, which may
+    have to wait for a file server to wake."""
+    path = library.path_of(uri)
+    household, folder = await _library_folder(path, zone, system) if path else (None, "")
+    if household is None:
+        return {"url": "", "reason": "needs-speaker"}
+    try:
+        song = await controller().library_files.open(path, folder, household.id)
+    except library.LibraryError as exc:
+        return {"url": "", **exc.as_dict()}
+    key = _issue_stream_ticket("", {})
+    _STREAM_TICKETS[key]["song"] = song
+    return {"url": f"/api/stream/audio/{key}", "reason": "", "followed": True,
+            **({"decode": song.decode} if song.decode else {})}
+
+
+async def _library_stream(uri: str, zone: str | None) -> dict:
+    """One song of the music library, with what the speakers say of it."""
+    answer = await _library_song(uri, zone)
+    if not answer["url"]:
+        return answer
+    household, _folder = await _library_folder(library.path_of(uri), zone)
+    item = await _library_row(uri, household)
+    return {**answer, "track": _track_facts(item), "service": "", "account": ""}
 
 
 async def _service_stream(uri: str, zone: str | None, start: str = "", listening: bool = True) -> dict | None:
@@ -2894,9 +3011,15 @@ async def stream_for_browser(uri: str, zone: str | None = None, start: str = "")
     This is what the "This browser" room plays from. Internet radio is a plain
     URL behind a scheme prefix and needs nothing else; a service's station or
     track is resolved with the household's own credentials through the
-    service's ``getMediaURI``, the same call a speaker makes. What is left --
-    a music library file, a whole album or playlist, a queue, line-in, TV --
+    service's ``getMediaURI``, the same call a speaker makes, and so is each
+    track of a whole album or playlist. What is left -- a queue, line-in, TV --
     needs the speaker itself, and says so.
+
+    A song of the music library is read from its file server with the login
+    Sonora has for its folder. Without one the ``reason`` is ``library-login``
+    (``library-login-refused`` where the one it has is no longer taken), with
+    the ``folder`` to ask for it with (/api/library/login). ``decode`` names a
+    format few browsers play, for the page to take apart itself.
 
     ``zone`` names the room the listing was browsed through, which is how the
     household (and so the service login) is known. ``start`` names a track of
@@ -2919,9 +3042,13 @@ async def stream_for_browser(uri: str, zone: str | None = None, start: str = "")
         resolved = await _service_stream(uri, zone, start)
         if resolved is not None:
             answer = resolved
-    # A Sonos playlist is kept by the speakers, who name its tracks; each one
-    # is then fetched from its own service like the tracks of an album.
-    if not answer["url"] and _SAVED_QUEUE.match(uri):
+    # A file of the music library is fetched from where it is, as a speaker does.
+    if not answer["url"] and library.is_song(uri):
+        answer = await _library_stream(uri, zone)
+    # A Sonos playlist is kept by the speakers, who name its tracks, and so is
+    # an album of the library; each one is then fetched from its own service
+    # like the tracks of an album, or from its folder.
+    if not answer["url"] and _speakers_list(uri):
         listed = await _speaker_list_stream(uri, zone, start)
         if listed is not None:
             answer = listed
@@ -3105,12 +3232,22 @@ class BrowserQueueEdit(BaseModel):
     on: str = ""
 
 
+#: What stands where a track's service would, for one of the music library.
+_NO_SERVICE = SimpleNamespace(id=0, name="")
+
+
 async def _browser_track(uri: str, zone: str) -> dict:
     """A service track as the browser room's list holds one: the service's
     own item for it and the SMAPI context it is fetched with, or ``reason``
     why there is none, in the words ``/api/stream`` uses. The same questions
     ``_service_stream`` asks, short of asking for the stream itself."""
     ctl = controller()
+    if library.is_song(uri):
+        household, _folder = await _library_folder(library.path_of(uri), zone)
+        if household is None:
+            return {"reason": "needs-speaker"}
+        return {"item": await _library_row(uri, household), "context": {"library": household.id}, "sid": 0,
+                "account": "", "service": _NO_SERVICE, "household": household, "zone": zone}
     sid, item_id = smapi_media_ref(uri)
     if not sid or not item_id:
         return {"reason": "needs-speaker"}
@@ -3138,10 +3275,10 @@ async def _browser_track(uri: str, zone: str) -> dict:
 
 async def _browser_tracks(uri: str, zone: str) -> dict:
     """What an add to the browser room's list puts in it: one track, or every track of
-    a service's album or playlist, or of a Sonos playlist, the way a speaker's Add to
+    a service's album or playlist, or of a list the speakers keep, the way a speaker's Add to
     Queue takes a whole container. ``{"items": [...]}`` in the shape ``_browser_track``
     answers with, or ``reason`` (and ``service``) when there is nothing to add."""
-    if _SAVED_QUEUE.match(uri or ""):
+    if _speakers_list(uri):
         read = await _saved_queue_tracks(uri, zone)
         if read is None:
             return {"reason": "needs-speaker"}
@@ -3150,7 +3287,8 @@ async def _browser_tracks(uri: str, zone: str) -> dict:
                 return {"reason": "needs-link", "service": read["unlinked"]}
             return {"reason": "needs-speaker"}
         return {"items": [{"item": t, "context": read["contexts"][t.id], "sid": read["sids"][t.id],
-                           "account": read["accounts"][t.id], "service": read["services"][read["sids"][t.id]],
+                           "account": read["accounts"][t.id],
+                           "service": read["services"].get(read["sids"][t.id], _NO_SERVICE),
                            "household": read["household"], "zone": zone}
                           for t in read["tracks"]]}
     sid, item_id = smapi_container_ref(uri)
@@ -3198,8 +3336,22 @@ def _track_context(session: dict, item) -> dict:
 def _track_service(session: dict, item) -> dict:
     """The service a track of the list is from, by name and by sid: a list may hold several
     services' tracks, and what the room shows of one goes by its own."""
+    if _of_library(item):
+        return {"service": "", "sid": 0}
     return {"service": _track_context(session, item).get("service_name") or session.get("service", ""),
-            "sid": session.get("sids", {}).get(item.id) or session.get("sid", 0)}
+            "sid": _track_sid(session, item)}
+
+
+def _track_sid(session: dict, item) -> int:
+    """The service a track of the list is from, by sid; 0 for a file of the music library."""
+    return 0 if _of_library(item) else session.get("sids", {}).get(item.id) or session.get("sid", 0)
+
+
+def _shelf_of(item) -> str:
+    """Whose songs go the way of this one, where it can't be played: those of its music folder."""
+    path = library.path_of(item.id)
+    folders = [folder for _at, listed in controller()._music_folders.values() for folder in listed]
+    return library.inside(path, folders) or path.rpartition("/")[0]
 
 
 def _track_account(session: dict, item) -> str:
@@ -3255,8 +3407,8 @@ def _album_listing(session: dict) -> dict:
     ``playing`` is False once the track playing has been taken out of the
     list: it plays on, nothing is marked, and Next goes to what followed it.
     """
-    sids, zones = session.get("sids", {}), session.get("zones", {})
-    return {"queue": [_queue_entry(t, n + 1, sids.get(t.id) or session.get("sid", 0), _track_account(session, t),
+    zones = session.get("zones", {})
+    return {"queue": [_queue_entry(t, n + 1, _track_sid(session, t), _track_account(session, t),
                                    zones.get(t.id) or session.get("zone", ""))
                       for n, t in enumerate(session["tracks"])],
             "index": session["pos"], "playing": session.get("playing", True)}
@@ -3287,6 +3439,15 @@ class BrowserQueueRebuild(BaseModel):
     index: int = -1
 
 
+def _row_item(row: BrowserQueueRow, item_id: str) -> SmapiItem:
+    """A row the page handed back, as the list holds it."""
+    art = row.art
+    if art.startswith("/api/art?u="):
+        art = unquote(art[len("/api/art?u="):])
+    return SmapiItem(id=item_id, title=row.title, item_type="track", art=art, can_play=True,
+                     artist=row.artist, album=row.album, duration=_didl_seconds(row.duration))
+
+
 @app.post("/api/stream/rebuild")
 async def stream_queue_rebuild(body: BrowserQueueRebuild) -> dict:
     """Give the server the browser room's list again, as the page shows it.
@@ -3309,7 +3470,7 @@ async def stream_queue_rebuild(body: BrowserQueueRebuild) -> dict:
     accounts: dict[str, str] = {}
     fallback = 0
     if body.source:
-        if _SAVED_QUEUE.match(body.source):
+        if _speakers_list(body.source):
             read = await _saved_queue_tracks(body.source, body.zone)
             known, accounts = (dict(read["sids"]), dict(read["accounts"])) if read else ({}, {})
         else:
@@ -3322,7 +3483,11 @@ async def stream_queue_rebuild(body: BrowserQueueRebuild) -> dict:
     for row in body.rows:
         # A whole playlist or album held as one row (as an add after a reload once left it)
         # is its tracks.
-        if _SAVED_QUEUE.match(row.uri) or smapi_container_ref(row.uri)[0]:
+        if library.is_song(row.uri):
+            _hold_track(session, {"item": _row_item(row, row.uri), "context": {"library": household.id}, "sid": 0,
+                                  "account": "", "zone": row.from_zone or body.zone}, len(session["tracks"]))
+            continue
+        if _speakers_list(row.uri) or smapi_container_ref(row.uri)[0]:
             read = await _browser_tracks(row.uri, body.zone)
             if "items" not in read:
                 return {"reason": read["reason"], **({"service": read["service"]} if read.get("service") else {})}
@@ -3347,14 +3512,9 @@ async def stream_queue_rebuild(body: BrowserQueueRebuild) -> dict:
                 return {"reason": "needs-link", "service": service.name}
             logins[sid, serial], services[sid] = (context, account), service
         context, account = logins[sid, serial]
-        art = row.art
-        if art.startswith("/api/art?u="):
-            art = unquote(art[len("/api/art?u="):])
-        item = SmapiItem(id=item_id, title=row.title, item_type="track", art=art, can_play=True,
-                         artist=row.artist, album=row.album, duration=_didl_seconds(row.duration))
-        _hold_track(session, {"item": item, "context": context, "sid": sid, "account": account,
+        _hold_track(session, {"item": _row_item(row, item_id), "context": context, "sid": sid, "account": account,
                               "zone": row.from_zone or body.zone}, len(session["tracks"]))
-    first = services[session["sids"][session["tracks"][0].id]]
+    first = services.get(session["sids"][session["tracks"][0].id], _NO_SERVICE)
     session["service"] = first.name
     session["smapi"] = _track_context(session, session["tracks"][0])
     session["pos"] = body.index if 0 <= body.index < len(session["tracks"]) else -1
@@ -3466,6 +3626,9 @@ async def stream_queue_save(session: str, body: BrowserQueueSave) -> dict:
     serials = await _household_serials(zone)
     entries = []
     for t in held["tracks"]:
+        if _of_library(t):
+            entries.append((t.id, t))
+            continue
         sid = held.get("sids", {}).get(t.id) or own
         sn = _track_account(held, t) or serials.get(sid) or "0"
         built = playable(t, sid, sn, udn=ctl.account_udn(household.id, sid, sn))
@@ -3473,14 +3636,27 @@ async def stream_queue_save(session: str, body: BrowserQueueSave) -> dict:
             entries.append(built)
     if not entries:
         raise HTTPException(409, "the speakers cannot be told to play these tracks")
+
+    def described(object_id: str) -> list[tuple[str, str]]:
+        # A library song is described within the playlist it goes into.
+        return [(uri, said if isinstance(said, str) else _library_didl(object_id, said)) for uri, said in entries]
     if body.object_id:
-        added = await commands().replace_playlist(zone, body.object_id, entries)
+        added = await commands().replace_playlist(zone, body.object_id, described(body.object_id))
         return {"id": body.object_id, "title": title, "added": added}
     new_id = await commands().create_playlist(zone, title)
     added = 0
-    for uri, metadata in entries:
+    for uri, metadata in described(new_id):
         added += await commands().add_to_playlist(zone, new_id, uri, metadata)
     return {"id": new_id, "title": title, "added": added}
+
+
+def _library_didl(object_id: str, item: SmapiItem) -> str:
+    """A song of the music library, as a Sonos playlist is told of it."""
+    seconds = int(item.duration or 0)
+    return saved_queue_didl(object_id, DidlItem(
+        id="", parent_id="", restricted=True, title=item.title, upnp_class="", uri=item.id,
+        creator=item.artist, album=item.album,
+        duration=f"{seconds // 3600}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}" if seconds else ""))
 
 
 #: Streams handed to pages at their own addresses, newest last.
@@ -3515,7 +3691,7 @@ def _through_sonora_if_titled(answer: dict) -> dict:
     """
     headers = answer.pop("headers", None) or {}
     keys, unlock = answer.pop("keys", None), answer.pop("unlock", None)
-    if answer.get("upstream") or not answer.get("url"):
+    if answer.get("upstream") or not answer.get("url") or answer["url"].startswith("/api/"):
         return answer
     # A page closed to other servers plays everything through here, HLS
     # included, whose manifest is passed on naming its pieces here too. So is
@@ -3581,6 +3757,8 @@ async def stream_format(url: str, duration: float = 0.0) -> dict:
         ticket = _STREAM_TICKETS.get(url.rsplit("/", 1)[-1].split("?", 1)[0])
         if ticket is None:
             return {}
+        if ticket.get("song"):
+            return audiofacts.as_dict(ticket["song"].facts)
         target = ticket["url"]
         # The titles a stream carries are asked for when it is played; here
         # they would only break up the frames being read.
@@ -3688,6 +3866,9 @@ async def stream_audio(key: str, request: Request) -> Response:
     ticket = _STREAM_TICKETS.get(key)
     if ticket is None or time.time() - ticket["at"] > _STREAM_TICKET_LIFE:
         raise HTTPException(404, "no such stream")
+    if ticket.get("song"):
+        ticket["at"] = time.time()
+        return await _song_stream(ticket["song"], request)
     if ticket.get("hls"):
         return await _hls_part(key, ticket["url"], request)
     # A ticket is issued by Sonora, but the URL inside it came from a service
@@ -3734,6 +3915,63 @@ async def stream_audio(key: str, request: Request) -> Response:
     return StreamingResponse(body(), status_code=upstream.status,
                              media_type=_media_type(upstream.headers.get("Content-Type", "")),
                              headers=passed)
+
+
+def _stretch(asked: str | None, size: int) -> tuple[int, int] | None:
+    """The bytes a Range header asks for, from one up to another, of a file of
+    ``size``; None for the whole file, as for anything a page does not ask."""
+    found = re.fullmatch(r"bytes=(\d*)-(\d*)", (asked or "").strip())
+    if not found or found.group(1) == found.group(2) == "":
+        return None
+    if not found.group(1):
+        return max(0, size - int(found.group(2))), size
+    first, last = int(found.group(1)), found.group(2)
+    return first, min(size, int(last) + 1) if last else size
+
+
+#: How many seconds a song waits for a file server that stopped answering. One that is being
+#: restarted, or was out of reach for a moment, need not end it.
+_AWAY_FOR = 10
+
+
+async def _piece(file: "library.RemoteFile", at: int, count: int) -> bytes:
+    asked = time.monotonic()
+    while True:
+        try:
+            return await file.read(at, min(smbfile.CHUNK, count))
+        except smbfile.SmbError as exc:
+            if exc.reason != "away" or time.monotonic() - asked > _AWAY_FOR:
+                raise
+        await asyncio.sleep(1)
+
+
+async def _song_stream(song: "library.Song", request: Request) -> Response:
+    """A file of the music library, or the stretch of it the page asks for."""
+    file, mark = song.file, f'"{song.file.size:x}-{song.file.changed:x}"'
+    headers = {"Accept-Ranges": "bytes", "ETag": mark, "Cache-Control": "private"}
+    part = _stretch(request.headers.get("range"), file.size) if request.headers.get("if-range", mark) == mark else None
+    if part and not part[0] < part[1]:
+        return Response(status_code=416, headers={**headers, "Content-Range": f"bytes */{file.size}"})
+    at, end = part or (0, file.size)
+    try:
+        first = await _piece(file, at, end - at)
+    except smbfile.SmbError as exc:
+        raise HTTPException(404 if exc.reason == "missing" else 503, "the file could not be read") from exc
+
+    async def body():
+        here, piece = at, first
+        try:
+            while piece:
+                yield piece
+                here += len(piece)
+                piece = await _piece(file, here, end - here) if here < end else b""
+        finally:
+            await file.close()
+
+    if part:
+        headers["Content-Range"] = f"bytes {at}-{end - 1}/{file.size}"
+    return StreamingResponse(body(), status_code=206 if part else 200, media_type=song.media,
+                             headers={**headers, "Content-Length": str(end - at)})
 
 
 #: What a stream may be passed on as. Anything else goes out as bytes.
@@ -7196,11 +7434,16 @@ async def set_library_settings(body: LibraryBody) -> dict:
         controller().note_pending_share(body.zone, body.add_path,
                                         created.get("ObjectID", ""), took)
         pending = not took
+        household = controller().household_of(body.zone)
+        if body.add_username and not refused:
+            # The speakers never give a folder's login back, and a song of it
+            # played in the page is fetched by Sonora.
+            controller().folder_logins.keep(unquote(cmd.share_uri(body.add_path)[len(library.SCHEME):]),
+                                            Login.of(body.add_username, body.add_password))
         if refused:
             # Nothing took it. Ask the file server the same questions the
             # players just asked it: the answers tell several
             # identical-looking failures apart.
-            household = controller().household_of(body.zone)
             share_host = smb.share_host(body.add_path)
             # A share on this machine's own loopback is no share a speaker
             # can reach, and probing it would turn this into a port check.
@@ -7244,6 +7487,31 @@ async def set_library_settings(body: LibraryBody) -> dict:
         if pending:
             settings["add_hint"] = hint
     return settings
+
+
+class FolderLoginBody(BaseModel):
+    #: The music folder, as ``folder`` in an answer of /api/stream names it.
+    folder: str = Field(max_length=1000)
+    username: str = Field("", max_length=300)
+    password: str = Field("", max_length=300)
+
+
+@app.post("/api/library/login")
+async def library_login(body: FolderLoginBody) -> dict:
+    """Give Sonora the login of a music folder, for its songs to play in the page.
+
+    It is tried first. One the folder opens with is kept, encrypted, until no
+    system has the folder any more; for anything else ``reason`` says what is wrong, in
+    the words of /api/stream.
+    """
+    household, folder = await _library_folder(body.folder.rstrip("/") + "/", None)
+    if household is None or folder.casefold() != body.folder.rstrip("/").casefold():
+        raise HTTPException(404, "no system has that music folder")
+    try:
+        await controller().library_files.sign_in(folder, Login.of(body.username.strip(), body.password), household.id)
+    except library.LibraryError as exc:
+        return {"ok": False, **exc.as_dict()}
+    return {"ok": True}
 
 
 @app.post("/api/zones/{uuid}/favorite")

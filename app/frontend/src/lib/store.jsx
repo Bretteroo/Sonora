@@ -11,6 +11,7 @@ import { BROWSER_UUID, browserGroup, browserZone, isBrowserRoom, noteHouseholds 
 import { browserSleep } from './browserSleep.js'
 import { forgetLast, readLast, readResume, saveLast, saveResume, shownAgain } from './browserRecall.js'
 import { HOLD_MS, levelsReducer, withLevels } from './levels.js'
+import { askLogin, beingAsked, onLoginAsked, wantsLogin, worded } from './libraryLogin.js'
 
 // Read as the page loads, before the room's first report of itself (stopped) is kept over it.
 let resumeAtLoad = typeof window !== 'undefined' ? readResume() : null
@@ -185,6 +186,10 @@ function reducer(state, action) {
         notices: state.notices.filter((n) => n.id !== action.id),
       }
 
+    case 'folderOpened':
+      // A notice that a music folder needs a login says so no longer once it has one.
+      return { ...state, notices: state.notices.filter((n) => n.folder !== action.folder) }
+
     case 'scanning':
       return { ...state, scanning: action.value }
 
@@ -209,7 +214,15 @@ const UNPLAYABLE = {
   gone: 'notice.cannotPlay.missing',
   'stream-limit': 'notice.cannotPlay.streamLimit',
   'no-sound': 'local.cannotPlay.noSound',
+  'library-login': 'local.cannotPlay.libraryLogin',
+  'library-login-refused': 'local.cannotPlay.libraryLogin',
+  'library-away': 'local.cannotPlay.libraryAway',
+  'library-closed': 'local.cannotPlay.libraryClosed',
 }
+// Reasons that hold for everything else of the same service, folder, or file server.
+const OF_ALL = (song) => (song.reason === 'service-refused' || song.reason === 'stream-limit' ? song.service
+  : song.reason === 'library-away' || song.reason === 'library-closed' ? song.server
+    : /^library-/.test(song.reason || '') ? song.folder : '')
 
 // What to call a room in a message about it: the group's name when it is in
 // one with others, its own otherwise. The group's name is its coordinator's,
@@ -593,22 +606,27 @@ export function SystemProvider({ children }) {
       notify({ kind: 'warning', titleKey: 'notice.skipLimit.title', detailKey: 'notice.skipLimit.body' })
       return
     }
-    if (going && (song.reason === 'service-refused' || song.reason === 'stream-limit')) {
-      if (refusing.current.has(song.service)) return
-      refusing.current.add(song.service)
+    if (/^library-login/.test(song.reason || '') && beingAsked(song.folder)) return
+    if (going && OF_ALL(song)) {
+      if (refusing.current.has(OF_ALL(song))) return
+      refusing.current.add(OF_ALL(song))
     }
-    const why = UNPLAYABLE[song.reason] || 'local.cannotPlay.unknown'
+    const why = song.unasked ? 'local.cannotPlay.libraryLoginTheme' : UNPLAYABLE[song.reason] || 'local.cannotPlay.unknown'
     const item = song.title || song.track?.title
+    const locked = /^library-login/.test(song.reason || '') ? { folder: song.folder } : {}
     notify(item
-      ? { kind: 'warning', titleKey: 'notice.cannotPlay.title', detailKey: 'notice.cannotPlay.detail',
-          detailParams: { room: t('local.room'), item, reason: t(why, { service: song.service || '' }) } }
-      : { kind: 'warning', titleKey: 'local.cannotPlay.title', detailKey: why, detailParams: { service: song.service || '' } })
+      ? { ...locked, kind: 'warning', titleKey: 'notice.cannotPlay.title', detailKey: 'notice.cannotPlay.detail',
+          detailParams: { room: t('local.room'), item, reason: t(why, { service: song.service || '', server: song.server || '' }) } }
+      : { ...locked, kind: 'warning', titleKey: 'local.cannotPlay.title', detailKey: why, detailParams: { service: song.service || '', server: song.server || '' } })
   }, [notify, t])
   useEffect(() => onUnplayed(sayUnplayed), [sayUnplayed])
+  // A music folder whose login is being asked for (libraryLogin.js).
+  const [loginAsked, setLoginAsked] = useState(null)
+  useEffect(() => onLoginAsked(setLoginAsked), [])
 
   // What the browser room does instead. A page is not a speaker: it has no
-  // clock to share, no service tokens and no way to mount a share, so the
-  // things it cannot do say so rather than failing quietly.
+  // clock to share, no Line-In, and no television, so the things it cannot
+  // do say so rather than failing quietly.
   // The request the browser room is playing, which a reload replays.
   const recallBody = useRef(null)
   // The request the room's list came from. It is the same as recallBody while
@@ -669,13 +687,14 @@ export function SystemProvider({ children }) {
         url: answer.url,
         urls: answer.urls || null,
         hls: Boolean(answer.hls),
+        decode: answer.decode || '',
         title: track?.title || body.title || titleFrom(body.metadata) || answer.host,
         // The station the track came from, kept apart from the track: a
         // service's station ("Trending for you") hands back a song at a
         // time, and the station line is the station's name, not the song's.
         // A single track (a Plex song) is no station at all, and says so in
         // its own class, so it gets none and reads as Song, Artist, Album.
-        station: /object\.item\.audioItem\.(musicTrack|audioBook)/.test(classFrom(body.metadata))
+        station: /object\.item\.audioItem\.(musicTrack|audioBook)/.test(classFrom(body.metadata)) || /^x-file-cifs:/i.test(body.uri || '')
           ? ''
           : (body.title || titleFrom(body.metadata) || (track ? '' : answer.host)),
         // A station's second line is the show on air, as a speaker prints it;
@@ -745,11 +764,33 @@ export function SystemProvider({ children }) {
       await localOut.load({ ...fromAnswer(more, body), inList: false, at, turn })
       return more
     }
+    // What the server answers where a song may be in a music folder Sonora has no login for. The
+    // reader is asked for it, and then the server again. A list that goes on by itself does not wait
+    // for the answer where there is something else in it to play.
+    const withLogin = async (ask, { pressed = false, turn = null } = {}) => {
+      const answer = await ask()
+      const wants = wantsLogin(answer)
+      if (!wants || turn?.gone) return answer
+      const asked = askLogin(wants, pressed)
+      if (answer.url && !pressed) {
+        // A theme that has no such question leaves the song unmentioned otherwise.
+        asked.then((how) => { if (how === 'unseen') sayUnplayed({ ...wants, unasked: true }, true) })
+        return answer
+      }
+      const how = await asked
+      if (how === 'given') dispatch({ type: 'folderOpened', folder: wants.folder })
+      if (how === 'given' && !turn?.gone) return ask()
+      if (how === 'unseen') {
+        return { ...answer, unasked: true, passed: answer.passed?.map((song) => (song.folder === wants.folder ? { ...song, unasked: true } : song)) }
+      }
+      // Somebody who would not give it knows why nothing plays.
+      return how === 'declined' && !answer.url ? { ...answer, declined: true } : answer
+    }
     // The two ways on through a session: what comes next in it, and a place in its list. Each
     // comes to something to load, or to the server's word on why there is nothing, or to null
     // where the server does not answer for the session.
     const onward = (session, body, station = false) => async (how) => {
-      let more = await api.streamNext(session, how).catch(() => null)
+      let more = await withLogin(() => api.streamNext(session, how)).catch(() => null)
       // The server restarts, and lets a session go after some hours. A station is then begun
       // afresh, which is what its next song comes to.
       if (!more && station) more = await api.streamUrl(body.uri, body.from_zone || '').catch(() => null)
@@ -759,7 +800,7 @@ export function SystemProvider({ children }) {
     // what it was playing, and saying nothing would leave a click with no answer. With the
     // turns that come `after` it, it may be passed over, which localOut tells of (onUnplayed).
     const toPlace = (session, body) => async (index, after = null, turn = null) => {
-      const more = await api.streamJump(session, index, after).catch(() => null)
+      const more = await withLogin(() => api.streamJump(session, index, after), { pressed: !after, turn }).catch(() => null)
       if (more && more.url) return fromAnswer(more, body)
       if (more && more.reason && !after) local.refuseSource(more, turn)
       return more
@@ -843,7 +884,9 @@ export function SystemProvider({ children }) {
         const { fromZone, mediaUri, serviceId, itemId, account, service, station, inList, title, art } = localOut.state
         if (!fromZone || !mediaUri) return refuseFeature()
         return run(async () => {
-          const song = itemId && (inList || !station) ? await api.serviceItem(serviceId, itemId, fromZone, account) : null
+          // A song of the music library goes by where its file is.
+          const song = !itemId || (!inList && station) ? null
+            : /^x-file-cifs:/i.test(itemId) ? { uri: itemId } : await api.serviceItem(serviceId, itemId, fromZone, account)
           const played = recallBody.current?.uri === mediaUri ? recallBody.current.metadata || '' : ''
           return api.addFavoriteItem({ zone: fromZone, uri: song?.uri || mediaUri, metadata: song ? song.metadata || '' : played,
                                        title: (song ? '' : station) || title, art, description: song || !service ? '' : `${service} Station` })
@@ -861,10 +904,11 @@ export function SystemProvider({ children }) {
       // playing until its connection was lost, so it is not one its service keeps to the speakers:
       // the service could not be reached.
       refuseSource: (answer, turn = null) => {
+        if (answer.declined) return null
         const reason = turn?.anew && answer.reason === 'service-refused' ? 'no-sound' : answer.reason
         notify({ kind: 'warning', titleKey: 'local.cannotPlay.title',
-                 detailKey: UNPLAYABLE[reason] || 'local.cannotPlay.unknown',
-                 detailParams: { service: answer.service || '' } })
+                 detailKey: answer.unasked ? 'local.cannotPlay.libraryLoginTheme' : UNPLAYABLE[reason] || 'local.cannotPlay.unknown',
+                 detailParams: { service: answer.service || '', server: answer.server || '' } })
         return null
       },
       // Add to Queue and Play Next: the track goes into the room's list where
@@ -991,7 +1035,7 @@ export function SystemProvider({ children }) {
           }
         }
       }
-      const answer = await run(() => api.streamUrl(asked.uri, asked.from_zone || '', start)
+      const answer = await run(() => withLogin(() => api.streamUrl(asked.uri, asked.from_zone || '', start), { pressed: true, turn })
         // Nobody is waiting on one let go of, so there is nothing to say of its failing.
         .catch((error) => { if (turn.gone) return null; throw error }), { describe: 'notice.error.title' })
       if (!answer || turn.gone) return null
@@ -1250,8 +1294,9 @@ export function SystemProvider({ children }) {
       actions: routed,
       notify,
       dismiss,
+      libraryLogin: worded(loginAsked, t),
     }
-  }, [state, routed, notify, dismiss, out, browserName, offerLocal])
+  }, [state, routed, notify, dismiss, out, browserName, offerLocal, loginAsked, t])
 
   return (
     <SystemContext.Provider value={value}>{children}</SystemContext.Provider>

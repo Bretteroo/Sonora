@@ -11,7 +11,7 @@ import { togglePlay, canNext, canPrevious } from './house.js'
 import { layoutOf } from './NowPlaying.jsx'
 import { press, setGate, useKeys, useSoftKeys, wheelMode } from './engine.js'
 import { nav, useNav } from './nav.js'
-import { PopupHost, popupCount, closeAllPopups, msg, sayFault, lowBattery, closeLowBattery } from './popups.jsx'
+import { PopupHost, popupCount, closeAllPopups, msg, sayFault, lowBattery, closeLowBattery, menu, keyboard, busy } from './popups.jsx'
 import { faultText } from './faults.js'
 import { usePrefs, writePref } from './prefs.js'
 import { beep, seatSound, dropSound, wakeSound } from './sound.js'
@@ -20,7 +20,7 @@ import { useSize, useScreenBlock, screenBlock as screenBlockNow, watchScreen, sc
 import { CradleBox, CradleCanvas, DOCK_BOX, onPhone, useCradleBattery, useCradleView, useWaitForCradle, cradleMotion, sceneHop } from './dock.jsx'
 import { tokens, darkTokens } from './tokens.js'
 import RoomsScreen from './Rooms.jsx'
-import MusicPanel from './Music.jsx'
+import MusicPanel, { kbWords } from './Music.jsx'
 import ClockScreen, { useAlarmWarp } from './Clock.jsx'
 import VolumePanel from './Volume.jsx'
 import * as G from './glyphs.jsx'
@@ -496,7 +496,7 @@ function ZoomSlider({ t, onPick, gone = false }) {
 
 
 function Shell() {
-  const { zones, groups, households, actions, servicesEpoch, notices, dismiss } = useSystem()
+  const { zones, groups, households, actions, servicesEpoch, notices, dismiss, libraryLogin } = useSystem()
   const { t } = useI18n()
   const prefs = usePrefs()
   const where = useNav()
@@ -576,6 +576,31 @@ function Shell() {
     sayFault(faultText(t, notice, where.view === 'rooms' || !inHand), play ? {} : { ms: 5000, least: 0 })
       .then(() => dismiss(notice.id))
   }, [notice?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A song from a music folder is to play in This browser, and Sonora has no login for the folder
+  // (lib/libraryLogin.js). It is asked for as the controller asked for one: in words first, then a
+  // line at a time on its keyboard. Back, Cancel, or no answer leaves the folder's songs out.
+  useEffect(() => {
+    if (!libraryLogin) return undefined
+    const { body, keeps, submit, cancel } = libraryLogin
+    let over = false
+    libraryLogin.shown()
+    const ask = async () => {
+      let say = `${body} ${keeps}`
+      let user = libraryLogin.username
+      while (!over) {
+        if (await menu({ prompt: say, rows: [t('common.ok'), t('common.cancel')], ms: 120000 }) !== 0) break
+        user = (await keyboard({ prompt: t('desk.library.username'), initial: user, words: kbWords(t) }))?.trim()
+        const pass = user && await keyboard({ prompt: t('desk.library.password'), password: true, words: kbWords(t) })
+        if (pass == null || !user) break
+        say = await busy(t('c1.loading'), submit(user, pass))
+        if (!say) return
+      }
+      if (!over) cancel()
+    }
+    ask()
+    return () => { over = true }
+  }, [libraryLogin?.folder]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- sleep ---------------------------------------------------------------------------------
   const idle = useRef(Date.now())

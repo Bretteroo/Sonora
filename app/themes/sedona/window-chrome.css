@@ -1420,6 +1420,12 @@
 :where(:root[data-theme='sedona']) .win-root .dk-addradio .dk-window-body { display: flex; flex-direction: column; }
 :where(:root[data-theme='sedona']) .win-root .dk-addradio-body { flex: 1; padding: 14px 20px 0; font-size: 12px; line-height: 14px; }
 :where(:root[data-theme='sedona']) .win-root .dk-addradio-body p { margin: 0 0 4px; }
+/* A music folder's login, asked for in the same dialog: as tall as its words. */
+:where(:root[data-theme='sedona']) .win-root .dk-addradio.dk-folderlogin { height: auto; }
+:where(:root[data-theme='sedona']) .win-root .dk-folderlogin .dk-addradio-body { padding-bottom: 14px; }
+:where(:root[data-theme='sedona']) .win-root .dk-folderlogin .dk-addradio-field { padding-right: 0; }
+:where(:root[data-theme='sedona']) .win-root .dk-folderlogin .dk-addradio-field + p { margin: 12px 0 0; }
+:where(:root[data-theme='sedona']) .win-root .dk-folderlogin-error { font-weight: 700; }
 :where(:root[data-theme='sedona']) .win-root .dk-addradio-body p strong { font-size: 14px; }
 :where(:root[data-theme='sedona']) .win-root .dk-addradio-field { display: block; position: relative; margin-top: 16px; padding-right: 14px; }
 :where(:root[data-theme='sedona']) .win-root .dk-addradio-field span { display: block; margin-bottom: 4px; }

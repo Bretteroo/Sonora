@@ -222,7 +222,7 @@ function SharesPage({ lib, title, onClose }) {
   const name = (s) => s.path || s.title || ''
   if (step === 'how') {
     return (
-      <Page key="how" title={t('c3.set.addShare')} text={t('c3.set.addShareHow')} onClose={() => setStep('')} nav={[{ pos: 'l', back: true, onPress: () => setStep('') }]}
+      <Page key="how" title={t('c3.set.addShare')} text={`${t('c3.set.addShareHow')}\n\n${t('desk.library.keepsLogin')}`} onClose={() => setStep('')} nav={[{ pos: 'l', back: true, onPress: () => setStep('') }]}
             options={[{ label: t('c3.set.enterShare'), onPick: () => setStep('type') }]} />
     )
   }

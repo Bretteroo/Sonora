@@ -3,6 +3,7 @@ import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useOneAlert } from '../../frontend/src/lib/oneAlert.js'
 import { useRoomInView } from '../../frontend/src/lib/shellSelection.js'
 import { SceneToast, SceneQuietAsk } from './Scenes.jsx'
+import { LibraryLoginAsk } from './ContentServices.jsx'
 import { roomRows } from '../../frontend/src/lib/rooms.js'
 import { orderedHouseholds, systemChoiceMatters } from '../../frontend/src/lib/format.js'
 import * as Icon from '../../frontend/src/components/Icons.jsx'
@@ -385,6 +386,7 @@ function Shell() {
 
       <SceneToast />
       <SceneQuietAsk />
+      <LibraryLoginAsk />
       <div className="wb-toasts">
         {alerts.map((notice) => (
           <div className="wb-toast" key={notice.id} data-leaving={notice.leaving || undefined} aria-hidden={notice.leaving || undefined}>

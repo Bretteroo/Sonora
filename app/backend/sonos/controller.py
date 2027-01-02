@@ -31,7 +31,7 @@ from urllib.parse import quote, unquote, urljoin
 import aiohttp
 from defusedxml import ElementTree as DET
 
-from . import accounts, audiofacts, audioheader, const, fetchguard
+from . import accounts, audiofacts, audioheader, const, fetchguard, lannames
 from .battery import lowest, parse_battery
 from .content import ContentBrowser
 from .credentials import seal
@@ -39,6 +39,7 @@ from .didl import (DidlItem, _seconds, clean_title, escape, keyed_song, parse_di
                    speaker_path, unproxied)
 from .discovery import HouseholdRegistry
 from .events import Event, EventListener
+from .library import FolderLogins, LibraryFiles
 from .playback import favorite_resmd, recording_didl
 from .topology import parse_zone_group_state, remap_groups
 from . import hhsettings
@@ -57,6 +58,8 @@ from .contentsvc import ContentService
 from .presentation import Presentation
 from .programradio import ProgramRadio
 from .smapi import SmapiClient, SmapiError, SmapiItem, smapi_account_serial, smapi_item_id
+from .sealed import Sealed
+from .smbfile import FileServers
 from .dropouts import DropoutLog, DropoutWatch
 from .artcache import ArtCache
 from .soundcloud_art import SoundCloudArt
@@ -777,6 +780,13 @@ class SonosController:
         #: token, which is persisted too.
         self.linked_services: dict[str, dict[int, dict]] = {}
         self._linked_file = settings.data_dir / "linked_services.json"
+        #: The music library's songs, for the room that plays in the page, and
+        #: the folders each system lists, with when that was read.
+        self.folder_logins = FolderLogins(Sealed(
+            settings.data_dir / "library_logins", settings.key_file, bool(settings.key_given)))
+        self.library_files = LibraryFiles(FileServers(self._file_server), self.folder_logins)
+        self._music_folders: dict[str, tuple[float, list[str]]] = {}
+        self._shares_at: dict[str, str] = {}
         #: Whether each login borrowed from the speakers opens its service,
         #: by (household, sid, token). Learned once per token, from a browse
         #: or from ``system_login_works``.
@@ -1161,6 +1171,7 @@ class SonosController:
             task.cancel()
         await self.events.stop()
         await self.cloud.close()
+        await self.library_files.servers.close()
 
     async def refresh(self, *, unless_found: bool = False) -> None:
         """Rediscover the network and rebuild state from scratch.
@@ -1765,10 +1776,7 @@ class SonosController:
         """What the audio at ``url`` is, read from its opening, as the facts
         a room's transport carries. For the room that plays in the page,
         whose audio Sonora resolved and can read as it reads a speaker's."""
-        facts = await self._read_header(url, dict(headers or {}), max(0.0, float(duration or 0.0)))
-        return {"codec": facts.codec, "bitrate": facts.bitrate or None, "variable": facts.variable,
-                "sample_rate": facts.sample_rate or None, "bit_depth": facts.bit_depth or None,
-                "lossless": facts.lossless}
+        return audiofacts.as_dict(await self._read_header(url, dict(headers or {}), max(0.0, float(duration or 0.0))))
 
     #: How long the opening of a stream is waited for, in all.
     HEADER_WAIT = 8.0
@@ -4401,6 +4409,8 @@ class SonosController:
         """
         await self._note_container_changes(event)
         props = event.properties
+        if "ShareListUpdateID" in props:
+            self._note_folders_changed(event.host, props["ShareListUpdateID"])
         if "ShareIndexInProgress" not in props and "ShareIndexLastError" not in props:
             return
         state = self._zone_for_host(event.host)
@@ -4423,6 +4433,38 @@ class SonosController:
         if after.get("error") and after.get("error") != before.get("error"):
             log.warning("music index on %s failed: %s", key, after["error"])
         await self._broadcast({"type": "library"})
+
+    def _note_folders_changed(self, host: str, number: str) -> None:
+        """A system's music folders changed, in any app. A login kept for a
+        folder is forgotten with it, so they are read again where one is kept."""
+        household = self.household_of(self._host_to_zone.get(host, ""))
+        if household is None or self._shares_at.get(household.id) == number:
+            return
+        self._shares_at[household.id] = number
+        self._music_folders.pop(household.id, None)
+        if self.folder_logins:
+            task = asyncio.create_task(self.music_folders(household), name=f"music folders of {household.id[:22]}")
+            task.add_done_callback(_note_unwaited_failure)
+
+    async def music_folders(self, household: Household, fresh: float = 60.0) -> list[str]:
+        """The folders of a system's music library, as ``//server/share/folder``,
+        from one of its speakers within the last ``fresh`` seconds."""
+        held = self._music_folders.get(household.id)
+        if held is not None and monotonic() - held[0] < fresh:
+            return held[1]
+        host = self.any_host(household)
+        if host is None:
+            raise ConnectionError("no speaker available")
+        folders = [unquote(share.id[2:]) if share.id.startswith("S://") else share_path(share)
+                   for share in await self.content.shares(host)]
+        self._music_folders[household.id] = (monotonic(), folders)
+        self.folder_logins.listed(household.id, folders)
+        return folders
+
+    async def _file_server(self, name: str) -> str:
+        """Where a file server is, by the name a folder was added with."""
+        return await lannames.address_of(name, [p.host for h in self.households.values()
+                                                for p in h.players.values() if p.host])
 
     @property
     def session(self) -> aiohttp.ClientSession:

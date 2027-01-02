@@ -24,7 +24,7 @@ import Rooms from './Rooms.jsx'
 import { NowPlaying, Queue } from './Center.jsx'
 import Browse from './Browse.jsx'
 import PaneSwitch, { isNarrowShell, usePaneDirection } from './PaneSwitch.jsx'
-import { AddServices, Confirm, GroupRooms, TrackInfo, SleepTimer, AddRadioStation, RemoveServiceDialog } from './Dialogs.jsx'
+import { LibraryLoginAsk, AddServices, Confirm, GroupRooms, TrackInfo, SleepTimer, AddRadioStation, RemoveServiceDialog } from './Dialogs.jsx'
 import { SceneWindow, SceneQuietAsk } from './Scenes.jsx'
 import S2Upgrade from '../../frontend/src/components/S2Upgrade.jsx'
 import AboutSonora, { useAboutRequest } from '../../frontend/src/components/AboutSonora.jsx'
@@ -491,6 +491,7 @@ export function Shell({ rootClass = '', frame = null, extraHelpItems = null, ext
       {dialog?.kind === 'aboutSonora' && <AboutSonora onClose={() => setDialog(null)} />}
       <UpdateNotice />
       <SceneQuietAsk onMessage={setTransient} />
+      <LibraryLoginAsk />
       {dialog?.kind === 'shortcuts' && <WinShortcuts onClose={() => setDialog(null)} />}
       {dialog?.kind === 'info' && <TrackInfo zone={activeZone} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'sleep' && <SleepTimer zone={activeZone} anchor={dialog.anchor}

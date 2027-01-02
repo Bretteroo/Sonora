@@ -505,6 +505,7 @@ function ShareWizard({ pending, busy, onAdd, onClose }) {
               <input className="dk-win-input" type="password" value={pass} autoComplete="off"
                      onChange={(e) => setPass(e.target.value)} onKeyDown={onKey} />
             </label>
+            <p className="dk-sharewiz-note">{t('desk.library.keepsLogin')}</p>
           </>
         )}
         {step === 'result' && (

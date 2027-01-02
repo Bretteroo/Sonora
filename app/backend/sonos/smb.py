@@ -13,7 +13,8 @@ server that refuses anonymous logins, a server that speaks only SMB2 to an S1
 household that has only SMBv1, a host that is not there, a path that is wrong.
 
 Only anonymous logins are ever attempted here. The credentials someone types
-for a share go to the player and nowhere else.
+for a share go to the player, and Sonora keeps them for the songs of it that
+it reads itself (library.py).
 """
 
 from __future__ import annotations

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useSystem } from '../../frontend/src/lib/store.jsx'
 import { useI18n } from '../../frontend/src/i18n/index.jsx'
 import { useCloudAccount } from '../../frontend/src/lib/useCloudAccount.js'
 import ThemeChooser from '../../frontend/src/components/ThemeChooser.jsx'
 import { fadeThemeChange } from '../../frontend/src/lib/theme.jsx'
 import * as G from './glyphs.jsx'
-import { Window, WindowBar, Btn, Toggle, Select, Field, Kbd } from './kit.jsx'
+import { Window, WindowBar, Btn, Confirm, Toggle, Select, Field, Kbd } from './kit.jsx'
 import { usePrefs, useSaved, writePref, writeText } from './prefs.js'
 import { readList, readLink, fullLink, withoutRepeats, countVideos, onPlaylistRead } from './Backdrop.jsx'
 
@@ -349,5 +350,28 @@ export function ShortcutsWindow({ onClose }) {
       </div>
       <footer className="km-window-actions"><Btn variant="solid" onClick={onClose}>{t('common.done')}</Btn></footer>
     </Window>
+  )
+}
+
+// A song from a music folder is to play in This browser, and Sonora has no login for the
+// folder (lib/libraryLogin.js). Cancel leaves its songs out.
+export function LibraryLoginAsk() {
+  const { libraryLogin } = useSystem()
+  return libraryLogin ? <LibraryLogin key={libraryLogin.folder} asked={libraryLogin} /> : null
+}
+
+function LibraryLogin({ asked }) {
+  const { t } = useI18n()
+  const [user, setUser] = useState(asked.username)
+  const [pass, setPass] = useState('')
+  useEffect(() => { asked.shown() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = user.trim().length > 0 && !asked.busy
+  const give = () => { if (ready) asked.submit(user.trim(), pass) }
+  return (
+    <Confirm title={asked.title} body={asked.body} action={t('common.ok')} disabled={!ready} onConfirm={give} onClose={asked.cancel}>
+      <Field label={t('desk.library.username')} value={user} onChange={setUser} onEnter={give} autoFocus={!asked.username} />
+      <Field label={t('desk.library.password')} type="password" value={pass} onChange={setPass} onEnter={give} autoFocus={Boolean(asked.username)} />
+      {asked.error ? <p className="km-error" role="alert">{asked.error}</p> : <p className="km-dim">{asked.keeps}</p>}
+    </Confirm>
   )
 }

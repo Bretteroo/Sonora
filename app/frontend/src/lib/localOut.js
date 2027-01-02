@@ -14,8 +14,9 @@ import { setBrowserItem } from './browserItem.js'
 const listeners = new Set()
 
 let element = null
-// The HLS player, only when a stream needs one. Loaded on demand so the
-// library is not in the bundle every page pays for.
+// The HLS player, only when a stream needs one, or what feeds the element a song in a format the
+// browser does not play (sound/player.js). Loaded on demand so that neither is in the bundle
+// every page pays for.
 let hls = null
 // What is left of a playlist: a station often opens with a pre-roll and puts
 // the live stream after it, and a speaker plays the entries in turn.
@@ -1101,7 +1102,7 @@ export const localOut = {
 
   /** Point the output at a URL and start it. */
   async load({ url, urls = null, title = '', sub = '', artist = '', album = '', art = '',
-               service = '', mediaUri = '', station = '', stationArt = '', picture = null, hls: isHls = false, next = null,
+               service = '', mediaUri = '', station = '', stationArt = '', picture = null, hls: isHls = false, decode = '', next = null,
                queue, queueIndex = -1, jump, session, reopen = null, inList,
                serviceId = 0, itemId = '', fromZone = '', account = '', duration = 0, audioMime = '', audioBitrate = 0, turn = null,
                again = null, stale: aged = null, at = null, quiet = false, program = null, came = '', offset = null }) {
@@ -1168,7 +1169,7 @@ export const localOut = {
     hush(resumeAt > 0)
     // The list is not kept here: Play after Stop keeps whatever list the
     // room holds by then, which an edit may have changed.
-    lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, stationArt, picture, hls: isHls, next,
+    lastLoad = { url, urls, title, sub, artist, album, art, service, mediaUri, station, stationArt, picture, hls: isHls, decode, next,
                  serviceId, itemId, fromZone, account, duration: stated, audioMime, audioBitrate, again, program }
     stale = aged
     nextTrack = next
@@ -1216,6 +1217,12 @@ export const localOut = {
       }
     } else if (ready) {
       measured()
+    } else if (decode) {
+      // A song of the music library that few browsers play, most often one in Apple Lossless.
+      const { Fed, takenApart } = await import('./sound/player.js').catch(() => ({}))
+      if (current.url !== url || el !== element) return
+      if (takenApart?.(el, decode)) hls = new Fed(el, url, decode, () => { if (!resting() && (replaced() || !takenUp())) failed() })
+      else el.src = url
     } else {
       el.src = url
     }

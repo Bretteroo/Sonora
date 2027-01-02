@@ -54,10 +54,7 @@ export default {
     'Ryhmässä kaiuttimet pitävät yhteisen kellon omassa verkossaan. Selain '
     + 'ei ole siinä mukana, joten se soittaa omillaan.',
   'local.cannotPlay.title': 'Tämä selain ei voi toistaa sitä',
-  'local.cannotPlay.needsSpeaker':
-    'Vain kaiutin voi toistaa tämän, kuten kaiken musiikkikirjastosta, '
-    + 'linjatulosta tai televisiosta. Internet-radio ja monet '
-    + 'musiikkipalvelut soivat täällä.',
+  'local.cannotPlay.needsSpeaker': 'Vain kaiutin voi toistaa tämän, kuten linjatulon tai television. Internet-radio, musiikkikirjastosi ja monet musiikkipalvelut soivat täällä.',
   'local.cannotPlay.unknown':
     'Sonora ei osaa toistaa tätä lähdettä selaimessa. Internet-radio soi '
     + 'täällä.',
@@ -76,6 +73,17 @@ export default {
   'local.cannotPlay.protected':
     'Palvelu {service} ei salli Sonoran toistaa tätä Sonos-ympäristön '
     + 'ulkopuolella. Kokeile toistaa se suoraan Sonos-soittimella.',
+  'local.cannotPlay.libraryLogin': 'Sen musiikkikansio vaatii käyttäjänimen ja salasanan.',
+  'local.cannotPlay.libraryLoginTheme': 'Sen musiikkikansio vaatii käyttäjänimen ja salasanan, eikä tämä teema osaa kysyä niitä. Päivitä teema tai valitse toinen.',
+  'local.cannotPlay.libraryAway': '{server} ei vastannut. Tarkista, että tietokone tai asema, jolla musiikkisi on, on päällä.',
+  'local.cannotPlay.libraryClosed': '{server} jakaa tiedostonsa vain salattuina, eikä Sonora osaa lukea niitä.',
+  'local.login.title': 'Tämä musiikkikansio vaatii kirjautumisen',
+  'local.login.body': 'Jos haluat toistaa kappaleita kansiosta {folder} tässä selaimessa, anna käyttäjänimi ja salasana, joilla kansio avautuu.',
+  'local.login.again': '{server} ei enää hyväksy käyttäjänimeä ja salasanaa, jotka Sonoralla on kansiolle {folder}. Anna ne, joilla se nyt avautuu.',
+  'local.login.keeps': 'Sonora säilyttää ne salattuina niin kauan kuin kansio on musiikkikirjastossasi.',
+  'local.login.refused': '{server} ei hyväksynyt käyttäjänimeä ja salasanaa.',
+  'local.login.gone': 'Palvelimella {server} ei enää ole tätä kansiota.',
+  'local.login.failed': 'Sonora ei saanut vastausta. Yritä uudelleen.',
   'local.cannotDo.title': 'Vain kaiutin voi tehdä sen',
   'local.cannotDo.detail':
     'Tämä selain on ulostulo eikä soitin: ei taajuuskorjainta, '
@@ -831,6 +839,7 @@ export default {
   'desk.library.credHint':
     'Jätä molemmat tyhjiksi vain, jos jako sallii vieraat. Monet palvelimet '
     + 'eivät enää salli.',
+  'desk.library.keepsLogin': 'Myös Sonora säilyttää käyttäjänimen ja salasanan, salattuina, jotta se voi toistaa kansion kappaleita selaimessa.',
   'desk.library.removeTitle': 'Poista musiikkikansio',
   'desk.library.removeBody':
     'Poistetaanko {folder} Sonos-järjestelmäsi musiikkikirjastosta? Sen '

@@ -579,6 +579,9 @@
 .mac-root .dk-addradio-body { padding: 20px 30px 4px 24px; font-size: 13px; }
 .mac-root .dk-addradio-body > p:first-child { display: none; }
 .mac-root .dk-addradio-body p { margin: 0 0 22px; line-height: 17px; }
+.mac-root .dk-folderlogin .dk-addradio-body > p:first-child { display: block; margin-bottom: 18px; }
+.mac-root .dk-folderlogin .dk-addradio-field + p { margin: 14px 0 0; }
+.mac-root .dk-folderlogin-error { font-weight: 700; }
 .mac-root .dk-addradio-field { margin: 0 0 14px; }
 .mac-root .dk-addradio-field span { margin-bottom: 6px; }
 .mac-root .dk-addradio-field input { height: 22px; padding: 0 6px; border: 1px solid #b5b5b5; border-radius: 4px; background: #fff; font: inherit; }

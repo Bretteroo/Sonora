@@ -26,7 +26,7 @@ import { QueueProgram } from './Queue.jsx'
 import Library, { AddToPlaylistWindow, AddRadioWindow } from './Library.jsx'
 import RoomsProgram, { RoomSettings, GroupWindow, useJoin } from './Rooms.jsx'
 import ClockProgram, { SleepWindow } from './Clock.jsx'
-import ScenesProgram, { SceneQuietAsk } from './Scenes.jsx'
+import ScenesProgram, { SceneQuietAsk, LibraryLoginAsk } from './Scenes.jsx'
 import { useScenes } from '../../frontend/src/lib/scenes.js'
 import SetupProgram, { LinkServiceWindow, RemoveServiceDialog, ShortcutsWindow } from './Setup.jsx'
 import InfoWindow, { ProseWindow } from './Info.jsx'
@@ -1008,6 +1008,7 @@ export function Shell() {
       {about && <AboutSonora onClose={() => setAbout(false)} />}
       <UpdateNotice />
       <SceneQuietAsk onMessage={say} />
+      <LibraryLoginAsk />
       {shortcuts && <ShortcutsWindow onClose={() => setShortcuts(false)} />}
       {quickMenu && (
         <Menu x={quickMenu.x} y={quickMenu.y} onClose={() => setQuickMenu(null)} title={quickMenu.item.title}>

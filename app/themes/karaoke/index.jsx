@@ -23,7 +23,7 @@ import { hms, playThrough } from './modes.js'
 import { QueueProgram } from './Queue.jsx'
 import { AddToPlaylistWindow } from './AddToPlaylist.jsx'
 import RoomsProgram, { GroupWindow } from './Rooms.jsx'
-import SetupProgram, { ShortcutsWindow } from './Setup.jsx'
+import SetupProgram, { LibraryLoginAsk, ShortcutsWindow } from './Setup.jsx'
 import InfoWindow, { ProseWindow } from './Info.jsx'
 import Stage, { useStageLyrics } from './Stage.jsx'
 import Binder from './Binder.jsx'
@@ -1835,6 +1835,7 @@ export function Shell() {
       {about && createPortal(<AboutSonora onClose={() => setAbout(false)} />, document.querySelector('.km-root') || document.body)}
       <UpdateNotice />
       {shortcuts && <ShortcutsWindow onClose={() => setShortcuts(false)} />}
+      <LibraryLoginAsk />
       <TooltipLayer />
     </div>
     </SongbookProvider>

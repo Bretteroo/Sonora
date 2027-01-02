@@ -48,7 +48,7 @@ export default {
   'local.cannotGroup.title': 'このブラウザはグループにできません',
   'local.cannotGroup.detail': 'グループ再生では、スピーカーが自分たちのネットワーク上で共通のクロックに合わせます。ブラウザはそこに加われないため、単独で再生します。',
   'local.cannotPlay.title': 'このブラウザでは再生できません',
-  'local.cannotPlay.needsSpeaker': 'これを再生できるのはスピーカーだけです。音楽ライブラリ、ライン入力、テレビの音声も同じです。インターネットラジオと多くの音楽サービスはここで再生できます。',
+  'local.cannotPlay.needsSpeaker': 'これを再生できるのはスピーカーだけです。ライン入力やテレビの音声も同じです。インターネットラジオ、音楽ライブラリ、多くの音楽サービスはここで再生できます。',
   'local.cannotPlay.unknown':
     'Sonora はこのソースをブラウザで再生する方法を知りません。インターネットラジオはここで再生できます。',
   'local.cannotPlay.needsQueue':
@@ -63,6 +63,17 @@ export default {
   'local.cannotPlay.protected':
     '{service} は Sonos のエコシステム外での配信を Sonora に許可していません。Sonos '
     + 'プレーヤーに直接ストリーミングしてみてください。',
+  'local.cannotPlay.libraryLogin': 'この曲の音楽フォルダーには、ユーザー名とパスワードが必要です。',
+  'local.cannotPlay.libraryLoginTheme': 'この曲の音楽フォルダーにはユーザー名とパスワードが必要ですが、このテーマでは入力できません。テーマを更新するか、別のテーマを選んでください。',
+  'local.cannotPlay.libraryAway': '{server} から応答がありません。音楽が入っているコンピューターまたはドライブの電源が入っているか確認してください。',
+  'local.cannotPlay.libraryClosed': '{server} はファイルを暗号化してしか共有しないため、Sonora では読み取れません。',
+  'local.login.title': 'この音楽フォルダーにはログインが必要です',
+  'local.login.body': '{folder} の曲をこのブラウザで再生するには、フォルダーを開くためのユーザー名とパスワードを入力してください。',
+  'local.login.again': 'Sonora が {folder} 用に保存しているユーザー名とパスワードは、{server} で使えなくなりました。今フォルダーを開けるものを入力してください。',
+  'local.login.keeps': 'このフォルダーが音楽ライブラリにある間、Sonora がこれらを暗号化して保存します。',
+  'local.login.refused': '{server} はこのユーザー名とパスワードを受け付けませんでした。',
+  'local.login.gone': '{server} にこのフォルダーはもうありません。',
+  'local.login.failed': 'Sonora は応答を受け取れませんでした。もう一度お試しください。',
   'local.cannotDo.title': 'それができるのはスピーカーだけです',
   'local.cannotDo.detail': 'このブラウザは出力先であってプレーヤーではありません。イコライザーもステータスライトもステレオペアもありません。音量、キュー、再生の操作は使えます。',
   'common.rooms.one': '{count} 部屋',
@@ -785,6 +796,7 @@ export default {
   'desk.library.username': 'ユーザー名',
   'desk.library.password': 'パスワード',
   'desk.library.credHint': '両方を空欄にしてよいのは、共有がゲストを許可している場合だけです。最近は許可しないサーバーが多くなっています。',
+  'desk.library.keepsLogin': 'このフォルダーの曲をブラウザで再生できるように、Sonora もユーザー名とパスワードを暗号化して保存します。',
   'desk.library.removeTitle': '音楽フォルダーを削除',
   'desk.library.removeBody':
     '{folder} を Sonos システムの音楽ライブラリから削除しますか？ その中の音楽は Sonos に表示されなくなります。',

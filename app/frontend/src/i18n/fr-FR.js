@@ -51,10 +51,7 @@ export default {
     + 'leur propre réseau. Un navigateur n’y prend aucune part : il joue donc '
     + 'seul.',
   'local.cannotPlay.title': 'Ce navigateur ne peut pas lire cela',
-  'local.cannotPlay.needsSpeaker':
-    'Seule une enceinte peut lire ceci, comme tout ce qui vient de ta '
-    + 'bibliothèque musicale, de l’entrée ligne ou du téléviseur. La radio '
-    + 'Internet et de nombreux services de musique s’écoutent ici.',
+  'local.cannotPlay.needsSpeaker': 'Seule une enceinte peut lire ceci, comme l’entrée ligne ou le téléviseur. La radio Internet, ta bibliothèque musicale et de nombreux services de musique s’écoutent ici.',
   'local.cannotPlay.unknown':
     'Sonora ne sait pas lire cette source dans un navigateur. La radio '
     + 'Internet, elle, s’écoute ici.',
@@ -75,6 +72,17 @@ export default {
     '{service} n’autorise pas Sonora à diffuser ce contenu en dehors de '
     + 'l’écosystème Sonos. Essaie de le diffuser directement sur un lecteur '
     + 'Sonos.',
+  'local.cannotPlay.libraryLogin': 'Son dossier de musique demande un nom d’utilisateur et un mot de passe.',
+  'local.cannotPlay.libraryLoginTheme': 'Son dossier de musique demande un nom d’utilisateur et un mot de passe, et ce thème ne sait pas les demander. Mets le thème à jour ou choisis-en un autre.',
+  'local.cannotPlay.libraryAway': '{server} n’a pas répondu. Vérifie que l’ordinateur ou le disque qui contient ta musique est allumé.',
+  'local.cannotPlay.libraryClosed': '{server} ne partage ses fichiers que chiffrés, et Sonora ne sait pas les lire.',
+  'local.login.title': 'Ce dossier de musique demande une connexion',
+  'local.login.body': 'Pour écouter les morceaux de {folder} dans ce navigateur, saisis le nom d’utilisateur et le mot de passe qui ouvrent le dossier.',
+  'local.login.again': '{server} n’accepte plus le nom d’utilisateur et le mot de passe que Sonora a pour {folder}. Saisis ceux qui l’ouvrent maintenant.',
+  'local.login.keeps': 'Sonora les garde, chiffrés, tant que ce dossier est dans ta bibliothèque musicale.',
+  'local.login.refused': '{server} n’a pas accepté ce nom d’utilisateur et ce mot de passe.',
+  'local.login.gone': '{server} n’a plus ce dossier.',
+  'local.login.failed': 'Sonora n’a pas reçu de réponse. Réessaie.',
   'local.cannotDo.title': 'Seule une enceinte peut faire cela',
   'local.cannotDo.detail':
     'Ce navigateur est une sortie audio, pas un lecteur : ni égaliseur, '
@@ -843,6 +851,7 @@ export default {
   'desk.library.credHint':
     'Ne laisse les deux champs vides que si le partage autorise les '
     + 'invités. Beaucoup de serveurs ne le font plus.',
+  'desk.library.keepsLogin': 'Sonora garde aussi le nom d’utilisateur et le mot de passe, chiffrés, pour lire les morceaux de ce dossier dans un navigateur.',
   'desk.library.removeTitle': 'Supprimer le dossier de musique',
   'desk.library.removeBody':
     'Retirer {folder} de la bibliothèque musicale de ton système Sonos ? La '

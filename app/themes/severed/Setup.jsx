@@ -339,7 +339,7 @@ function LibraryPage({ households }) {
                 <Field label={t('desk.library.username')} value={user} onChange={setUser} onEnter={() => path.trim() && addShare()} />
                 <Field label={t('desk.library.password')} type="password" value={pass} onChange={setPass} onEnter={() => path.trim() && addShare()} />
               </div>
-              <p className="sv-dim">{t('desk.library.credHint')}</p>
+              <p className="sv-dim">{t('desk.library.credHint')} {t('desk.library.keepsLogin')}</p>
               <div className="sv-inline">
                 <Btn variant="solid" size="s" disabled={!path.trim() || lib.busy} onClick={addShare}>{t('desk.library.add')}</Btn>
                 <Btn size="s" onClick={() => { setAdding(false); setPath(''); setUser(''); setPass('') }}>{t('common.cancel')}</Btn>

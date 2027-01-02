@@ -46,6 +46,15 @@ assert.equal(homeZone({ local: true, transport: browserTransport(back) }), 'OFFI
 assert.equal(playing({ mediaUri: 'x-sonosapi-radio:st:1?sid=236', station: 'Cocktail Jazz' }), null)
 assert.equal(playing({ mediaUri: 'x-sonosapi-stream:s1?sid=254', queue: [row], queueIndex: -1 }), null)
 assert.equal(playing({ serviceId: 0, mediaUri: 'http://radio.example/live' }), null)
+// A song of the music library is no service's: it goes by where its file is, in a list and alone, and
+// alone it is called what a speaker calls one.
+const file = 'x-file-cifs://NAS/music/Echo%20Park.flac'
+const shelf = { ...row, uri: file, sid: 0, sn: '' }
+const alike = (over) => { const { item, source } = browserTransport(out({ serviceId: 0, itemId: file, mediaUri: file, ...over })); return [item?.uri, item?.title, item?.from_zone, source] }
+assert.deepEqual(alike({}), [file, 'Echo Park', 'OFFICE', 'library_track'])
+assert.deepEqual(alike({ queue: [shelf], queueIndex: 0, inList: true }), [file, 'Echo Park', 'OFFICE', 'queue'])
+assert.deepEqual(alike({ queue: [shelf], queueIndex: -1, inList: true }), [file, 'Echo Park', 'OFFICE', 'queue'])
+assert.deepEqual(alike({ state: 'STOPPED', url: '', itemId: '', restored: true }), [file, 'Echo Park', 'OFFICE', 'idle'])
 // Nothing loaded, nothing named.
 assert.equal(browserTransport(out({ state: 'STOPPED', url: '', itemId: '', serviceId: 0, mediaUri: '' })).item, null)
 
@@ -60,6 +69,7 @@ const reads = (over) => { const tr = browserTransport(out(over)); return [isLive
 assert.deepEqual(reads({ duration: 200 }), [false, 200, true, true])
 assert.deepEqual(reads({ duration: 0, queue: [row], queueIndex: 0, inList: true }), [false, 0, true, false])
 assert.deepEqual(reads({ duration: 0, mediaUri: 'x-sonos-http:abc.mp3?sid=212' }), [false, 0, true, false])
+assert.deepEqual(reads({ duration: 0, mediaUri: file, serviceId: 0 }), [false, 0, true, false])
 assert.deepEqual(reads({ duration: 0, mediaUri: 'x-sonosapi-stream:s1?sid=254', serviceId: 254 }), [true, 0, false, false])
 assert.deepEqual(reads({ duration: 0, mediaUri: 'http://radio.example/live', serviceId: 0 }), [true, 0, false, false])
 

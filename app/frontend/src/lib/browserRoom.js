@@ -131,8 +131,10 @@ function hms(seconds) {
   return `${Math.floor(whole / 3600)}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}`
 }
 
+// A song of the music library, which is no service's.
+const LIBRARY = /^x-file-cifs:/i
 // A song's own address, as against a station's or a list's.
-const SONG = /^x-(?:sonos-http|sonosprog-http|sonosapi-hls-static|sonos-spotify):/i
+const SONG = /^x-(?:sonos-http|sonosprog-http|sonosapi-hls-static|sonos-spotify|file-cifs):/i
 // The length of a song that hasn't said it yet. No length at all is a broadcast's, and reads "Live";
 // so does a song whose station never says one, as it does on a speaker.
 const UNSAID = '-:--:--'
@@ -154,13 +156,15 @@ function liveActions(out, song) {
 
 // The song the room is on, as the item of its service it is: its row of the list, or the song by
 // itself where it was started alone. The room's own addresses are the stream's, which names no
-// song, and the list's, so this is what Info & Options goes by. Null for a station, which has a
-// page of its own, and where no service is known.
+// song, and the list's, so this is what Info & Options goes by. A song of the music library goes by
+// where its file is. Null for a station, which has a page of its own, and where no service is known.
 function songItem(out, viaList) {
   const row = viaList ? out.queue[out.queueIndex] : null
   if (row) return rowItem(row, out.serviceId, out.fromZone)
-  if (!out.serviceId || !(viaList ? out.itemId : SONG.test(out.mediaUri || ''))) return null
-  return rowItem({ id: out.itemId, uri: out.itemId || out.mediaUri, sid: out.serviceId, sn: out.account, title: out.title, artist: out.artist,
+  if (!viaList && !SONG.test(out.mediaUri || '')) return null
+  const at = out.itemId || (viaList ? '' : out.mediaUri)
+  if (!at || !(out.serviceId || LIBRARY.test(at))) return null
+  return rowItem({ id: out.itemId, uri: at, sid: out.serviceId, sn: out.account, title: out.title, artist: out.artist,
                    album: out.album, art: out.art, kind: 'track', is_container: false }, 0, out.fromZone)
 }
 
@@ -251,7 +255,8 @@ export function browserTransport(out, system = '') {
     // Playing through an album or playlist is playing from a queue, which is
     // what puts the panes' queue in use with the playing track marked.
     // A remembered album's list counts too, stopped, with its track marked.
-    source: viaList ? 'queue' : (out.url ? 'radio' : 'idle'),
+    // A song of the music library by itself is called what a speaker calls one.
+    source: viaList ? 'queue' : !out.url ? 'idle' : LIBRARY.test(out.mediaUri || '') ? 'library_track' : 'radio',
     service: out.service,
     // The service's name under the key a speaker's transport uses, which is
     // what every theme reads; without it Hi-Fi's display read "Radio" over

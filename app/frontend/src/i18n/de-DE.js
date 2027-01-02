@@ -51,10 +51,7 @@ export default {
     + 'einer gemeinsamen Uhr. Ein Browser hat daran keinen Anteil und spielt '
     + 'deshalb für sich allein.',
   'local.cannotPlay.title': 'Dieser Browser kann das nicht wiedergeben',
-  'local.cannotPlay.needsSpeaker':
-    'Das kann nur ein Lautsprecher wiedergeben, so wie alles aus deiner '
-    + 'Musikbibliothek, vom Line-In oder vom TV. Internetradio und viele '
-    + 'Musikdienste laufen hier.',
+  'local.cannotPlay.needsSpeaker': 'Das kann nur ein Lautsprecher wiedergeben, so wie Line-In oder TV. Internetradio, deine Musikbibliothek und viele Musikdienste laufen hier.',
   'local.cannotPlay.unknown':
     'Sonora weiß nicht, wie diese Quelle in einem Browser abzuspielen ist. '
     + 'Internetradio läuft hier.',
@@ -73,6 +70,17 @@ export default {
   'local.cannotPlay.protected':
     '{service} erlaubt Sonora nicht, dies außerhalb des Sonos-Ökosystems zu '
     + 'streamen. Versuche, es direkt an einen Sonos-Player zu streamen.',
+  'local.cannotPlay.libraryLogin': 'Der zugehörige Musikordner verlangt einen Benutzernamen und ein Passwort.',
+  'local.cannotPlay.libraryLoginTheme': 'Der zugehörige Musikordner verlangt einen Benutzernamen und ein Passwort, und dieses Design kann nicht danach fragen. Aktualisiere das Design oder wähle ein anderes.',
+  'local.cannotPlay.libraryAway': '{server} hat nicht geantwortet. Prüfe, ob der Computer oder das Laufwerk mit deiner Musik eingeschaltet ist.',
+  'local.cannotPlay.libraryClosed': '{server} gibt seine Dateien nur verschlüsselt frei, und die kann Sonora nicht lesen.',
+  'local.login.title': 'Dieser Musikordner verlangt eine Anmeldung',
+  'local.login.body': 'Um Titel aus {folder} in diesem Browser abzuspielen, gib den Benutzernamen und das Passwort ein, mit denen sich der Ordner öffnen lässt.',
+  'local.login.again': '{server} akzeptiert den Benutzernamen und das Passwort nicht mehr, die Sonora für {folder} hat. Gib die ein, mit denen sich der Ordner jetzt öffnen lässt.',
+  'local.login.keeps': 'Sonora speichert sie verschlüsselt, solange dieser Ordner in deiner Musikbibliothek ist.',
+  'local.login.refused': '{server} hat diesen Benutzernamen und dieses Passwort nicht akzeptiert.',
+  'local.login.gone': '{server} hat diesen Ordner nicht mehr.',
+  'local.login.failed': 'Sonora hat keine Antwort bekommen. Versuche es noch einmal.',
   'local.cannotDo.title': 'Das kann nur ein Lautsprecher',
   'local.cannotDo.detail':
     'Dieser Browser ist ein Ausgang, kein Player: kein Equalizer, keine '
@@ -835,6 +843,7 @@ export default {
   'desk.library.credHint':
     'Lass beide Felder nur leer, wenn die Freigabe Gäste zulässt. Viele '
     + 'Server tun das nicht mehr.',
+  'desk.library.keepsLogin': 'Auch Sonora speichert Benutzername und Passwort, und zwar verschlüsselt, um Titel aus diesem Ordner in einem Browser abzuspielen.',
   'desk.library.removeTitle': 'Musikordner entfernen',
   'desk.library.removeBody':
     '{folder} aus der Musikbibliothek deines Sonos-Systems entfernen? Die '

@@ -54,10 +54,7 @@ export default {
     'Gruppering håller högtalarna på en gemensam klocka över deras eget '
     + 'nätverk. En webbläsare är inte med i det, så den spelar på egen hand.',
   'local.cannotPlay.title': 'Den här webbläsaren kan inte spela upp det',
-  'local.cannotPlay.needsSpeaker':
-    'Bara en högtalare kan spela det här, precis som allt från ditt '
-    + 'musikbibliotek, linjeingången eller tv:n. Internetradio och många '
-    + 'musiktjänster spelas här.',
+  'local.cannotPlay.needsSpeaker': 'Bara en högtalare kan spela det här, precis som linjeingången eller tv:n. Internetradio, ditt musikbibliotek och många musiktjänster spelas här.',
   'local.cannotPlay.unknown':
     'Sonora vet inte hur den källan spelas upp i en webbläsare. '
     + 'Internetradio spelas här.',
@@ -76,6 +73,17 @@ export default {
   'local.cannotPlay.protected':
     '{service} tillåter inte att Sonora strömmar detta utanför '
     + 'Sonos-systemet. Prova att strömma det direkt till en Sonos-spelare.',
+  'local.cannotPlay.libraryLogin': 'Musikmappen den ligger i kräver användarnamn och lösenord.',
+  'local.cannotPlay.libraryLoginTheme': 'Musikmappen den ligger i kräver användarnamn och lösenord, och det här temat kan inte fråga efter dem. Uppdatera temat eller välj ett annat.',
+  'local.cannotPlay.libraryAway': '{server} svarade inte. Kontrollera att datorn eller enheten med din musik är på.',
+  'local.cannotPlay.libraryClosed': '{server} delar bara sina filer krypterade, och dem kan Sonora inte läsa.',
+  'local.login.title': 'Den här musikmappen kräver inloggning',
+  'local.login.body': 'Om du vill spela låtar från {folder} i den här webbläsaren anger du användarnamnet och lösenordet som öppnar mappen.',
+  'local.login.again': '{server} godtar inte längre användarnamnet och lösenordet som Sonora har för {folder}. Ange dem som öppnar mappen nu.',
+  'local.login.keeps': 'Sonora sparar dem krypterade så länge mappen finns i ditt musikbibliotek.',
+  'local.login.refused': '{server} godtog inte användarnamnet och lösenordet.',
+  'local.login.gone': '{server} har inte kvar den här mappen.',
+  'local.login.failed': 'Sonora fick inget svar. Försök igen.',
   'local.cannotDo.title': 'Bara en högtalare kan göra det',
   'local.cannotDo.detail':
     'Den här webbläsaren är en utgång, inte en spelare: ingen utjämning, '
@@ -830,6 +838,7 @@ export default {
   'desk.library.credHint':
     'Lämna båda tomma bara om resursen tillåter gäster. Många servrar gör '
     + 'inte längre det.',
+  'desk.library.keepsLogin': 'Sonora sparar också användarnamnet och lösenordet, krypterade, för att kunna spela låtar från mappen i en webbläsare.',
   'desk.library.removeTitle': 'Ta bort musikmapp',
   'desk.library.removeBody':
     'Ta bort {folder} från musikbiblioteket i ditt Sonos-system? Musiken i '

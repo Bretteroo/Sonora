@@ -332,7 +332,7 @@ function LibraryPage({ households }) {
                 <TextField label={t('desk.library.username')} value={user} onChange={setUser} onEnter={() => path.trim() && addShare()} />
                 <TextField label={t('desk.library.password')} type="password" value={pass} onChange={setPass} onEnter={() => path.trim() && addShare()} />
               </div>
-              <p className="mg-muted">{t('desk.library.credHint')}</p>
+              <p className="mg-muted">{t('desk.library.credHint')} {t('desk.library.keepsLogin')}</p>
               <div className="mg-inline">
                 <Button variant="filled" size="s" disabled={!path.trim() || lib.busy} onClick={addShare}>{t('desk.library.add')}</Button>
                 <Button variant="text" size="s" onClick={() => { setAdding(false); setPath(''); setUser(''); setPass('') }}>{t('common.cancel')}</Button>

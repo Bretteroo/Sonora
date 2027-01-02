@@ -50,10 +50,7 @@ export default {
     'O agrupamento mantém as caixas de som em um relógio comum, pela rede '
     + 'delas. Um navegador não participa disso, então toca sozinho.',
   'local.cannotPlay.title': 'Este navegador não consegue reproduzir isso',
-  'local.cannotPlay.needsSpeaker':
-    'Só uma caixa de som consegue tocar isto, assim como tudo da sua '
-    + 'biblioteca musical, da entrada de linha ou da TV. Rádio pela '
-    + 'internet e muitos serviços de música tocam aqui.',
+  'local.cannotPlay.needsSpeaker': 'Só uma caixa de som consegue tocar isto, assim como a entrada de linha ou a TV. Rádio pela internet, a sua biblioteca musical e muitos serviços de música tocam aqui.',
   'local.cannotPlay.unknown':
     'O Sonora não sabe reproduzir essa fonte em um navegador. Rádio pela '
     + 'internet toca aqui.',
@@ -72,6 +69,17 @@ export default {
   'local.cannotPlay.protected':
     'O {service} não permite que o Sonora transmita isto fora do '
     + 'ecossistema Sonos. Tente transmitir direto para um player Sonos.',
+  'local.cannotPlay.libraryLogin': 'A pasta de música em que ela está pede nome de usuário e senha.',
+  'local.cannotPlay.libraryLoginTheme': 'A pasta de música em que ela está pede nome de usuário e senha, e este tema não tem como pedi-los. Atualize o tema ou escolha outro.',
+  'local.cannotPlay.libraryAway': '{server} não respondeu. Veja se o computador ou a unidade com as suas músicas está ligado.',
+  'local.cannotPlay.libraryClosed': '{server} só compartilha os arquivos criptografados, e o Sonora não consegue lê-los.',
+  'local.login.title': 'Esta pasta de música pede login',
+  'local.login.body': 'Para tocar músicas de {folder} neste navegador, digite o nome de usuário e a senha que abrem a pasta.',
+  'local.login.again': '{server} não aceita mais o nome de usuário e a senha que o Sonora tem para {folder}. Digite os que abrem a pasta agora.',
+  'local.login.keeps': 'O Sonora os guarda criptografados enquanto esta pasta estiver na sua biblioteca musical.',
+  'local.login.refused': '{server} não aceitou esse nome de usuário e essa senha.',
+  'local.login.gone': '{server} não tem mais esta pasta.',
+  'local.login.failed': 'O Sonora não teve resposta. Tente de novo.',
   'local.cannotDo.title': 'Só uma caixa de som faz isso',
   'local.cannotDo.detail':
     'Este navegador é uma saída, não um player: sem equalizador, sem luz '
@@ -831,6 +839,7 @@ export default {
   'desk.library.credHint':
     'Deixe os dois campos em branco só se o compartilhamento aceitar '
     + 'convidados. Muitos servidores não aceitam mais.',
+  'desk.library.keepsLogin': 'O Sonora também guarda o nome de usuário e a senha, criptografados, para tocar músicas desta pasta em um navegador.',
   'desk.library.removeTitle': 'Remover pasta de música',
   'desk.library.removeBody':
     'Remover {folder} da biblioteca musical do seu sistema Sonos? A música '
